@@ -1,0 +1,9 @@
+react = "React"
+helped_me = "This helped me"
+helped_them = "It helped"
+who = "Who reacted"
+nobody_reacted = "There is no reaction that you can see."
+
+[helped]
+one = "Helped {0} person"
+other = "Helped {0} people"

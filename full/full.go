@@ -27,6 +27,9 @@ import (
 	"github.com/tamnd/learn3/post"
 	"github.com/tamnd/learn3/post/postapi"
 	"github.com/tamnd/learn3/post/postweb"
+	"github.com/tamnd/learn3/react"
+	"github.com/tamnd/learn3/react/reactapi"
+	"github.com/tamnd/learn3/react/reactweb"
 	"github.com/tamnd/learn3/ref"
 	"github.com/tamnd/learn3/ui"
 )
@@ -122,7 +125,15 @@ func New(opt Options) (*Site, error) {
 	docAPI := docapi.New(docapi.Options{Subject: subject, Math: math, Cards: cards, Word: func(ctx context.Context) func(string) string {
 		return shell.WordIn(access.From(ctx).Lang)
 	}})
-	postWeb, err := postweb.New(posts, shell)
+	reactions, err := react.New(opt.DB, react.Options{Cards: cards, People: accounts, IDs: ids})
+	if err != nil {
+		return nil, err
+	}
+	reactWeb, err := reactweb.New(reactions, shell)
+	if err != nil {
+		return nil, err
+	}
+	postWeb, err := postweb.New(posts, shell, postweb.Options{React: reactWeb.React})
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +151,7 @@ func New(opt Options) (*Site, error) {
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: accountAPI.Authenticate, ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, append(features, shell, docAPI, accountWeb, posts, postapi.New(posts, accounts.Find), postWeb, home{pages, accounts})...)
+	}, append(features, shell, docAPI, accountWeb, posts, postapi.New(posts, accounts.Find), postWeb, reactions, reactapi.New(reactions), reactWeb, home{pages, accounts})...)
 	if err != nil {
 		return nil, err
 	}

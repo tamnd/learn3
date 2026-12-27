@@ -57,7 +57,7 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	for _, p := range rows {
 		if person, ok := persons[p.Author]; ok {
 			r := ids[p.ID]
-			out[r] = ref.Card{Ref: r, Title: s.title(p.Body, person), Subtitle: "@" + person.Handle, URL: "/posts/" + p.ID.String()}
+			out[r] = ref.Card{Ref: r, Title: s.title(p.Body, person), Subtitle: "@" + person.Handle, URL: "/posts/" + p.ID.String(), Author: p.Author, Helps: p.Root != 0}
 		}
 	}
 	return out, nil

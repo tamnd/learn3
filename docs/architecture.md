@@ -104,6 +104,14 @@ A person first adds a picture and gets its id. Only this person can see it then.
 
 The server never sends a file that a person made. It checks the size of the picture before it decodes it, turns it upright, and writes new files with at most 1,200 and 2,400 pixels of width.
 
+## Reactions
+
+`react` knows a thing only by its reference. It asks the app for the card of the thing, and the card says who wrote it and whether it is an answer. A viewer who gets no card cannot react. So `react` works with posts, and with the things of any other feature that gives cards with an author.
+
+A page shows the reactions through a slot: `postweb.Options.React` takes a `ui.Reactor`, and `reactweb` has one. Without it, a post has no reactions, and the rest of the page is the same.
+
+The mark "This helped me" is only for answers. Everybody sees the number, and only the author sees the people. There is no total for a person, and no list is in the order of reactions.
+
 ## HTTP
 
 `httpx` has the routes. A JSON route has a Go type for the request and one for the answer, and the OpenAPI document comes from these types.

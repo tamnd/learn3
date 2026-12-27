@@ -38,7 +38,7 @@
 <ul class="acts">
 <li><a href="{{if .Root}}{{if .Member}}/posts/new?reply={{.ID}}{{else}}/posts/{{.ID}}#p{{.ID}}{{end}}{{else}}/posts/{{.ID}}{{if .Member}}#text{{end}}{{end}}" aria-label="{{t "replies" .Replies}}" title="{{t "reply"}}">{{icon "reply"}}{{if .Replies}}{{number .Replies}}{{end}}</a></li>
 {{if .Member}}<li><a href="/posts/new?quote={{.ID}}" aria-label="{{t "quote"}}" title="{{t "quote"}}">{{icon "quote"}}</a></li>{{end}}
-</ul>{{end}}
+{{.Reactions}}</ul>{{end}}
 </article>{{end}}
 
 {{define "posts"}}{{if .Posts}}<ol class="entries">

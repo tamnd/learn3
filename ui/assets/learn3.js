@@ -148,6 +148,28 @@ for (const add of document.querySelectorAll(".attach")) {
   });
 }
 
+// A reaction changes only its own row. When this does not work, the browser sends the form as without a script, and the person sees why.
+document.addEventListener("submit", async (e) => {
+  const { target: form, submitter } = e;
+  if (form.getAttribute("action") !== "/react" || form.dataset.plain) return;
+  e.preventDefault();
+  if (form.ariaBusy === "true") return;
+  form.ariaBusy = "true";
+  try {
+    const answer = await fetch("/react", { method: "POST", headers: { "X-Part": "1" }, body: new URLSearchParams(new FormData(form, submitter)) });
+    if (!answer.ok) throw new Error(answer.status);
+    const made = document.createElement("template");
+    made.innerHTML = await answer.text(); // the server made it, as it makes the row of a page
+    const row = made.content.firstElementChild;
+    const same = submitter.matches(".count-of") && [...row.querySelectorAll("button.count-of")].find((b) => b.value === submitter.value);
+    form.closest(".react").replaceWith(row);
+    (same || row.querySelector("summary")).focus();
+  } catch {
+    form.dataset.plain = "1";
+    form.requestSubmit(submitter);
+  }
+});
+
 // A picture opens on top of the page. The arrow keys show the others of the same text.
 const viewer = document.querySelector(".viewer");
 let shown;

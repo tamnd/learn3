@@ -27,20 +27,27 @@ import (
 //go:embed pages words
 var files embed.FS
 
+// Options connects the pages with other features.
+type Options struct {
+	// React shows the reactions below each post. Without it there are none.
+	React ui.Reactor
+}
+
 // Web is the feature with the pages.
 type Web struct {
 	s   *post.Service
 	u   *ui.UI
 	web *ui.Web
+	opt Options
 }
 
 // New reads the files of the pages.
-func New(s *post.Service, u *ui.UI) (*Web, error) {
+func New(s *post.Service, u *ui.UI, opt Options) (*Web, error) {
 	web, err := u.Web("post", files, ui.Link{URL: "/feed", Word: "feed", Icon: "feed", Order: 10})
 	if err != nil {
 		return nil, err
 	}
-	return &Web{s, u, web}, nil
+	return &Web{s, u, web, opt}, nil
 }
 
 // Name returns "post.web".
@@ -91,6 +98,8 @@ type item struct {
 	Long   bool // the list cuts the text
 	Here   bool // the post that the address names
 	Seen   bool // the first one that the viewer saw on the last visit
+
+	Reactions template.HTML
 }
 
 // A list shows about eight lines of a text. The page of the post has all of it.
@@ -117,7 +126,37 @@ func (a *Web) items(r *http.Request, posts []post.Post) ([]item, error) {
 		list[i] = a.item(r, p)
 		list[i].Long = utf8.RuneCountInString(p.Text) > shortText || strings.Count(p.Text, "\n") >= shortLines
 	}
-	return list, nil
+	return list, a.react(r, list)
+}
+
+// react adds the reactions to the posts of a page.
+func (a *Web) react(r *http.Request, list []item) error {
+	if a.opt.React == nil {
+		return nil
+	}
+	var page string
+	if r.Method == http.MethodGet {
+		// After a reaction the person comes back to the same place, without the message about the last form.
+		u, q := *r.URL, r.URL.Query()
+		q.Del("done")
+		u.RawQuery = q.Encode()
+		page = u.RequestURI()
+	}
+	var things []ui.Thing
+	for _, p := range list {
+		if !p.Removed {
+			back := page
+			if back == "" {
+				back = address(p.ID)
+			}
+			things = append(things, ui.Thing{Ref: ref.Of(ref.Post, p.ID), Author: p.Author.ID, Helps: p.Root != 0, Back: back + "#p" + p.ID.String()})
+		}
+	}
+	all, err := a.opt.React(r, things)
+	for i := range list {
+		list[i].Reactions = all[ref.Of(ref.Post, list[i].ID)]
+	}
+	return err
 }
 
 // one returns a post that is ready for a page.

@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- `react`: reactions with an emoji from a small set, and the mark "This helped me" on an answer. `react/reactapi` has the routes and `react/reactweb` has the pages. A site can choose its own set of emoji.
+- `ref.Card` has `Author` and `Helps`, and `ui` has `Reactor`, a slot for the reactions in the page of another feature.
+
 ## 0.1.2 (2026-12-27)
 
 Posts with formulas, replies, quotes and pictures. The editor shows how a text will look, and all pages work without JavaScript.

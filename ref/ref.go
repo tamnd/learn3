@@ -160,6 +160,12 @@ type Card struct {
 	Title    string `json:"title"`
 	Subtitle string `json:"subtitle,omitzero"`
 	URL      string `json:"url"`
+
+	// Author wrote the thing, and is zero when nobody did. It is for other features, so it is not in an answer.
+	Author id.ID `json:"-"`
+
+	// Helps says that the thing is an answer to somebody, so a reader can say that it helped.
+	Helps bool `json:"-"`
 }
 
 // Lookup turns references into cards for the viewer in the context. A reference that the viewer may not see is absent from the result, as a reference to nothing is.
