@@ -186,7 +186,7 @@ func TestErrors(t *testing.T) {
 		method, path, want string
 		code               int
 	}{
-		{"GET", "/panic", "PAGE something went wrong on the server", 500},
+		{"GET", "/panic", "PAGE something went wrong on the server", 500}, // the exact text, so nothing of the stack is in it
 		{"GET", "/gone", "PAGE no such note", 404},
 		{"GET", "/half", "half", 200},
 		{"GET", "/none", "PAGE this page does not exist", 404},
@@ -195,6 +195,9 @@ func TestErrors(t *testing.T) {
 		if w := do(t, m, call{method: c.method, path: c.path, viewer: ann}); w.Code != c.code || w.Body.String() != c.want {
 			t.Errorf("%s: %d %q", c.path, w.Code, w.Body)
 		}
+	}
+	if !strings.Contains(log.String(), "http: panic") || !strings.Contains(log.String(), "httpx_test.go") {
+		t.Errorf("the log has no stack of the panic: %s", &log)
 	}
 	if w := do(t, m, call{method: "GET", path: "/api/v1/none"}); w.Code != 404 || problem(t, w).Type != "https://learn3.tamnd.com/errors/not-found" {
 		t.Errorf("a missing address of the API gives %d", w.Code)

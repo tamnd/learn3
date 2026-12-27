@@ -41,6 +41,8 @@ func RequestID(ctx context.Context) string { return info(ctx).id }
 // Client returns the address of the client.
 func Client(ctx context.Context) netip.Addr { return info(ctx).client }
 
+var errPanic = errors.New("a handler panicked, and the log has the stack")
+
 // Handler returns the handler for all routes.
 func (m *Mux) Handler() http.Handler {
 	cross := http.NewCrossOriginProtection()
@@ -56,7 +58,9 @@ func (m *Mux) Handler() http.Handler {
 				if err, ok := p.(error); ok && errors.Is(err, http.ErrAbortHandler) {
 					panic(p)
 				}
-				m.fail(w, r, fmt.Errorf("panic: %v\n%s", p, debug.Stack()))
+				// The stack goes to the log and to nothing else. An error page never gets it.
+				m.opt.Log.ErrorContext(r.Context(), "http: panic", "request", in.id, "err", fmt.Sprint(p), "stack", string(debug.Stack()))
+				m.fail(w, r, errPanic)
 			}
 			m.log(r, w, in, time.Since(start))
 		}()
