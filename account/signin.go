@@ -307,7 +307,7 @@ func (s *Service) enter(ctx context.Context, handle, password string, dev Device
 		handle = handle[:30]
 	}
 	if w := s.guard.wait(handle, dev.Address); w > 0 {
-		return user{}, errs.New(errs.TooMany, "too many wrong tries. Wait %s and try again", w.Round(time.Second))
+		return user{}, errs.Later(w, "too many wrong tries. Wait %s and try again", w.Round(time.Second))
 	}
 	u, err := s.byHandle(ctx, handle)
 	if err != nil {
@@ -465,7 +465,7 @@ func (s *Service) check(ctx context.Context, person id.ID, password string, dev 
 		return u, err
 	}
 	if w := s.guard.wait(u.Handle, dev.Address); w > 0 {
-		return u, errs.New(errs.TooMany, "too many wrong tries. Wait %s and try again", w.Round(time.Second))
+		return u, errs.Later(w, "too many wrong tries. Wait %s and try again", w.Round(time.Second))
 	}
 	ok, err := s.matches(ctx, u.Password, password)
 	if err == nil && !ok {

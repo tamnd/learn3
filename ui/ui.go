@@ -455,6 +455,7 @@ func (web *Web) Fail(w http.ResponseWriter, r *http.Request, page string, data a
 	if !ok || e.Kind == errs.Internal || e.Kind == errs.NotFound {
 		return err
 	}
+	httpx.Wait(w, err)
 	return web.show(w, r, httpx.StatusOf(err), page, data, &Problem{e.Field, web.u.message(web.u.Lang(r), e)})
 }
 

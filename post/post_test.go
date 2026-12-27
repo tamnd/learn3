@@ -20,6 +20,7 @@ import (
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/event"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/pace"
 	"github.com/tamnd/learn3/ref"
 )
 
@@ -87,6 +88,7 @@ type world struct {
 	ctx context.Context
 	d   *db.DB
 	now time.Time
+	new Newcomers // no limits, until a test sets them
 
 	pictures *blob.Pictures
 }
@@ -122,8 +124,10 @@ func each(t *testing.T, fn func(w *world)) {
 				}
 				return out, err
 			},
-			Subject: "math",
-			Now:     clock,
+			Subject:   "math",
+			Now:       clock,
+			Newcomers: &w.new,
+			Pace:      &pace.Limiter{PerMinute: 1e6, Burst: 1e6},
 		})
 		if err != nil {
 			t.Fatal(err)

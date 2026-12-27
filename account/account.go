@@ -22,6 +22,7 @@ import (
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/pace"
 	"github.com/tamnd/learn3/ref"
 )
 
@@ -47,6 +48,9 @@ type Options struct {
 
 	// Invites is how many invites a member can make in 30 days, 5 when zero. The staff has no limit.
 	Invites int
+
+	// Pace is the speed of the follows of a person, because each follow tells somebody. The default is 20 in a minute, and 40 at once.
+	Pace *pace.Limiter
 
 	// IDs makes the ids. All features of one app share it.
 	IDs *id.Source
@@ -86,6 +90,9 @@ func New(d *db.DB, opt Options) (*Service, error) {
 	}
 	if opt.Now == nil {
 		opt.Now = time.Now
+	}
+	if opt.Pace == nil {
+		opt.Pace = &pace.Limiter{PerMinute: 20, Burst: 40}
 	}
 	if opt.IDs == nil {
 		var err error

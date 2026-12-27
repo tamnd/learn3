@@ -99,7 +99,7 @@ var verb = regexp.MustCompile(`%(\[\d+\])?[a-z]`)
 
 func verbs(s string) []string { return verb.FindAllString(s, -1) }
 
-// read finds the texts in a Go file, and the messages in calls of errs.New, errs.Field and errs.Wrap.
+// read finds the texts in a Go file, and the messages in calls of errs.New, errs.Field, errs.Later and errs.Wrap.
 func read(t *testing.T, path string, used map[string]bool, messages map[string]string) {
 	t.Helper()
 	set := token.NewFileSet()
@@ -121,7 +121,7 @@ func read(t *testing.T, path string, used map[string]bool, messages map[string]s
 			if x, ok := fn.X.(*ast.Ident); !ok || x.Name != "errs" {
 				return true
 			}
-			at, ok := map[string]int{"New": 1, "Field": 1, "Wrap": 2}[fn.Sel.Name]
+			at, ok := map[string]int{"New": 1, "Field": 1, "Later": 1, "Wrap": 2}[fn.Sel.Name]
 			if !ok || len(n.Args) <= at {
 				return true
 			}

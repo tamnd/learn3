@@ -18,6 +18,7 @@ import (
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/event"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/pace"
 	"github.com/tamnd/learn3/ref"
 )
 
@@ -41,6 +42,9 @@ type Options struct {
 	// Emoji is the set that people choose from. The order is the order on the page. When it changes, the old reactions stay.
 	Emoji []string
 
+	// Pace is the speed of a person. The default is 60 reactions in a minute.
+	Pace *pace.Limiter
+
 	// IDs makes the ids. All features of one app share it.
 	IDs *id.Source
 }
@@ -58,6 +62,9 @@ func New(d *db.DB, opt Options) (*Service, error) {
 	}
 	if len(opt.Emoji) == 0 {
 		opt.Emoji = Emoji
+	}
+	if opt.Pace == nil {
+		opt.Pace = &pace.Limiter{PerMinute: 60, Burst: 60}
 	}
 	if opt.IDs == nil {
 		var err error
@@ -133,6 +140,9 @@ func (s *Service) Add(ctx context.Context, v access.Viewer, object ref.Ref, what
 		case c.Author == v.User:
 			return errs.New(errs.Denied, "you wrote this text, so you cannot say that it helped you")
 		}
+	}
+	if err := s.opt.Pace.Person(v.User, 1); err != nil {
+		return err
 	}
 	return s.db.Write(ctx, func(tx *db.Tx) error {
 		n, err := tx.Exec("INSERT INTO react_mark (id, object, author, person, what) VALUES (?, ?, ?, ?, ?) ON CONFLICT (object, person, what) DO NOTHING", s.opt.IDs.Next(), object, c.Author, v.User, what)

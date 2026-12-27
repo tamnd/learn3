@@ -14,7 +14,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/errs"
@@ -209,8 +208,7 @@ func (m *Mux) guard(w http.ResponseWriter, r *http.Request, rt *route, h func(ht
 			key = "u" + v.User.String()
 		}
 		if wait := m.opt.Limit.Take(key, rt.cost); wait > 0 {
-			w.Header().Set("Retry-After", fmt.Sprint(int((wait+time.Second-1)/time.Second)))
-			return errs.New(errs.TooMany, "too many requests, wait a moment")
+			return errs.Later(wait, "too many requests, wait a moment")
 		}
 	}
 	safe := rt.method == http.MethodGet || rt.method == http.MethodHead

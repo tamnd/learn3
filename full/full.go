@@ -31,6 +31,7 @@ import (
 	"github.com/tamnd/learn3/moderate"
 	"github.com/tamnd/learn3/moderate/moderateapi"
 	"github.com/tamnd/learn3/moderate/moderateweb"
+	"github.com/tamnd/learn3/pace"
 	"github.com/tamnd/learn3/post"
 	"github.com/tamnd/learn3/post/postapi"
 	"github.com/tamnd/learn3/post/postweb"
@@ -67,6 +68,9 @@ type Options struct {
 
 	// Limit is the number of requests that one address or person can send, 300 in a minute when nil.
 	Limit *httpx.Limiter
+
+	// NoLimits switches off all limits of speed, and the limits for new accounts. It is for tests.
+	NoLimits bool
 }
 
 // Site is the app and the services that a command of the binary needs.
@@ -86,6 +90,12 @@ func New(opt Options) (*Site, error) {
 	if opt.Limit == nil {
 		opt.Limit = &httpx.Limiter{PerMinute: 300, Burst: 100}
 	}
+	// The features have their own numbers for nil.
+	var speed *pace.Limiter
+	var newcomers *post.Newcomers
+	if opt.NoLimits {
+		opt.Limit, speed, newcomers = nil, &pace.Limiter{PerMinute: 1e6, Burst: 1e6}, &post.Newcomers{}
+	}
 	// The services and the app need each other. These functions wait for the app, which is there before the first request.
 	var app *learn3.App
 	cards := func(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) { return app.Cards(ctx, refs) }
@@ -103,6 +113,7 @@ func New(opt Options) (*Site, error) {
 		SignUp: opt.SignUp,
 		IDs:    ids,
 		Math:   math,
+		Pace:   speed,
 		Erase:  func(ctx context.Context, person id.ID) error { return app.Erase(ctx, person) },
 	})
 	if err != nil {
@@ -121,7 +132,7 @@ func New(opt Options) (*Site, error) {
 	// A post asks the moderators, and the moderators know the posts.
 	var moderators *moderate.Service
 	posts, err := post.New(opt.DB, post.Options{
-		Pictures: pictures, People: accounts, Follows: accounts.Following, Cards: cards, Subject: subject, Math: math, IDs: ids,
+		Pictures: pictures, People: accounts, Follows: accounts.Following, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed, Newcomers: newcomers,
 		MayWrite: func(ctx context.Context, v access.Viewer) error { return moderators.MayWrite(ctx, v) },
 		Looks: func(ctx context.Context, v access.Viewer, object ref.Ref) (bool, error) {
 			return moderators.Looks(ctx, v, object)
@@ -149,7 +160,7 @@ func New(opt Options) (*Site, error) {
 	docAPI := docapi.New(docapi.Options{Subject: subject, Math: math, Cards: cards, Word: func(ctx context.Context) func(string) string {
 		return shell.WordIn(access.From(ctx).Lang)
 	}})
-	reactions, err := react.New(opt.DB, react.Options{Cards: cards, People: accounts, IDs: ids})
+	reactions, err := react.New(opt.DB, react.Options{Cards: cards, People: accounts, IDs: ids, Pace: speed})
 	if err != nil {
 		return nil, err
 	}
