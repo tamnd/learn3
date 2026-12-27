@@ -1,0 +1,20 @@
+{{define "title"}}{{.Data.Name}}{{end}}
+{{define "main"}}{{$l := .Data.List}}
+<header class="who">
+<div class="names"><h1>{{$l.Name}}</h1>
+<p class="quiet facts">{{if not $l.Mine}}<a href="/@{{$l.Owner.Handle}}">{{t "by" $l.Owner.Name}}</a> {{end}}<a href="/lists/{{$l.ID}}/people">{{t "on_it" $l.People}}</a>{{if not $l.Public}} <span>{{t "private"}}</span>{{end}}</p></div>
+{{if $l.Mine}}<a class="button" href="/lists/{{$l.ID}}/people">{{t "add_people"}}</a>
+<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+<li><a href="/lists/{{$l.ID}}/edit">{{icon "edit"}}{{t "edit"}}</a></li>
+<li><a class="bad" href="/lists/{{$l.ID}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>
+</ul></details>
+{{else if .Viewer.SignedIn}}<form method="post" action="/lists/{{$l.ID}}/follow">{{if $l.Follows}}<button name="do" value="unfollow">{{t "unfollow"}}</button>{{else}}<button class="main" name="do" value="follow">{{t "follow"}}</button>{{end}}</form>
+{{if $l.On}}<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+<li><a class="bad" href="/lists/{{$l.ID}}/leave">{{icon "leave"}}{{t "leave"}}</a></li>
+</ul></details>{{end}}{{end}}
+</header>
+{{with $l.About}}<p>{{.}}</p>{{end}}
+{{range .Data.People}}<p>{{template "person" .}}</p>
+{{end}}{{.Data.Posts}}
+{{if not (or .Data.Posts .Data.People .Data.Before)}}<p class="end">{{if $l.People}}{{t "no_posts"}}{{else if $l.Mine}}{{t "empty_mine"}}{{else}}{{t "empty"}}{{end}}</p>{{end}}
+{{end}}

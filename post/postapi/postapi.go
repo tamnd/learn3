@@ -23,15 +23,21 @@ const (
 
 // API is the feature with the routes.
 type API struct {
-	s    *post.Service
-	find Find
+	s   *post.Service
+	opt Options
 }
 
-// Find returns the person with a handle, as account.Service.Find does.
-type Find func(ctx context.Context, handle string) (id.ID, error)
+// Options connects the routes with other features.
+type Options struct {
+	// Find returns the person with a handle, as account.Service.Find does. Without it, there is no route for the posts of a person.
+	Find func(ctx context.Context, handle string) (id.ID, error)
+
+	// List returns the people on a list, as list.Service.Members does. Without it, there is no route for the posts of a list.
+	List func(ctx context.Context, v access.Viewer, list id.ID) ([]id.ID, error)
+}
 
 // New returns the routes for a service.
-func New(s *post.Service, find Find) *API { return &API{s, find} }
+func New(s *post.Service, opt Options) *API { return &API{s, opt} }
 
 // Name returns "post.api".
 func (a *API) Name() string { return "post.api" }
@@ -48,7 +54,12 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[voteReq, post.Post]("PUT /api/v1/posts/{id}/vote", a.vote, write, httpx.Summary("Vote in the poll of a post. A vote is secret and final"))
 	m.Page("GET /api/v1/posts/{id}/pictures/{n}", Picture(a.s), read, httpx.Cost(0))
 	m.JSON[talkReq, talk]("GET /api/v1/posts/{id}/talk", a.talk, read, httpx.Summary("The talk that a post is in, with the replies in the order of time"))
-	m.JSON[personReq, httpx.List[post.Post]]("GET /api/v1/people/{handle}/posts", a.of, read, httpx.Summary("The posts of a person"))
+	if a.opt.Find != nil {
+		m.JSON[personReq, httpx.List[post.Post]]("GET /api/v1/people/{handle}/posts", a.of, read, httpx.Summary("The posts of a person"))
+	}
+	if a.opt.List != nil {
+		m.JSON[listReq, httpx.List[post.Post]]("GET /api/v1/lists/{id}/posts", a.by, read, httpx.Summary("The posts of the people on a list"))
+	}
 	m.JSON[pageReq, httpx.List[post.Post]]("GET /api/v1/timeline", a.following, httpx.Member(), read, httpx.Summary("The posts of the people whom you follow, and your own"))
 	m.JSON[seenReq, seen]("POST /api/v1/timeline/seen", a.seen, write, httpx.Summary("Store the newest post that you saw. The answer is the newest one of the visit before"))
 }
@@ -120,11 +131,25 @@ type personReq struct {
 }
 
 func (a *API) of(ctx context.Context, r personReq) (httpx.List[post.Post], error) {
-	person, err := a.find(ctx, r.Handle)
+	person, err := a.opt.Find(ctx, r.Handle)
 	if err != nil {
 		return httpx.List[post.Post]{}, err
 	}
 	p, err := a.s.Of(ctx, access.From(ctx), person, r.Before)
+	return a.list(ctx, p, err)
+}
+
+type listReq struct {
+	postReq
+	pageReq
+}
+
+func (a *API) by(ctx context.Context, r listReq) (httpx.List[post.Post], error) {
+	people, err := a.opt.List(ctx, access.From(ctx), r.ID)
+	if err != nil {
+		return httpx.List[post.Post]{}, err
+	}
+	p, err := a.s.By(ctx, access.From(ctx), people, r.Before)
 	return a.list(ctx, p, err)
 }
 

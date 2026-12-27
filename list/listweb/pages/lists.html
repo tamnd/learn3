@@ -1,0 +1,9 @@
+{{define "title"}}{{t "lists"}}{{end}}
+{{define "main"}}
+<div class="row title"><h1>{{t "lists"}}</h1> <a class="button" href="/lists/new">{{t "new_list"}}</a></div>
+{{with .Data.Mine}}{{template "rows" .}}{{else}}<p class="quiet">{{t "why"}}</p>{{end}}
+{{with .Data.Followed}}<h2>{{t "followed"}}</h2>
+{{template "rows" .}}{{end}}
+{{with .Data.With}}<h2>{{t "with_you"}}</h2>
+{{template "rows" .}}{{end}}
+{{end}}

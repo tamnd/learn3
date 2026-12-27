@@ -24,6 +24,9 @@ import (
 	"github.com/tamnd/learn3/doc/mathml"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/list"
+	"github.com/tamnd/learn3/list/listapi"
+	"github.com/tamnd/learn3/list/listweb"
 	"github.com/tamnd/learn3/post"
 	"github.com/tamnd/learn3/post/postapi"
 	"github.com/tamnd/learn3/post/postweb"
@@ -138,8 +141,16 @@ func New(opt Options) (*Site, error) {
 		return nil, err
 	}
 	accountWeb, err := accountweb.New(accounts, accountAPI, shell, accountweb.Options{
-		Cards: cards, Export: true, Scopes: func() []string { return app.Scopes() }, More: postWeb.Of, Home: "/feed",
+		Cards: cards, Export: true, Scopes: func() []string { return app.Scopes() }, Lists: true, More: postWeb.Of, Home: "/feed",
 	})
+	if err != nil {
+		return nil, err
+	}
+	lists, err := list.New(opt.DB, list.Options{People: accounts, IDs: ids})
+	if err != nil {
+		return nil, err
+	}
+	listWeb, err := listweb.New(lists, accounts, shell, listweb.Options{Find: accounts.Find, Posts: postWeb.By})
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +162,7 @@ func New(opt Options) (*Site, error) {
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: accountAPI.Authenticate, ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, append(features, shell, docAPI, accountWeb, posts, postapi.New(posts, accounts.Find), postWeb, reactions, reactapi.New(reactions), reactWeb, home{pages, accounts})...)
+	}, append(features, shell, docAPI, accountWeb, posts, postapi.New(posts, postapi.Options{Find: accounts.Find, List: lists.Members}), postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, home{pages, accounts})...)
 	if err != nil {
 		return nil, err
 	}

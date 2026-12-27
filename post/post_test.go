@@ -422,8 +422,18 @@ func TestTimelines(t *testing.T) {
 		_, err := w.Following(w.ctx, access.Viewer{}, 0)
 		w.kind(errs.SignIn, err)
 
+		people := []id.ID{thu, minh, kim}
+		w.same(show(w.By(w.ctx, access.Viewer{}, people, 0)), "t1,k1") // Minh writes for followers
+		w.same(show(w.By(w.ctx, w.as(lan), people, 0)), "t1,m1,k1")
+		w.same(show(w.By(w.ctx, w.as(lan), people, m.ID)), "k1")
+		w.same(show(w.By(w.ctx, w.as(lan), nil, 0)), "")
+
 		w.muted[lan] = []id.ID{kim}
 		w.same(show(w.Following(w.ctx, w.as(lan), 0)), "l1,m1")
+		w.same(show(w.By(w.ctx, w.as(lan), people, 0)), "t1,m1")
+		if people[2] != kim {
+			t.Error("By changed the people of the caller")
+		}
 		w.same(show(w.Of(w.ctx, w.as(lan), kim, 0)), "k1")
 		w.muted[lan] = nil
 		w.blocked[thu] = []id.ID{lan}

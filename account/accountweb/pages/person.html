@@ -14,6 +14,7 @@
 {{else if $p.Approves}}<button class="main" name="do" value="follow">{{t "ask_follow"}}</button>
 {{else}}<button class="main" name="do" value="follow">{{t "follow"}}</button>{{end}}
 <details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+{{if $p.Lists}}<li><a href="/people/{{$p.Handle}}/lists">{{t "add_to_list"}}</a></li>{{end}}
 <li>{{if $p.Muted}}<button name="do" value="unmute">{{t "unmute"}}</button>{{else}}<button name="do" value="mute">{{t "mute"}}</button>{{end}}</li>
 <li><button class="bad" name="do" value="block">{{t "block"}}</button></li>
 </ul></details>
@@ -24,6 +25,6 @@
 {{if $p.Asked}}<p class="hint">{{t "asked_hint"}}</p>{{end}}
 {{if $p.Blocked}}<p class="hint">{{t "blocked_hint"}}</p>{{end}}
 {{with $p.HTML}}<div class="text">{{doc .}}</div>{{end}}
-<p class="quiet">{{t "since" (date $p.Since)}}</p>
+<p class="quiet facts"><span>{{t "since" (date $p.Since)}}</span>{{if and $p.Lists (not $p.Blocked)}} <a href="/people/{{$p.Handle}}/lists">{{t "lists_of"}}</a>{{end}}</p>
 {{$p.More}}
 {{end}}

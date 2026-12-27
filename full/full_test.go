@@ -249,6 +249,58 @@ func TestPolls(t *testing.T) {
 	})
 }
 
+// Kim makes a list and Lan finds it, follows another one, and leaves.
+func TestLists(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
+		minh, visitor := enter(t, site, url, "minh", "Minh"), uitest.NewBrowser(t, url)
+		lan.Open("/feed").Press("Post", "text", "A knot is a circle in space")
+		minh.Open("/feed").Press("Post", "text", "Groups are symmetries")
+
+		kim.Open("/lists").Is(200).Sees("A list has its own timeline").Click("New list").Press("Make the list", "name", "  ").Is(422).Sees("The name is empty")
+		kim.Press("Make the list", "name", "Topology", "about", "Knots and surfaces").Is(200).Sees("Topology", "There is nobody on this list")
+		people := kim.URL
+		page := strings.TrimSuffix(people, "/people")
+		kim.Press("Add", "handle", "nobody_here").Is(422).Sees("There is no person with this user name")
+		if got := kim.Value("handle"); got != "nobody_here" {
+			t.Errorf("the form has the user name %q", got)
+		}
+		kim.Press("Add", "handle", " @Lan ").Is(200).Sees("Lan")
+		kim.Open(page).Sees("Knots and surfaces", "A knot is a circle", "1 person", "Private").Misses("Groups are symmetries", "Follow")
+		lan.Open(page).Is(404)
+		lan.Open("/lists").Misses("Topology")
+
+		// From the page of a person, for a list that is there and for a new one.
+		kim.Open("/@minh").Click("Add to a list").Is(200).PressIn("Topology", "Add").Is(200).Sees("Remove")
+		if !strings.HasSuffix(kim.URL, "/people/minh/lists") {
+			t.Errorf("after the button the page is %s", kim.URL)
+		}
+		kim.PressIn("Topology", "Remove").Misses("Remove").Click("New list").Sees("starts with @minh").Press("Make the list", "name", "Algebra", "who", "public").Is(200).Sees("Groups are symmetries", "1 person").Misses("Private")
+		algebra := kim.URL
+		kim.Open(page).Click("Change the list").Press("Save", "name", "Topology and knots", "who", "public").Is(200).Sees("Topology and knots").Misses("Private")
+
+		visitor.Open("/@kim").Click("Lists").Is(200).Sees("Topology and knots", "Algebra").Misses("New list").Click("Topology and knots 1 person").Is(200).Sees("by Kim", "A knot is a circle").Misses("Follow", "Leave")
+		visitor.Open(people).Is(200).Sees("Lan").Misses("Remove")
+		lan.Open(algebra).Press("Follow").Is(200).Sees("Unfollow").Misses("Leave the list")
+		lan.Open("/lists").Sees("Lists that you follow", "Algebra", "Lists that you are on", "Topology and knots")
+		lan.Open(algebra).Press("Unfollow").Misses("Unfollow")
+
+		lan.Open(page).Click("Leave the list").Sees("Kim cannot add you again").Press("Leave the list").Is(200).Sees("There is nobody on this list").Misses("A knot is a circle")
+		kim.Open(people).Press("Add", "handle", "lan").Is(403).Sees("left the list")
+		lan.Open(page + "/edit").Is(403)
+		lan.Open(page + "/delete").Is(404)
+		kim.Open(page + "/leave").Is(404)
+		kim.Open(page).Click("Delete").Sees("goes away for everybody").Press("Delete").Is(200).Sees("Algebra").Misses("Topology")
+		kim.Open(page).Is(404)
+
+		// A block hides the lists of both.
+		minh.Open("/@kim").Press("Block").Misses("Add to a list")
+		minh.Open("/people/kim/lists").Is(404)
+		minh.Open(algebra).Is(404)
+		visitor.Open("/lists/zz!").Is(404)
+	})
+}
+
 func drawing(t *testing.T, w, h int) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -336,7 +388,7 @@ func TestVietnamese(t *testing.T) {
 		other.Open("/signin").Press("Sign in", "handle", "kim", "password", secret).Is(200).Misses("Following")
 		other.Open("/feed").Press("Đăng", "text", "$x$ và @kim").Is(200)
 		other.ClickIn("và", "Trả lời, 0 câu trả lời").Is(200).Press("Trả lời", "text", "vâng").Is(200).Misses("the ", "Reply")
-		for _, page := range []string{"/", "/feed/all", "/posts/new", "/@kim", "/settings", "/settings/people", "/settings/security", "/settings/invites", "/settings/tokens", "/settings/leave", "/nothing", "/no/thing"} {
+		for _, page := range []string{"/", "/feed/all", "/posts/new", "/@kim", "/lists", "/lists/new", "/people/kim/lists", "/settings", "/settings/people", "/settings/security", "/settings/invites", "/settings/tokens", "/settings/leave", "/nothing", "/no/thing"} {
 			other.Open(page).Misses("the ", "Settings")
 		}
 	})

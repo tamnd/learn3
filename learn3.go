@@ -3,7 +3,7 @@
 // A feature is one product, as posts or notes. Each one is a package that works by itself. New takes the features that you want and finds out what each of them can do: tables, routes, event readers, jobs, cards for references, and the export and the erasure of the data of a person.
 //
 //	d, err := db.Open(ctx, "sqlite:learn3.db")
-//	app, err := learn3.New(learn3.Config{DB: d}, posts, postapi.New(posts))
+//	app, err := learn3.New(learn3.Config{DB: d}, posts, postapi.New(posts, postapi.Options{}))
 //	err = app.Migrate(ctx)
 //	go app.Run(ctx)
 //	http.ListenAndServe(":4330", app.Handler())
