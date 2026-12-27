@@ -148,22 +148,42 @@ for (const add of document.querySelectorAll(".attach")) {
   });
 }
 
-// A reaction changes only its own row. When this does not work, the browser sends the form as without a script, and the person sees why.
+// The button for a poll shows its fields, which are in the form already. Enter goes to the next choice.
+for (const ask of document.querySelectorAll(".ask")) {
+  const open = ask.form.querySelector('[value="poll"]');
+  const close = ask.querySelector('[value="nopoll"]');
+  const choices = [...ask.querySelectorAll("textarea")];
+  const show = (on) => {
+    ask.hidden = ask.disabled = !on;
+    open.hidden = on;
+    (on ? choices[0] : open).focus();
+  };
+  open.addEventListener("click", (e) => { e.preventDefault(); show(true); });
+  close.addEventListener("click", (e) => { e.preventDefault(); show(false); });
+  ask.addEventListener("keydown", (e) => {
+    const i = choices.indexOf(e.target);
+    if (e.key !== "Enter" || i < 0 || e.isComposing || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    choices[i + 1]?.focus();
+  });
+}
+
+// A reaction or a vote changes only its own part of the page, which data-part names. When this does not work, the browser sends the form as without a script, and the person sees why.
 document.addEventListener("submit", async (e) => {
   const { target: form, submitter } = e;
-  if (form.getAttribute("action") !== "/react" || form.dataset.plain) return;
+  if (!form.dataset.part || form.dataset.plain) return;
   e.preventDefault();
   if (form.ariaBusy === "true") return;
   form.ariaBusy = "true";
   try {
-    const answer = await fetch("/react", { method: "POST", headers: { "X-Part": "1" }, body: new URLSearchParams(new FormData(form, submitter)) });
+    const answer = await fetch(form.action, { method: "POST", headers: { "X-Part": "1" }, body: new URLSearchParams(new FormData(form, submitter)) });
     if (!answer.ok) throw new Error(answer.status);
     const made = document.createElement("template");
     made.innerHTML = await answer.text(); // the server made it, as it makes the row of a page
     const row = made.content.firstElementChild;
     const same = submitter.matches(".count-of") && [...row.querySelectorAll("button.count-of")].find((b) => b.value === submitter.value);
-    form.closest(".react").replaceWith(row);
-    (same || row.querySelector("summary")).focus();
+    form.closest(form.dataset.part).replaceWith(row);
+    (same || row.querySelector("summary") || row).focus();
   } catch {
     form.dataset.plain = "1";
     form.requestSubmit(submitter);

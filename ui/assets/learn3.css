@@ -266,10 +266,27 @@ button.count-of:hover { background: var(--fill-2); }
 .viewer button { background: rgb(40 40 40 / .8); color: #ffffff; }
 .viewer button:hover { background: rgb(70 70 70 / .9); }
 
+/* A poll. Before the vote each choice is a button, and after it each one has a bar behind it. */
+.poll:focus { outline: none; }
+.poll ul { margin: .5rem 0 .4rem; padding: 0; list-style: none; }
+.poll li + li { margin-top: .375rem; }
+.poll > p { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 0; font-size: .8125rem; }
+.ballot button, .votes li { width: 100%; min-height: 2.5rem; padding: .5rem .9rem; background: var(--fill); border-radius: 10px; font-weight: 500; line-height: 1.35; text-align: left; }
+.ballot button { justify-content: flex-start; }
+.ballot button > *, .votes span { min-width: 0; }
+.ballot button:hover { background: var(--fill-2); }
+.votes li { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: .75rem; overflow: hidden; font-weight: 400; }
+.votes svg:not(.icon) { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; fill: var(--fill-2); }
+.votes b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.votes .icon { width: 1.125rem; height: 1.125rem; margin-left: .25rem; vertical-align: -.2em; stroke-width: 2.25; }
+.votes .most, .votes .most b { font-weight: 700; }
+.here .ballot button, .here .votes li { background: var(--fill-2); }
+.here .votes svg:not(.icon) { fill: color-mix(in srgb, var(--fill-2) 90%, var(--ink)); }
+
 /* The form for a text. The grey area is the field, so the field in it has no look of its own. */
 .compose { display: flex; gap: .75rem; margin: 1.25rem 0 2rem; }
 .compose .paper { flex: 1; min-width: 0; padding: .5rem; background: var(--fill); border-radius: 16px; }
-.compose .paper:has(textarea:focus-visible) { outline: 2px solid var(--accent); }
+.compose .paper:has(#text:focus-visible) { outline: 2px solid var(--accent); }
 .compose textarea, .compose textarea:focus-visible { min-height: 2.25rem; padding: .4rem .5rem; background: none; outline: none; resize: none; }
 .compose .send { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem .75rem; margin-top: .35rem; padding-left: .5rem; font-size: .8125rem; }
 .compose .send > :first-child { margin-right: auto; }
@@ -280,6 +297,21 @@ button.count-of:hover { background: var(--fill-2); }
 .choices { flex: 1; display: flex; align-items: center; gap: .5rem; min-width: 9rem; }
 .choices select { min-width: 0; text-overflow: ellipsis; field-sizing: content; }
 .compose .attach ~ select { margin-left: 0; }
+/* The fields of a poll. The third one and the others come when the one before has a text. */
+.ask { padding: 0 .5rem; }
+.ask ol { margin: .5rem 0; padding: 0; list-style: none; }
+.ask li + li { margin-top: .375rem; }
+.ask li:has(:placeholder-shown) + li:nth-child(n + 3):has(:placeholder-shown) { display: none; }
+.compose .ask textarea { padding: .5rem .75rem; background: var(--paper); border-radius: 10px; }
+.compose .ask textarea:focus-visible { outline: 2px solid var(--accent); }
+.ask .row { color: var(--ink-3); font-size: .8125rem; }
+.ask select { margin: 0; color: var(--ink); }
+.compose .ask .hint { margin: 0 0 .5rem; padding: 0; }
+.ask .round, button.tool { width: 2.25rem; height: 2.25rem; padding: 0; background: none; border-radius: 50%; color: var(--ink-3); }
+.ask .round:hover, button.tool:hover { background: var(--fill-2); color: var(--ink); }
+.tool .icon { width: 1.375rem; height: 1.375rem; }
+.ask .round .icon { width: 1.25rem; height: 1.25rem; }
+.compose .tool ~ select { margin-left: 0; }
 .attach { display: flex; align-items: center; justify-content: center; position: relative; width: 2.25rem; height: 2.25rem; margin-left: -.35rem; border-radius: 50%; color: var(--ink-3); cursor: pointer; }
 .attach:hover { background: var(--fill-2); color: var(--ink); }
 .attach:has(:focus-visible) { outline: 2px solid var(--accent); }

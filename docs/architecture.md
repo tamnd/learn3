@@ -104,6 +104,12 @@ A person first adds a picture and gets its id. Only this person can see it then.
 
 The server never sends a file that a person made. It checks the size of the picture before it decodes it, turns it upright, and writes new files with at most 1,200 and 2,400 pixels of width.
 
+## Polls
+
+A poll is a part of a post, and its question is the text of the post. It has 2 to 5 choices, and each choice is one line that can have a formula. It is open for 1 to 7 days, and nobody can change it.
+
+A vote is secret and final. The author cannot vote. A person sees the votes after an own vote, and everybody sees them at the end. The author sees them at any time, but not who gave them. A vote makes no event, because an event would name the person.
+
 ## Reactions
 
 `react` knows a thing only by its reference. It asks the app for the card of the thing, and the card says who wrote it and whether it is an answer. A viewer who gets no card cannot react. So `react` works with posts, and with the things of any other feature that gives cards with an author.

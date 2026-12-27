@@ -1,4 +1,4 @@
-{{define "react"}}<li class="react"><form method="post" action="/react">
+{{define "react"}}<li class="react"><form method="post" action="/react" data-part=".react">
 <input type="hidden" name="object" value="{{.Ref}}"><input type="hidden" name="back" value="{{.Back}}">
 {{if .Member}}<details class="menu"><summary aria-label="{{t "react"}}" title="{{t "react"}}">{{icon "react"}}</summary><ul>
 <li class="emoji">{{range .Set}}{{template "choice" .}}{{end}}</li>

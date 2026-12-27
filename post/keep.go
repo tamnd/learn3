@@ -80,11 +80,15 @@ func (s *Service) title(body string, author access.Person) string {
 	return cut + "…"
 }
 
-// Export writes the posts of a person, with their old texts. The feature that keeps the pictures writes the files, and each file has the id of its picture as its name.
+// Export writes the posts of a person, with their old texts, and the votes of the person. The feature that keeps the pictures writes the files, and each file has the id of its picture as its name.
 func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error {
 	type old struct {
 		Text string    `json:"text"`
 		At   time.Time `json:"at"`
+	}
+	type answer struct {
+		Text  string `json:"text"`
+		Votes int    `json:"votes"`
 	}
 	type post struct {
 		ID       id.ID     `json:"id"`
@@ -97,9 +101,14 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Edited   time.Time `json:"edited,omitzero"`
 		Before   []old     `json:"before,omitzero"`
 		Pictures []Attach  `json:"pictures,omitzero"`
+		Poll     []answer  `json:"poll,omitzero"`
 	}
-	list := []post{}
-	err := s.db.Read(ctx, func(tx *db.Tx) error {
+	type vote struct {
+		Post id.ID  `json:"post"`
+		Text string `json:"choice"`
+	}
+	list, votes := []post{}, []vote{}
+	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		texts := map[id.ID][]old{}
 		for v, err := range tx.Rows[version]("SELECT v.post, v.n, v.body, v.html, v.html_v, v.at FROM post_version v JOIN post_post p ON p.id = v.post WHERE p.author = ? ORDER BY v.post, v.n", person) {
 			if err != nil {
@@ -114,21 +123,34 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			}
 			pictures[a.Post] = append(pictures[a.Post], Attach{a.Picture, a.Alt})
 		}
+		polls := map[id.ID][]answer{}
+		for c, err := range tx.Rows[choice]("SELECT c.post, c.n, c.body, c.html, c.html_v, c.votes FROM post_choice c JOIN post_post p ON p.id = c.post WHERE p.author = ? ORDER BY c.post, c.n", person) {
+			if err != nil {
+				return err
+			}
+			polls[c.Post] = append(polls[c.Post], answer{c.Body, c.Votes})
+		}
+		if votes, err = tx.All[vote]("SELECT v.post, c.body AS text FROM post_vote v JOIN post_choice c ON c.post = v.post AND c.n = v.n WHERE v.person = ? ORDER BY v.post", person); err != nil {
+			return err
+		}
 		for p, err := range tx.Rows[row]("SELECT "+columns+" FROM post_post p WHERE p.author = ? ORDER BY p.id", person) {
 			if err != nil {
 				return err
 			}
-			list = append(list, post{p.ID, p.ID.Time(), audience(p.Audience), p.Body, p.About, p.Quote, p.ReplyTo, p.Edited, texts[p.ID], pictures[p.ID]})
+			list = append(list, post{p.ID, p.ID.Time(), audience(p.Audience), p.Body, p.About, p.Quote, p.ReplyTo, p.Edited, texts[p.ID], pictures[p.ID], polls[p.ID]})
 		}
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	return f.JSON("posts.json", list)
+	if err := f.JSON("posts.json", list); err != nil {
+		return err
+	}
+	return f.JSON("votes.json", votes)
 }
 
-// Erase deletes the posts of a person. The feature that keeps the pictures deletes those. A post that somebody answered leaves an empty place in the talk.
+// Erase deletes the posts and the votes of a person. The feature that keeps the pictures deletes those. A post that somebody answered leaves an empty place in the talk.
 func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 	const mine = "SELECT COUNT(*) FROM post_post c WHERE c.author = ? AND c.deleted = 0 AND "
 	for _, q := range []struct {
@@ -139,6 +161,12 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		{"UPDATE post_post SET replies = replies - (" + mine + "c.reply_to = post_post.id) WHERE root > 0 AND id IN (SELECT reply_to FROM post_post WHERE author = ? AND root > 0)", []any{person, person}},
 		{"DELETE FROM post_version WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},
 		{"DELETE FROM post_picture WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},
+		{"DELETE FROM post_vote WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},
+		{"DELETE FROM post_choice WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},
+		{"DELETE FROM post_poll WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},
+		{"UPDATE post_choice SET votes = votes - 1 WHERE post IN (SELECT post FROM post_vote WHERE person = ?) AND n = (SELECT v.n FROM post_vote v WHERE v.person = ? AND v.post = post_choice.post)", []any{person, person}},
+		{"UPDATE post_poll SET voters = voters - 1 WHERE post IN (SELECT post FROM post_vote WHERE person = ?)", []any{person}},
+		{"DELETE FROM post_vote WHERE person = ?", []any{person}},
 		{"DELETE FROM post_post WHERE author = ? AND replies = 0", []any{person}},
 		{empty + " WHERE author = ?", []any{s.now(), person}},
 		{"DELETE FROM post_seen WHERE person = ?", []any{person}},

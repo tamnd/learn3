@@ -539,6 +539,12 @@ func TestExportAndErase(t *testing.T) {
 		w.ok(err)
 		_, err = w.Visit(w.ctx, kim, root.ID)
 		w.ok(err)
+		mine := w.add(kim, Draft{Text: "Which one?", Poll: &Ask{[]string{"the first", "the second"}, 1}})
+		other := w.add(thu, Draft{Text: "And here?", Poll: &Ask{[]string{"left", "right"}, 1}})
+		for person, p := range map[id.ID]Post{thu: mine, kim: other, lan: other} {
+			_, err = w.Vote(w.ctx, w.as(person), p.ID, 2)
+			w.ok(err)
+		}
 
 		var buf bytes.Buffer
 		z := archive.New(&buf)
@@ -550,7 +556,7 @@ func TestExportAndErase(t *testing.T) {
 		w.ok(err)
 		out, err := io.ReadAll(f)
 		w.ok(err)
-		for _, want := range []string{`"root"`, `"root 2"`, `"alone"`, `"everybody"`} {
+		for _, want := range []string{`"root"`, `"root 2"`, `"alone"`, `"everybody"`, `"the second"`} {
 			if !strings.Contains(string(out), want) {
 				w.t.Errorf("the export has no %s: %s", want, out)
 			}
@@ -559,7 +565,18 @@ func TestExportAndErase(t *testing.T) {
 			w.t.Error("the export has a post of another person")
 		}
 
+		f, err = zr.Open("post/votes.json")
+		w.ok(err)
+		out, err = io.ReadAll(f)
+		w.ok(err)
+		if !strings.Contains(string(out), `"right"`) || strings.Contains(string(out), "second") {
+			w.t.Errorf("the votes are %s", out)
+		}
+
 		w.ok(w.d.Write(w.ctx, func(tx *db.Tx) error { return w.Erase(tx, kim) }))
+		got, err := w.Get(w.ctx, w.as(thu), other.ID)
+		w.ok(err)
+		w.same(votes(got), "1: 0 1")
 		talk, err := w.Talk(w.ctx, w.as(thu), root.ID, 0)
 		w.ok(err)
 		w.same(texts(append([]Post{talk.Post}, talk.Replies...)), "-,a,-,d")
@@ -567,7 +584,7 @@ func TestExportAndErase(t *testing.T) {
 			w.t.Fatalf("the numbers of replies are wrong: %+v", talk)
 		}
 		w.ok(w.d.Read(w.ctx, func(tx *db.Tx) error {
-			n, err := tx.One[int]("SELECT (SELECT COUNT(*) FROM post_post WHERE author = ? OR body LIKE 'root%') + (SELECT COUNT(*) FROM post_version) + (SELECT COUNT(*) FROM post_seen)", kim)
+			n, err := tx.One[int]("SELECT (SELECT COUNT(*) FROM post_post WHERE author = ? OR body LIKE 'root%') + (SELECT COUNT(*) FROM post_version) + (SELECT COUNT(*) FROM post_seen) + (SELECT COUNT(*) FROM post_vote WHERE person = ?) + (SELECT COUNT(*) FROM post_poll) + (SELECT COUNT(*) FROM post_choice) - 3", kim, kim)
 			if n != 0 {
 				w.t.Errorf("%d rows of the person are left", n)
 			}

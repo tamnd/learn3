@@ -7,6 +7,7 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -113,6 +114,7 @@ type Post struct {
 	About ref.Ref   `json:"about,omitzero"` // the thing that the post is about
 	Card  *ref.Card `json:"card,omitzero"`  // its card, after Finish
 	Quote *Quote    `json:"quote,omitzero"`
+	Poll  *Poll     `json:"poll,omitzero"`
 
 	Root    id.ID          `json:"root,omitzero"`     // the first post of the talk, for a reply
 	ReplyTo id.ID          `json:"reply_to,omitzero"` // the post that this one answers
@@ -133,6 +135,7 @@ type Quote struct {
 	HTML     string        `json:"html,omitzero"`
 	Pictures []Picture     `json:"pictures,omitzero"`
 	At       time.Time     `json:"at,omitzero"`
+	Poll     bool          `json:"poll,omitzero"`    // the post has a poll
 	Changed  bool          `json:"changed,omitzero"` // the author changed the text later
 	Hidden   bool          `json:"hidden,omitzero"`  // the post was deleted, or the viewer cannot see it. All other fields are empty
 }
@@ -199,6 +202,7 @@ type Draft struct {
 	About    ref.Ref  `json:"about"`
 	Lang     string   `json:"lang"` // the language of the text, as "en"
 	Pictures []Attach `json:"pictures"`
+	Poll     *Ask     `json:"poll"`
 }
 
 // Details is the data of the events post.created, post.edited and post.deleted.
@@ -221,6 +225,10 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 		return Post{}, err
 	}
 	pictures, alts, err := s.attach(n.Pictures)
+	if err != nil {
+		return Post{}, err
+	}
+	choices, err := s.ask(n, text)
 	if err != nil {
 		return Post{}, err
 	}
@@ -297,6 +305,11 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 		}
 		if err := s.take(tx, p.ID, p.Author, pictures, alts); err != nil {
 			return err
+		}
+		if len(choices) > 0 {
+			if err := s.open(tx, p.ID, choices, n.Poll.Days); err != nil {
+				return err
+			}
 		}
 		return s.event(tx, "post.created", p, d, det)
 	})
@@ -414,8 +427,12 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit)
 	if err != nil {
 		return Post{}, err
 	}
+	polls, err := s.polls(ctx, v, []row{p})
+	if err != nil {
+		return Post{}, err
+	}
 	switch {
-	case text == "" && p.Quote == 0 && len(pictures) == 0:
+	case text == "" && p.Quote == 0 && len(pictures) == 0, text == "" && polls[p.ID] != nil:
 		return Post{}, errs.Field("text", "the post is empty")
 	case text == p.Body && alts == nil:
 		return s.show(ctx, v, p)
@@ -484,6 +501,9 @@ func (s *Service) Delete(ctx context.Context, v access.Viewer, post id.ID) error
 			return err
 		}
 		if err := s.drop(tx, p.ID); err != nil {
+			return err
+		}
+		if err := s.close(tx, p.ID); err != nil {
 			return err
 		}
 		if p.ReplyTo != 0 {
@@ -667,6 +687,10 @@ func (s *Service) posts(ctx context.Context, v access.Viewer, rows []row, hidden
 	if err != nil {
 		return nil, err
 	}
+	polls, err := s.polls(ctx, v, append(slices.Collect(maps.Values(quoted)), rows...))
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Post, len(rows))
 	for i, p := range rows {
 		o := Post{ID: p.ID, Audience: audience(p.Audience), Root: p.Root, ReplyTo: p.ReplyTo, Replies: p.Replies, At: p.ID.Time()}
@@ -675,13 +699,13 @@ func (s *Service) posts(ctx context.Context, v access.Viewer, rows []row, hidden
 		}
 		if person, ok := persons[p.Author]; ok && p.Deleted.IsZero() {
 			o.Author, o.Text, o.HTML, o.Lang, o.About, o.Version, o.Edited = person, p.Body, s.fresh(p.Body, p.HTML, p.HTMLVersion), p.Lang, p.About, p.Version, p.Edited
-			o.Pictures = pictures[p.ID]
+			o.Pictures, o.Poll = pictures[p.ID], polls[p.ID]
 			if p.Quote != 0 {
 				if o.Quote, err = s.quote(ctx, p, quoted[p.Quote], persons, hidden); err != nil {
 					return nil, err
 				}
 				if !o.Quote.Hidden {
-					o.Quote.Pictures = pictures[p.Quote]
+					o.Quote.Pictures, o.Quote.Poll = pictures[p.Quote], polls[p.Quote] != nil
 				}
 			}
 		} else {

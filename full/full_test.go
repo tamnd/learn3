@@ -225,6 +225,30 @@ func TestReactions(t *testing.T) {
 	})
 }
 
+// A poll works without a script: the form shows its fields after one more page.
+func TestPolls(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
+		visitor := uitest.NewBrowser(t, url)
+		kim.Open("/feed").Press("Add a poll", "text", "Which proof do you like?").Is(200)
+		if got := kim.Value("text"); got != "Which proof do you like?" {
+			t.Errorf("the text is %q", got)
+		}
+		kim.Press("Post", "choice", "By **induction**", "choice", "").Is(422).Sees("A poll has 2 to 5 choices, and this one has 1.")
+		kim.Press("Post", "choice", "By **induction**", "choice", "", "choice", "With $x^2$", "choice", "", "days", "1").Is(200)
+		kim.Sees("Which proof do you like?", "By induction", "0%", "0 votes", "1 day left")
+
+		visitor.Open("/feed").Sees("By induction", "Sign in to vote").Misses("%")
+		lan.Open("/feed/all").Misses("%").PressIn("Which proof", "By induction").Is(200).Sees("100%", "Your vote", "1 vote")
+		if !strings.Contains(lan.URL, "/feed/all#p") {
+			t.Errorf("after a vote the page is %s", lan.URL)
+		}
+		kim.Open("/feed").Sees("100%").Misses("Your vote").ClickIn("Which proof", "Edit").Misses("Add a poll")
+		lan.Open("/feed/all").ClickIn("Which proof", "Quote").Is(200).Sees("This post has a poll.").Misses("Add a poll")
+		kim.Open("/feed").Press("Add a poll").Press("Take the poll out").Press("Post", "text", "No poll here").Is(200).Sees("No poll here")
+	})
+}
+
 func drawing(t *testing.T, w, h int) []byte {
 	t.Helper()
 	var b bytes.Buffer

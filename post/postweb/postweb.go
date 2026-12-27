@@ -2,6 +2,7 @@
 package postweb
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"html/template"
@@ -67,6 +68,7 @@ func (a *Web) Routes(m *httpx.Mux) {
 		m.Page("POST /posts", a.create, httpx.Cost(3))
 	}
 	m.Page("GET /posts/{id}", a.talk)
+	m.Page("POST /posts/{id}/vote", a.vote)
 	m.Page("GET /posts/{id}/edit", a.editPage, httpx.Member())
 	m.Page("POST /posts/{id}/edit", a.edit)
 	m.Page("GET /posts/{id}/delete", a.deletePage, httpx.Member())
@@ -95,9 +97,10 @@ type item struct {
 	post.Post
 	Member bool // the viewer can answer
 	Mine   bool
-	Long   bool // the list cuts the text
-	Here   bool // the post that the address names
-	Seen   bool // the first one that the viewer saw on the last visit
+	Long   bool   // the list cuts the text
+	Here   bool   // the post that the address names
+	Seen   bool   // the first one that the viewer saw on the last visit
+	Back   string // the page and the place in it, for a form in the post
 
 	Reactions template.HTML
 }
@@ -129,28 +132,27 @@ func (a *Web) items(r *http.Request, posts []post.Post) ([]item, error) {
 	return list, a.react(r, list)
 }
 
-// react adds the reactions to the posts of a page.
+// react adds the reactions to the posts of a page, and the place to come back to.
 func (a *Web) react(r *http.Request, list []item) error {
-	if a.opt.React == nil {
-		return nil
-	}
 	var page string
 	if r.Method == http.MethodGet {
-		// After a reaction the person comes back to the same place, without the message about the last form.
+		// After a reaction or a vote the person comes back to the same place, without the message about the last form.
 		u, q := *r.URL, r.URL.Query()
 		q.Del("done")
 		u.RawQuery = q.Encode()
 		page = u.RequestURI()
 	}
 	var things []ui.Thing
-	for _, p := range list {
-		if !p.Removed {
-			back := page
-			if back == "" {
-				back = address(p.ID)
-			}
-			things = append(things, ui.Thing{Ref: ref.Of(ref.Post, p.ID), Author: p.Author.ID, Helps: p.Root != 0, Back: back + "#p" + p.ID.String()})
+	for i, p := range list {
+		if p.Removed {
+			continue
 		}
+		back := cmp.Or(page, address(p.ID)) + "#p" + p.ID.String()
+		list[i].Back = back
+		things = append(things, ui.Thing{Ref: ref.Of(ref.Post, p.ID), Author: p.Author.ID, Helps: p.Root != 0, Back: back})
+	}
+	if a.opt.React == nil {
+		return nil
 	}
 	all, err := a.opt.React(r, things)
 	for i := range list {
@@ -309,13 +311,16 @@ type draft struct {
 	Pictures []attached
 	Added    bool // the last request brought pictures, so the person can describe them now
 
+	Asks bool // the post has a poll
+	Poll question
+
 	Edit    *item // the post that the form changes
 	Version int
 	Changed bool // somebody, perhaps the same person in another window, changed the post before
 }
 
 // blank is a form with no text.
-func (a *Web) blank() draft { return draft{Attach: a.s.Pictures() != nil} }
+func (a *Web) blank() draft { return draft{Attach: a.s.Pictures() != nil, Poll: blankPoll()} }
 
 // Most is the largest number of pictures.
 func (draft) Most() int { return post.MaxPictures }
@@ -331,7 +336,7 @@ func (d draft) Quoted() *quote {
 		return nil
 	}
 	q := d.Quote.Post
-	return &quote{&post.Quote{ID: q.ID, Author: q.Author, Text: q.Text, HTML: q.HTML, Pictures: q.Pictures, At: q.At}}
+	return &quote{&post.Quote{ID: q.ID, Author: q.Author, Text: q.Text, HTML: q.HTML, Pictures: q.Pictures, Poll: q.Poll != nil, At: q.At}}
 }
 
 // draft reads what a new post answers, quotes or is about.
@@ -361,6 +366,7 @@ func (a *Web) draft(r *http.Request, f url.Values) (d draft, err error) {
 	}
 	d.Text = strings.ReplaceAll(f.Get("text"), "\r\n", "\n") // a browser sends each new line as two characters
 	d.Audience = post.Audience(f.Get("audience"))
+	d.ask(f)
 	return d, nil
 }
 
@@ -390,10 +396,10 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 	switch {
 	case f.Get("do") == "preview":
 		return a.preview(w, r, d)
-	case d.Added || f.Has("remove"):
+	case d.Added || f.Has("remove") || f.Has("do"):
 		return a.web.Show(w, r, "write", write{d})
 	}
-	n := post.Draft{Text: d.Text, Audience: d.Audience, About: d.About, Lang: a.u.Lang(r)}
+	n := post.Draft{Text: d.Text, Audience: d.Audience, About: d.About, Lang: a.u.Lang(r), Poll: d.question()}
 	if d.Reply != nil {
 		n.ReplyTo = d.Reply.ID
 	}

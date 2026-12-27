@@ -4,6 +4,7 @@
 <p class="head"><b>{{.Author.Name}}</b> <span class="quiet">@{{.Author.Handle}}</span> <a class="quiet" href="/posts/{{.ID}}#p{{.ID}}">{{short .At}}</a></p>
 {{with .HTML}}<div class="text">{{doc .}}</div>{{end}}
 {{template "pictures" .}}
+{{if .Poll}}<p class="quiet">{{t "has_poll"}}</p>{{end}}
 {{if .Changed}}<p class="quiet">{{t "quote_changed"}}</p>{{end}}{{end}}</div>{{end}}
 
 {{define "pictures"}}{{with .Shown}}<ul class="pictures">
@@ -17,6 +18,23 @@
 {{.Alt}}</textarea>{{end}}
 {{if .ID}}<button class="round" name="remove" value="{{.ID}}" aria-label="{{t "remove"}}" title="{{t "remove"}}">{{icon "close"}}</button>{{end}}
 </li>{{end}}
+
+{{define "poll"}}{{$b := .}}<div class="poll" tabindex="-1">
+{{if .Open}}<form method="post" action="/posts/{{.ID}}/vote" data-part=".poll"><input type="hidden" name="back" value="{{.Back}}">
+<ul class="ballot">{{range .Choices}}<li><button name="vote" value="{{.N}}">{{doc .HTML}}</button></li>{{end}}</ul></form>
+{{else if .Results}}<ul class="votes">{{range .Choices}}<li{{if $b.Most .}} class="most"{{end}}>
+{{$part := $b.Part .}}<svg aria-hidden="true"><rect width="{{$part}}%" height="100%"/></svg><span>{{doc .HTML}}{{if eq .N $b.Voted}} {{icon "check"}}<span class="hide">{{t "your_vote"}}</span>{{end}}</span> <b>{{$part}}%</b></li>{{end}}</ul>
+{{else}}<ul class="votes">{{range .Choices}}<li><span>{{doc .HTML}}</span></li>{{end}}</ul>{{end}}
+<p class="quiet"><span>{{t "votes" .Voters}}</span> <span>{{if .Ended}}{{t "poll_ended"}}{{else}}{{with .Left}}{{t .Unit .N}}{{end}}{{end}}</span>{{if .Sign}} <span>{{t "sign_in_vote"}}</span>{{end}}</p>
+</div>{{end}}
+
+{{define "ask"}}<fieldset class="ask"{{if not .Asks}} hidden disabled{{end}}><legend class="hide">{{t "poll"}}</legend>
+<ol>{{range .Poll.Fields}}<li><textarea name="choice" rows="1" maxlength="{{$.Poll.Most}}" aria-label="{{t "choice" .N}}" placeholder="{{t "choice" .N}}">
+{{.Text}}</textarea></li>{{end}}</ol>
+<div class="row"><label>{{t "open_for"}} <select name="days">{{range .Poll.Offers}}<option value="{{.}}"{{if eq . $.Poll.Days}} selected{{end}}>{{t "for_days" .}}</option>{{end}}</select></label>
+<button class="round" name="do" value="nopoll" aria-label="{{t "no_poll"}}" title="{{t "no_poll"}}">{{icon "close"}}</button></div>
+<p class="hint">{{t "poll_hint"}}</p>
+</fieldset>{{end}}
 
 {{define "words"}}{{with .HTML}}<div class="text"{{with $.Lang}} lang="{{.}}"{{end}}>{{doc .}}</div>{{end}}{{end}}
 
@@ -33,6 +51,7 @@
 {{if .Long}}<div class="cut">{{template "words" .}}</div>
 <p class="whole"><a href="/posts/{{.ID}}">{{t "whole"}}</a></p>{{else}}{{template "words" .}}{{end}}
 {{template "pictures" .}}
+{{with .Ballot}}{{template "poll" .}}{{end}}
 {{with .Card}}{{template "card" .}}{{end}}
 {{with .Quoted}}{{template "quoted" .}}{{end}}
 <ul class="acts">
@@ -57,11 +76,13 @@
 {{if not $d.About.IsZero}}<input type="hidden" name="about" value="{{$d.About}}">{{end}}
 {{if $d.Reply}}{{template "editor" (editor . (t "write_reply") $d.Editor)}}{{else}}{{template "editor" (editor . (t "write_post") $d.Editor)}}{{end}}
 <ul class="attached">{{range $d.Pictures}}{{template "attached" .}}{{end}}</ul>
+{{if $d.MayAsk}}{{template "ask" $d}}{{end}}
 {{if $d.Added}}<p class="hint" role="status">{{t "describe_now"}}</p>{{end}}
 {{with $d.Card}}{{template "card" .}}{{end}}
 {{with $d.Quoted}}{{template "quoted" .}}{{end}}
 <div class="send">
 <span class="choices">{{if $d.Attach}}<label class="attach" title="{{t "add_pictures"}}" data-max="{{$d.Most}}" data-full="{{t "too_many_pictures" $d.Most}}" data-failed="{{t "upload_failed"}}">{{icon "picture"}}<input type="file" name="files" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="{{t "add_pictures"}}"></label>{{end}}
+{{if $d.MayAsk}}<button class="tool" name="do" value="poll" aria-label="{{t "add_poll"}}" title="{{t "add_poll"}}"{{if $d.Asks}} hidden{{end}}>{{icon "poll"}}</button>{{end}}
 {{if $d.Edit}}<span class="quiet">{{t "edit_hint"}}</span>
 {{else if $d.Reply}}<span class="quiet">{{if eq $d.Reply.Audience "followers"}}{{t "as_the_talk"}}{{else}}{{t "to_everybody"}}{{end}}</span>
 {{else}}<select name="audience" aria-label="{{t "audience"}}"><option value="everybody">{{t "to_everybody"}}</option><option value="followers"{{if eq $d.Audience "followers"}} selected{{end}}>{{t "to_followers"}}</option></select>{{end}}</span>

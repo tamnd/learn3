@@ -125,6 +125,7 @@ type answer struct {
 	Items    []answer       `json:"items"`
 	Next     string         `json:"next"`
 	Pictures []post.Picture `json:"pictures"`
+	Poll     *post.Poll     `json:"poll"`
 	Author   struct {
 		Handle string `json:"handle"`
 	} `json:"author"`
@@ -217,6 +218,28 @@ func TestPictures(t *testing.T) {
 		s.do(kim, "GET /pictures/"+x.ID, "", 404)
 		if e := s.do(kim, "PATCH /posts/"+p.ID, `{"text":"","alts":["a hill"],"version":1}`, 200); e.Pictures[0].Alt != "a hill" {
 			t.Errorf("the pictures are %+v", e.Pictures)
+		}
+	})
+}
+
+func TestPolls(t *testing.T) {
+	each(t, func(s *site) {
+		kim, lan := s.signUp("kim"), s.signUp("lan")
+		if a := s.do(kim, "POST /posts", `{"text":"Which one?","poll":{"choices":["one"],"days":1}}`, 422); a.Field != "choice" {
+			t.Fatalf("the error is for the field %q", a.Field)
+		}
+		p := s.do(kim, "POST /posts", `{"text":"Which one?","poll":{"choices":["*one*","two"],"days":1}}`, 201)
+		if p.Poll == nil || len(p.Poll.Choices) != 2 || p.Poll.Choices[0].HTML != "<em>one</em>" {
+			t.Fatalf("the poll is %+v", p.Poll)
+		}
+		s.do("", "PUT /posts/"+p.ID+"/vote", `{"choice":2}`, 401)
+		s.do(lan, "PUT /posts/"+p.ID+"/vote", `{"choice":3}`, 422)
+		if a := s.do(lan, "PUT /posts/"+p.ID+"/vote", `{"choice":2}`, 200); a.Poll.Voted != 2 || a.Poll.Choices[1].Votes != 1 {
+			t.Fatalf("the poll is %+v", a.Poll)
+		}
+		s.do(lan, "PUT /posts/"+p.ID+"/vote", `{"choice":1}`, 409)
+		if a := s.do("", "GET /posts/"+p.ID, "", 200); a.Poll.Results || a.Poll.Voters != 1 || a.Poll.Choices[1].Votes != 0 {
+			t.Fatalf("a visitor sees %+v", a.Poll)
 		}
 	})
 }

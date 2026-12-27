@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 - `react`: reactions with an emoji from a small set, and the mark "This helped me" on an answer. `react/reactapi` has the routes and `react/reactweb` has the pages. A site can choose its own set of emoji.
 - `ref.Card` has `Author` and `Helps`, and `ui` has `Reactor`, a slot for the reactions in the page of another feature.
+- Polls in posts, with 2 to 5 choices and formulas in them. A poll is open for 1 to 7 days. A vote is secret and final, and a person sees the votes after an own vote or at the end.
+- `doc.Line`, the profile for a text in one line.
 
 ## 0.1.2 (2026-12-27)
 

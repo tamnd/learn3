@@ -45,10 +45,40 @@ describe_now = "The pictures are here. Describe them if you want, then post."
 remove = "Remove"
 too_many_pictures = "A post has at most {0} pictures."
 upload_failed = "The picture did not arrive. Try again."
+has_poll = "This post has a poll."
+poll = "Poll"
+add_poll = "Add a poll"
+no_poll = "Take the poll out"
+choice = "Choice {0}"
+open_for = "Open for"
+poll_hint = "You cannot change a poll later. A choice can have a formula, as $x^2$."
+poll_ended = "The poll has ended"
+your_vote = "Your vote"
+sign_in_vote = "Sign in to vote"
 done_post = "Your post is here."
 done_reply = "Your reply is here."
 done_edit = "The new text is here."
 done_delete = "The post is deleted."
+
+[votes]
+one = "{0} vote"
+other = "{0} votes"
+
+[for_days]
+one = "{0} day"
+other = "{0} days"
+
+[days_left]
+one = "{0} day left"
+other = "{0} days left"
+
+[hours_left]
+one = "{0} hour left"
+other = "{0} hours left"
+
+[minutes_left]
+one = "{0} minute left"
+other = "{0} minutes left"
 
 [replies]
 one = "Reply, {0} reply"
