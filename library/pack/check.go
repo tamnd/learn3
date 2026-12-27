@@ -23,6 +23,7 @@ import (
 
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/doc/mathml"
+	"github.com/tamnd/learn3/library/graph"
 	"github.com/tamnd/learn3/ref"
 )
 
@@ -309,15 +310,21 @@ func (c *checker) checkConcepts() {
 			c.warn(file, "the reader meets %s first in %q, which is not in the pack", x.ID, x.FirstMet)
 		}
 	}
-	for _, x := range c.Concepts {
+	complete := len(c.concepts) == len(c.Concepts)
+	nodes := make([]graph.Node, len(c.Concepts))
+	for i, x := range c.Concepts {
+		nodes[i] = graph.Node{ID: x.ID, Needs: x.Needs}
 		for _, n := range x.Needs {
 			if c.concepts[n] == nil {
 				c.bad(file, "%s needs %q, which is no concept", x.ID, n)
+				complete = false
 			}
 		}
 	}
-	if loop := c.cycle(); loop != nil {
-		c.bad(file, "these concepts need each other: %s", strings.Join(loop, ", "))
+	if complete {
+		if _, err := graph.New(nodes); err != nil {
+			c.bad(file, "%v", err)
+		}
 	}
 	for _, i := range c.Items {
 		for _, n := range i.Concepts {
@@ -332,40 +339,6 @@ func (c *checker) checkConcepts() {
 			}
 		}
 	}
-}
-
-// cycle returns concepts that need each other in a circle. The first one is also the last one.
-func (c *checker) cycle() []string {
-	const inWork, done = 1, 2
-	state := map[string]int{}
-	var way []string
-	var visit func(id string) []string
-	visit = func(id string) []string {
-		switch state[id] {
-		case done:
-			return nil
-		case inWork:
-			return append(slices.Clone(way[slices.Index(way, id):]), id)
-		}
-		state[id] = inWork
-		way = append(way, id)
-		if x := c.concepts[id]; x != nil {
-			for _, n := range x.Needs {
-				if loop := visit(n); loop != nil {
-					return loop
-				}
-			}
-		}
-		way = way[:len(way)-1]
-		state[id] = done
-		return nil
-	}
-	for _, x := range c.Concepts {
-		if loop := visit(x.ID); loop != nil {
-			return loop
-		}
-	}
-	return nil
 }
 
 // checkRest tests the notation, the Lean table and the old names.

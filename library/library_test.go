@@ -145,6 +145,9 @@ func TestAdd(t *testing.T) {
 		if e.Info.Title["en"] == "" || len(e.Shelves) == 0 || e.Volume("L1") == nil || e.Volume("L2") != nil || e.Concept("line").Term["vi"] != "đường thẳng" {
 			t.Errorf("the edition is %+v", e.Info)
 		}
+		if got := e.Graph.Way(func(string) bool { return false }, "determinant"); !slices.Equal(got, []string{"line", "determinant"}) {
+			t.Errorf("the way to the determinant is %q", got)
+		}
 		p, ok := e.Section("sec:two-lines")
 		if !ok || p.Section.Path != "L1/01-lines/02-two-lines" || p.Chapter.Number != "1" || p.Volume.Code != "L1" {
 			t.Errorf("the section is %+v", p)
