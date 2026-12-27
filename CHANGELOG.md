@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.2.1 (2026-12-28)
+
+The library. learn3 can install a pack with books and show them. People read the volumes and sections in English and Vietnamese, open hints and solutions, see the statements in Lean, and look at what a concept needs and opens. No account is necessary for reading.
+
+Run `learn3 migrate` after the update, because this version has new tables. A site has no content until its owner installs a pack with `learn3 pack add`. A public pack of Math 3.0 is not ready yet. [The format of a pack](https://github.com/tamnd/learn3/blob/main/docs/pack.md) is for people who want to make one.
+
 ### Added
 
 - `learn3 pack add` installs a pack from a file or from an address, `learn3 pack back` returns to the edition before, and `learn3 pack list` shows the editions. The server can run at the same time.
