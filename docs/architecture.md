@@ -44,6 +44,16 @@ A feature is a Go type with the method `Name`. Everything else is an optional in
 - **An event.** A feature writes an event in the same transaction as the change. Other features read it after the commit.
 - **A slot in a page.** One page has named places, and `full` fills them with parts of other features.
 
+## Pages
+
+The server writes HTML, and each page works without a script. The package `ui` has the frame of a page, the style, the fonts and the words. A package with pages gives `ui.Web` a folder with three parts: `pages` for the templates, `words` for one TOML file per language, and `assets` for styles, scripts and pictures.
+
+The program does not start when a template names a word or a file that does not exist, or when a word is missing in one language. `uitest.Words` finds the words that nothing uses, and the error messages in the code that have no text in a language.
+
+A page can load only files of its own address, and it can have no script and no style inside. The policy in the answer says this to the browser. A file has a hash in its address, so a browser keeps it for a year.
+
+The colours and the fonts are variables at the top of `ui/assets/learn3.css`. To put the pages into another site, set them, or give `ui.Options` a template of your own as the shell.
+
 ## Access
 
 Each row that can be shared has an author and an audience. The audience is private, one space, or public. A space is a group, a channel or the followers of a person. All lists use one filter, from the package `access`.

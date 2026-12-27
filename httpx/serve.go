@@ -191,6 +191,8 @@ type Problem struct {
 	Status  int    `json:"status"`
 	Field   string `json:"field,omitzero"`
 	Request string `json:"request,omitzero"`
+
+	Err error `json:"-"` // the error behind it, for an error page
 }
 
 var statuses = map[errs.Kind]int{
@@ -205,12 +207,15 @@ var statuses = map[errs.Kind]int{
 	errs.Off:      http.StatusNotFound,
 }
 
+// StatusOf returns the HTTP status for an error.
+func StatusOf(err error) int { return statuses[errs.KindOf(err)] }
+
 func (m *Mux) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if r.Context().Err() != nil && errors.Is(err, context.Canceled) {
 		return // the client left
 	}
 	kind := errs.KindOf(err)
-	p := Problem{Type: m.opt.ErrorURL + kind.String(), Status: statuses[kind], Request: RequestID(r.Context())}
+	p := Problem{Type: m.opt.ErrorURL + kind.String(), Status: StatusOf(err), Request: RequestID(r.Context()), Err: err}
 	if e, ok := errors.AsType[*errs.Error](err); ok && kind != errs.Internal {
 		p.Title, p.Field = e.Msg, e.Field
 	}

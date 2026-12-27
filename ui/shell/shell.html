@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="{{.Lang}}" data-theme="{{.Theme}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{template "title" .}} | {{.Site}}</title>
+<link rel="icon" href="{{asset "icon.svg"}}" type="image/svg+xml">
+<link rel="stylesheet" href="{{asset "math.css"}}">
+<link rel="stylesheet" href="{{asset "learn3.css"}}">
+<script type="module" src="{{asset "learn3.js"}}"></script>
+{{block "head" .}}{{end}}
+</head>
+<body>
+<a class="skip" href="#main">{{t "skip"}}</a>
+<header class="top">
+<a class="name" href="/">{{.Site}}</a>
+{{if .Nav}}<nav class="bar" aria-label="{{t "main_bar"}}"><ul>
+{{range .Nav}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}<span>{{.Text}}</span></a></li>
+{{end}}</ul></nav>{{end}}
+{{if .Viewer.SignedIn}}<details class="menu me">
+<summary aria-label="{{t "menu"}}">{{template "avatar" .Me}}<span class="names"><b>{{.Me.Name}}</b><span class="quiet">@{{.Me.Handle}}</span></span></summary>
+<ul>
+{{with .Me.Handle}}<li><a href="/@{{.}}">{{icon "person"}}{{t "profile"}}</a></li>{{end}}
+{{range .Menu}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>
+{{end}}<li><form method="post" action="{{.SignOut}}"><button>{{icon "leave"}}{{t "sign_out"}}</button></form></li>
+</ul>
+</details>{{else}}<a class="enter button" href="{{.SignIn}}">{{t "sign_in"}}</a>{{end}}
+</header>
+<div class="page">
+<main id="main" tabindex="-1">
+{{template "main" .}}
+</main>
+</div>
+<div class="side">
+{{block "side" .}}{{end}}
+<footer class="foot">
+<form method="post" action="/look">
+<input type="hidden" name="back" value="{{.Path}}">
+<label>{{t "language"}} <select name="lang">{{$lang := .Lang}}{{range .Langs}}<option value="{{.Value}}" lang="{{.Value}}"{{if eq .Value $lang}} selected{{end}}>{{.Text}}</option>{{end}}</select></label>
+<label>{{t "colours"}} <select name="theme">
+<option value="light"{{if eq .Theme "light"}} selected{{end}}>{{t "light"}}</option>
+<option value="dark"{{if eq .Theme "dark"}} selected{{end}}>{{t "dark"}}</option>
+<option value="auto"{{if eq .Theme "auto"}} selected{{end}}>{{t "auto"}}</option>
+</select></label>
+<button>{{t "use"}}</button>
+</form>
+<p><a href="{{asset "math-font.txt"}}">{{t "fonts"}}</a></p>
+</footer>
+</div>
+</body>
+</html>
