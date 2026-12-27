@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- `account`: people, sessions, passwords, invites, API tokens, profiles, and who follows, mutes and blocks whom.
+
 ## 0.1.0 (2026-12-27)
 
 The base of learn3: the packages that all features use, and a server that can start, make its database and answer over HTTP. It has no feature for users yet.

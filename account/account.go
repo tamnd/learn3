@@ -1,0 +1,406 @@
+// Package account has the people: sign up, sign in, sessions, profiles, and who follows, mutes and blocks whom.
+//
+// Other features know a person only by an id.ID and by the interface access.People, which Service has. The space of the followers of a person has the id of that person, so a text for followers is a text for a space.
+package account
+
+import (
+	"context"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"io/fs"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/doc"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
+)
+
+//go:embed migrations/*.sql
+var files embed.FS
+
+// SignUpMode says who can make an account.
+type SignUpMode string
+
+// The modes. Invite is the default, because an open site is full of spam before it has moderators.
+const (
+	Invite SignUpMode = "invite"
+	Open   SignUpMode = "open"
+	Closed SignUpMode = "closed"
+)
+
+// Options has the settings. The zero value works.
+type Options struct {
+	SignUp SignUpMode
+
+	// Invites is how many invites a member can make in 30 days, 5 when zero. The staff has no limit.
+	Invites int
+
+	// IDs makes the ids. All features of one app share it.
+	IDs *id.Source
+
+	// Spaces returns more spaces of a person, as groups. The spaces of the people whom they follow are always there.
+	Spaces func(ctx context.Context, person id.ID) ([]id.ID, error)
+
+	// Picture gives the address of a picture. Without it, the address is "/blob/" and the name of the picture.
+	Picture func(name string) string
+
+	// Erase deletes a person in all features. The job for people who left calls it, so give it App.Erase.
+	Erase func(ctx context.Context, person id.ID) error
+
+	// Math shows the formulas in the text of a profile. Without it, they show their source.
+	Math doc.Math
+
+	Now func() time.Time
+}
+
+// Service has all actions on people.
+type Service struct {
+	db    *db.DB
+	opt   Options
+	html  doc.Renderer
+	guard *guard
+	slots chan struct{} // each password needs 19 MB of memory for a moment
+	cost  uint32        // the memory for one password in KB
+}
+
+// New returns the service.
+func New(d *db.DB, opt Options) (*Service, error) {
+	if opt.SignUp == "" {
+		opt.SignUp = Invite
+	}
+	if opt.Invites == 0 {
+		opt.Invites = 5
+	}
+	if opt.Now == nil {
+		opt.Now = time.Now
+	}
+	if opt.IDs == nil {
+		var err error
+		if opt.IDs, err = id.NewSource(0, opt.Now); err != nil {
+			return nil, err
+		}
+	}
+	if opt.Picture == nil {
+		opt.Picture = func(name string) string { return "/blob/" + name }
+	}
+	return &Service{db: d, opt: opt, html: doc.Renderer{Math: opt.Math}, guard: newGuard(opt.Now), slots: make(chan struct{}, 4), cost: argonMemory}, nil
+}
+
+// Name returns "account".
+func (s *Service) Name() string { return "account" }
+
+// Migrations returns the tables.
+func (s *Service) Migrations() fs.FS { return files }
+
+func (s *Service) now() time.Time { return s.opt.Now().UTC().Truncate(time.Millisecond) }
+
+// Role is what a person may do for the installation.
+type Role uint8
+
+// The roles.
+const (
+	Member    Role = iota
+	Moderator      // reads reports and acts on them
+	Owner          // all of it, and gives roles
+)
+
+// Profile is what a person shows, together with what the viewer has to do with them.
+type Profile struct {
+	access.Person
+	Bio      string    `json:"bio"`
+	HTML     string    `json:"html"`
+	Role     Role      `json:"role,omitzero"`
+	Approves bool      `json:"approves"` // the person accepts each follower
+	Since    time.Time `json:"since"`
+
+	Me        bool `json:"me,omitzero"`
+	Follows   bool `json:"follows,omitzero"`    // the viewer follows this person
+	Asked     bool `json:"asked,omitzero"`      // the viewer asked to follow
+	FollowsMe bool `json:"follows_me,omitzero"` // this person follows the viewer
+	Muted     bool `json:"muted,omitzero"`
+	Blocked   bool `json:"blocked,omitzero"`
+}
+
+type user struct {
+	ID       id.ID
+	Handle   string
+	Name     string
+	Bio      string
+	HTML     string
+	Picture  string
+	Lang     string
+	Role     Role
+	Approves bool
+	Password string
+	Made     time.Time
+	Leaves   time.Time
+	Closed   string // the reason of a moderator
+}
+
+const userColumns = "id, handle, name, bio, html, picture, lang, role, approves, password, made, leaves, closed"
+
+func (s *Service) person(u user) access.Person {
+	p := access.Person{ID: u.ID, Handle: u.Handle, Name: u.Name}
+	if u.Picture != "" {
+		p.Picture = s.opt.Picture(u.Picture)
+	}
+	return p
+}
+
+// visible is the filter for people who are here. An account that waits for its end, or that a moderator closed, is hidden.
+const visible = "leaves = 0 AND closed = ''"
+
+var handleForm = regexp.MustCompile(`^[a-z0-9_]{3,30}$`)
+
+// reserved has names that look like a part of the site or like its staff.
+var reserved = map[string]bool{}
+
+func init() {
+	for _, w := range strings.Fields("about account accounts admin administrator api blob blog everybody everyone feed group groups help here learn3 library list lists login me mod moderator moderators new note notes nobody owner post posts practice root search security settings signin signup staff static support system tag tags team today user users") {
+		reserved[w] = true
+	}
+}
+
+func cleanHandle(h string) (string, error) {
+	h = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(h), "@"))
+	switch {
+	case !handleForm.MatchString(h):
+		return "", errs.Field("handle", "a user name has 3 to 30 characters of a to z, 0 to 9 and _")
+	case reserved[h]:
+		return "", errs.Field("handle", "this user name is reserved")
+	}
+	return h, nil
+}
+
+func cleanName(n string) (string, error) {
+	n = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		// Characters that change the direction of the text could make one name look like another.
+		if unicode.IsControl(r) && !unicode.IsSpace(r) || unicode.Is(unicode.Bidi_Control, r) {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(n, ""))), " ")
+	switch c := utf8.RuneCountInString(n); {
+	case c == 0:
+		return "", errs.Field("name", "the name is empty")
+	case c > 60:
+		return "", errs.Field("name", "a name has at most 60 characters")
+	}
+	return n, nil
+}
+
+// hiddenHandle is the form of a user name in the table of old names after its account was deleted.
+func hiddenHandle(h string) string {
+	sum := sha256.Sum256([]byte("learn3 handle " + h))
+	return "#" + hex.EncodeToString(sum[:])
+}
+
+// free returns an error when somebody has the user name, or had it in the last year.
+func (s *Service) free(tx *db.Tx, handle string, person id.ID) error {
+	n, err := tx.One[int]("SELECT (SELECT COUNT(*) FROM account_user WHERE handle = ? AND id <> ?) + (SELECT COUNT(*) FROM account_handle WHERE handle {{in texts}} AND person <> ? AND until > ?)",
+		handle, person, db.List([]string{handle, hiddenHandle(handle)}), person, s.now())
+	if err == nil && n > 0 {
+		return &errs.Error{Kind: errs.Conflict, Field: "handle", Msg: "somebody has this user name"}
+	}
+	return err
+}
+
+// People returns the persons that exist.
+func (s *Service) People(ctx context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
+	out := make(map[id.ID]access.Person, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	return out, s.db.Read(ctx, func(tx *db.Tx) error {
+		for u, err := range tx.Rows[user]("SELECT "+userColumns+" FROM account_user WHERE id {{in ids}} AND "+visible, db.List(ids)) {
+			if err != nil {
+				return err
+			}
+			out[u.ID] = s.person(u)
+		}
+		return nil
+	})
+}
+
+// Handles finds people by user name. A name that somebody changed in the last year still leads to them.
+func (s *Service) Handles(ctx context.Context, handles []string) (map[string]id.ID, error) {
+	out := make(map[string]id.ID, len(handles))
+	if len(handles) == 0 {
+		return out, nil
+	}
+	type found struct {
+		Handle string
+		ID     id.ID
+	}
+	return out, s.db.Read(ctx, func(tx *db.Tx) error {
+		list := db.List(handles)
+		for f, err := range tx.Rows[found]("SELECT h.handle, u.id FROM account_handle h JOIN account_user u ON u.id = h.person WHERE h.handle {{in texts}} AND h.until > ? AND "+visible+" UNION ALL SELECT handle, id FROM account_user WHERE handle {{in texts}} AND "+visible, list, s.now(), list) {
+			if err != nil {
+				return err
+			}
+			out[f.Handle] = f.ID
+		}
+		return nil
+	})
+}
+
+// Kinds returns the kind of a person. In a text, "@kim" is the reference "user:@kim".
+func (s *Service) Kinds() []ref.Kind { return []ref.Kind{ref.User} }
+
+// Resolve returns the cards of people, by id or by user name.
+func (s *Service) Resolve(ctx context.Context, _ access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
+	var handles []string
+	ids := map[ref.Ref]id.ID{}
+	for _, r := range refs {
+		if h, ok := strings.CutPrefix(r.Key, "@"); ok {
+			handles = append(handles, h)
+		} else if i, ok := r.ID(); ok {
+			ids[r] = i
+		}
+	}
+	byHandle, err := s.Handles(ctx, handles)
+	if err != nil {
+		return nil, err
+	}
+	for h, i := range byHandle {
+		ids[ref.Ref{Kind: ref.User, Key: "@" + h}] = i
+	}
+	list := make([]id.ID, 0, len(ids))
+	for _, i := range ids {
+		list = append(list, i)
+	}
+	people, err := s.People(ctx, list)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[ref.Ref]ref.Card, len(ids))
+	for r, i := range ids {
+		if p, ok := people[i]; ok {
+			out[r] = ref.Card{Ref: r, Title: "@" + p.Handle, Subtitle: p.Name, URL: "/@" + p.Handle}
+		}
+	}
+	return out, nil
+}
+
+// Edit has the changes of a profile. A nil field stays as it is.
+type Edit struct {
+	Handle   *string `json:"handle"`
+	Name     *string `json:"name"`
+	Bio      *string `json:"bio"`
+	Lang     *string `json:"lang"`
+	Approves *bool   `json:"approves"`
+}
+
+const maxBio = 500
+
+// Edit changes the profile of a person.
+func (s *Service) Edit(ctx context.Context, person id.ID, e Edit) error {
+	return s.db.Write(ctx, func(tx *db.Tx) error {
+		u, err := tx.One[user]("SELECT "+userColumns+" FROM account_user WHERE id = ?", person)
+		if err != nil {
+			return err
+		}
+		if e.Handle != nil {
+			h, err := cleanHandle(*e.Handle)
+			if err != nil {
+				return err
+			}
+			if h != u.Handle {
+				if err := s.rename(tx, u, h); err != nil {
+					return err
+				}
+				u.Handle = h
+			}
+		}
+		if e.Name != nil {
+			if u.Name, err = cleanName(*e.Name); err != nil {
+				return err
+			}
+		}
+		if e.Bio != nil {
+			u.Bio = strings.TrimSpace(*e.Bio)
+			if utf8.RuneCountInString(u.Bio) > maxBio {
+				return errs.Field("bio", "the text has at most %d characters", maxBio)
+			}
+			d, _ := doc.Parse(u.Bio, doc.Message)
+			u.HTML, _ = s.html.Render(d)
+		}
+		if e.Lang != nil {
+			if *e.Lang != "en" && *e.Lang != "vi" {
+				return errs.Field("lang", "the language is en or vi")
+			}
+			u.Lang = *e.Lang
+		}
+		if e.Approves != nil {
+			u.Approves = *e.Approves
+			if !u.Approves {
+				// Nobody waits any more when each follower is welcome.
+				if _, err := tx.Exec("UPDATE account_follow SET accepted = 1 WHERE person = ? AND accepted = 0", person); err != nil {
+					return err
+				}
+			}
+		}
+		_, err = tx.Exec("UPDATE account_user SET handle = ?, name = ?, bio = ?, html = ?, lang = ?, approves = ? WHERE id = ?",
+			u.Handle, u.Name, u.Bio, u.HTML, u.Lang, u.Approves, person)
+		return err
+	})
+}
+
+const (
+	keepHandle = 365 * 24 * time.Hour
+	maxRenames = 3 // in a year, so that nobody collects names
+)
+
+func (s *Service) rename(tx *db.Tx, u user, handle string) error {
+	if err := s.free(tx, handle, u.ID); err != nil {
+		return err
+	}
+	n, err := tx.One[int]("SELECT COUNT(*) FROM account_handle WHERE person = ? AND until > ?", u.ID, s.now())
+	if err != nil {
+		return err
+	}
+	if n >= maxRenames {
+		return &errs.Error{Kind: errs.TooMany, Field: "handle", Msg: "you can change the user name three times in a year"}
+	}
+	if _, err := tx.Exec("DELETE FROM account_handle WHERE handle {{in texts}}", db.List([]string{handle, u.Handle, hiddenHandle(handle)})); err != nil {
+		return err
+	}
+	_, err = tx.Exec("INSERT INTO account_handle (handle, person, until) VALUES (?, ?, ?)", u.Handle, u.ID, s.now().Add(keepHandle))
+	return err
+}
+
+// Profile returns the profile of a person for a viewer. A person who blocked the viewer does not exist for them.
+func (s *Service) Profile(ctx context.Context, viewer id.ID, handle string) (p Profile, err error) {
+	ids, err := s.Handles(ctx, []string{strings.ToLower(handle)})
+	if err != nil {
+		return p, err
+	}
+	person, ok := ids[strings.ToLower(handle)]
+	if !ok {
+		return p, errs.New(errs.NotFound, "there is no person with this user name")
+	}
+	return p, s.db.Read(ctx, func(tx *db.Tx) error {
+		u, err := tx.One[user]("SELECT "+userColumns+" FROM account_user WHERE id = ?", person)
+		if err != nil {
+			return err
+		}
+		t, err := tie(tx, viewer, person)
+		if err != nil {
+			return err
+		}
+		if t.BlocksMe {
+			return errs.New(errs.NotFound, "there is no person with this user name")
+		}
+		p = Profile{Person: s.person(u), Bio: u.Bio, HTML: u.HTML, Role: u.Role, Approves: u.Approves, Since: u.Made, Me: viewer == person,
+			Follows: t.Follows, Asked: t.Asked, FollowsMe: t.FollowsMe, Muted: t.Muted, Blocked: t.Blocked}
+		return nil
+	})
+}

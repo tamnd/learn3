@@ -41,6 +41,9 @@ type Viewer struct {
 	Spaces []id.ID // all spaces that the viewer belongs to
 	Staff  bool    // the viewer works for this installation
 
+	Session id.ID  // the session on the site, zero for a token and for a visitor
+	Lang    string // the language that the person chose, empty when they did not
+
 	Token  bool     // the request came with an API token
 	Scopes []string // what the token allows, as "notes:read"
 }
