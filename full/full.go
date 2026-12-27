@@ -25,6 +25,7 @@ import (
 	"github.com/tamnd/learn3/doc/mathml"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/library"
 	"github.com/tamnd/learn3/list"
 	"github.com/tamnd/learn3/list/listapi"
 	"github.com/tamnd/learn3/list/listweb"
@@ -87,6 +88,7 @@ type Options struct {
 type Site struct {
 	App      *learn3.App
 	Accounts *account.Service
+	Library  *library.Service
 }
 
 //go:embed pages words
@@ -227,6 +229,10 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
+	content, err := library.New(opt.DB, library.Options{Math: math, IDs: ids})
+	if err != nil {
+		return nil, err
+	}
 	pages, err := shell.Web("full", files)
 	if err != nil {
 		return nil, err
@@ -240,11 +246,11 @@ func New(opt Options) (*Site, error) {
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: accountAPI.Authenticate, ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, append(append(features, opt.More...), shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, home{pages, accounts})...)
+	}, append(append(features, opt.More...), shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, content, home{pages, accounts})...)
 	if err != nil {
 		return nil, err
 	}
-	return &Site{app, accounts}, nil
+	return &Site{app, accounts, content}, nil
 }
 
 // subject is the subject of a reference that does not name one.

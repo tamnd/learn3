@@ -1,12 +1,18 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
+	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -55,6 +61,17 @@ func TestCommandLine(t *testing.T) {
 		{[]string{"pack", "--help"}, false, "learn3 pack check <file>"},
 		{[]string{"pack", "check"}, true, "learn3 pack check <file>"},
 		{[]string{"pack", "check", "a", "b"}, true, "learn3 pack check <file>"},
+		{[]string{"pack", "check", "--quiet", "../../library/pack/testdata/small"}, false, "0 errors"},
+		{[]string{"pack", "fly", "a"}, true, "learn3 pack check <file>"},
+		{[]string{"pack", "add"}, true, "learn3 pack check <file>"},
+		{[]string{"pack", "add", "--help"}, false, "-sha256"},
+		{[]string{"pack", "add", "https://example.org/math.pack"}, true, "--sha256"},
+		{[]string{"pack", "add", "math.pack", "--sha256", "12"}, true, "64 characters"},
+		{[]string{"pack", "add", "--sha256", "12", "math.pack"}, true, "64 characters"},
+		{[]string{"pack", "add", "--yes", "--sha256=12", "math.pack"}, true, "64 characters"},
+		{[]string{"pack", "add", "one.pack", "--yes", "two.pack"}, true, "learn3 pack check <file>"},
+		{[]string{"pack", "add", "math.pack", "--sha256"}, true, "flag needs an argument"},
+		{[]string{"pack", "list", "math"}, true, "learn3 pack check <file>"},
 		{[]string{"pack", "check", "../../library/pack/testdata/small", "--quiet"}, false, "6 sections, 7 items, 3 concepts, 1 figures, 0 errors"},
 	} {
 		var out bytes.Buffer
@@ -157,5 +174,96 @@ func TestProxies(t *testing.T) {
 	s, err := settingsFrom("serve", []string{"--proxies", "10.0.0.0/8, 127.0.0.1,::1"}, none, io.Discard)
 	if err != nil || fmt.Sprint(s.nets) != "[10.0.0.0/8 127.0.0.1/32 ::1/128]" {
 		t.Errorf("got %v, %v", s.nets, err)
+	}
+}
+
+// smallPack writes the small pack as one file, and returns its content. The changes are pairs of an old text and a new one.
+func smallPack(t *testing.T, name string, changes ...string) []byte {
+	t.Helper()
+	const dir = "../../library/pack/testdata/small"
+	r := strings.NewReplacer(changes...)
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	err := fs.WalkDir(os.DirFS(dir), ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		content, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return err
+		}
+		w, err := z.Create(name)
+		if err != nil {
+			return err
+		}
+		_, err = io.WriteString(w, r.Replace(string(content)))
+		return err
+	})
+	if err := errors.Join(err, z.Close(), os.WriteFile(name, b.Bytes(), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func TestPack(t *testing.T) {
+	dir := t.TempDir()
+	data := filepath.Join(dir, "data")
+	do := func(input, want string, args ...string) {
+		t.Helper()
+		var out bytes.Buffer
+		err := run(t.Context(), append(args, "--data", data), none, strings.NewReader(input), &out, &out)
+		if got := fmt.Sprint(&out, err); !strings.Contains(got, want) {
+			t.Fatalf("%q: got %s, want %q", args, got, want)
+		}
+	}
+	first, second, broken := filepath.Join(dir, "1.pack"), filepath.Join(dir, "2.pack"), filepath.Join(dir, "3.pack")
+	content := smallPack(t, first)
+	// The second edition has no concept "plane".
+	smallPack(t, second, "2026.12.27", "2027.1.5", `"concepts": 3`, `"concepts": 2`, `,
+  {"id": "plane", "term": {"en": "plane", "vi": "mặt phẳng"}, "home": "", "needs": ["line"]}`, "")
+	smallPack(t, broken, "concept:determinant", "concept:trace")
+
+	do("", "Run learn3 migrate", "pack", "add", first)
+	do("", "migrations ran", "migrate")
+	do("", "There is no pack", "pack", "list")
+	do("", "there is no edition before", "pack", "back", "math")
+
+	// The first one comes from a server.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/small.pack" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write(content) //nolint:errcheck // the test sees it in the next lines
+	}))
+	defer server.Close()
+	sum := sha256.Sum256(content)
+	hash := hex.EncodeToString(sum[:])
+	do("", "404", "pack", "add", server.URL+"/no.pack", "--sha256", hash)
+	do("", "the pack has the hash "+hash, "pack", "add", server.URL+"/small.pack", "--sha256", strings.Repeat("0", 64))
+	do("", "People read math 2026.12.27 now", "pack", "add", server.URL+"/small.pack", "--sha256", hash)
+	if left, _ := filepath.Glob(filepath.Join(data, "pack-*")); len(left) > 0 {
+		t.Errorf("the downloads %q are still there", left)
+	}
+
+	do("", "concept:trace", "pack", "add", broken)
+	do("", "nothing was installed", "pack", "add", second)
+	do("n\n", "concept plane  plane", "pack", "add", second)
+	do("y\n", "People read math 2027.1.5 now", "pack", "add", second)
+	do("", "math 2026.12.27 comes in the place of 2027.1.5: 1 new name, 0 changed names, 0 names gone", "pack", "back", "math")
+	do("", "math 2027.1.5", "pack", "list")
+	do("y\n", "People read math 2026.12.27 again", "pack", "back", "math")
+	do("", "6 sections, 7 items  people read this one", "pack", "list")
+	do("", "People read math 2027.1.5 again", "pack", "back", "math", "--yes")
+}
+
+func TestCompareEditions(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want int
+	}{{"2026.12.27", "2026.12.27", 0}, {"2027.1.5", "2026.12.27", 1}, {"2026.12.9", "2026.12.27", -1}, {"2026.12", "2026.12.1", -1}} {
+		if got := compareEditions(c.a, c.b); got != c.want {
+			t.Errorf("%s and %s give %d", c.a, c.b, got)
+		}
 	}
 }

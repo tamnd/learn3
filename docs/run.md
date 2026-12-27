@@ -99,6 +99,7 @@ Do not give the password on the command line, because other users of the compute
 | `learn3 user` | Adds a person, gives a new password or a role, and closes or opens an account. `learn3 user help` shows how |
 | `learn3 backup` | Writes a backup now. With `--verify` it reads the backup again and checks all of it |
 | `learn3 restore` | Brings a backup into a data folder without a database |
+| `learn3 pack` | Installs the content of a subject, goes back to the edition before, or checks a pack. See [Content](#content) |
 | `learn3 doctor` | Looks for problems and says how to correct them. With `--quiet` it shows only the problems |
 | `learn3 version` | Shows the version |
 
@@ -168,6 +169,24 @@ learn3 migrate --data ./restored
 Do this one time before you need it. `learn3 backup --verify` does the same check without a second folder.
 
 With Postgres, a backup has the settings and the pictures, but not the database. Use `pg_dump` for the database, and start it before the backup of the pictures.
+
+## Content
+
+The text of a subject comes in one file, which is a pack. [pack.md](pack.md) describes it. A new site has no pack, and it works without one.
+
+```sh
+learn3 pack add math-2026.12.27.pack
+learn3 pack add https://example.org/math-2026.12.27.pack --sha256 <hash>
+learn3 pack list
+```
+
+The server can run at the same time. learn3 first checks the complete pack and changes nothing when it finds an error. Then it writes the pages of the new edition beside the old ones, and in the last step it changes from the old edition to the new one. People read the old edition until then. When you stop the command before the end, nothing changes, and you can start it again. A pack from an address needs its SHA-256, so take the hash from a source that you trust.
+
+A new edition can have other names for some theorems and sections. A pack has a list of old and new names, and learn3 keeps this list for all later editions, so a link in an old post still leads to the correct place. When a name is gone and has no new name, the command shows it and asks you. With `--yes` it does not ask.
+
+learn3 keeps the edition before the current one. To return to it, run `learn3 pack back math`. A second `learn3 pack back math` brings the new edition again.
+
+The content is in the database, so it is also in each backup. Two editions share the pages that did not change.
 
 ## Pictures
 

@@ -95,7 +95,12 @@ func (c *checker) warn(file, format string, args ...any) {
 }
 
 // Check tests the tables, all texts, all figures and all formulas. It uses all processors, and a large pack needs some minutes. The error is only for a file that cannot be read or a context that ends.
-func (p *Pack) Check(ctx context.Context) ([]Problem, error) {
+func (p *Pack) Check(ctx context.Context) ([]Problem, error) { return p.check(ctx, true) }
+
+// CheckTexts is Check without the formulas. A formula with an error is only a warning, so a program can install a pack without problems from CheckTexts.
+func (p *Pack) CheckTexts(ctx context.Context) ([]Problem, error) { return p.check(ctx, false) }
+
+func (p *Pack) check(ctx context.Context, formulas bool) ([]Problem, error) {
 	c := &checker{
 		Pack: p, source: p.Source(),
 		paths: map[string]*Section{}, labels: map[string]string{}, concepts: map[string]*Concept{}, volumes: map[string]bool{}, files: map[string]bool{},
@@ -114,8 +119,10 @@ func (p *Pack) Check(ctx context.Context) ([]Problem, error) {
 	}
 	c.checkLinks()
 	c.checkCounts()
-	if err := c.checkFormulas(ctx); err != nil {
-		return nil, err
+	if formulas {
+		if err := c.checkFormulas(ctx); err != nil {
+			return nil, err
+		}
 	}
 	slices.SortStableFunc(c.problems, func(a, b Problem) int {
 		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line))
