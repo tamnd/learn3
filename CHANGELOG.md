@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `ui`: the frame of all pages, the style, the icons, and the words in English and Vietnamese. `ui/uitest` checks the words.
 - `account/accountweb`: the pages to sign up, sign in, see a person and change the settings. All of them work without JavaScript.
 - `ui/uitest`: a small browser for tests. It sends the forms of a page and checks the structure that a screen reader needs.
+- `full`: all features in one app, as the binary has them.
+- `learn3 user`: the command for the first owner, new passwords, roles, and closed accounts. `learn3 serve` has the settings `--name`, `--signup`, `--proxies` and `--insecure`.
 
 ## 0.1.0 (2026-12-27)
 

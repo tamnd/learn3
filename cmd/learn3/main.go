@@ -1,6 +1,7 @@
 // Command learn3 is the server.
 //
 //	learn3 migrate --data /var/lib/learn3
+//	learn3 user add kim --role owner --data /var/lib/learn3
 //	learn3 serve --data /var/lib/learn3 --listen 127.0.0.1:4330
 //
 // A setting comes from the flag, or from the environment, as LEARN3_LISTEN for --listen, or from the default.
@@ -27,6 +28,7 @@ const usage = `learn3 is a platform for people who learn.
 Usage:
   learn3 serve      run the server
   learn3 migrate    bring the database to the state that this version needs
+  learn3 user       add a person, or change the password or the role of a person
   learn3 version    show the version
 
 Use learn3 <command> --help for the settings of a command.
@@ -38,7 +40,7 @@ var errUsage = errors.New("usage")
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
+	err := run(ctx, os.Args[1:], os.Getenv, os.Stdin, os.Stdout, os.Stderr)
 	switch {
 	case err == nil:
 	case errors.Is(err, errUsage):
@@ -49,7 +51,7 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, args []string, env func(string) string, stdout, stderr io.Writer) error {
+func run(ctx context.Context, args []string, env func(string) string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, usage)
 		return errUsage
@@ -67,6 +69,12 @@ func run(ctx context.Context, args []string, env func(string) string, stdout, st
 			return migrate(ctx, s, stdout)
 		}
 		return serve(ctx, s, stderr)
+	case "user":
+		err := user(ctx, args[1:], env, stdin, stdout, stderr)
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
 	case "version", "--version":
 		fmt.Fprintln(stdout, "learn3", versionText())
 		return nil

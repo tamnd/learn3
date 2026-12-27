@@ -1,11 +1,24 @@
 # Run the server
 
+## Start
+
+```sh
+learn3 migrate --data ./data
+learn3 user add kim --name "Kim" --role owner --data ./data
+learn3 serve --data ./data --insecure
+```
+
+The second command asks for a password. Then open http://127.0.0.1:4330 and sign in. People make an account with an invite, and each member can make invites in the settings.
+
+A browser keeps the cookie of the sign-in only over HTTPS. `--insecure` is for a test on your own computer, so do not use it on a server for others.
+
 ## Commands
 
 | Command | Use |
 | --- | --- |
 | `learn3 migrate` | Makes the tables, or changes them for this version, and says what it did |
 | `learn3 serve` | Runs the server. It does not start when `learn3 migrate` has work to do |
+| `learn3 user` | Adds a person, gives a new password or a role, and closes or opens an account. `learn3 user help` shows how |
 | `learn3 version` | Shows the version |
 
 ## Settings
@@ -18,8 +31,14 @@ Each setting comes from the flag, or from the environment, or from the default, 
 | `--database` | `LEARN3_DATABASE` | SQLite in the data folder | The address of a Postgres database, as `postgres://learn3@localhost/learn3` |
 | `--listen` | `LEARN3_LISTEN` | `127.0.0.1:4330` | The address of the server |
 | `--log` | `LEARN3_LOG` | `text` | The form of the log, `text` or `json` |
+| `--name` | `LEARN3_NAME` | `learn3` | The name of the site, which each page shows |
+| `--signup` | `LEARN3_SIGNUP` | `invite` | Who can make an account: `invite`, `open` or `closed` |
+| `--proxies` | `LEARN3_PROXIES` | none | The addresses of the proxies in front of the server, as `127.0.0.1, 10.0.0.0/8` |
+| `--insecure` | `LEARN3_INSECURE` | `false` | Sign-in over plain HTTP, for a test on your own computer |
 
-The server speaks HTTP. Put a proxy with TLS in front of it, as Caddy, when people use it over a network.
+`migrate` and `user` take only the first two.
+
+The server speaks HTTP. Put a proxy with TLS in front of it, as Caddy, when people use it over a network. Give the address of the proxy with `--proxies`. Without it, all people have the address of the proxy, and then they share one limit of requests.
 
 ## Health
 

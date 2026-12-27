@@ -1,0 +1,7 @@
+{{define "title"}}{{t "home_title"}}{{end}}
+{{define "main"}}
+<h1>{{t "home_title"}}</h1>
+<div class="text"><p>{{t "home_text"}}</p></div>
+{{if .Viewer.SignedIn}}<p class="actions"><a class="button" href="/@{{.Me.Handle}}">{{t "home_profile"}}</a> <a class="button" href="/settings">{{t "home_settings"}}</a></p>
+{{else}}<p class="actions">{{if .Data.Open}}<a class="button main" href="/signup">{{t "home_sign_up"}}</a> {{end}}<a class="button" href="{{.SignIn}}">{{t "sign_in"}}</a></p>{{end}}
+{{end}}

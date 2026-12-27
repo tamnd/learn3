@@ -1,0 +1,131 @@
+// Package full joins all features into one app. The binary learn3 is this package with a server around it.
+//
+// Read New to see how the features know each other. A program that needs only some of them can copy it and leave the others out.
+package full
+
+import (
+	"context"
+	"embed"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/netip"
+	"time"
+
+	"github.com/tamnd/learn3"
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/account"
+	"github.com/tamnd/learn3/account/accountapi"
+	"github.com/tamnd/learn3/account/accountweb"
+	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/doc/mathml"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/ui"
+)
+
+// Options has the settings of an installation.
+type Options struct {
+	DB      *db.DB
+	Log     *slog.Logger
+	Version string
+
+	// Name is the name of the site.
+	Name string
+
+	// SignUp says who can make an account. The default is by invite.
+	SignUp account.SignUpMode
+
+	// Insecure lets a browser sign in over plain HTTP. It is for a test on your own computer.
+	Insecure bool
+
+	// Proxies has the addresses of the proxies in front of the server, whose X-Forwarded-For is true.
+	Proxies []netip.Prefix
+
+	// Limit is the number of requests that one address or person can send, 300 in a minute when nil.
+	Limit *httpx.Limiter
+}
+
+// Site is the app and the services that a command of the binary needs.
+type Site struct {
+	App      *learn3.App
+	Accounts *account.Service
+}
+
+//go:embed pages words
+var files embed.FS
+
+// New joins the features.
+func New(opt Options) (*Site, error) {
+	if opt.Log == nil {
+		opt.Log = slog.Default()
+	}
+	if opt.Limit == nil {
+		opt.Limit = &httpx.Limiter{PerMinute: 300, Burst: 100}
+	}
+	// The services and the app need each other. These functions wait for the app, which is there before the first request.
+	var app *learn3.App
+	cards := func(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) { return app.Cards(ctx, refs) }
+	export := func(ctx context.Context, person id.ID, w io.Writer) error { return app.Export(ctx, person, w) }
+
+	ids, err := id.NewSource(0, time.Now)
+	if err != nil {
+		return nil, err
+	}
+	math, err := mathml.New(nil)
+	if err != nil {
+		return nil, err
+	}
+	accounts, err := account.New(opt.DB, account.Options{
+		SignUp: opt.SignUp,
+		IDs:    ids,
+		Math:   math,
+		Erase:  func(ctx context.Context, person id.ID) error { return app.Erase(ctx, person) },
+	})
+	if err != nil {
+		return nil, err
+	}
+	accountAPI := accountapi.New(accounts, accountapi.Options{Insecure: opt.Insecure, Cards: cards, Export: export})
+
+	shell, err := ui.New(ui.Options{
+		Name: opt.Name, People: accounts.People, Insecure: opt.Insecure, Log: opt.Log,
+		SaveLang: func(ctx context.Context, person id.ID, lang string) error {
+			return accounts.Edit(ctx, person, account.Edit{Lang: &lang})
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	accountWeb, err := accountweb.New(accounts, accountAPI, shell, accountweb.Options{Cards: cards, Export: true, Scopes: func() []string { return app.Scopes() }})
+	if err != nil {
+		return nil, err
+	}
+	pages, err := shell.Web("full", files)
+	if err != nil {
+		return nil, err
+	}
+
+	app, err = learn3.New(learn3.Config{
+		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
+		HTTP: httpx.Options{Authenticate: accountAPI.Authenticate, ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
+	}, shell, accounts, accountAPI, accountWeb, home{pages, accounts})
+	if err != nil {
+		return nil, err
+	}
+	return &Site{app, accounts}, nil
+}
+
+// home is the first page.
+type home struct {
+	web      *ui.Web
+	accounts *account.Service
+}
+
+func (home) Name() string { return "home" }
+
+func (h home) Routes(m *httpx.Mux) {
+	m.Page("GET /{$}", func(w http.ResponseWriter, r *http.Request) error {
+		return h.web.Show(w, r, "home", struct{ Open bool }{h.accounts.Mode() != account.Closed && !access.From(r.Context()).SignedIn()})
+	})
+}

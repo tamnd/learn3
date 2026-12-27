@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -31,9 +32,18 @@ func TestCommandLine(t *testing.T) {
 		{[]string{"serve", "now"}, true, `"now" is not a setting`},
 		{[]string{"serve", "--log", "xml"}, true, `not "xml"`},
 		{[]string{"migrate", "--listen", ":1"}, true, "-listen"},
+		{[]string{"serve", "--signup", "all"}, true, `not "all"`},
+		{[]string{"serve", "--proxies", "10.0.0.0/8, home"}, true, `"home"`},
+		{[]string{"user"}, true, "learn3 user add"},
+		{[]string{"user", "help"}, false, "learn3 user add"},
+		{[]string{"user", "fly", "kim"}, true, "learn3 user add"},
+		{[]string{"user", "add", "--role", "owner"}, true, "learn3 user add"},
+		{[]string{"user", "add", "kim", "--help"}, false, "-role"},
+		{[]string{"user", "role", "kim", "--role", "king"}, true, "member, moderator or owner"},
+		{[]string{"user", "close", "kim"}, true, "--reason"},
 	} {
 		var out bytes.Buffer
-		err := run(t.Context(), c.args, none, &out, &out)
+		err := run(t.Context(), c.args, none, nil, &out, &out)
 		if errors.Is(err, errUsage) != c.usage || !strings.Contains(out.String(), c.want) {
 			t.Errorf("%q: %v\n%s", c.args, err, &out)
 		}
@@ -63,20 +73,20 @@ func (s *screen) String() string              { s.mu.Lock(); defer s.mu.Unlock()
 func TestServe(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	serve := []string{"serve", "--data", dir, "--listen", "127.0.0.1:0", "--log", "json"}
-	if err := run(t.Context(), serve, none, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "Run learn3 migrate") {
+	if err := run(t.Context(), serve, none, nil, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "Run learn3 migrate") {
 		t.Fatalf("the server starts on an empty database: %v", err)
 	}
 	// The second run has nothing to do.
 	for _, want := range []string{"access 0001", "0 migrations ran"} {
 		var out bytes.Buffer
-		if err := run(t.Context(), []string{"migrate", "--data", dir}, none, &out, io.Discard); err != nil || !strings.HasPrefix(out.String(), want) && !strings.Contains(out.String(), "\n"+want) {
+		if err := run(t.Context(), []string{"migrate", "--data", dir}, none, nil, &out, io.Discard); err != nil || !strings.HasPrefix(out.String(), want) && !strings.Contains(out.String(), "\n"+want) {
 			t.Fatalf("migrate: %v, %q has no %q", err, out.String(), want)
 		}
 	}
 
 	ctx, cancel := context.WithCancel(t.Context())
 	log, done := new(screen), make(chan error, 1)
-	go func() { done <- run(ctx, serve, none, io.Discard, log) }()
+	go func() { done <- run(ctx, serve, none, nil, io.Discard, log) }()
 	address := regexp.MustCompile(`http://127\.0\.0\.1:\d+`)
 	var base string
 	for end := time.Now().Add(20 * time.Second); base == ""; base = address.FindString(log.String()) {
@@ -85,7 +95,7 @@ func TestServe(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	for path, status := range map[string]int{"/healthz": 200, "/readyz": 200, "/api/v1/openapi.json": 200, "/nothing": 404} {
+	for path, status := range map[string]int{"/healthz": 200, "/readyz": 200, "/api/v1/openapi.json": 200, "/nothing": 404, "/": 200, "/signin": 200, "/api/v1/account": 401} {
 		r, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -102,5 +112,35 @@ func TestServe(t *testing.T) {
 	cancel()
 	if err := <-done; err != nil {
 		t.Errorf("the server ended with %v", err)
+	}
+}
+
+func TestUser(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	do := func(input, want string, args ...string) {
+		t.Helper()
+		var out bytes.Buffer
+		err := run(t.Context(), append(args, "--data", dir), none, strings.NewReader(input), &out, &out)
+		if got := fmt.Sprint(&out, err); !strings.Contains(got, want) {
+			t.Fatalf("%q: got %s, want %q", args, got, want)
+		}
+	}
+	do("", "Run learn3 migrate", "user", "add", "kim")
+	do("", "migrations ran", "migrate")
+	do("short\n", "at least 10 characters", "user", "add", "kim")
+	do("a long secret of nobody\r\n", "@kim has an account and the role owner", "user", "add", "@kim", "--name", "Kim", "--role", "owner")
+	do("a long secret of nobody", "somebody has this user name", "user", "add", "kim")
+	do("another long secret", "@kim has a new password", "user", "password", "kim")
+	do("", "the role moderator", "user", "role", "kim", "--role", "moderator")
+	do("", "is closed", "user", "close", "kim", "--reason", "spam")
+	do("", "is open", "user", "open", "kim")
+	do("", "no person", "user", "open", "lan")
+	do("a long secret of nobody", "no person", "user", "password", "lan")
+}
+
+func TestProxies(t *testing.T) {
+	s, err := settingsFrom("serve", []string{"--proxies", "10.0.0.0/8, 127.0.0.1,::1"}, none, io.Discard)
+	if err != nil || fmt.Sprint(s.proxies) != "[10.0.0.0/8 127.0.0.1/32 ::1/128]" {
+		t.Errorf("got %v, %v", s.proxies, err)
 	}
 }

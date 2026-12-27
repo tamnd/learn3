@@ -9,15 +9,20 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/tamnd/learn3"
+	"github.com/tamnd/learn3/account"
 	"github.com/tamnd/learn3/db"
 	_ "github.com/tamnd/learn3/db/postgres" // postgres:// in --database
 	_ "github.com/tamnd/learn3/db/sqlite"   // sqlite: in --database
+	"github.com/tamnd/learn3/full"
 )
 
 type settings struct {
@@ -25,11 +30,17 @@ type settings struct {
 	data     string
 	database string
 	log      string
+
+	name     string
+	signUp   string
+	insecure bool
+	proxies  []netip.Prefix
 }
 
-// settingsFrom reads the flags. The environment gives the default of each flag.
-func settingsFrom(command string, args []string, env func(string) string, stderr io.Writer) (settings, error) {
+// settingsFrom reads the flags. The environment gives the default of each flag. A command adds its own flags with more.
+func settingsFrom(command string, args []string, env func(string) string, stderr io.Writer, more ...func(*flag.FlagSet)) (settings, error) {
 	var s settings
+	var proxies string
 	fs := flag.NewFlagSet("learn3 "+command, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	add := func(p *string, name, value, text string) {
@@ -43,6 +54,14 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 	if command == "serve" {
 		add(&s.listen, "listen", "127.0.0.1:4330", "the `address` for HTTP")
 		add(&s.log, "log", "text", "the `form` of the log, text or json")
+		add(&s.name, "name", "learn3", "the `name` of the site")
+		add(&s.signUp, "signup", string(account.Invite), "`who` can make an account: invite, open or closed")
+		add(&proxies, "proxies", "", "the `addresses` of the proxies in front of the server, with commas between them")
+		insecure, _ := strconv.ParseBool(env("LEARN3_INSECURE"))
+		fs.BoolVar(&s.insecure, "insecure", insecure, "let people sign in over plain HTTP, for a test on your own computer")
+	}
+	for _, f := range more {
+		f(fs)
 	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -54,15 +73,42 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 		fmt.Fprintf(stderr, "learn3 %s: %q is not a setting\n", command, fs.Arg(0))
 		return s, errUsage
 	}
-	if command == "serve" && s.log != "text" && s.log != "json" {
+	if command != "serve" {
+		return s, nil
+	}
+	if s.log != "text" && s.log != "json" {
 		fmt.Fprintf(stderr, "learn3 serve: --log is text or json, not %q\n", s.log)
 		return s, errUsage
+	}
+	if !slices.Contains([]account.SignUpMode{account.Invite, account.Open, account.Closed}, account.SignUpMode(s.signUp)) {
+		fmt.Fprintf(stderr, "learn3 serve: --signup is invite, open or closed, not %q\n", s.signUp)
+		return s, errUsage
+	}
+	for text := range strings.FieldsFuncSeq(proxies, func(r rune) bool { return r == ',' || r == ' ' }) {
+		p, err := prefix(text)
+		if err != nil {
+			fmt.Fprintf(stderr, "learn3 serve: --proxies has %q, which is not an address\n", text)
+			return s, errUsage
+		}
+		s.proxies = append(s.proxies, p)
 	}
 	return s, nil
 }
 
-// open makes the app. The caller closes the database.
-func open(ctx context.Context, s settings, log *slog.Logger) (*learn3.App, *db.DB, error) {
+// prefix reads an address, as 10.0.0.2, or a network, as 10.0.0.0/8.
+func prefix(text string) (netip.Prefix, error) {
+	if strings.Contains(text, "/") {
+		return netip.ParsePrefix(text)
+	}
+	a, err := netip.ParseAddr(text)
+	if err != nil {
+		return netip.Prefix{}, err
+	}
+	return a.Prefix(a.BitLen())
+}
+
+// open makes the site. The caller closes the database.
+func open(ctx context.Context, s settings, log *slog.Logger) (*full.Site, *db.DB, error) {
 	if err := os.MkdirAll(s.data, 0o700); err != nil {
 		return nil, nil, err
 	}
@@ -74,21 +120,24 @@ func open(ctx context.Context, s settings, log *slog.Logger) (*learn3.App, *db.D
 	if err != nil {
 		return nil, nil, err
 	}
-	app, err := learn3.New(learn3.Config{DB: d, Log: log, Version: versionText()})
+	site, err := full.New(full.Options{
+		DB: d, Log: log, Version: versionText(), Name: s.name,
+		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.proxies,
+	})
 	if err != nil {
 		d.Close()
 		return nil, nil, err
 	}
-	return app, d, nil
+	return site, d, nil
 }
 
 func migrate(ctx context.Context, s settings, stdout io.Writer) error {
-	app, d, err := open(ctx, s, slog.New(slog.DiscardHandler))
+	site, d, err := open(ctx, s, slog.New(slog.DiscardHandler))
 	if err != nil {
 		return err
 	}
 	defer d.Close()
-	list, err := app.Migrate(ctx)
+	list, err := site.App.Migrate(ctx)
 	for _, m := range list {
 		fmt.Fprintf(stdout, "%s %s\n", m.Feature, m.Name)
 	}
@@ -108,11 +157,12 @@ func newLog(form string, w io.Writer) *slog.Logger {
 // serve runs the server until the context ends. Then it takes no new requests and gives the open ones 20 seconds.
 func serve(ctx context.Context, s settings, stderr io.Writer) error {
 	log := newLog(s.log, stderr)
-	app, d, err := open(ctx, s, log)
+	site, d, err := open(ctx, s, log)
 	if err != nil {
 		return err
 	}
 	defer d.Close()
+	app := site.App
 	if err := app.Ready(ctx); err != nil {
 		return fmt.Errorf("%w. Run learn3 migrate with the same settings", err)
 	}

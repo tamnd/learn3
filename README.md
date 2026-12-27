@@ -23,10 +23,11 @@ Take the file for your system from the [releases](https://github.com/tamnd/learn
 ```sh
 go install github.com/tamnd/learn3/cmd/learn3@latest
 learn3 migrate --data ./data
-learn3 serve --data ./data
+learn3 user add kim --role owner --data ./data
+learn3 serve --data ./data --insecure
 ```
 
-The server has no feature for users yet. [docs/run.md](docs/run.md) has the settings, and how to check that a file is from us.
+Then open http://127.0.0.1:4330. People can make an account by invite, sign in, and follow, mute and block each other. Posts come next. [docs/run.md](docs/run.md) has the settings, and how to check that a file is from us.
 
 ## Use as a library
 
@@ -34,7 +35,7 @@ The server has no feature for users yet. [docs/run.md](docs/run.md) has the sett
 app, err := learn3.New(learn3.Config{DB: d}, yourFeature)
 ```
 
-The app is an `http.Handler`, so it fits into a server that you already have. [examples/questions](examples/questions) is a feature with a table, two routes, an event, export and erase, in about 120 lines.
+[full/full.go](full/full.go) shows how the binary joins its features. The app is an `http.Handler`, so it fits into a server that you already have. [examples/questions](examples/questions) is a feature with a table, two routes, an event, export and erase, in about 120 lines.
 
 ## Test
 
