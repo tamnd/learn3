@@ -2,11 +2,14 @@
 package postapi
 
 import (
+	"cmp"
 	"context"
 	"net/http"
+	"strconv"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/doc"
+	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/post"
@@ -42,6 +45,7 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[editReq, post.Post]("PATCH /api/v1/posts/{id}", a.edit, write, httpx.Summary("Change the text of a post. The old text stays in its history"))
 	m.JSON[postReq, httpx.None]("DELETE /api/v1/posts/{id}", a.delete, write, httpx.Summary("Delete a post and its history"))
 	m.JSON[postReq, httpx.List[post.Version]]("GET /api/v1/posts/{id}/versions", a.versions, read, httpx.Summary("All texts that a post had, the oldest first"))
+	m.Page("GET /api/v1/posts/{id}/pictures/{n}", Picture(a.s), read, httpx.Cost(0))
 	m.JSON[talkReq, talk]("GET /api/v1/posts/{id}/talk", a.talk, read, httpx.Summary("The talk that a post is in, with the replies in the order of time"))
 	m.JSON[personReq, httpx.List[post.Post]]("GET /api/v1/people/{handle}/posts", a.of, read, httpx.Summary("The posts of a person"))
 	m.JSON[pageReq, httpx.List[post.Post]]("GET /api/v1/timeline", a.following, httpx.Member(), read, httpx.Summary("The posts of the people whom you follow, and your own"))
@@ -90,6 +94,23 @@ func (a *API) public(ctx context.Context, r pageReq) (httpx.List[post.Post], err
 func (a *API) following(ctx context.Context, r pageReq) (httpx.List[post.Post], error) {
 	p, err := a.s.Following(ctx, access.From(ctx), r.Before)
 	return a.list(ctx, p, err)
+}
+
+// Picture returns the handler for a picture of a post. The address has the values "id" and "n". The parameter "large" asks for the one with more pixels.
+func Picture(s *post.Service) func(w http.ResponseWriter, r *http.Request) error {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		x, err := id.Parse(r.PathValue("id"))
+		n, wrong := strconv.Atoi(r.PathValue("n"))
+		if err = cmp.Or(err, wrong); err != nil {
+			return errs.Wrap(errs.NotFound, err, "this picture does not exist, or you cannot see it")
+		}
+		c, err := s.Picture(r.Context(), access.From(r.Context()), x, n, r.URL.Query().Has("large"))
+		if err != nil {
+			return err
+		}
+		defer c.Close()
+		return httpx.File(w, r, c, c.Kind, c.Tag)
+	}
 }
 
 type personReq struct {

@@ -19,6 +19,7 @@ import (
 
 	"github.com/tamnd/learn3"
 	"github.com/tamnd/learn3/account"
+	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/db"
 	_ "github.com/tamnd/learn3/db/postgres" // postgres:// in --database
 	_ "github.com/tamnd/learn3/db/sqlite"   // sqlite: in --database
@@ -107,36 +108,51 @@ func prefix(text string) (netip.Prefix, error) {
 	return a.Prefix(a.BitLen())
 }
 
-// open makes the site. The caller closes the database.
-func open(ctx context.Context, s settings, log *slog.Logger) (*full.Site, *db.DB, error) {
+// site is the app with what the caller closes at the end.
+type site struct {
+	*full.Site
+	db    *db.DB
+	files *blob.Folder
+}
+
+func (s *site) Close() error { return errors.Join(s.db.Close(), s.files.Close()) }
+
+// open makes the site. The caller closes it.
+func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error) {
 	if err := os.MkdirAll(s.data, 0o700); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	addr := s.database
 	if name, ok := strings.CutPrefix(addr, "sqlite:"); ok && !filepath.IsAbs(name) {
 		addr = "sqlite:" + filepath.ToSlash(filepath.Join(s.data, name))
 	}
+	files, err := blob.NewFolder(filepath.Join(s.data, "files"))
+	if err != nil {
+		return nil, err
+	}
 	d, err := db.Open(ctx, addr)
 	if err != nil {
-		return nil, nil, err
+		files.Close()
+		return nil, err
 	}
-	site, err := full.New(full.Options{
-		DB: d, Log: log, Version: versionText(), Name: s.name,
+	out := &site{db: d, files: files}
+	out.Site, err = full.New(full.Options{
+		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name,
 		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.proxies,
 	})
 	if err != nil {
-		d.Close()
-		return nil, nil, err
+		out.Close()
+		return nil, err
 	}
-	return site, d, nil
+	return out, nil
 }
 
 func migrate(ctx context.Context, s settings, stdout io.Writer) error {
-	site, d, err := open(ctx, s, slog.New(slog.DiscardHandler))
+	site, err := open(ctx, s, slog.New(slog.DiscardHandler))
 	if err != nil {
 		return err
 	}
-	defer d.Close()
+	defer site.Close()
 	list, err := site.App.Migrate(ctx)
 	for _, m := range list {
 		fmt.Fprintf(stdout, "%s %s\n", m.Feature, m.Name)
@@ -157,11 +173,11 @@ func newLog(form string, w io.Writer) *slog.Logger {
 // serve runs the server until the context ends. Then it takes no new requests and gives the open ones 20 seconds.
 func serve(ctx context.Context, s settings, stderr io.Writer) error {
 	log := newLog(s.log, stderr)
-	site, d, err := open(ctx, s, log)
+	site, err := open(ctx, s, log)
 	if err != nil {
 		return err
 	}
-	defer d.Close()
+	defer site.Close()
 	app := site.App
 	if err := app.Ready(ctx); err != nil {
 		return fmt.Errorf("%w. Run learn3 migrate with the same settings", err)

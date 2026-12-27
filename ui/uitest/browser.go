@@ -1,7 +1,9 @@
 package uitest
 
 import (
+	"bytes"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -23,6 +25,7 @@ type Browser struct {
 	base   string
 	client *http.Client
 	page   *html.Node
+	files  map[string][][]byte
 }
 
 // NewBrowser returns a browser with no cookies. Two of them are two people.
@@ -37,7 +40,7 @@ func NewBrowser(t *testing.T, base string) *Browser {
 // Open goes to an address of the site, as "/settings".
 func (b *Browser) Open(path string) *Browser {
 	b.t.Helper()
-	b.send(http.MethodGet, b.address(path), nil)
+	b.send(http.MethodGet, b.address(path), "", nil)
 	return b
 }
 
@@ -59,7 +62,7 @@ func (b *Browser) ClickIn(item, text string) *Browser {
 	return nil
 }
 
-// Press sends the form that has a button with this text. The fields are pairs of a name and a value. All other fields keep the value of the page. A checkbox has the value "on" or "", or one value for each pair when the form has more of them with this name.
+// Press sends the form that has a button with this text. The fields are pairs of a name and a value. All other fields keep the value of the page. Two fields with one name get their values in the order of the pairs. A checkbox has the value "on" or "", or one value for each pair when the form has more of them with this name.
 func (b *Browser) Press(button string, fields ...string) *Browser {
 	b.t.Helper()
 	return b.PressIn("", button, fields...)
@@ -73,7 +76,7 @@ func (b *Browser) PressIn(item, button string, fields ...string) *Browser {
 			continue
 		}
 		for n := range form.Descendants() {
-			if n.DataAtom != atom.Button || words(n) != button {
+			if n.DataAtom != atom.Button || words(n) != button && attr(n, "aria-label") != button {
 				continue
 			}
 			values := b.fill(form, fields)
@@ -81,15 +84,38 @@ func (b *Browser) PressIn(item, button string, fields ...string) *Browser {
 				values.Add(name, attr(n, "value"))
 			}
 			if strings.EqualFold(attr(form, "method"), "post") {
-				b.send(http.MethodPost, b.address(attr(form, "action")), values)
+				b.post(form, values)
 			} else {
-				b.send(http.MethodGet, b.address(attr(form, "action"))+"?"+values.Encode(), nil)
+				b.send(http.MethodGet, b.address(attr(form, "action"))+"?"+values.Encode(), "", nil)
 			}
 			return b
 		}
 	}
 	b.t.Fatalf("%s has no button %q in %q\n%s", b.URL, button, item, b.Text)
 	return nil
+}
+
+// Attach chooses a file for a field of the next form.
+func (b *Browser) Attach(field string, data []byte) *Browser {
+	if b.files == nil {
+		b.files = map[string][][]byte{}
+	}
+	b.files[field] = append(b.files[field], data)
+	return b
+}
+
+// Picture loads the first picture that has this description, and returns its type and the status of the answer.
+func (b *Browser) Picture(alt string) (kind string, status int) {
+	b.t.Helper()
+	for n := range b.all(atom.Img) {
+		if attr(n, "alt") != alt {
+			continue
+		}
+		a := b.do(http.MethodGet, b.address(attr(n, "src")), "", nil)
+		return a.kind, a.status
+	}
+	b.t.Fatalf("%s has no picture %q\n%s", b.URL, alt, b.Text)
+	return "", 0
 }
 
 // Is checks the status of the last answer.
@@ -167,14 +193,75 @@ func (b *Browser) address(path string) string {
 	return to.String()
 }
 
-func (b *Browser) send(method, to string, form url.Values) {
+// post sends the values of a form, and the files when the form takes files.
+func (b *Browser) post(form *html.Node, values url.Values) {
 	b.t.Helper()
-	r, err := http.NewRequestWithContext(b.t.Context(), method, to, strings.NewReader(form.Encode()))
+	to := b.address(attr(form, "action"))
+	files := b.files
+	b.files = nil
+	if attr(form, "enctype") != "multipart/form-data" {
+		if files != nil {
+			b.t.Fatalf("%s: the form takes no files", b.URL)
+		}
+		b.send(http.MethodPost, to, "application/x-www-form-urlencoded", []byte(values.Encode()))
+		return
+	}
+	var body bytes.Buffer
+	w := multipart.NewWriter(&body)
+	add := func(part io.Writer, err error, data []byte) {
+		if err == nil {
+			_, err = part.Write(data)
+		}
+		if err != nil {
+			b.t.Fatal(err)
+		}
+	}
+	for name, list := range values {
+		for _, v := range list {
+			part, err := w.CreateFormField(name)
+			add(part, err, []byte(v))
+		}
+	}
+	for n := range form.Descendants() {
+		if n.DataAtom != atom.Input || attr(n, "type") != "file" {
+			continue
+		}
+		name := attr(n, "name")
+		for _, data := range files[name] {
+			part, err := w.CreateFormFile(name, "file")
+			add(part, err, data)
+		}
+		if files[name] == nil { // a browser says that the field is there
+			part, err := w.CreateFormFile(name, "")
+			add(part, err, nil)
+		}
+		delete(files, name)
+	}
+	if len(files) != 0 {
+		b.t.Fatalf("%s: the form has not all fields for the files", b.URL)
+	}
+	if err := w.Close(); err != nil {
+		b.t.Fatal(err)
+	}
+	b.send(http.MethodPost, to, w.FormDataContentType(), body.Bytes())
+}
+
+// do sends a request with the headers of a browser and reads the answer.
+// answer is what the site sent back, after all redirects.
+type answer struct {
+	status    int
+	url, kind string
+	body      []byte
+}
+
+func (b *Browser) do(method, to, kind string, data []byte) answer {
+	b.t.Helper()
+	r, err := http.NewRequestWithContext(b.t.Context(), method, to, bytes.NewReader(data))
 	if err != nil {
 		b.t.Fatal(err)
 	}
-	if form != nil {
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if kind != "" {
+		r.Header.Set("Content-Type", kind)
 	}
 	// These two are what a browser sends with a form of the same site.
 	r.Header.Set("Sec-Fetch-Site", "same-origin")
@@ -189,11 +276,18 @@ func (b *Browser) send(method, to string, form url.Values) {
 	if err != nil {
 		b.t.Fatal(err)
 	}
-	b.Status, b.URL = resp.StatusCode, resp.Request.URL.String()
-	if kind := resp.Header.Get("Content-Type"); !strings.HasPrefix(kind, "text/html") {
-		b.t.Fatalf("%s has the type %q and is not a page: %s", b.URL, kind, body)
+	return answer{resp.StatusCode, resp.Request.URL.String(), resp.Header.Get("Content-Type"), body}
+}
+
+func (b *Browser) send(method, to, kind string, data []byte) {
+	b.t.Helper()
+	a := b.do(method, to, kind, data)
+	b.Status, b.URL = a.status, a.url
+	if !strings.HasPrefix(a.kind, "text/html") {
+		b.t.Fatalf("%s has the type %q and is not a page: %s", b.URL, a.kind, a.body)
 	}
-	if b.page, err = html.ParseWithOptions(strings.NewReader(string(body)), html.ParseOptionEnableScripting(false)); err != nil {
+	var err error
+	if b.page, err = html.ParseWithOptions(bytes.NewReader(a.body), html.ParseOptionEnableScripting(false)); err != nil {
 		b.t.Fatal(err)
 	}
 	b.Text = words(b.page)
@@ -209,13 +303,13 @@ func (b *Browser) fill(form *html.Node, fields []string) url.Values {
 	for i := 0; i+1 < len(fields); i += 2 {
 		change.Add(fields[i], fields[i+1])
 	}
-	out, seen := url.Values{}, map[string]bool{}
+	out, seen := url.Values{}, map[string]int{}
 	for n := range form.Descendants() {
 		name := attr(n, "name")
-		if n.Type != html.ElementNode || name == "" || n.DataAtom == atom.Button {
+		if n.Type != html.ElementNode || name == "" || n.DataAtom == atom.Button || attr(n, "type") == "file" {
 			continue
 		}
-		seen[name] = true
+		seen[name]++
 		list, changed := change[name]
 		value := attr(n, "value")
 		switch {
@@ -227,7 +321,7 @@ func (b *Browser) fill(form *html.Node, fields []string) url.Values {
 				continue
 			}
 		case changed:
-			value = list[0]
+			value = list[min(seen[name], len(list))-1]
 		case n.DataAtom == atom.Textarea:
 			value = raw(n)
 		case n.DataAtom == atom.Select:
@@ -241,7 +335,7 @@ func (b *Browser) fill(form *html.Node, fields []string) url.Values {
 		out.Add(name, value)
 	}
 	for name := range change {
-		if !seen[name] {
+		if seen[name] == 0 {
 			b.t.Fatalf("%s: the form has no field %q", b.URL, name)
 		}
 	}
@@ -363,7 +457,7 @@ func raw(n *html.Node) string {
 	return b.String()
 }
 
-// words returns the text of an element with one space between words.
+// words returns the text of an element, and of the pictures in it, with one space between words.
 func words(n *html.Node) string {
 	if n == nil {
 		return ""
@@ -372,6 +466,9 @@ func words(n *html.Node) string {
 	for c := range n.Descendants() {
 		if c.Type == html.TextNode && c.Parent.DataAtom != atom.Script && c.Parent.DataAtom != atom.Style {
 			b.WriteString(c.Data)
+		}
+		if c.DataAtom == atom.Img {
+			b.WriteString(" " + attr(c, "alt") + " ")
 		}
 		if c.Type == html.ElementNode && slices.Contains([]atom.Atom{atom.P, atom.Li, atom.Br, atom.Label, atom.Option, atom.H1, atom.H2, atom.Title, atom.Button}, c.DataAtom) {
 			b.WriteByte(' ')

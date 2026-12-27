@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `post/postweb`: the timelines, a talk with its replies, the forms to write, quote, edit and delete, and the history of a post.
 - `ui`: an editor that shows how a text will look, a card for a reference, and short times. `doc/docapi` has the route for the editor.
 - `blob`: a store for files, and the pictures of people. The server decodes each picture and writes it again, so the place and the camera do not stay in it. `blob/blobapi` has the routes, and `httpx` has `File`, `Form` and `Body`.
+- Pictures in posts, up to four, each with a description for people who cannot see it. The form takes them from a file, from the clipboard and from a drop, and it also works without JavaScript.
 
 ### Changed
 

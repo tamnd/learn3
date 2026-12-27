@@ -96,6 +96,14 @@ HTML in a text is shown as text. The package writes all HTML from its own tree, 
 
 `doc/mathml` turns TeX into MathML on the server, so a page needs no script for its formulas. A page needs a font with a `MATH` table, and `doc/mathml/mathfont` has one together with the style. [measurements.md](measurements.md) shows how we tested it.
 
+## Pictures
+
+`blob` keeps the files. `blob.Store` has three methods, and `blob.Folder` is the one that the binary uses. The name of a file is the hash of its content, so the same picture is on the disk once.
+
+A person first adds a picture and gets its id. Only this person can see it then. A feature takes the picture in the transaction that writes the text, and from there the feature answers who can see it. A picture in a post has the address of the post, so it has the same readers as the post. A picture that no feature takes goes away after a day.
+
+The server never sends a file that a person made. It checks the size of the picture before it decodes it, turns it upright, and writes new files with at most 1,200 and 2,400 pixels of width.
+
 ## HTTP
 
 `httpx` has the routes. A JSON route has a Go type for the request and one for the answer, and the OpenAPI document comes from these types.

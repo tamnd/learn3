@@ -439,6 +439,15 @@ func (web *Web) Fail(w http.ResponseWriter, r *http.Request, page string, data a
 	return web.show(w, r, httpx.StatusOf(err), page, data, &Problem{e.Field, web.u.message(web.u.Lang(r), e)})
 }
 
+// Message returns the text of an error for the person who sent the request. It is not ok when the error is not for them.
+func (web *Web) Message(r *http.Request, err error) (text string, ok bool) {
+	e, ok := errors.AsType[*errs.Error](err)
+	if !ok || e.Kind == errs.Internal {
+		return "", false
+	}
+	return web.u.message(web.u.Lang(r), e), true
+}
+
 func (u *UI) message(lang string, e *errs.Error) string {
 	return sentence(e.In(func(format string) string { return u.errors[lang][format] }))
 }

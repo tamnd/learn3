@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
@@ -40,6 +41,9 @@ type Options struct {
 
 	// Math shows the formulas. Without it, they show their source.
 	Math doc.Math
+
+	// Pictures keeps the pictures. Without it, posts have no pictures.
+	Pictures *blob.Pictures
 
 	// IDs makes the ids. All features of one app share it.
 	IDs *id.Source
@@ -104,6 +108,7 @@ type Post struct {
 	Text     string        `json:"text"`
 	HTML     string        `json:"html"`
 	Lang     string        `json:"lang,omitzero"`
+	Pictures []Picture     `json:"pictures,omitzero"`
 
 	About ref.Ref   `json:"about,omitzero"` // the thing that the post is about
 	Card  *ref.Card `json:"card,omitzero"`  // its card, after Finish
@@ -122,13 +127,14 @@ type Post struct {
 
 // Quote is another post in a box, with the text that it had when it was quoted.
 type Quote struct {
-	ID      id.ID         `json:"id,omitzero"`
-	Author  access.Person `json:"author,omitzero"`
-	Text    string        `json:"text,omitzero"`
-	HTML    string        `json:"html,omitzero"`
-	At      time.Time     `json:"at,omitzero"`
-	Changed bool          `json:"changed,omitzero"` // the author changed the text later
-	Hidden  bool          `json:"hidden,omitzero"`  // the post was deleted, or the viewer cannot see it. All other fields are empty
+	ID       id.ID         `json:"id,omitzero"`
+	Author   access.Person `json:"author,omitzero"`
+	Text     string        `json:"text,omitzero"`
+	HTML     string        `json:"html,omitzero"`
+	Pictures []Picture     `json:"pictures,omitzero"`
+	At       time.Time     `json:"at,omitzero"`
+	Changed  bool          `json:"changed,omitzero"` // the author changed the text later
+	Hidden   bool          `json:"hidden,omitzero"`  // the post was deleted, or the viewer cannot see it. All other fields are empty
 }
 
 // Page is a part of a timeline, the newest post first.
@@ -192,6 +198,7 @@ type Draft struct {
 	Quote    id.ID    `json:"quote"`
 	About    ref.Ref  `json:"about"`
 	Lang     string   `json:"lang"` // the language of the text, as "en"
+	Pictures []Attach `json:"pictures"`
 }
 
 // Details is the data of the events post.created, post.edited and post.deleted.
@@ -213,7 +220,11 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 	if err != nil {
 		return Post{}, err
 	}
-	if text == "" && n.Quote == 0 {
+	pictures, alts, err := s.attach(n.Pictures)
+	if err != nil {
+		return Post{}, err
+	}
+	if text == "" && n.Quote == 0 && len(pictures) == 0 {
 		return Post{}, errs.Field("text", "the post is empty")
 	}
 	if len(n.Lang) > 8 {
@@ -282,6 +293,9 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 		_, err := tx.Exec("INSERT INTO post_post (id, author, aud, aud_id, body, html, html_v, about, quote, quote_version, reply_to, root, lang, replies, version, edited, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, 0, 0)",
 			p.ID, p.Author, p.Level, p.Space, p.Body, p.HTML, p.HTMLVersion, p.About, p.Quote, p.QuoteVersion, p.ReplyTo, p.Root, p.Lang)
 		if err != nil {
+			return err
+		}
+		if err := s.take(tx, p.ID, p.Author, pictures, alts); err != nil {
 			return err
 		}
 		return s.event(tx, "post.created", p, d, det)
@@ -377,11 +391,12 @@ func (s *Service) event(tx *db.Tx, kind string, p row, d *doc.Doc, det Details) 
 
 // Edit has the new text of a post, and the version that the author saw.
 type Edit struct {
-	Text    string `json:"text"`
-	Version int    `json:"version"`
+	Text    string   `json:"text"`
+	Alts    []string `json:"alts"` // new descriptions of all pictures. Without it, they stay as they are
+	Version int      `json:"version"`
 }
 
-// Edit changes the text of a post. The old text stays in the history, which everybody who sees the post can read.
+// Edit changes the text of a post. The old text stays in the history, which everybody who sees the post can read. A new description of a picture takes the place of the old one.
 func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit) (Post, error) {
 	text, html, d, err := s.clean(e.Text)
 	if err != nil {
@@ -391,10 +406,18 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit)
 	if err != nil {
 		return Post{}, err
 	}
+	pictures, err := s.attached(ctx, []id.ID{p.ID})
+	if err != nil {
+		return Post{}, err
+	}
+	alts, err := newAlts(pictures, e.Alts)
+	if err != nil {
+		return Post{}, err
+	}
 	switch {
-	case text == "" && p.Quote == 0:
+	case text == "" && p.Quote == 0 && len(pictures) == 0:
 		return Post{}, errs.Field("text", "the post is empty")
-	case text == p.Body:
+	case text == p.Body && alts == nil:
 		return s.show(ctx, v, p)
 	case e.Version != p.Version:
 		return Post{}, errs.New(errs.Conflict, "the post changed after you opened it. Look at the new text and try again")
@@ -409,6 +432,14 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit)
 	}
 	now := s.now()
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
+		for i, alt := range alts {
+			if _, err := tx.Exec("UPDATE post_picture SET alt = ? WHERE post = ? AND n = ?", alt, p.ID, pictures[i].N); err != nil {
+				return err
+			}
+		}
+		if text == p.Body {
+			return s.event(tx, "post.edited", p, d, det)
+		}
 		n, err := tx.Exec("UPDATE post_post SET body = ?, html = ?, html_v = ?, version = version + 1, edited = ? WHERE id = ? AND version = ? AND deleted = 0", text, html, doc.Version, now, p.ID, p.Version)
 		if err != nil {
 			return err
@@ -424,12 +455,14 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit)
 	if err != nil {
 		return Post{}, err
 	}
-	p.Body, p.HTML, p.HTMLVersion, p.Edited = text, html, doc.Version, now
-	p.Version++
+	if text != p.Body {
+		p.Body, p.HTML, p.HTMLVersion, p.Edited = text, html, doc.Version, now
+		p.Version++
+	}
 	return s.show(ctx, v, p)
 }
 
-// Delete deletes a post and its history. When somebody answered it, its place stays in the talk with no text and no name.
+// Delete deletes a post, its pictures and its history. When somebody answered it, its place stays in the talk with no text and no name.
 func (s *Service) Delete(ctx context.Context, v access.Viewer, post id.ID) error {
 	p, err := s.mine(ctx, v, post)
 	if err != nil {
@@ -448,6 +481,9 @@ func (s *Service) Delete(ctx context.Context, v access.Viewer, post id.ID) error
 			}
 		}
 		if _, err := tx.Exec("DELETE FROM post_version WHERE post = ?", p.ID); err != nil {
+			return err
+		}
+		if err := s.drop(tx, p.ID); err != nil {
 			return err
 		}
 		if p.ReplyTo != 0 {
@@ -573,9 +609,10 @@ func (s *Service) versions(ctx context.Context, where string, args ...any) (list
 
 // posts makes rows ready for a viewer: the people, the quotes, and what each reply answers. A row whose author is not here any more becomes an empty place. Hidden has the people whom the viewer does not see. With nil, posts asks for them when it needs them.
 func (s *Service) posts(ctx context.Context, v access.Viewer, rows []row, hidden []id.ID) ([]Post, error) {
-	var quotes, answers, people []id.ID
+	var quotes, answers, people, withPictures []id.ID
 	for _, p := range rows {
 		people = append(people, p.Author)
+		withPictures = append(withPictures, p.ID)
 		if p.Quote != 0 {
 			quotes = append(quotes, p.Quote)
 		}
@@ -595,6 +632,7 @@ func (s *Service) posts(ctx context.Context, v access.Viewer, rows []row, hidden
 				}
 				for _, q := range list {
 					quoted[q.ID] = q
+					withPictures = append(withPictures, q.ID)
 					people = append(people, q.Author)
 				}
 			}
@@ -625,6 +663,10 @@ func (s *Service) posts(ctx context.Context, v access.Viewer, rows []row, hidden
 	if err != nil {
 		return nil, err
 	}
+	pictures, err := s.pictures(ctx, withPictures)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Post, len(rows))
 	for i, p := range rows {
 		o := Post{ID: p.ID, Audience: audience(p.Audience), Root: p.Root, ReplyTo: p.ReplyTo, Replies: p.Replies, At: p.ID.Time()}
@@ -633,9 +675,13 @@ func (s *Service) posts(ctx context.Context, v access.Viewer, rows []row, hidden
 		}
 		if person, ok := persons[p.Author]; ok && p.Deleted.IsZero() {
 			o.Author, o.Text, o.HTML, o.Lang, o.About, o.Version, o.Edited = person, p.Body, s.fresh(p.Body, p.HTML, p.HTMLVersion), p.Lang, p.About, p.Version, p.Edited
+			o.Pictures = pictures[p.ID]
 			if p.Quote != 0 {
 				if o.Quote, err = s.quote(ctx, p, quoted[p.Quote], persons, hidden); err != nil {
 					return nil, err
+				}
+				if !o.Quote.Hidden {
+					o.Quote.Pictures = pictures[p.Quote]
 				}
 			}
 		} else {

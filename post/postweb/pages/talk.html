@@ -1,4 +1,4 @@
-{{define "title"}}{{with .Data.Post}}{{if .Removed}}{{t "talk"}}{{else}}{{.Author.Name}}: {{$.Data.Title}}{{end}}{{end}}{{end}}
+{{define "title"}}{{with .Data.Post}}{{if .Removed}}{{t "talk"}}{{else}}{{.Author.Name}}{{with $.Data.Title}}: {{.}}{{end}}{{end}}{{end}}{{end}}
 {{define "main"}}{{$d := .Data}}
 <h1 class="hide">{{t "talk"}}</h1>
 {{template "said" .}}

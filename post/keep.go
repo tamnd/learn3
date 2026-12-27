@@ -80,7 +80,7 @@ func (s *Service) title(body string, author access.Person) string {
 	return cut + "…"
 }
 
-// Export writes the posts of a person, with their old texts.
+// Export writes the posts of a person, with their old texts. The feature that keeps the pictures writes the files, and each file has the id of its picture as its name.
 func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error {
 	type old struct {
 		Text string    `json:"text"`
@@ -96,6 +96,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		ReplyTo  id.ID     `json:"reply_to,omitzero"`
 		Edited   time.Time `json:"edited,omitzero"`
 		Before   []old     `json:"before,omitzero"`
+		Pictures []Attach  `json:"pictures,omitzero"`
 	}
 	list := []post{}
 	err := s.db.Read(ctx, func(tx *db.Tx) error {
@@ -106,11 +107,18 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			}
 			texts[v.Post] = append(texts[v.Post], old{v.Body, v.At})
 		}
+		pictures := map[id.ID][]Attach{}
+		for a, err := range tx.Rows[attached]("SELECT a.post, a.n, a.picture, a.alt FROM post_picture a JOIN post_post p ON p.id = a.post WHERE p.author = ? ORDER BY a.post, a.n", person) {
+			if err != nil {
+				return err
+			}
+			pictures[a.Post] = append(pictures[a.Post], Attach{a.Picture, a.Alt})
+		}
 		for p, err := range tx.Rows[row]("SELECT "+columns+" FROM post_post p WHERE p.author = ? ORDER BY p.id", person) {
 			if err != nil {
 				return err
 			}
-			list = append(list, post{p.ID, p.ID.Time(), audience(p.Audience), p.Body, p.About, p.Quote, p.ReplyTo, p.Edited, texts[p.ID]})
+			list = append(list, post{p.ID, p.ID.Time(), audience(p.Audience), p.Body, p.About, p.Quote, p.ReplyTo, p.Edited, texts[p.ID], pictures[p.ID]})
 		}
 		return nil
 	})
@@ -120,7 +128,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	return f.JSON("posts.json", list)
 }
 
-// Erase deletes the posts of a person. A post that somebody answered leaves an empty place in the talk.
+// Erase deletes the posts of a person. The feature that keeps the pictures deletes those. A post that somebody answered leaves an empty place in the talk.
 func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 	const mine = "SELECT COUNT(*) FROM post_post c WHERE c.author = ? AND c.deleted = 0 AND "
 	for _, q := range []struct {
@@ -130,6 +138,7 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		{"UPDATE post_post SET replies = replies - (" + mine + "c.root = post_post.id) WHERE id IN (SELECT root FROM post_post WHERE author = ? AND root > 0)", []any{person, person}},
 		{"UPDATE post_post SET replies = replies - (" + mine + "c.reply_to = post_post.id) WHERE root > 0 AND id IN (SELECT reply_to FROM post_post WHERE author = ? AND root > 0)", []any{person, person}},
 		{"DELETE FROM post_version WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},
+		{"DELETE FROM post_picture WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},
 		{"DELETE FROM post_post WHERE author = ? AND replies = 0", []any{person}},
 		{empty + " WHERE author = ?", []any{s.now(), person}},
 		{"DELETE FROM post_seen WHERE person = ?", []any{person}},

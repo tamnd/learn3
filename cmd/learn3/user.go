@@ -60,11 +60,11 @@ func user(ctx context.Context, args []string, env func(string) string, stdin io.
 		fmt.Fprintln(stderr, "learn3 user close: give the person a reason with --reason")
 		return errUsage
 	}
-	site, d, err := open(ctx, s, slog.New(slog.DiscardHandler))
+	site, err := open(ctx, s, slog.New(slog.DiscardHandler))
 	if err != nil {
 		return err
 	}
-	defer d.Close()
+	defer site.Close()
 	if err := site.App.Ready(ctx); err != nil {
 		return fmt.Errorf("%w. Run learn3 migrate with the same settings", err)
 	}
