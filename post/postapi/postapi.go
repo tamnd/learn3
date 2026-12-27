@@ -13,6 +13,7 @@ import (
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/post"
+	"github.com/tamnd/learn3/ref"
 )
 
 // The scopes of the routes for API tokens.
@@ -37,6 +38,9 @@ type Options struct {
 
 	// Tagged returns the function that finds the posts with a tag. Without it, there is no route for them.
 	Tagged func(tag string) (post.Find, error)
+
+	// About returns the function that finds the posts about a theorem, a concept or another thing. Without it, the parameter "about" is an error.
+	About func(thing ref.Ref) post.Find
 }
 
 // New returns the routes for a service.
@@ -48,7 +52,7 @@ func (a *API) Name() string { return "post.api" }
 // Routes adds the routes.
 func (a *API) Routes(m *httpx.Mux) {
 	read, write := httpx.Scope(Read), httpx.Scope(Write)
-	m.JSON[pageReq, httpx.List[post.Post]]("GET /api/v1/posts", a.public, read, httpx.Summary("The posts for everybody, the newest first"))
+	m.JSON[publicReq, httpx.List[post.Post]]("GET /api/v1/posts", a.public, read, httpx.Summary("The posts for everybody, the newest first. With about, the posts and replies about one thing, as stmt:math/thm:rank-nullity"))
 	m.JSON[post.Draft, post.Post]("POST /api/v1/posts", a.create, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Write a post, a reply or a quote"))
 	m.JSON[postReq, post.Post]("GET /api/v1/posts/{id}", a.get, read, httpx.Summary("One post"))
 	m.JSON[editReq, post.Post]("PATCH /api/v1/posts/{id}", a.edit, write, httpx.Summary("Change the text of a post. The old text stays in its history"))
@@ -72,6 +76,11 @@ func (a *API) Routes(m *httpx.Mux) {
 
 type pageReq struct {
 	Before id.ID `query:"before" json:"-"`
+}
+
+type publicReq struct {
+	pageReq
+	About ref.Ref `query:"about" json:"-"`
 }
 
 type postReq struct {
@@ -104,7 +113,14 @@ func (a *API) finish(ctx context.Context, posts []post.Post, more ...*post.Post)
 	return a.s.Finish(ctx, doc.View{}, more...)
 }
 
-func (a *API) public(ctx context.Context, r pageReq) (httpx.List[post.Post], error) {
+func (a *API) public(ctx context.Context, r publicReq) (httpx.List[post.Post], error) {
+	if !r.About.IsZero() {
+		if a.opt.About == nil {
+			return httpx.List[post.Post]{}, errs.Field("about", "this site cannot find the posts about a thing")
+		}
+		p, err := a.s.Found(ctx, access.From(ctx), a.opt.About(r.About), r.Before)
+		return a.list(ctx, p, err)
+	}
 	p, err := a.s.Public(ctx, access.From(ctx), r.Before)
 	return a.list(ctx, p, err)
 }

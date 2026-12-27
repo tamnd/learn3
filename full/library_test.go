@@ -1,6 +1,8 @@
 package full_test
 
 import (
+	"encoding/json/v2"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
@@ -11,6 +13,7 @@ import (
 	"github.com/tamnd/learn3/full"
 	"github.com/tamnd/learn3/library"
 	"github.com/tamnd/learn3/library/pack"
+	"github.com/tamnd/learn3/tag"
 	"github.com/tamnd/learn3/ui/uitest"
 )
 
@@ -149,6 +152,60 @@ func TestCardsInPosts(t *testing.T) {
 		if !strings.HasSuffix(visitor.URL, "#thm:meet") {
 			t.Errorf("the card leads to %s", visitor.URL)
 		}
+	})
+}
+
+// The page of a theorem and of a concept shows the posts about it, also the ones from before a new name.
+func TestPostsAboutContent(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		kim, visitor := enter(t, site, url, "kim", "Kim"), uitest.NewBrowser(t, url)
+		drain := func() {
+			if err := site.App.Bus().Drain(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		const theorem, concept = "/math/item/thm:one-point", "/math/concepts/determinant"
+		visitor.Open(theorem).Misses("Posts about it")
+		visitor.Open(concept).Misses("Posts about it")
+		visitor.Open(theorem + "?before=0000000000005").Is(200).Misses("Posts about it")
+		visitor.Open(theorem + "?before=x").Is(404)
+
+		kim.Open(theorem).Click("Write a post about it").Press("Post", "text", "Why must they cross?").Is(200)
+		kim.Open("/feed").Press("Post", "text", "The [[determinant]] of @thm:one-point is not zero").Is(200)
+		kim.Open("/feed").Press("Post", "text", "Good morning").Is(200)
+		drain()
+		visitor.Open(theorem).Sees("Posts about it", "Why must they cross?", "is not zero").Misses("Good morning", "Two lines meet in one point Theorem 1.2 · Lines in the plane")
+		visitor.Open(concept).Sees("Posts about it", "is not zero", "Two lines meet in one point Theorem 1.2").Misses("Why must they cross?")
+
+		// Both posts keep their place when the theorem gets a new name, and a post with both names is there once.
+		install(t, site, "2026.12.27", "2027.1.5", `"labels": {"thm:lines-meet": "thm:one-point"}`, `"labels": {"thm:one-point": "thm:meet"}`, "thm:one-point", "thm:meet", "Two lines meet in one point", "Lines that cross")
+		kim.Open("/feed").Press("Post", "text", "Now @thm:meet, before @thm:one-point").Is(200)
+		drain()
+		visitor.Open("/math/item/thm:meet").Sees("Why must they cross?", "is not zero", "Now ").Misses("Lines that cross Theorem 1.2 · Lines in the plane")
+
+		// The routes give the same posts.
+		for query, want := range map[string]int{"stmt:math/thm:meet": 3, "concept:math/determinant": 1, "concept:math/line": 0} {
+			resp, err := http.Get(url + "/api/v1/posts?about=" + query) //nolint:noctx // the test server is here
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got struct {
+				Items []struct{} `json:"items"`
+			}
+			err = json.UnmarshalRead(resp.Body, &got)
+			resp.Body.Close()
+			if err != nil || resp.StatusCode != http.StatusOK || len(got.Items) != want {
+				t.Errorf("%s has %d posts, %d, %v", query, len(got.Items), resp.StatusCode, err)
+			}
+		}
+
+		// The next page has only the older posts.
+		for i := range tag.PageSize {
+			kim.Open("/feed").Press("Post", "text", fmt.Sprintf("Question %d of @thm:meet", i)).Is(200)
+		}
+		drain()
+		visitor.Open("/math/item/thm:meet").Sees("Read it in").Misses("Why must they cross?").Click("Older").Is(200).Sees("Why must they cross?").Misses("Read it in").Click("Lines that cross").Is(200).Sees("Read it in")
 	})
 }
 

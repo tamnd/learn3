@@ -99,6 +99,8 @@ HTML in a text is shown as text. The package writes all HTML from its own tree, 
 
 A reference in a post also gives a card below the text. The post shows one card: the thing that the post is about, or the first content that the text names. `doc.Shown` finds it and leaves out what is in a spoiler, so a card never gives a solution away. The post keeps only the reference, so the card has the current title after a new edition.
 
+The other direction works too: the page of a theorem, an exercise or a concept shows the posts about it. `tag` keeps which posts point to what. `library.Names` gives the old names of a theorem, so its page also has the posts from before a new edition. The app connects the two, and neither package knows the other. A program gets the same posts from `GET /api/v1/posts?about=stmt:math/thm:rank-nullity`.
+
 ## Pictures
 
 `blob` keeps the files. `blob.Store` has three methods, and `blob.Folder` is the one that the binary uses. The name of a file is the hash of its content, so the same picture is on the disk once.

@@ -211,13 +211,22 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	tagged := func(t ref.Ref) post.Find {
+	content, err := library.New(opt.DB, library.Options{Subjects: subjects, Math: math, IDs: ids})
+	if err != nil {
+		return nil, err
+	}
+	// The posts with a tag, or about a theorem. A post can have an old name of the theorem.
+	about := func(thing ref.Ref) post.Find {
 		return func(ctx context.Context, v access.Viewer, before id.ID) ([]id.ID, id.ID, error) {
-			return tags.Objects(ctx, v, t, ref.Post, before)
+			names, err := content.Names(ctx, thing)
+			if err != nil {
+				return nil, 0, err
+			}
+			return tags.Objects(ctx, v, names, ref.Post, before)
 		}
 	}
 	tagWeb, err := tagweb.New(tags, shell, tagweb.Options{Write: "/posts/new", Posts: func(r *http.Request, t ref.Ref) (template.HTML, error) {
-		return postWeb.Found(r, tagged(t))
+		return postWeb.Found(r, about(t))
 	}})
 	if err != nil {
 		return nil, err
@@ -230,11 +239,9 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	content, err := library.New(opt.DB, library.Options{Subjects: subjects, Math: math, IDs: ids})
-	if err != nil {
-		return nil, err
-	}
-	contentWeb, err := libraryweb.New(content, shell, libraryweb.Options{Write: "/posts/new"})
+	contentWeb, err := libraryweb.New(content, shell, libraryweb.Options{Write: "/posts/new", Posts: func(r *http.Request, thing ref.Ref) (template.HTML, error) {
+		return postWeb.About(r, thing, about(thing))
+	}})
 	if err != nil {
 		return nil, err
 	}
@@ -243,9 +250,9 @@ func New(opt Options) (*Site, error) {
 		return nil, err
 	}
 
-	postAPI := postapi.New(posts, postapi.Options{Find: accounts.Find, List: lists.Members, Tagged: func(name string) (post.Find, error) {
+	postAPI := postapi.New(posts, postapi.Options{Find: accounts.Find, List: lists.Members, About: about, Tagged: func(name string) (post.Find, error) {
 		t, err := tag.Read(name)
-		return tagged(t), err
+		return about(t), err
 	}})
 
 	app, err = learn3.New(learn3.Config{

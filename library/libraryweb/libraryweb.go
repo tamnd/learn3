@@ -24,6 +24,9 @@ var files embed.FS
 type Options struct {
 	// Write is the address of the form for a new post, as "/posts/new". The page of a theorem, an exercise or a concept adds the parameter "about" with the reference. Without it, there is no link.
 	Write string
+
+	// Posts returns the posts about a thing as HTML. The address of the request can have the parameter "before". Without it, the pages have no posts.
+	Posts func(r *http.Request, about ref.Ref) (template.HTML, error)
 }
 
 // Web is the feature with the pages.
@@ -68,6 +71,22 @@ func (a *Web) write(r *http.Request, about ref.Ref) string {
 		return ""
 	}
 	return a.opt.Write + "?about=" + url.QueryEscape(about.String())
+}
+
+// talk has the posts about something, for the end of its page.
+type talk struct {
+	Posts template.HTML
+	Older bool // this is not the first page, so it shows only the posts
+}
+
+func (a *Web) talk(r *http.Request, about ref.Ref) (t talk, err error) {
+	if a.opt.Posts == nil {
+		return t, nil
+	}
+	t.Older = r.URL.Query().Has("before")
+	t.Posts, err = a.opt.Posts(r, about)
+	t.Posts = template.HTML(strings.TrimSpace(string(t.Posts))) //nolint:gosec // it is the HTML of the other feature
+	return t, err
 }
 
 // book is an edition for one request.
