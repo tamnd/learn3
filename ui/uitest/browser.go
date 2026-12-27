@@ -306,7 +306,7 @@ func (b *Browser) fill(form *html.Node, fields []string) url.Values {
 	out, seen := url.Values{}, map[string]int{}
 	for n := range form.Descendants() {
 		name := attr(n, "name")
-		if n.Type != html.ElementNode || name == "" || n.DataAtom == atom.Button || attr(n, "type") == "file" {
+		if n.Type != html.ElementNode || name == "" || n.DataAtom == atom.Button || attr(n, "type") == "file" || off(n) {
 			continue
 		}
 		seen[name]++
@@ -441,6 +441,16 @@ func within(n *html.Node, text string) bool {
 	}
 	for p := range n.Ancestors() {
 		if (p.DataAtom == atom.Li || p.DataAtom == atom.Article) && strings.Contains(words(p), text) {
+			return true
+		}
+	}
+	return false
+}
+
+// off says whether a field is in a fieldset that is not in use. A browser does not send it.
+func off(n *html.Node) bool {
+	for p := range n.Ancestors() {
+		if p.DataAtom == atom.Fieldset && has(p, "disabled") {
 			return true
 		}
 	}

@@ -45,10 +45,35 @@ describe_now = "Đã nhận ảnh. Bạn có thể mô tả ảnh, rồi đăng 
 remove = "Bỏ ra"
 too_many_pictures = "Một bài có nhiều nhất {0} ảnh."
 upload_failed = "Ảnh chưa gửi được. Hãy thử lại."
+has_poll = "Bài này có một câu hỏi bình chọn."
+poll = "Bình chọn"
+add_poll = "Thêm bình chọn"
+no_poll = "Bỏ bình chọn"
+choice = "Lựa chọn {0}"
+open_for = "Mở trong"
+poll_hint = "Bạn không thể sửa bình chọn sau khi đăng. Lựa chọn có thể có công thức, như $x^2$."
+poll_ended = "Bình chọn đã kết thúc"
+your_vote = "Lựa chọn của bạn"
+sign_in_vote = "Đăng nhập để bình chọn"
 done_post = "Đã đăng bài."
 done_reply = "Đã đăng câu trả lời."
 done_edit = "Đã lưu nội dung mới."
 done_delete = "Đã xóa bài."
+
+[votes]
+other = "{0} lượt bình chọn"
+
+[for_days]
+other = "{0} ngày"
+
+[days_left]
+other = "Còn {0} ngày"
+
+[hours_left]
+other = "Còn {0} giờ"
+
+[minutes_left]
+other = "Còn {0} phút"
 
 [replies]
 other = "Trả lời, {0} câu trả lời"
@@ -71,6 +96,19 @@ other = "Trả lời, {0} câu trả lời"
 "the audience is everybody or followers" = "người đọc phải là mọi người hoặc người theo dõi"
 "a language is a short word, as en or vi" = "ngôn ngữ là một từ ngắn, như en hoặc vi"
 "a post has at most %d characters, and this one has %d" = "một bài có nhiều nhất %d kí tự, và bài này có %d"
+"a post with a poll has no quote and no card" = "bài có bình chọn thì không có trích dẫn và không có thẻ"
+"write the question of the poll" = "hãy viết câu hỏi của bình chọn"
+"a poll is open for 1 to %d days" = "một bình chọn mở từ 1 đến %d ngày"
+"a poll has %d to %d choices, and this one has %d" = "một bình chọn có từ %d đến %d lựa chọn, và bình chọn này có %d"
+"a choice is empty" = "có một lựa chọn chưa có nội dung"
+"a choice has at most %d characters, and this one has %d" = "một lựa chọn có nhiều nhất %d kí tự, và lựa chọn này có %d"
+"two choices of the poll are the same" = "bình chọn có hai lựa chọn giống nhau"
+"sign in to vote" = "bạn cần đăng nhập để bình chọn"
+"this post has no poll" = "bài này không có bình chọn"
+"you cannot vote in your own poll" = "bạn không thể bình chọn cho câu hỏi của mình"
+"this choice does not exist" = "lựa chọn này không tồn tại"
+"this poll has ended" = "bình chọn này đã kết thúc"
+"you voted already, and a vote is final" = "bạn đã bình chọn rồi, và không thể đổi"
 "the post is empty" = "bài chưa có nội dung"
 "the post changed after you opened it. Look at the new text and try again" = "bài đã thay đổi sau khi bạn mở. Hãy xem nội dung mới và thử lại"
 "only the author can change a post" = "chỉ tác giả mới sửa được bài"

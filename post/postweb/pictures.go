@@ -1,7 +1,6 @@
 package postweb
 
 import (
-	"io"
 	"mime/multipart"
 	"net/http"
 	"net/url"
@@ -94,10 +93,7 @@ func (a *Web) addPicture(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	_, err = io.WriteString(w, string(html))
-	return err
+	return part(w, html)
 }
 
 // pictures reads the pictures that the form has already, without the one that the person took out.

@@ -32,6 +32,8 @@ type Profile struct {
 	Structure bool
 	// Blocks has the kinds of blocks, as "theorem".
 	Blocks []string
+	// Line is for a short text in one line, as a choice of a poll. It can have formulas, code and emphasis, but no links, because the line can be a button. The result has no paragraph around it.
+	Line bool
 	// Breaks makes each new line in the source a new line in the result.
 	Breaks bool
 	// Formulas is the largest number of formulas. More of them stay as source.
@@ -43,6 +45,7 @@ var (
 	Message = Profile{Blocks: []string{"spoiler"}, Breaks: true, Formulas: 50}
 	Post    = Profile{Blocks: []string{"spoiler"}, Breaks: true, Formulas: 50}
 	Page    = Profile{Blocks: []string{"theorem", "lemma", "proposition", "corollary", "definition", "proof", "example", "remark", "spoiler"}, Structure: true, Formulas: 500}
+	Line    = Profile{Line: true, Formulas: 10}
 	Note    = Profile{Blocks: append(slices.Clone(Page.Blocks), "card"), Structure: true, Formulas: 500}
 )
 
@@ -78,6 +81,7 @@ type problemAt struct {
 
 var (
 	plain  = newParser(false)
+	lines  = newLineParser()
 	pages  = newParser(true)
 	docKey = parser.NewContextKey()
 )
@@ -119,6 +123,16 @@ func newParser(structure bool) parser.Parser {
 	return parser.NewParser(opts...)
 }
 
+func newLineParser() parser.Parser {
+	return parser.NewParser(
+		parser.WithBlockParsers(util.Prioritized(parser.NewParagraphParser(), 1000)),
+		parser.WithInlineParsers(
+			util.Prioritized(parser.NewCodeSpanParser(), 100),
+			util.Prioritized(dollars{}, 120),
+			util.Prioritized(marks{parser.NewEmphasisParser()}, 500),
+		))
+}
+
 // Parse reads a text. It never fails: what it cannot read stays as text, with a problem that says where.
 func Parse(src string, p Profile) (*Doc, []Problem) {
 	src = strings.ToValidUTF8(strings.ReplaceAll(src, "\r\n", "\n"), "\uFFFD")
@@ -131,7 +145,10 @@ func Parse(src string, p Profile) (*Doc, []Problem) {
 	pc := parser.NewContext()
 	pc.Set(docKey, d)
 	md := plain
-	if p.Structure {
+	switch {
+	case p.Line:
+		md = lines
+	case p.Structure:
 		md = pages
 	}
 	d.root = md.Parse(text.NewReader(d.source), parser.WithContext(pc))

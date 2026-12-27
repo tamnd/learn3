@@ -45,6 +45,7 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[editReq, post.Post]("PATCH /api/v1/posts/{id}", a.edit, write, httpx.Summary("Change the text of a post. The old text stays in its history"))
 	m.JSON[postReq, httpx.None]("DELETE /api/v1/posts/{id}", a.delete, write, httpx.Summary("Delete a post and its history"))
 	m.JSON[postReq, httpx.List[post.Version]]("GET /api/v1/posts/{id}/versions", a.versions, read, httpx.Summary("All texts that a post had, the oldest first"))
+	m.JSON[voteReq, post.Post]("PUT /api/v1/posts/{id}/vote", a.vote, write, httpx.Summary("Vote in the poll of a post. A vote is secret and final"))
 	m.Page("GET /api/v1/posts/{id}/pictures/{n}", Picture(a.s), read, httpx.Cost(0))
 	m.JSON[talkReq, talk]("GET /api/v1/posts/{id}/talk", a.talk, read, httpx.Summary("The talk that a post is in, with the replies in the order of time"))
 	m.JSON[personReq, httpx.List[post.Post]]("GET /api/v1/people/{handle}/posts", a.of, read, httpx.Summary("The posts of a person"))
@@ -134,6 +135,16 @@ func (a *API) create(ctx context.Context, d post.Draft) (post.Post, error) {
 
 func (a *API) get(ctx context.Context, r postReq) (post.Post, error) {
 	p, err := a.s.Get(ctx, access.From(ctx), r.ID)
+	return a.one(ctx, p, err)
+}
+
+type voteReq struct {
+	postReq
+	Choice int `json:"choice"` // the number of the choice, from 1
+}
+
+func (a *API) vote(ctx context.Context, r voteReq) (post.Post, error) {
+	p, err := a.s.Vote(ctx, access.From(ctx), r.ID, r.Choice)
 	return a.one(ctx, p, err)
 }
 

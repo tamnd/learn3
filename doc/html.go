@@ -90,6 +90,10 @@ func (w *writer) node(n ast.Node) {
 	case *ast.String:
 		w.text(string(n.Value))
 	case *ast.Paragraph:
+		if w.d.profile.Line {
+			w.children(n)
+			return
+		}
 		w.in("<p>", "</p>\n", n)
 	case *ast.TextBlock:
 		w.children(n)
@@ -165,7 +169,7 @@ func (w *writer) node(n ast.Node) {
 		w.cells(n, "td")
 		w.raw("</tr>\n")
 	case *mathNode:
-		w.math(n.tex, n.display, n.pos)
+		w.math(n.tex, n.display && !w.d.profile.Line, n.pos)
 	case *mathBlock:
 		w.raw(`<div class="display">`)
 		w.math(n.tex(src), true, n.pos)

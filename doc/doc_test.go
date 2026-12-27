@@ -56,6 +56,7 @@ func TestHTML(t *testing.T) {
 		{"heading in a post is text", "# One", "<p># One</p>", doc.Post, 0},
 		{"lists", "3. a\n4. b", "<ol start=\"3\">\n<li>a</li>\n<li>b</li>\n</ol>", doc.Post, 0},
 		{"table", "| a | b |\n| - | -: |\n| $x$ | 2 |", "<div class=\"table\"><table>\n<thead><tr><th>a</th><th class=\"right\">b</th></tr></thead><tbody>\n<tr><td><m>x</m></td><td class=\"right\">2</td></tr>\n</tbody></table></div>", doc.Page, 0},
+		{"line", "# a [b](https://c.d) @kim **e** `f`\n$$x$$ <i>", "# a [b](https://c.d) @kim <strong>e</strong> <code>f</code>\n<m>x</m> &lt;i&gt;", doc.Line, 0},
 		{"escapes", `\*a\* \$5 &amp; &lt;b&gt; AT&T`, "<p>*a* $5 &amp; &lt;b&gt; AT&amp;T</p>", doc.Post, 0},
 
 		{"formula", "Let $a_1*b*c$ be", "<p>Let <m>a_1*b*c</m> be</p>", doc.Post, 0},
