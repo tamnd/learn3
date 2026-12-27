@@ -193,6 +193,38 @@ func TestPosts(t *testing.T) {
 	})
 }
 
+// Two people react to the texts of each other without a script.
+func TestReactions(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
+		visitor := uitest.NewBrowser(t, url)
+		kim.Open("/feed").Press("Post", "text", "What is a group?")
+		lan.Open("/feed/all").PressIn("What is a group", "👍").Is(200).Sees("👍 1")
+		if !strings.Contains(lan.URL, "/feed/all#p") {
+			t.Errorf("after a reaction the page is %s", lan.URL)
+		}
+		lan.PressIn("What is a group", "🎉").Sees("👍 1", "🎉 1").PressIn("What is a group", "👍 1").Sees("🎉 1").Misses("👍 1")
+		kim.Open("/feed/all").PressIn("What is a group", "🎉 1").Sees("🎉 2")
+		visitor.Open("/feed/all").Sees("🎉 2").Misses("Who reacted", "👍")
+
+		// Only an answer can help, and its author sees whom.
+		lan.ClickIn("What is a group", "Reply, 0 replies").Misses("This helped me").Press("Reply", "text", "A set with an operation").Misses("This helped me")
+		talk, _, _ := strings.Cut(lan.URL, "?")
+		kim.Open(talk).PressIn("A set with", "This helped me").Is(200).Sees("Helped 1 person").Misses("This helped me")
+		visitor.Open(talk).Sees("Helped 1 person")
+		kim.ClickIn("A set with", "Who reacted").Is(200).Sees("There is no reaction that you can see.")
+		lan.Open(talk).ClickIn("A set with", "Who reacted").Is(200).Sees("Kim", "It helped")
+		kim.Open(talk).PressIn("A set with", "Helped 1 person").Sees("This helped me").Misses("Helped 1")
+		lan.Open("/@kim").PressIn("What is a group", "💡").Sees("💡 1")
+		if !strings.Contains(lan.URL, "/@kim") {
+			t.Errorf("after a reaction the page is %s", lan.URL)
+		}
+
+		visitor.Open("/reactions?object=user:x").Is(404)
+		visitor.Open("/reactions?object=%22").Is(404)
+	})
+}
+
 func drawing(t *testing.T, w, h int) []byte {
 	t.Helper()
 	var b bytes.Buffer

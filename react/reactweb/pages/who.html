@@ -1,0 +1,10 @@
+{{define "title"}}{{t "who"}}{{end}}
+{{define "main"}}{{$helped := .Data.Helped}}
+<h1>{{t "who"}}</h1>
+{{template "card" .Data.Card}}
+{{if .Data.People}}<ul class="rows">
+{{range .Data.People}}<li class="row">{{template "person" .Person}}
+<span class="given">{{range .What}}{{if eq . $helped}}<span class="count-of">{{icon "helped"}}{{t "helped_them"}}</span>{{else}}<span>{{.}}</span>{{end}} {{end}}</span></li>
+{{end}}</ul>
+{{else}}<p>{{t "nobody_reacted"}}</p>{{end}}
+{{end}}

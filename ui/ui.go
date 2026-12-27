@@ -38,6 +38,7 @@ import (
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
 )
 
 //go:embed shell words assets
@@ -401,6 +402,17 @@ type View struct {
 	Problem *Problem // what is wrong with the form
 	Data    any
 }
+
+// Thing is something that people react to.
+type Thing struct {
+	Ref    ref.Ref
+	Author id.ID
+	Helps  bool   // it is an answer, so a reader can say that it helped
+	Back   string // the address to return to
+}
+
+// Reactor returns the reactions to things as list items, so that a page of one feature shows what another feature makes. A thing without an entry has none.
+type Reactor func(r *http.Request, things []Thing) (map[ref.Ref]template.HTML, error)
 
 // NavItem is an entry of the main bar in the language of the page.
 type NavItem struct {
