@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - `post`: posts, replies, quotes, edits with a history, and the timelines. `access.People` has `Blocks`, and `db` has the token `{{rows ids}}` for a list as a table.
+- `post/postapi`: the JSON routes of posts and timelines.
 
 ## 0.1.1 (2026-12-27)
 
