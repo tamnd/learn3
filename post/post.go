@@ -46,6 +46,12 @@ type Options struct {
 	// Pictures keeps the pictures. Without it, posts have no pictures.
 	Pictures *blob.Pictures
 
+	// MayWrite returns an error for a person who cannot write now, as moderate.Service.MayWrite does. Without it, everybody with an account can.
+	MayWrite func(ctx context.Context, v access.Viewer) error
+
+	// Looks says that a viewer is a moderator with a report about a post, as moderate.Service.Looks does. Then the viewer can see its pictures.
+	Looks func(ctx context.Context, v access.Viewer, object ref.Ref) (bool, error)
+
 	// IDs makes the ids. All features of one app share it.
 	IDs *id.Source
 
@@ -125,6 +131,7 @@ type Post struct {
 	Version int       `json:"version"` // from 1. Send it back with an edit
 	Edited  time.Time `json:"edited,omitzero"`
 	Removed bool      `json:"removed,omitzero"` // only the place in the talk is left
+	Hidden  bool      `json:"hidden,omitzero"`  // a moderator hid it. Its author still sees it, and other people see a place with Removed
 }
 
 // Quote is another post in a box, with the text that it had when it was quoted.
@@ -220,6 +227,9 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 	if !v.SignedIn() {
 		return Post{}, errs.New(errs.SignIn, "sign in to write a post")
 	}
+	if err := s.mayWrite(ctx, v); err != nil {
+		return Post{}, err
+	}
 	text, html, d, err := s.clean(n.Text)
 	if err != nil {
 		return Post{}, err
@@ -255,6 +265,9 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 		to, err := s.one(ctx, v, n.ReplyTo)
 		if err != nil {
 			return Post{}, err
+		}
+		if to.hidden() {
+			return Post{}, errs.New(errs.Denied, "a moderator hid this post, so nobody can answer it")
 		}
 		p.ReplyTo, p.Root, p.Audience = to.ID, to.ID, to.Audience
 		if to.Root != 0 {
@@ -311,7 +324,7 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 				return err
 			}
 		}
-		return s.event(tx, "post.created", p, d, det)
+		return s.event(tx, "post.created", v.User, p, d, det)
 	})
 	if err != nil {
 		return Post{}, err
@@ -388,8 +401,8 @@ func (s *Service) mentions(ctx context.Context, author id.ID, d *doc.Doc) (list 
 	return list, nil
 }
 
-func (s *Service) event(tx *db.Tx, kind string, p row, d *doc.Doc, det Details) error {
-	e := event.Event{Kind: kind, Actor: p.Author, Object: ref.Of(ref.Post, p.ID), Author: p.Author, Audience: p.Audience, At: s.now()}
+func (s *Service) event(tx *db.Tx, kind string, actor id.ID, p row, d *doc.Doc, det Details) error {
+	e := event.Event{Kind: kind, Actor: actor, Object: ref.Of(ref.Post, p.ID), Author: p.Author, Audience: p.Audience, At: s.now()}
 	if d != nil {
 		e.About = d.Refs()
 		for _, t := range d.Tags() {
@@ -417,6 +430,9 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit)
 	}
 	p, err := s.mine(ctx, v, post)
 	if err != nil {
+		return Post{}, err
+	}
+	if err := s.mayWrite(ctx, v); err != nil {
 		return Post{}, err
 	}
 	pictures, err := s.attached(ctx, []id.ID{p.ID})
@@ -455,7 +471,7 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit)
 			}
 		}
 		if text == p.Body {
-			return s.event(tx, "post.edited", p, d, det)
+			return s.event(tx, "post.edited", v.User, p, d, det)
 		}
 		n, err := tx.Exec("UPDATE post_post SET body = ?, html = ?, html_v = ?, version = version + 1, edited = ? WHERE id = ? AND version = ? AND deleted = 0", text, html, doc.Version, now, p.ID, p.Version)
 		if err != nil {
@@ -467,7 +483,7 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit)
 		if _, err := tx.Exec("INSERT INTO post_version (post, n, body, html, html_v, at) VALUES (?, ?, ?, ?, ?, ?)", p.ID, p.Version, p.Body, p.HTML, p.HTMLVersion, since); err != nil {
 			return err
 		}
-		return s.event(tx, "post.edited", p, d, det)
+		return s.event(tx, "post.edited", v.User, p, d, det)
 	})
 	if err != nil {
 		return Post{}, err
@@ -485,34 +501,39 @@ func (s *Service) Delete(ctx context.Context, v access.Viewer, post id.ID) error
 	if err != nil {
 		return err
 	}
-	return s.db.Write(ctx, func(tx *db.Tx) error {
-		// The number of replies can change after the first look, so the SQL decides what stays.
-		n, err := tx.Exec("DELETE FROM post_post WHERE id = ? AND deleted = 0 AND replies = 0", p.ID)
-		if err != nil {
+	return s.db.Write(ctx, func(tx *db.Tx) error { return s.remove(tx, v.User, p) })
+}
+
+// remove deletes a post for its author or for a moderator.
+func (s *Service) remove(tx *db.Tx, actor id.ID, p row) error {
+	// The number of replies can change after the first look, so the SQL decides what stays.
+	n, err := tx.Exec("DELETE FROM post_post WHERE id = ? AND deleted = 0 AND replies = 0", p.ID)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		n, err = tx.Exec(empty+" WHERE id = ? AND deleted = 0", s.now(), p.ID)
+		if err != nil || n == 0 {
 			return err
 		}
-		if n == 0 {
-			n, err = tx.Exec(empty+" WHERE id = ? AND deleted = 0", s.now(), p.ID)
-			if err != nil || n == 0 {
-				return err
-			}
-		}
-		if _, err := tx.Exec("DELETE FROM post_version WHERE post = ?", p.ID); err != nil {
+	}
+	for _, table := range []string{"post_version", "post_hidden"} {
+		if _, err := tx.Exec("DELETE FROM "+table+" WHERE post = ?", p.ID); err != nil {
 			return err
 		}
-		if err := s.drop(tx, p.ID); err != nil {
+	}
+	if err := s.drop(tx, p.ID); err != nil {
+		return err
+	}
+	if err := s.close(tx, p.ID); err != nil {
+		return err
+	}
+	if p.ReplyTo != 0 {
+		if _, err := tx.Exec("UPDATE post_post SET replies = replies - 1 WHERE id = ? OR id = ?", p.ReplyTo, p.Root); err != nil {
 			return err
 		}
-		if err := s.close(tx, p.ID); err != nil {
-			return err
-		}
-		if p.ReplyTo != 0 {
-			if _, err := tx.Exec("UPDATE post_post SET replies = replies - 1 WHERE id = ? OR id = ?", p.ReplyTo, p.Root); err != nil {
-				return err
-			}
-		}
-		return s.event(tx, "post.deleted", p, nil, Details{Root: p.Root, ReplyTo: p.ReplyTo, Quote: p.Quote})
-	})
+	}
+	return s.event(tx, "post.deleted", actor, p, nil, Details{Root: p.Root, ReplyTo: p.ReplyTo, Quote: p.Quote})
 }
 
 // empty takes everything of its author out of a post, and leaves its place.
@@ -691,13 +712,17 @@ func (s *Service) posts(ctx context.Context, v access.Viewer, rows []row, hidden
 	if err != nil {
 		return nil, err
 	}
+	was, err := s.was(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Post, len(rows))
 	for i, p := range rows {
-		o := Post{ID: p.ID, Audience: audience(p.Audience), Root: p.Root, ReplyTo: p.ReplyTo, Replies: p.Replies, At: p.ID.Time()}
+		o := Post{ID: p.ID, Audience: audience(was[p.ID]), Hidden: p.hidden(), Root: p.Root, ReplyTo: p.ReplyTo, Replies: p.Replies, At: p.ID.Time()}
 		if a, ok := persons[author[p.ReplyTo]]; ok {
 			o.Answers = &a
 		}
-		if person, ok := persons[p.Author]; ok && p.Deleted.IsZero() {
+		if person, ok := persons[p.Author]; ok && p.Deleted.IsZero() && (!p.hidden() || p.Author == v.User) {
 			o.Author, o.Text, o.HTML, o.Lang, o.About, o.Version, o.Edited = person, p.Body, s.fresh(p.Body, p.HTML, p.HTMLVersion), p.Lang, p.About, p.Version, p.Edited
 			o.Pictures, o.Poll = pictures[p.ID], polls[p.ID]
 			if p.Quote != 0 {

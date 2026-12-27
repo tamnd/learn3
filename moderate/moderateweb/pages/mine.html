@@ -1,0 +1,32 @@
+{{define "title"}}{{t "moderation"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "moderation"}}</h1>
+{{if $d.Told}}<h2>{{t "about_you"}}</h2>
+<ul class="rows">
+{{range $d.Told}}<li class="told" id="a{{.ID}}"><p><b>{{t (print "told_" .Kind)}}</b> <span class="quiet">{{date .At}}</span></p>
+{{if ne .Object.Kind "user"}}<p class="quiet">{{template "thing" .}}</p>{{end}}
+<p class="said">{{.Reason}}</p>
+{{if not .Until.IsZero}}<p>{{t "until" (date .Until)}}</p>{{end}}
+{{with .Text}}<details><summary>{{t "your_text"}}</summary><p class="said">{{.}}</p></details>{{end}}
+{{if .Appeal}}<p class="quiet">{{if .Answered}}{{t "appeal_done"}}{{else}}{{t "appeal_open"}}{{end}}</p>
+{{else if .Open}}{{$wrong := eq .ID $d.Action}}<details{{if $wrong}} open{{end}}><summary>{{t "ask_again"}}</summary>
+{{if $wrong}}{{template "problem" $}}{{end}}
+<form method="post" action="/moderation/actions/{{.ID}}/appeal"><textarea name="text" aria-label="{{t "why_wrong"}}" placeholder="{{t "why_wrong"}}" required maxlength="1000">
+{{if $wrong}}{{$d.Text}}{{end}}</textarea>
+<p class="actions"><button class="main">{{t "send"}}</button></p></form></details>{{end}}</li>
+{{end}}</ul>{{end}}
+{{if $d.Sent}}<h2>{{t "your_reports"}}</h2>
+<ul class="rows">
+{{range $d.Sent}}<li>{{template "thing" .}}
+<p class="quiet facts"><span>{{t (print "reason_" .Reason)}}</span> <span>{{if .Acted}}{{t "sent_acted"}}{{else if .Done}}{{t "sent_kept"}}{{else}}{{t "sent_open"}}{{end}}</span> <span>{{date .At}}</span></p></li>
+{{end}}</ul>{{end}}
+<h2>{{t "totals"}}</h2>
+<p class="quiet">{{t "totals_text"}}</p>
+{{range $d.Sums}}<h3>{{t "quarter" .N .Year}}</h3>
+<dl class="sums"><dt>{{t "sum_reports"}}</dt><dd>{{number .Reports}}</dd>
+{{range .Actions}}<dt>{{t (print "sum_" .Kind)}}</dt><dd>{{number .N}}</dd>
+{{end}}{{if .Appeals}}<dt>{{t "sum_appeals"}}</dt><dd>{{number .Appeals}}</dd><dt>{{t "sum_agreed"}}</dt><dd>{{number .Agreed}}</dd>
+{{end}}</dl>
+{{else}}<p>{{t "totals_none"}}</p>
+{{end}}
+{{end}}

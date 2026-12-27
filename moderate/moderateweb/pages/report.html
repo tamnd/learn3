@@ -1,0 +1,17 @@
+{{define "title"}}{{t "report"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "report"}}</h1>
+{{template "problem" .}}
+{{template "card" $d.Card}}
+<form class="stack" method="post" action="/report">
+<input type="hidden" name="object" value="{{$d.Object}}"><input type="hidden" name="back" value="{{$d.Back}}">
+<fieldset><legend>{{t "what_wrong"}}</legend>
+{{range $d.Reasons}}<label class="check"><input type="radio" name="reason" value="{{.}}" required{{if eq . $d.Reason}} checked{{end}}> {{t (print "reason_" .)}}</label>
+{{end}}</fieldset>
+<label for="note">{{t "note"}}</label>
+<textarea id="note" name="note" maxlength="500" aria-describedby="note_hint" {{wrong . "note"}}>
+{{$d.Note}}</textarea>
+<p class="hint" id="note_hint">{{t "note_hint"}}</p>
+<p class="actions"><button class="main">{{t "send"}}</button> <a class="button" href="{{$d.Back}}">{{t "cancel"}}</a></p>
+</form>
+{{end}}

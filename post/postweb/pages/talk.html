@@ -3,7 +3,7 @@
 <h1 class="hide">{{t "talk"}}</h1>
 {{template "said" .}}
 {{template "post" $d.Post}}
-{{if .Viewer.SignedIn}}{{if not $d.Post.Removed}}{{template "form" .}}{{end}}
+{{if .Viewer.SignedIn}}{{if not (or $d.Post.Removed $d.Post.Hidden)}}{{template "form" .}}{{end}}
 {{else}}<p class="actions"><a class="button" href="{{.SignIn}}">{{t "sign_in_reply"}}</a></p>{{end}}
 {{if $d.Earlier}}<nav class="older"><a href="/posts/{{$d.Post.ID}}">{{t "earlier"}}</a></nav>{{end}}
 {{if $d.Replies}}<ol class="entries">

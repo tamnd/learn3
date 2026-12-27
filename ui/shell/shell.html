@@ -28,6 +28,7 @@
 </header>
 <div class="page">
 <main id="main" tabindex="-1">
+{{.Notice}}
 {{template "main" .}}
 </main>
 </div>
@@ -44,7 +45,7 @@
 </select></label>
 <button>{{t "use"}}</button>
 </form>
-<p><a href="{{asset "math-font.txt"}}">{{t "fonts"}}</a></p>
+<p class="facts">{{range .Foot}}<a href="{{.URL}}">{{.Text}}</a> {{end}}<a href="{{asset "math-font.txt"}}">{{t "fonts"}}</a></p>
 </footer>
 </div>
 <dialog class="viewer" aria-label="{{t "picture"}}"><form method="dialog"><button class="round" aria-label="{{t "close"}}">{{icon "close"}}</button></form></dialog>

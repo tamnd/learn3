@@ -276,31 +276,10 @@ var wrongSignIn = errs.New(errs.SignIn, "the user name or the password is wrong"
 
 // SignIn checks a password and starts a session. A person who left and comes back in time has the account again.
 func (s *Service) SignIn(ctx context.Context, handle, password string, dev Device) (token string, err error) {
-	handle = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(handle), "@"))
-	if len(handle) > 30 {
-		handle = handle[:30]
-	}
-	if w := s.guard.wait(handle, dev.Address); w > 0 {
-		return "", errs.New(errs.TooMany, "too many wrong tries. Wait %s and try again", w.Round(time.Second))
-	}
-	u, err := s.byHandle(ctx, handle)
+	u, err := s.enter(ctx, handle, password, dev)
 	if err != nil {
 		return "", err
 	}
-	// The work is the same when the person does not exist, so the time of the answer does not say it.
-	stored := u.Password
-	if stored == "" {
-		stored = noPassword
-	}
-	ok, err := s.matches(ctx, stored, password)
-	if err != nil {
-		return "", err
-	}
-	if !ok || u.ID == 0 {
-		s.guard.wrong(handle, dev.Address)
-		return "", wrongSignIn
-	}
-	s.guard.right(handle, dev.Address)
 	if u.Closed != "" {
 		return "", errs.New(errs.Denied, "a moderator closed this account: %s", u.Closed)
 	}
@@ -319,6 +298,36 @@ func (s *Service) SignIn(ctx context.Context, handle, password string, dev Devic
 		return err
 	})
 	return token, err
+}
+
+// enter returns the person with a name and a password, open or closed.
+func (s *Service) enter(ctx context.Context, handle, password string, dev Device) (user, error) {
+	handle = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(handle), "@"))
+	if len(handle) > 30 {
+		handle = handle[:30]
+	}
+	if w := s.guard.wait(handle, dev.Address); w > 0 {
+		return user{}, errs.New(errs.TooMany, "too many wrong tries. Wait %s and try again", w.Round(time.Second))
+	}
+	u, err := s.byHandle(ctx, handle)
+	if err != nil {
+		return user{}, err
+	}
+	// The work is the same when the person does not exist, so the time of the answer does not say it.
+	stored := u.Password
+	if stored == "" {
+		stored = noPassword
+	}
+	ok, err := s.matches(ctx, stored, password)
+	if err != nil {
+		return user{}, err
+	}
+	if !ok || u.ID == 0 {
+		s.guard.wrong(handle, dev.Address)
+		return user{}, wrongSignIn
+	}
+	s.guard.right(handle, dev.Address)
+	return u, nil
 }
 
 // byHandle returns an empty user when there is none.
@@ -497,19 +506,6 @@ func (s *Service) setPassword(ctx context.Context, u user, password string, keep
 		}
 		_, err := tx.Exec("DELETE FROM account_session WHERE person = ? AND id <> ?", u.ID, keep)
 		return err
-	})
-}
-
-// Close stops an account for a reason that the person sees, and ends its sessions and tokens. An empty reason opens it again. It is for moderators.
-func (s *Service) Close(ctx context.Context, person id.ID, reason string) error {
-	return s.db.Write(ctx, func(tx *db.Tx) error {
-		if _, err := tx.Exec("UPDATE account_user SET closed = ? WHERE id = ?", reason, person); err != nil {
-			return err
-		}
-		if reason == "" {
-			return nil
-		}
-		return signOutAll(tx, person)
 	})
 }
 

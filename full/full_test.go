@@ -334,6 +334,71 @@ func TestTags(t *testing.T) {
 	})
 }
 
+// A member reports a post, moderators decide, and the author asks for another look.
+func TestModeration(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, lan, minh := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan"), enter(t, site, url, "minh", "Minh")
+		visitor := uitest.NewBrowser(t, url)
+		visitor.Open("/feed").Click("Moderation").Is(200).Sees("There were no reports yet.")
+
+		lan.Open("/feed").Press("Post", "text", "Kim is a fool #knots", "audience", "followers").Is(200)
+		lan.Open("/feed").Press("Post", "text", "Buy my pills").Is(200)
+		minh.Open("/@lan").Press("Follow")
+		minh.Open("/feed").Misses("Reports to read").ClickIn("Kim is a fool", "Report").Is(200).Sees("What is wrong?", "Kim is a fool")
+		minh.Press("Send", "reason", "other").Is(422)
+		minh.Press("Send", "reason", "attack", "note", "This is not kind.").Is(200).Sees("The moderators have your report")
+		minh.Click("Go back").Is(200)
+		if !strings.Contains(minh.URL, "/feed#p") {
+			t.Errorf("the way back goes to %s", minh.URL)
+		}
+		minh.Open("/moderation").Sees("Your reports", "Kim is a fool", "Nobody has read it yet")
+		minh.Open("/moderation/queue").Is(403)
+		lan.Open("/feed").Misses("Report")
+
+		// Kim does not follow Lan, so only the report shows the post to Kim.
+		kim.Open("/feed/all").Misses("Kim is a fool").Click("Reports to read").Is(200).Sees("Kim is a fool", "@lan", "1 report")
+		kim.Click("Kim is a fool #knots").Is(200).Sees("An attack on a person", "This is not kind.", "@minh", "You are the first moderator who opens this.")
+		page := kim.URL
+		kim.Press("Save", "kind", "hide", "reason", "").Is(422)
+		kim.Press("Save", "kind", "hide", "reason", "Do not call people names.").Is(200).Sees("The decision is in the record.", "There is nothing to read.")
+		kim.Click("Decided").Sees("Kim is a fool")
+
+		minh.Open("/feed").Misses("Kim is a fool")
+		minh.Open("/moderation").Sees("A moderator did something about it")
+		lan.Open("/feed").Sees("A moderator wrote to you.", "Kim is a fool", "so only you see it").Click("A moderator wrote to you. Read the message.")
+		lan.Is(200).Sees("A moderator hid your text.", "Do not call people names.").Misses("@kim")
+		lan.Open("/feed").Misses("A moderator wrote to you.")
+		lan.Open("/moderation").Press("Send", "text", "It was a joke.").Is(200).Sees("The moderators will look at it again.")
+
+		// Kim took the action. There is no other moderator, so Kim answers.
+		kim.Open("/moderation/queue").Sees("Requests for another look").Click("Kim is a fool #knots").Sees("It was a joke.", "opened this", "hid the text")
+		kim.Press("Take the action back", "why", "I see it now.").Is(200).Sees("The decision is in the record.")
+		minh.Open("/feed").Sees("Kim is a fool")
+		lan.Open("/moderation").Sees("Everybody can see your text again.", "I see it now.")
+
+		// Lan cannot write for some days.
+		kim.Open(strings.TrimPrefix(page, url)).Press("Save", "kind", "mute", "days", "3", "reason", "Wait a little.").Is(200)
+		lan.Open("/feed").Press("Post", "text", "One more").Is(403).Sees("Wait a little.")
+		if got := lan.Value("text"); got != "One more" {
+			t.Errorf("the form lost the text and has %q", got)
+		}
+
+		// The account ends, and Lan asks for another look with the password.
+		minh.Open("/@lan").Click("Report").Press("Send", "reason", "spam").Is(200)
+		kim.Open("/moderation/queue").Click("@lan").Is(200).Sees("Other reports about this person")
+		kim.Press("Save", "kind", "close", "reason", "This account sells pills.").Is(200)
+		lan.Open("/settings").Sees("Password")
+		minh.Open("/@lan").Is(404)
+		lan.Open("/signin").Press("Sign in", "handle", "lan", "password", secret).Is(403).Sees("This account sells pills.")
+		lan.Click("Ask the moderators to look again").Press("Send", "handle", "lan", "password", "no no no no no", "text", "I am a person").Is(401)
+		lan.Press("Send", "password", secret).Is(200).Sees("The moderators will look at it again.")
+		kim.Open("/moderation/queue").Click("@lan").Sees("I am a person").Press("Take the action back", "why", "Welcome back.").Is(200)
+		lan.Open("/signin").Press("Sign in", "handle", "lan", "password", secret).Is(200)
+		lan.Open("/moderation").Sees("Your account is open again.")
+		visitor.Open("/moderation").Sees("Reports", "Accounts closed", "Decisions taken back").Misses("Welcome back.")
+	})
+}
+
 func drawing(t *testing.T, w, h int) []byte {
 	t.Helper()
 	var b bytes.Buffer

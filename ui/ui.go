@@ -64,6 +64,9 @@ type Options struct {
 	// SignOut is the address that ends the session, "/signout" when empty. It takes a POST.
 	SignOut string
 
+	// Notice returns a message for the start of each page, as moderateweb.Web.Notice does. It is empty for most requests.
+	Notice func(r *http.Request) (template.HTML, error)
+
 	// Insecure leaves out the mark Secure on cookies. It is for a test on your own computer.
 	Insecure bool
 
@@ -81,7 +84,9 @@ type Link struct {
 	Icon   string // the name of a drawing in icons.svg, as "feed"
 	Order  int    // the entry with the lowest number is first
 	Menu   bool   // the entry is in the menu of the person and not in the main bar
+	Foot   bool   // the entry is at the end of each page and not in the main bar
 	Member bool   // a visitor does not see it
+	Staff  bool   // only a moderator or an owner sees it
 }
 
 // UI is the feature with the shell. Make it first, and give it to learn3.New with the others.
@@ -397,6 +402,8 @@ type View struct {
 	SignOut string
 	Nav     []NavItem
 	Menu    []NavItem
+	Foot    []NavItem
+	Notice  template.HTML
 	Langs   []Choice
 	Done    string   // the value of "done" in the address: what the last form did
 	Problem *Problem // what is wrong with the form
@@ -494,9 +501,11 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 	for _, n := range u.nav {
 		item := NavItem{n.URL, n.words[lang].must(n.Word), n.Icon, here(r.URL.Path, n.URL)}
 		switch {
-		case (n.Member || n.Menu) && !v.Viewer.SignedIn():
+		case (n.Member || n.Menu) && !v.Viewer.SignedIn() || n.Staff && !v.Viewer.Staff:
 		case n.Menu:
 			v.Menu = append(v.Menu, item)
+		case n.Foot:
+			v.Foot = append(v.Foot, item)
 		default:
 			v.Nav = append(v.Nav, item)
 		}
@@ -507,6 +516,12 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 			return err
 		}
 		v.Me = people[v.Viewer.User]
+	}
+	if u.opt.Notice != nil {
+		var err error
+		if v.Notice, err = u.opt.Notice(r); err != nil {
+			return err
+		}
 	}
 	// Make the whole page first, so that an error in it can still become an error page.
 	var b bytes.Buffer

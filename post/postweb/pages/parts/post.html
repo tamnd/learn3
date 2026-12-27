@@ -39,14 +39,17 @@
 {{define "words"}}{{with .HTML}}<div class="text"{{with $.Lang}} lang="{{.}}"{{end}}>{{doc .}}</div>{{end}}{{end}}
 
 {{define "post"}}<article class="entry{{if .Here}} here{{end}}" id="p{{.ID}}">
-{{if .Removed}}<p class="quiet">{{t "removed"}}</p>{{else}}
+{{if .Removed}}<p class="quiet">{{if .Hidden}}{{t "hidden"}}{{else}}{{t "removed"}}{{end}}</p>{{else}}
 <header class="head">{{template "by" .Author}} <a class="quiet" href="/posts/{{.ID}}{{if .Root}}#p{{.ID}}{{end}}">{{short .At}}</a>
 {{- if not .Edited.IsZero}} <a class="quiet" href="/posts/{{.ID}}/history">{{t "edited"}}</a>{{end}}
 {{- if eq .Audience "followers"}} <span class="mark">{{t "only_followers"}}</span>{{end}}
 {{if .Mine}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
 <li><a href="/posts/{{.ID}}/edit">{{icon "edit"}}{{t "edit"}}</a></li>
 <li><a class="bad" href="/posts/{{.ID}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>
+</ul></details>{{else if .Report}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+<li><a href="/report?object=post:{{.ID}}&amp;back={{.Back}}">{{icon "report"}}{{t "report"}}</a></li>
 </ul></details>{{end}}</header>
+{{if .Hidden}}<p class="quiet">{{t "hidden_mine"}} <a href="/moderation">{{t "why_hidden"}}</a></p>{{end}}
 {{if and .Answers (or .Lone (ne .ReplyTo .Root))}}<p class="answers quiet">{{t "answers"}} <a href="/posts/{{.ReplyTo}}#p{{.ReplyTo}}">@{{.Answers.Handle}}</a></p>{{end}}
 {{if .Long}}<div class="cut">{{template "words" .}}</div>
 <p class="whole"><a href="/posts/{{.ID}}">{{t "whole"}}</a></p>{{else}}{{template "words" .}}{{end}}
@@ -54,10 +57,10 @@
 {{with .Ballot}}{{template "poll" .}}{{end}}
 {{with .Card}}{{template "card" .}}{{end}}
 {{with .Quoted}}{{template "quoted" .}}{{end}}
-<ul class="acts">
+{{if not .Only}}<ul class="acts">
 <li><a href="{{if .Root}}{{if .Member}}/posts/new?reply={{.ID}}{{else}}/posts/{{.ID}}#p{{.ID}}{{end}}{{else}}/posts/{{.ID}}{{if .Member}}#text{{end}}{{end}}" aria-label="{{t "replies" .Replies}}" title="{{t "reply"}}">{{icon "reply"}}{{if .Replies}}{{number .Replies}}{{end}}</a></li>
 {{if .Member}}<li><a href="/posts/new?quote={{.ID}}" aria-label="{{t "quote"}}" title="{{t "quote"}}">{{icon "quote"}}</a></li>{{end}}
-{{.Reactions}}</ul>{{end}}
+{{.Reactions}}</ul>{{end}}{{end}}
 </article>{{end}}
 
 {{define "posts"}}{{if .Posts}}<ol class="entries">

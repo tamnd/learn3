@@ -1,6 +1,7 @@
 package post
 
 import (
+	"cmp"
 	"context"
 	"strings"
 	"unicode/utf8"
@@ -10,6 +11,7 @@ import (
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
 )
 
 // The limits of the pictures in a post.
@@ -161,7 +163,12 @@ func newAlts(old []attached, alts []string) ([]string, error) {
 // Picture opens a picture of a post that the viewer can read, by its number from 1. Large is the one with more pixels, when there is one.
 func (s *Service) Picture(ctx context.Context, v access.Viewer, post id.ID, n int, large bool) (*blob.Content, error) {
 	if _, err := s.one(ctx, v, post); err != nil {
-		return nil, err
+		if errs.KindOf(err) != errs.NotFound || !v.Staff || s.opt.Looks == nil {
+			return nil, err
+		}
+		if yes, wrong := s.opt.Looks(ctx, v, ref.Of(ref.Post, post)); wrong != nil || !yes {
+			return nil, cmp.Or(wrong, err)
+		}
 	}
 	list, err := s.attached(ctx, []id.ID{post})
 	if err != nil {

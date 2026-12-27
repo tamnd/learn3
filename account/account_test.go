@@ -467,8 +467,53 @@ func TestCloseAccount(t *testing.T) {
 		w.kind(errs.SignIn, err)
 		_, err = w.SignIn(ctx, "kim", secret, home)
 		w.kind(errs.Denied, err)
+
+		// The person can prove who they are and ask for another look. A moderator still finds the person.
+		_, err = w.Closed(ctx, "kim", "wrong wrong wrong", home)
+		w.kind(errs.SignIn, err)
+		who, err := w.Closed(ctx, "@Kim", secret, home)
+		w.ok(err)
+		if who != kim {
+			t.Errorf("the closed account is of %d, want %d", who, kim)
+		}
+		if people, err := w.People(ctx, []id.ID{kim}); err != nil || len(people) != 0 {
+			t.Errorf("a closed account is still a person: %v, %v", people, err)
+		}
+		if people, err := w.Anybody(ctx, []id.ID{kim}); err != nil || people[kim].Handle != "kim" {
+			t.Errorf("the moderators see %v, %v", people, err)
+		}
+
 		w.ok(w.Close(ctx, kim, ""))
 		w.signIn("kim")
+		_, err = w.Closed(ctx, "kim", secret, home)
+		w.kind(errs.Conflict, err)
+	})
+}
+
+func TestCopyForModerators(t *testing.T) {
+	each(t, Options{}, func(w *world) {
+		ctx := w.t.Context()
+		kim, lan := w.add("kim"), w.add("lan")
+		w.ok(w.Edit(ctx, kim, Edit{Bio: new("Buy my pills")}))
+		for _, key := range []string{kim.String(), "@kim"} {
+			card, text, err := w.Copy(ctx, ref.Ref{Kind: ref.User, Key: key})
+			w.ok(err)
+			if card.Ref != ref.Of(ref.User, kim) || card.Author != kim || !strings.HasSuffix(text, "Buy my pills") {
+				t.Errorf("the copy for %s is %+v %q", key, card, text)
+			}
+		}
+		_, _, err := w.Copy(ctx, ref.Ref{Kind: ref.User, Key: "@nobody"})
+		w.kind(errs.NotFound, err)
+		_, _, err = w.Copy(ctx, ref.Of(ref.User, 12345))
+		w.kind(errs.NotFound, err)
+
+		if list, err := w.Staff(ctx); err != nil || len(list) != 0 {
+			t.Errorf("the staff is %v, %v", list, err)
+		}
+		w.ok(w.SetRole(ctx, lan, Moderator))
+		if list, err := w.Staff(ctx); err != nil || !slices.Equal(list, []id.ID{lan}) {
+			t.Errorf("the staff is %v, %v", list, err)
+		}
 	})
 }
 

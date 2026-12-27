@@ -17,6 +17,7 @@
 {{if $p.Lists}}<li><a href="/people/{{$p.Handle}}/lists">{{t "add_to_list"}}</a></li>{{end}}
 <li>{{if $p.Muted}}<button name="do" value="unmute">{{t "unmute"}}</button>{{else}}<button name="do" value="mute">{{t "mute"}}</button>{{end}}</li>
 <li><button class="bad" name="do" value="block">{{t "block"}}</button></li>
+{{if $p.Report}}<li><a class="bad" href="/report?object=user:{{$p.ID}}&amp;back=/@{{$p.Handle}}">{{t "report"}}</a></li>{{end}}
 </ul></details>
 {{end}}
 </form>

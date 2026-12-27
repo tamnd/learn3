@@ -136,6 +136,20 @@ A word with `#` in a text is a tag, as `#topology`. A tag has a page with the po
 
 The page with all tags has the ones of the last 30 days. The tag that somebody used last is first, and the number of people does not change the order. So nobody can lift a tag with many posts.
 
+## Moderation
+
+Everybody with an account can report a post or a person that they can see. All open reports about one thing are one case in the queue of the moderators. The case keeps the text of the first report, so a later change of the author does not hide what was there.
+
+`moderate` knows a thing only by its reference. A feature joins with three functions: `Copy` gives the text, `Hide` takes the thing away from other people, and `Remove` deletes it. `full` gives the posts and the accounts to it. A new feature with texts needs only these three functions, and then its things have reports too.
+
+A moderator has no right to read private things. The report opens one thing for the moderators, and the first look of each moderator is a line in the record. A moderator never sees a case about themselves.
+
+The person gets the reason of each action, but not the name of the moderator. The person can ask for another look one time for each action. If there is another moderator, the one who took the action cannot answer.
+
+A hidden post has the level "private", and the table `post_hidden` keeps the audience that it had. So every filter that works for a private thing works for a hidden one, and the other features hear of it by an event of an edit.
+
+No method changes a line of the record. A job deletes a case one year after its end. The totals of each quarter stay, and they name nobody.
+
 ## HTTP
 
 `httpx` has the routes. A JSON route has a Go type for the request and one for the answer, and the OpenAPI document comes from these types.
