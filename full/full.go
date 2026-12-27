@@ -18,9 +18,13 @@ import (
 	"github.com/tamnd/learn3/account/accountapi"
 	"github.com/tamnd/learn3/account/accountweb"
 	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/doc/docapi"
 	"github.com/tamnd/learn3/doc/mathml"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/post"
+	"github.com/tamnd/learn3/post/postapi"
+	"github.com/tamnd/learn3/post/postweb"
 	"github.com/tamnd/learn3/ref"
 	"github.com/tamnd/learn3/ui"
 )
@@ -88,6 +92,11 @@ func New(opt Options) (*Site, error) {
 	}
 	accountAPI := accountapi.New(accounts, accountapi.Options{Insecure: opt.Insecure, Cards: cards, Export: export})
 
+	posts, err := post.New(opt.DB, post.Options{People: accounts, Follows: accounts.Following, Cards: cards, Subject: subject, Math: math, IDs: ids})
+	if err != nil {
+		return nil, err
+	}
+
 	shell, err := ui.New(ui.Options{
 		Name: opt.Name, People: accounts.People, Insecure: opt.Insecure, Log: opt.Log,
 		SaveLang: func(ctx context.Context, person id.ID, lang string) error {
@@ -97,7 +106,16 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	accountWeb, err := accountweb.New(accounts, accountAPI, shell, accountweb.Options{Cards: cards, Export: true, Scopes: func() []string { return app.Scopes() }})
+	docAPI := docapi.New(docapi.Options{Subject: subject, Math: math, Cards: cards, Word: func(ctx context.Context) func(string) string {
+		return shell.WordIn(access.From(ctx).Lang)
+	}})
+	postWeb, err := postweb.New(posts, shell)
+	if err != nil {
+		return nil, err
+	}
+	accountWeb, err := accountweb.New(accounts, accountAPI, shell, accountweb.Options{
+		Cards: cards, Export: true, Scopes: func() []string { return app.Scopes() }, More: postWeb.Of, Home: "/feed",
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -109,14 +127,17 @@ func New(opt Options) (*Site, error) {
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: accountAPI.Authenticate, ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, shell, accounts, accountAPI, accountWeb, home{pages, accounts})
+	}, shell, docAPI, accounts, accountAPI, accountWeb, posts, postapi.New(posts, accounts.Find), postWeb, home{pages, accounts})
 	if err != nil {
 		return nil, err
 	}
 	return &Site{app, accounts}, nil
 }
 
-// home is the first page.
+// subject is the subject of a reference that does not name one.
+const subject = "math"
+
+// home is the first page. A member goes to the timeline.
 type home struct {
 	web      *ui.Web
 	accounts *account.Service
@@ -126,6 +147,10 @@ func (home) Name() string { return "home" }
 
 func (h home) Routes(m *httpx.Mux) {
 	m.Page("GET /{$}", func(w http.ResponseWriter, r *http.Request) error {
-		return h.web.Show(w, r, "home", struct{ Open bool }{h.accounts.Mode() != account.Closed && !access.From(r.Context()).SignedIn()})
+		if access.From(r.Context()).SignedIn() {
+			http.Redirect(w, r, "/feed", http.StatusSeeOther)
+			return nil
+		}
+		return h.web.Show(w, r, "home", struct{ Open bool }{h.accounts.Mode() != account.Closed})
 	})
 }

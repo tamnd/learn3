@@ -1,0 +1,11 @@
+{{define "title"}}{{t "history_title"}}{{end}}
+{{define "main"}}{{$p := .Data.Post}}
+<h1>{{t "history_title"}}</h1>
+<ol class="entries">
+{{range $i, $v := .Data.Versions}}<li><article class="entry">
+<header class="head">{{template "by" $p.Author}} <span class="quiet">{{ago $v.At}}</span>{{if not $i}} <span class="mark">{{t "version_now"}}</span>{{end}}</header>
+<div class="text"{{with $p.Lang}} lang="{{.}}"{{end}}>{{doc $v.HTML}}</div>
+</article></li>
+{{end}}</ol>
+<p class="actions"><a class="button" href="/posts/{{$p.ID}}#p{{$p.ID}}">{{t "back"}}</a></p>
+{{end}}

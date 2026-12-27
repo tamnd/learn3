@@ -1,4 +1,4 @@
-// Package ui has the shell of all pages, the style, the fonts, and the words in each language.
+// Package ui has the shell of all pages, the style, the icons, and the words in each language.
 //
 // A package with pages gives its files to Web and gets back a Web, which shows them:
 //
@@ -333,6 +333,7 @@ func (u *UI) funcs(w *words) template.FuncMap {
 		"number": w.number,
 		"date":   func(t time.Time) template.HTML { return timeTag(t, w.date(t)) },
 		"ago":    func(t time.Time) template.HTML { return timeTag(t, w.ago(t, u.opt.Now())) },
+		"short":  func(t time.Time) template.HTML { return timeTag(t, w.short(t, u.opt.Now())) },
 		"asset": func(name string) (string, error) {
 			if a := u.assets[name]; a != nil {
 				return a.url, nil
@@ -352,6 +353,8 @@ func (u *UI) funcs(w *words) template.FuncMap {
 		},
 		// doc is for the HTML that the package doc made. Nothing else may use it.
 		"doc": func(s string) template.HTML { return template.HTML(s) }, //nolint:gosec // doc escapes all texts of people
+		// editor is the dot for the template "editor": a field for a long text, with a preview.
+		"editor": func(v *View, label string, e Editor) editor { return editor{v, label, e} },
 		// wrong marks the input field that an error is about.
 		"wrong": func(v *View, field string) template.HTMLAttr {
 			if v.Problem != nil && v.Problem.Field == field {
@@ -364,6 +367,21 @@ func (u *UI) funcs(w *words) template.FuncMap {
 
 func timeTag(t time.Time, text string) template.HTML {
 	return template.HTML(`<time datetime="` + t.UTC().Format(time.RFC3339) + `">` + template.HTMLEscapeString(text) + `</time>`) //nolint:gosec // the text is escaped
+}
+
+// Editor is a field where a person writes a text for the package doc. A page shows it with {{template "editor" (editor . "label" .Data.Text)}}, inside a form. A script adds a preview and the number of characters. For a browser without a script the form can have a button in <noscript>, and then the page sets Preview.
+type Editor struct {
+	Name    string // of the field
+	Text    string
+	Profile string // the forms that the text can have, by the names of doc/docapi, as "post"
+	Max     int    // the largest number of characters
+	Preview string // HTML from doc
+}
+
+type editor struct {
+	View  *View
+	Label string
+	Editor
 }
 
 // View is the dot of each page.
@@ -517,7 +535,15 @@ func (u *UI) Lang(r *http.Request) string {
 
 // Word gives the names of the blocks in a text, as "theorem", in the language of a request. It is for doc.View.
 func (u *UI) Word(r *http.Request) func(kind string) string {
-	w := u.words[u.Lang(r)]
+	return u.WordIn(u.Lang(r))
+}
+
+// WordIn is Word for a language. A language that the shell does not have is English.
+func (u *UI) WordIn(lang string) func(kind string) string {
+	w := u.words[lang]
+	if w == nil {
+		w = u.words[u.langs[0]]
+	}
 	return func(kind string) string { return w.must("kind_" + kind) }
 }
 

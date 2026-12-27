@@ -4,6 +4,7 @@ package accountweb
 import (
 	"context"
 	"embed"
+	"html/template"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -34,6 +35,9 @@ type Options struct {
 
 	// Export says that accountapi has the route for all data of a person.
 	Export bool
+
+	// More returns HTML for the end of the page of a person, as the posts of the person. The address of the page can have parameters for it.
+	More func(r *http.Request, person id.ID) (template.HTML, error)
 
 	// Home is where a person goes after the sign-in, "/" when empty.
 	Home string
@@ -174,6 +178,11 @@ func (a *Web) signUp(w http.ResponseWriter, r *http.Request) error {
 	return done(w, r, a.opt.Home, "")
 }
 
+type personData struct {
+	account.Profile
+	More template.HTML
+}
+
 // person shows the page of a person at /@kim.
 func (a *Web) person(w http.ResponseWriter, r *http.Request) error {
 	handle, ok := strings.CutPrefix(r.PathValue("handle"), "@")
@@ -190,7 +199,13 @@ func (a *Web) person(w http.ResponseWriter, r *http.Request) error {
 	if err := doc.Finish(r.Context(), a.opt.Cards, doc.View{Word: a.u.Word(r)}, &p.HTML); err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "person", p)
+	d := personData{Profile: p}
+	if a.opt.More != nil && !p.Blocked {
+		if d.More, err = a.opt.More(r, p.ID); err != nil {
+			return err
+		}
+	}
+	return a.web.Show(w, r, "person", d)
 }
 
 // tie changes what is between the viewer and a person. The button of the form names the action.

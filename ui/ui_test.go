@@ -21,7 +21,7 @@ import (
 	"github.com/tamnd/learn3/ui/uitest"
 )
 
-func TestWords(t *testing.T) { uitest.Words(t, "shell", "../httpx") }
+func TestWords(t *testing.T) { uitest.Words(t, "shell", "../httpx", "../doc/docapi") }
 
 func people(_ context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
 	return map[id.ID]access.Person{ids[0]: {ID: ids[0], Handle: "kim", Name: "Kim <b>"}}, nil
@@ -38,7 +38,7 @@ func files(pages map[string]string) fstest.MapFS {
 	return m
 }
 
-const page = `{{define "title"}}{{t "notes"}}{{end}}{{define "main"}}<h1>{{t "count" .Data.N}}</h1><p>{{t "hello" .Data.Who .Data.Link}}</p>{{template "problem" .}}<input name="n" {{wrong . "n"}}>{{ago .Data.At}} {{date .Data.At}}{{end}}`
+const page = `{{define "title"}}{{t "notes"}}{{end}}{{define "main"}}<h1>{{t "count" .Data.N}}</h1><p>{{t "hello" .Data.Who .Data.Link}}</p>{{template "problem" .}}<input name="n" {{wrong . "n"}}>{{ago .Data.At}} {{date .Data.At}} {{short .Data.At}}{{template "editor" (editor . "Your text" .Data.Text)}}{{end}}`
 
 // site has one page, one form that fails, one page for members and one that breaks.
 func site(t *testing.T, user id.ID) *httptest.Server {
@@ -57,7 +57,8 @@ func site(t *testing.T, user id.ID) *httptest.Server {
 		Who  string
 		Link any
 		At   time.Time
-	}{1234, "<Kim>", "<this>", now.Add(-3 * time.Hour)}
+		Text ui.Editor
+	}{1234, "<Kim>", "<this>", now.Add(-3 * time.Hour), ui.Editor{Name: "text", Text: "\na < b", Profile: "note", Max: 9}}
 	m := httpx.New(httpx.Options{Log: slog.New(slog.DiscardHandler), ErrorPage: u.ErrorPage, Authenticate: func(*http.Request) (access.Viewer, error) {
 		return access.Viewer{User: user}, nil
 	}})
@@ -115,7 +116,7 @@ func want(t *testing.T, body string, parts ...string) {
 func TestPage(t *testing.T) {
 	srv := site(t, 0)
 	r, body := ask(t, "GET", srv.URL+"/notes", "")
-	want(t, body, `<html lang="en" data-theme="light">`, "<title>Notes | learn3</title>", "1,234 notes", "Hello &lt;Kim&gt;, read &lt;this&gt;", "3 hours ago", "2 January 2027", `<a href="/notes" aria-current="page"><span>Notes</span></a>`, `href="/signin"`)
+	want(t, body, `<html lang="en" data-theme="light">`, "<title>Notes | learn3</title>", "1,234 notes", "Hello &lt;Kim&gt;, read &lt;this&gt;", "3 hours ago", "2 January 2027", ">3h</time>", `data-profile="note" data-max="9"`, `aria-label="Your text"`, "\n\na &lt; b</textarea>", `<a href="/notes" aria-current="page"><span>Notes</span></a>`, `href="/signin"`)
 	if csp := r.Header.Get("Content-Security-Policy"); strings.Contains(csp, "unsafe") || !strings.Contains(csp, "script-src 'self'") {
 		t.Errorf("the policy is %s", csp)
 	}
@@ -152,6 +153,30 @@ func TestErrorPages(t *testing.T) {
 		t.Error(r.StatusCode, body)
 	}
 	want(t, body, "The server had a problem.", r.Header.Get("X-Request-Id"))
+}
+
+func TestShortTime(t *testing.T) {
+	now := time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
+	u, err := ui.New(ui.Options{Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	web, err := u.Web("note", fstest.MapFS{
+		"words/en.toml": {Data: []byte("")}, "words/vi.toml": {Data: []byte("")},
+		"pages/parts/time.html": {Data: []byte(`{{define "time"}}{{short .}}{{end}}`)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+	for ago, text := range map[time.Duration]string{
+		0: "now", 59 * time.Second: "now", time.Minute: "1m", 90 * time.Minute: "1h", 47 * time.Hour: "1d", 24 * 8 * time.Hour: "25 December 2026", -time.Hour: "2 January",
+	} {
+		got, err := web.Part(r, "time", now.Add(-ago))
+		if err != nil || !strings.HasSuffix(string(got), ">"+text+"</time>") {
+			t.Errorf("%v ago is %s, %v", ago, got, err)
+		}
+	}
 }
 
 func TestLook(t *testing.T) {

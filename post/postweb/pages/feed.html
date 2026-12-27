@@ -1,0 +1,12 @@
+{{define "title"}}{{t "feed"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1 class="hide">{{t "feed"}}</h1>
+{{template "said" .}}
+{{if .Viewer.SignedIn}}<nav class="tabs" aria-label="{{t "feed"}}"><ul>
+<li><a href="/feed"{{if $d.Following}} aria-current="page"{{end}}>{{t "following"}}</a></li>
+<li><a href="/feed/all"{{if not $d.Following}} aria-current="page"{{end}}>{{t "everybody"}}</a></li>
+</ul></nav>
+{{if not $d.Before}}{{template "form" .}}{{end}}{{end}}
+{{template "posts" $d}}
+{{if not $d.Next}}<p class="end">{{if or $d.Posts $d.Before}}{{t "end"}}{{else if $d.Following}}{{t "nothing_following"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
+{{end}}
