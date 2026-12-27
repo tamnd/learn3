@@ -2,7 +2,6 @@ package libraryweb
 
 import (
 	"html/template"
-	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -76,11 +75,6 @@ func (b *book) term(c *pack.Concept) Name {
 	return n
 }
 
-// names returns all forms of the name of a concept. A translation can keep the English name.
-func names(c *pack.Concept) []string {
-	return slices.Concat(slices.Collect(maps.Values(c.Term)), slices.Concat(slices.Collect(maps.Values(c.Forms))...))
-}
-
 // concept shows what a concept is, what it needs and what it opens.
 func (a *Web) concept(w http.ResponseWriter, r *http.Request, b *book, id string) error {
 	c := b.Concept(id)
@@ -136,7 +130,7 @@ func (a *Web) define(r *http.Request, b *book, c *pack.Concept, d *conceptData) 
 	if err != nil {
 		return err
 	}
-	part, label := library.Definition(text, names(c)...)
+	part, label := library.Definition(text, c.Names()...)
 	if label != "" {
 		d.Home.URL += "#" + label
 	}

@@ -187,7 +187,11 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	postWeb, err := postweb.New(posts, shell, postweb.Options{React: reactWeb.React, Report: true})
+	content, err := library.New(opt.DB, library.Options{Subjects: subjects, Math: math, IDs: ids})
+	if err != nil {
+		return nil, err
+	}
+	postWeb, err := postweb.New(posts, shell, postweb.Options{React: reactWeb.React, Starts: content.Starts, Report: true})
 	if err != nil {
 		return nil, err
 	}
@@ -208,10 +212,6 @@ func New(opt Options) (*Site, error) {
 		return nil, err
 	}
 	tags, err := tag.New(opt.DB, tag.Options{People: accounts, Things: []ref.Kind{ref.Post}})
-	if err != nil {
-		return nil, err
-	}
-	content, err := library.New(opt.DB, library.Options{Subjects: subjects, Math: math, IDs: ids})
 	if err != nil {
 		return nil, err
 	}

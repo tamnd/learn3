@@ -55,13 +55,15 @@
 <p class="whole"><a href="/posts/{{.ID}}">{{t "whole"}}</a></p>{{else}}{{template "words" .}}{{end}}
 {{template "pictures" .}}
 {{with .Ballot}}{{template "poll" .}}{{end}}
-{{with .Card}}{{template "card" .}}{{end}}
+{{if .Card}}{{template "about" .}}{{end}}
 {{with .Quoted}}{{template "quoted" .}}{{end}}
 {{if not .Only}}<ul class="acts">
 <li><a href="{{if .Root}}{{if .Member}}/posts/new?reply={{.ID}}{{else}}/posts/{{.ID}}#p{{.ID}}{{end}}{{else}}/posts/{{.ID}}{{if .Member}}#text{{end}}{{end}}" aria-label="{{t "replies" .Replies}}" title="{{t "reply"}}">{{icon "reply"}}{{if .Replies}}{{number .Replies}}{{end}}</a></li>
 {{if .Member}}<li><a href="/posts/new?quote={{.ID}}" aria-label="{{t "quote"}}" title="{{t "quote"}}">{{icon "quote"}}</a></li>{{end}}
 {{.Reactions}}</ul>{{end}}{{end}}
 </article>{{end}}
+
+{{define "about"}}<a class="card" href="{{.Card.URL}}"><b>{{.Card.Heading}}</b>{{with .Card.Subtitle}} <span class="quiet">{{.}}</span>{{end}}{{with .Start}} <span class="start">{{.}}</span>{{end}}</a>{{end}}
 
 {{define "posts"}}{{if .Posts}}<ol class="entries">
 {{range .Posts}}{{if .Seen}}<li class="seen">{{t "seen"}}</li>
@@ -81,7 +83,7 @@
 <ul class="attached">{{range $d.Pictures}}{{template "attached" .}}{{end}}</ul>
 {{if $d.MayAsk}}{{template "ask" $d}}{{end}}
 {{if $d.Added}}<p class="hint" role="status">{{t "describe_now"}}</p>{{end}}
-{{with $d.Card}}{{template "card" .}}{{end}}
+{{if $d.Card}}{{template "about" $d}}{{end}}
 {{with $d.Quoted}}{{template "quoted" .}}{{end}}
 <div class="send">
 <span class="choices">{{if $d.Attach}}<label class="attach" title="{{t "add_pictures"}}" data-max="{{$d.Most}}" data-full="{{t "too_many_pictures" $d.Most}}" data-failed="{{t "upload_failed"}}">{{icon "picture"}}<input type="file" name="files" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="{{t "add_pictures"}}"></label>{{end}}

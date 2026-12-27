@@ -51,6 +51,7 @@ type Service struct {
 
 	mu      sync.Mutex
 	current map[string]*Edition // the last edition that somebody read, by subject
+	starts  map[string]string   // the first words of items, for Starts
 }
 
 // New returns the service.
@@ -64,7 +65,7 @@ func New(d *db.DB, opt Options) (*Service, error) {
 			return nil, err
 		}
 	}
-	return &Service{db: d, opt: opt, current: map[string]*Edition{}}, nil
+	return &Service{db: d, opt: opt, current: map[string]*Edition{}, starts: map[string]string{}}, nil
 }
 
 // Subjects returns the subjects that the site can have. Current says whether one has content.
