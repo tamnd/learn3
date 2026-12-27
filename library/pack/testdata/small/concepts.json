@@ -1,0 +1,5 @@
+[
+  {"id": "line", "term": {"en": "line", "vi": "đường thẳng"}, "forms": {"en": ["lines"]}, "home": "L1/01-lines/01-equations", "needs": []},
+  {"id": "determinant", "term": {"en": "determinant", "vi": "định thức"}, "forms": {"en": ["determinants"]}, "home": "L1/01-lines/02-two-lines", "needs": ["line"]},
+  {"id": "plane", "term": {"en": "plane", "vi": "mặt phẳng"}, "home": "", "needs": ["line"]}
+]

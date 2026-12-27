@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "subject": "math",
+  "title": {"en": "A small book", "vi": "Một quyển sách nhỏ"},
+  "edition": "2026.12.27",
+  "languages": ["en", "vi"],
+  "license": {"name": "CC0 1.0", "url": "https://creativecommons.org/publicdomain/zero/1.0/", "holder": "the learn3 authors"},
+  "source": {"url": "https://github.com/tamnd/learn3", "commit": ""},
+  "lean": {"url": "", "commit": ""},
+  "made_by": "a person",
+  "kinds": {
+    "definition": {"is": "statement", "name": {"en": "Definition", "vi": "Định nghĩa"}},
+    "theorem": {"is": "statement", "name": {"en": "Theorem", "vi": "Định lý"}},
+    "exercise": {"is": "exercise", "name": {"en": "Exercise", "vi": "Bài tập"}},
+    "check": {"is": "exercise", "name": {"en": "Check yourself", "vi": "Tự kiểm tra"}},
+    "proof": {"is": "box", "name": {"en": "Proof", "vi": "Chứng minh"}}
+  },
+  "counts": {"volumes": 1, "sections": 6, "items": 7, "concepts": 3, "figures": 1}
+}

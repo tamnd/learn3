@@ -1,0 +1,1 @@
+[{"label": "thm:one-point", "name": "Small.one_point", "kind": "theorem", "state": "stated", "statement": "theorem one_point (h : a * e - b * d ≠ 0) :\n    ∃! p : ℝ × ℝ, a * p.1 + b * p.2 = c ∧ d * p.1 + e * p.2 = f", "file": "Small/Lines.lean", "line": 12}]

@@ -1,0 +1,29 @@
+<p>Two lines give two equations, and a common point solves both.</p>
+<figure data-kind="figure" id="fig:two-lines">
+<img src="figures/5fcdd66e53837497.svg" alt="A blue line and an orange line that cross in the middle" width="240" height="160">
+<figcaption><span class="head">Figure 1.1.</span> Two lines that meet.</figcaption>
+</figure>
+<div data-kind="theorem" id="thm:one-point">
+<p><span class="head">Theorem 1.2 (Two lines meet in one point).</span> The lines <l3-math>ax + by = c</l3-math> and <l3-math>dx + ey = f</l3-math> have exactly one common point if and only if the <a href="concept:determinant">determinant</a> <l3-math>ae - bd</l3-math> is not zero.</p>
+</div>
+<div data-kind="proof">
+<p><span class="head">Proof.</span> Multiply the first equation by <l3-math>e</l3-math> and the second by <l3-math>b</l3-math>, and subtract. Then</p>
+<l3-math display>(ae - bd)\,x = ce - bf,</l3-math>
+<p class="cont">and in the same way <l3-math>(ae - bd)\,y = af - cd</l3-math>. So there is one solution when <l3-math>ae - bd \neq 0</l3-math>. When it is zero, the left sides are multiples of each other, and there is no solution or a full <a href="def:line">line</a> of them. <span class="qed">∎</span></p>
+</div>
+<h2 id="program">A program</h2>
+<div class="line" data-number="1" data-depth="0">if <l3-math>ae - bd = 0</l3-math> then <span class="note">parallel or equal</span></div>
+<div class="line" data-number="2" data-depth="1">return nothing</div>
+<div class="line" data-number="3" data-depth="0">return the point</div>
+<pre data-lang="go"><code>func meet(a, b, c, d, e, f float64) (x, y float64, ok bool) {
+	det := a*e - b*d
+	if det == 0 {
+		return 0, 0, false
+	}
+	return (c*e - b*f) / det, (a*f - c*d) / det, true
+}
+</code></pre>
+<p>A computer rounds, so a small number such as <l3-math>|ae - bd| &lt; 10^{-12}</l3-math> tells nothing. The first step is in <a href="#program">the program</a>.</p>
+<div data-kind="check" id="chk:parallel">
+<p><span class="head">Check yourself 1.1.</span> Do <l3-math>x + 2y = 4</l3-math> and <l3-math>2x + 4y = 5</l3-math> have a common point?</p>
+</div>
