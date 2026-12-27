@@ -15,7 +15,6 @@ import (
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/db/dbtest"
 	"github.com/tamnd/learn3/full"
-	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/ui/uitest"
 )
 
@@ -23,13 +22,19 @@ const secret = "a long secret of nobody"
 
 // each runs the full site on each database.
 func each(t *testing.T, fn func(t *testing.T, site *full.Site, url string)) {
+	with(t, full.Options{NoLimits: true}, fn)
+}
+
+func with(t *testing.T, opt full.Options, fn func(t *testing.T, site *full.Site, url string)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		files, err := blob.NewFolder(t.TempDir())
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { files.Close() })
-		site, err := full.New(full.Options{DB: d, Files: files, Log: slog.New(slog.DiscardHandler), Name: "Test site", Insecure: true, Limit: &httpx.Limiter{PerMinute: 1e6, Burst: 1e6}})
+		opt := opt
+		opt.DB, opt.Files, opt.Log, opt.Name, opt.Insecure = d, files, slog.New(slog.DiscardHandler), "Test site", true
+		site, err := full.New(opt)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -471,6 +476,17 @@ func TestLongTimeline(t *testing.T) {
 		kim.Open("/feed").Sees("Number 50").Misses("A long line", "There are no older posts.")
 		kim.Click("Older").Is(200).Sees("A long line", "There are no older posts.").Misses("Number 50")
 		kim.Open("/@kim").Sees("Number 50").Click("Older").Sees("A long line")
+	})
+}
+
+func TestLimits(t *testing.T) {
+	with(t, full.Options{}, func(t *testing.T, site *full.Site, url string) {
+		lan := enter(t, site, url, "lan", "Lan")
+		for i := range 5 {
+			lan.Open("/posts/new").Press("Post", "text", "Number "+strconv.Itoa(i)).Is(200)
+		}
+		// The text is still in the form, so nothing is lost.
+		lan.Open("/posts/new").Press("Post", "text", "One more").Is(429).Sees("You are new here, so you can write 5 posts in one day.", "One more")
 	})
 }
 

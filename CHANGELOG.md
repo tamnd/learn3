@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `moderate`: reports about posts and persons, a queue for the moderators, and the actions hide, delete, warn, stop new texts for some days, and close the account. Each action has a reason that the person reads, and the person can ask for another look one time. The record of the actions cannot be changed. The page `/moderation` shows the totals of each quarter to everybody. `moderate/moderateapi` has the routes and `moderate/moderateweb` has the pages.
 - `post.Options` has `MayWrite` and `Looks`, and `post.Post` has `Hidden`. `post.Service` has `Hide`, `Remove`, `Copy` and `Inspect` for moderators.
 - `account.Service` has `Anybody`, `Staff`, `Copy`, `Shut` and `Closed`. A person whose account is closed can write to the moderators from the sign-in page.
+- A limit of speed for each person: 10 posts, 60 reactions and 20 follows in a minute. The package `pace` has the limiter, and the answer has the header `Retry-After`.
+- Limits for new accounts: 5 posts and 20 replies in a day, for the first 3 days and until 3 posts stayed up for one day. The limits go away by themselves. `post.Options` has `Newcomers` for other numbers.
 - `ui.Link` has `Foot` and `Staff`, and `ui.Options` has `Notice` for a message at the start of each page.
 
 ### Changed

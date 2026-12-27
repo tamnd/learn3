@@ -200,6 +200,9 @@ func (s *Service) Vote(ctx context.Context, v access.Viewer, post id.ID, n int) 
 	case n < 1 || n > len(poll.Choices):
 		return Post{}, errs.Field("choice", "this choice does not exist")
 	}
+	if err := s.opt.Pace.Person(v.User, 1); err != nil {
+		return Post{}, err
+	}
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
 		// The end and the vote before can come at the same time as this one, so the SQL decides.
 		k, err := tx.Exec("UPDATE post_poll SET voters = voters + 1 WHERE post = ? AND ends > ?", p.ID, s.now())

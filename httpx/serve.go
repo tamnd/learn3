@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"time"
 
@@ -210,6 +211,13 @@ var statuses = map[errs.Kind]int{
 // StatusOf returns the HTTP status for an error.
 func StatusOf(err error) int { return statuses[errs.KindOf(err)] }
 
+// Wait sets the header Retry-After for an error that knows when the same action can work again.
+func Wait(w http.ResponseWriter, err error) {
+	if e, ok := errors.AsType[*errs.Error](err); ok && e.Wait > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int((e.Wait+time.Second-1)/time.Second)))
+	}
+}
+
 func (m *Mux) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if r.Context().Err() != nil && errors.Is(err, context.Canceled) {
 		return // the client left
@@ -226,6 +234,7 @@ func (m *Mux) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if p.Title == "" {
 		p.Title = kind.String()
 	}
+	Wait(w, err)
 	if sw, ok := w.(*writer); ok && sw.code != 0 {
 		return // the answer has started, so it is too late for an error page
 	}

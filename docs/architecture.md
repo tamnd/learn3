@@ -8,7 +8,8 @@ full           all features joined
 features       account  post  tag  moderate  library  note  blog  path  practice
                progress  review  discuss  search  notify  group  chat
 learn3         App and the contract of a feature
-kernel         id  ref  errs  access  db  event  job  live  blob  doc  archive  httpx  ui  mail
+kernel         id  ref  errs  access  db  event  job  pace  live  blob  doc  archive  httpx
+               ui  mail
 ```
 
 An import goes down. It never goes up, and it never goes from one feature to another feature. The test in `arch` reads the import graph and fails on a wrong import. This is why there is no `internal/` folder. The border is a rule that a test checks, and you can still import each part.
@@ -149,6 +150,18 @@ The person gets the reason of each action, but not the name of the moderator. Th
 A hidden post has the level "private", and the table `post_hidden` keeps the audience that it had. So every filter that works for a private thing works for a hidden one, and the other features hear of it by an event of an edit.
 
 No method changes a line of the record. A job deletes a case one year after its end. The totals of each quarter stay, and they name nobody.
+
+## Limits
+
+There are three limits, and each one stops a different thing:
+
+- **Requests.** Each person, or each address without an account, can send 300 requests in a minute. A route can cost more than one. `httpx` checks this before the handler.
+- **Actions.** A person can write 10 posts, react 60 times and follow 20 people in a minute. The service checks this, so the pages and the API have the same limit. An action that other people notice needs such a limit, and `pace.Limiter` has the code for it.
+- **New accounts.** A new person can write 5 posts and 20 replies in a day. This ends when the account is 3 days old and 3 posts stayed up for one day. A post that a moderator hid does not count. Moderators have no such limit.
+
+The first two are in memory. A new start of the program forgets them, and this costs no write. The third one counts the posts in the table.
+
+An error of the kind `TooMany` can have the time to wait, and then the answer has the header `Retry-After`.
 
 ## HTTP
 

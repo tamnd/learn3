@@ -22,7 +22,7 @@ import (
 	"github.com/tamnd/learn3/ui/uitest"
 )
 
-func TestWords(t *testing.T) { uitest.Words(t, "shell", "../httpx", "../doc/docapi") }
+func TestWords(t *testing.T) { uitest.Words(t, "shell", "../httpx", "../doc/docapi", "../pace") }
 
 func people(_ context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
 	return map[id.ID]access.Person{ids[0]: {ID: ids[0], Handle: "kim", Name: "Kim <b>"}}, nil

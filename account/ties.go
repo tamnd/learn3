@@ -49,6 +49,9 @@ func (s *Service) Follow(ctx context.Context, me, other id.ID) (now bool, err er
 	if me == other {
 		return false, errs.New(errs.Invalid, "you cannot follow yourself")
 	}
+	if err := s.opt.Pace.Person(me, 1); err != nil {
+		return false, err
+	}
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
 		u, err := tx.One[user]("SELECT "+userColumns+" FROM account_user WHERE id = ? AND "+visible, other)
 		if err != nil {

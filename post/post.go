@@ -20,6 +20,7 @@ import (
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/event"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/pace"
 	"github.com/tamnd/learn3/ref"
 )
 
@@ -49,6 +50,12 @@ type Options struct {
 	// MayWrite returns an error for a person who cannot write now, as moderate.Service.MayWrite does. Without it, everybody with an account can.
 	MayWrite func(ctx context.Context, v access.Viewer) error
 
+	// Newcomers has the limits for new accounts, Limits when nil.
+	Newcomers *Newcomers
+
+	// Pace is the speed of a person. A new text uses 2, and an edit and a vote use 1. The default is 20 in a minute, and 40 at once.
+	Pace *pace.Limiter
+
 	// Looks says that a viewer is a moderator with a report about a post, as moderate.Service.Looks does. Then the viewer can see its pictures.
 	Looks func(ctx context.Context, v access.Viewer, object ref.Ref) (bool, error)
 
@@ -73,6 +80,12 @@ func New(d *db.DB, opt Options) (*Service, error) {
 	}
 	if opt.Now == nil {
 		opt.Now = time.Now
+	}
+	if opt.Newcomers == nil {
+		opt.Newcomers = &Limits
+	}
+	if opt.Pace == nil {
+		opt.Pace = &pace.Limiter{PerMinute: 20, Burst: 40}
 	}
 	if opt.IDs == nil {
 		var err error
@@ -295,7 +308,13 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 	if det.Mentions, err = s.mentions(ctx, v.User, d); err != nil {
 		return Post{}, err
 	}
+	if err := s.opt.Pace.Person(v.User, 2); err != nil {
+		return Post{}, err
+	}
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
+		if err := s.newcomer(tx, v, p.Root != 0); err != nil {
+			return err
+		}
 		if p.ReplyTo != 0 {
 			// Somebody can delete the post while the answer is on its way.
 			n, err := tx.Exec("UPDATE post_post SET replies = replies + 1 WHERE id = ? AND deleted = 0", p.ReplyTo)
@@ -457,6 +476,9 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit)
 	}
 	det := Details{Root: p.Root, ReplyTo: p.ReplyTo, Quote: p.Quote}
 	if det.Mentions, err = s.mentions(ctx, v.User, d); err != nil {
+		return Post{}, err
+	}
+	if err := s.opt.Pace.Person(v.User, 1); err != nil {
 		return Post{}, err
 	}
 	since := p.Edited

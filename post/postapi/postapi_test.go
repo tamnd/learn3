@@ -24,6 +24,7 @@ import (
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/pace"
 	"github.com/tamnd/learn3/post"
 	"github.com/tamnd/learn3/post/postapi"
 	"github.com/tamnd/learn3/ref"
@@ -73,7 +74,7 @@ func each(t *testing.T, fn func(s *site)) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		posts, err := post.New(d, post.Options{IDs: ids, Pictures: pictures, People: people, Follows: people.Following, Cards: cards})
+		posts, err := post.New(d, post.Options{IDs: ids, Pictures: pictures, People: people, Follows: people.Following, Cards: cards, Newcomers: &post.Newcomers{}, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
 		if err != nil {
 			t.Fatal(err)
 		}

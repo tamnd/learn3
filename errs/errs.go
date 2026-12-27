@@ -6,6 +6,7 @@ package errs
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Kind says what went wrong in general.
@@ -39,6 +40,9 @@ type Error struct {
 	Field string // the input field, if one field is wrong
 	Msg   string // a sentence for the user
 	Err   error  // the cause, for the log only
+
+	// Wait is the time after which the same action can work, for the kind TooMany. It is zero when nobody knows it.
+	Wait time.Duration
 
 	// Format and Args made Msg. A page uses them to say the same sentence in another language.
 	Format string
@@ -95,6 +99,11 @@ func New(k Kind, format string, args ...any) error {
 // Field returns an Invalid error for one input field.
 func Field(field, format string, args ...any) error {
 	return &Error{Kind: Invalid, Field: field, Msg: fmt.Sprintf(format, args...), Format: format, Args: args}
+}
+
+// Later returns a TooMany error for an action that can work after some time.
+func Later(wait time.Duration, format string, args ...any) error {
+	return &Error{Kind: TooMany, Msg: fmt.Sprintf(format, args...), Format: format, Args: args, Wait: wait}
 }
 
 // Wrap adds a kind and a message to a cause. The cause is for the log.
