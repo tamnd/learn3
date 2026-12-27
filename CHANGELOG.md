@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Fixed
+
+- The columns of `align`, the lines in an `array`, `\boxed`, `\cancel` and small negative spaces look right again on the pages. The formulas had them as inline styles, and the policy of a page stops these. `doc/mathml` writes classes now, and `mathfont.CSS` has their rules.
+
 ## 0.2.0 (2026-12-28)
 
 People and posts. This version closes the first milestone that people can use together. A person gets an account by an invite, a password, a passkey or a link by mail. People follow each other, write posts with formulas, pictures and polls, reply, quote, react, and keep lists and tags. They can block, mute and report, and the staff of the site has a queue for the reports. All pages work without JavaScript, in English and in Vietnamese.

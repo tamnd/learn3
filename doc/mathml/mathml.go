@@ -56,7 +56,53 @@ func (m *Math) MathML(tex string, display bool) (string, error) {
 	if err != nil {
 		return "", place(err, src, tex, places)
 	}
-	return annotate(closing.ReplaceAllString(string(out), "$1<mrow>$2</mrow>"), strings.TrimSpace(tex)), nil
+	return annotate(classes(closing.ReplaceAllString(string(out), "$1<mrow>$2</mrow>")), strings.TrimSpace(tex)), nil
+}
+
+var (
+	inline = regexp.MustCompile(` style="([^"]*)"`)
+
+	// classOf has the class for each declaration that the library writes. The rules are in mathfont.CSS. A declaration that belongs to the rule of another one has no class.
+	classOf = map[string]string{
+		"text-align:left":            "tex-left",
+		"justify-items:start":        "",
+		"text-align:right":           "tex-right",
+		"justify-items:end":          "",
+		"padding-left:0":             "tex-close-left",
+		"padding-right:0":            "tex-close-right",
+		"border:0.06em solid":        "tex-box",
+		"padding:0.2em":              "",
+		"border-top:0.05em solid":    "tex-over",
+		"padding-top:0.1em":          "",
+		"border-left:0.04em solid":   "tex-line-left",
+		"padding-left:0.4em":         "",
+		"border-right:0.04em solid":  "tex-line-right",
+		"padding-right:0.4em":        "",
+		"border-top:0.04em solid":    "tex-line-top",
+		"padding-top:0.5ex":          "",
+		"border-bottom:0.04em solid": "tex-line-bottom",
+		"padding-bottom:0.5ex":       "",
+		"margin-left:-0.1667em":      "tex-back-3",
+		"margin-left:-0.2222em":      "tex-back-4",
+		"margin-left:-0.2778em":      "tex-back-5",
+		"background:linear-gradient(to top left,transparent calc(50% - 0.03em),currentColor calc(50% - 0.03em),currentColor calc(50% + 0.03em),transparent calc(50% + 0.03em))": "tex-cancel",
+	}
+)
+
+// classes replaces the attribute style by classes. A page with a strict policy lets no style attribute work.
+func classes(out string) string {
+	return inline.ReplaceAllStringFunc(out, func(attr string) string {
+		var names []string
+		for d := range strings.SplitSeq(inline.FindStringSubmatch(attr)[1], ";") {
+			if name := classOf[d]; name != "" {
+				names = append(names, name)
+			}
+		}
+		if len(names) == 0 {
+			return ""
+		}
+		return ` class="` + strings.Join(names, " ") + `"`
+	})
 }
 
 // closing finds a bracket with a size of its own that has an exponent or an index, as in \Big(x\Big)^2. Chromium does not make such a bracket larger when it is the direct base, but it does so in an mrow.
