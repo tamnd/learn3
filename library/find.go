@@ -97,6 +97,67 @@ func nameOf(r ref.Ref) name {
 	return name{LabelName, key}
 }
 
+// refOf makes the reference of a name.
+func refOf(n name, subject string) ref.Ref {
+	r := ref.Ref{Key: subject + "/" + n.name}
+	switch n.kind {
+	case VolumeName:
+		r.Kind = ref.Volume
+	case ConceptName:
+		r.Kind = ref.Concept
+	case SectionName:
+		r.Kind = ref.Section
+	case LabelName:
+		return labelRef(n.name, subject)
+	}
+	return r
+}
+
+// Names returns a reference and the ones with the old names of the same thing. So a page can find the texts from the time before a new name. An old name that has a new thing in the current edition is not there.
+func (s *Service) Names(ctx context.Context, r ref.Ref) ([]ref.Ref, error) {
+	out := []ref.Ref{r}
+	if r.Subject() == "" {
+		return out, nil
+	}
+	err := s.db.Read(ctx, func(tx *db.Tx) error {
+		e, err := s.now(tx, r.Subject())
+		if errs.KindOf(err) == errs.NotFound {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		f := finder{s: s, tx: tx, e: e, items: map[string]*pack.Item{}}
+		last := []string{nameOf(r).name}
+		kind := nameOf(r).kind
+		for range longest {
+			olds, err := tx.All[string]("SELECT name FROM library_moved WHERE subject = ? AND kind = ? AND new_name {{in texts}} ORDER BY name", r.Subject(), string(kind), db.List(last))
+			if err != nil {
+				return err
+			}
+			names := make([]name, len(olds))
+			for i, old := range olds {
+				names[i] = name{kind, old}
+			}
+			if err := f.load(names); err != nil {
+				return err
+			}
+			last = nil
+			for _, n := range names {
+				old := refOf(n, r.Subject())
+				if _, there := f.card(n); !there && !old.IsZero() && !slices.Contains(out, old) {
+					out, last = append(out, old), append(last, n.name)
+				}
+			}
+			if len(last) == 0 {
+				return nil
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
 func (f *finder) find(refs []ref.Ref, out map[ref.Ref]Found) error {
 	names := make([]name, len(refs))
 	for i, r := range refs {
@@ -188,18 +249,7 @@ func (f *finder) gone(tries ...name) (Found, bool, error) {
 
 func (f *finder) found(n name, title pack.Text, subtitle, path string) Found {
 	subject := f.e.Info.Subject
-	r := ref.Ref{Key: subject + "/" + n.name}
-	switch n.kind {
-	case VolumeName:
-		r.Kind = ref.Volume
-	case ConceptName:
-		r.Kind = ref.Concept
-	case SectionName:
-		r.Kind = ref.Section
-	case LabelName:
-		r = labelRef(n.name, subject)
-	}
-	return Found{Name: n.name, Kind: n.kind, Card: ref.Card{Ref: r, Title: f.s.Plain(f.e.Text(title, f.lang)), Subtitle: f.s.Plain(subtitle), URL: "/" + subject + "/" + path}}
+	return Found{Name: n.name, Kind: n.kind, Card: ref.Card{Ref: refOf(n, subject), Title: f.s.Plain(f.e.Text(title, f.lang)), Subtitle: f.s.Plain(subtitle), URL: "/" + subject + "/" + path}}
 }
 
 // card returns the card of a name in the edition.

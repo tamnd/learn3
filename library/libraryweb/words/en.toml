@@ -34,6 +34,7 @@ map_concept = "A line goes down from a concept to one that needs it. Open a conc
 map_part = "It opens many concepts, so the map shows only some of them."
 to_concept = "Go to the page of the concept"
 write = "Write a post about it"
+posts = "Posts about it"
 
 [volumes]
 one = "{0} volume"

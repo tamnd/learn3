@@ -27,6 +27,7 @@ type conceptData struct {
 	Train    []ref.Card
 	Used     []ref.Card
 	Write    string // the form for a post about it
+	Talk     talk
 	Rights   Rights
 }
 
@@ -119,6 +120,9 @@ func (a *Web) concept(w http.ResponseWriter, r *http.Request, b *book, id string
 		} else {
 			d.Used = append(d.Used, card)
 		}
+	}
+	if d.Talk, err = a.talk(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}); err != nil {
+		return err
 	}
 	return a.web.Show(w, r, "concept", d)
 }

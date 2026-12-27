@@ -34,6 +34,7 @@ map_concept = "Mỗi đường đi xuống từ một khái niệm đến khái 
 map_part = "Khái niệm này mở đường cho nhiều khái niệm khác nên bản đồ chỉ có một phần."
 to_concept = "Đến trang của khái niệm"
 write = "Viết bài về mục này"
+posts = "Bài viết về mục này"
 
 [volumes]
 other = "{0} quyển"

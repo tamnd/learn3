@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -311,6 +312,10 @@ func TestNextEdition(t *testing.T) {
 		if err != nil || !strings.Contains(text, "Take one sheet") {
 			t.Errorf("the new text is %.80q, %v", text, err)
 		}
+		names, err := w.Names(w.ctx, ref.Ref{Kind: ref.Statement, Key: "math/thm:meet"})
+		if got := fmt.Sprint(names); err != nil || got != "[stmt:math/thm:meet stmt:math/thm:one-point stmt:math/thm:lines-meet]" {
+			t.Errorf("the theorem has the names %s, %v", got, err)
+		}
 		// Somebody who has the old edition in the hand can go on with it.
 		if text, _, err := w.Section(w.ctx, old, "L1/01-lines/01-equations", "en"); err != nil || !strings.Contains(text, "Take a sheet") {
 			t.Errorf("the old text is %.80q, %v", text, err)
@@ -325,6 +330,10 @@ func TestNextEdition(t *testing.T) {
 		}
 		if got := w.find("stmt:math/thm:one-point"); !strings.HasSuffix(got, "/math/L1/01-lines/02-two-lines#thm:one-point") {
 			t.Errorf("after the way back, the theorem is %q", got)
+		}
+		names, err = w.Names(w.ctx, ref.Ref{Kind: ref.Statement, Key: "math/thm:meet"})
+		if err != nil || len(names) != 1 {
+			t.Errorf("after the way back, a theorem has the names %v of another one, %v", names, err)
 		}
 		if got := w.find("stmt:math/thm:meet"); !strings.HasSuffix(got, "gone after 2027.1.5") {
 			t.Errorf("after the way back, the new name is %q", got)

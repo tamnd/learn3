@@ -84,9 +84,13 @@ func (w *world) says(kind string, thing ref.Kind, days, n int, author id.ID, aud
 
 func (w *world) has(v access.Viewer, about string, thing ref.Kind, want ...id.ID) {
 	w.t.Helper()
-	r, err := ref.Parse(about)
-	w.ok(err)
-	got, next, err := w.Objects(w.ctx, v, r, thing, 0)
+	var refs []ref.Ref
+	for s := range strings.FieldsSeq(about) {
+		r, err := ref.Parse(s)
+		w.ok(err)
+		refs = append(refs, r)
+	}
+	got, next, err := w.Objects(w.ctx, v, refs, thing, 0)
 	w.ok(err)
 	if !slices.Equal(got, want) || next != 0 {
 		w.t.Fatalf("%s has %v and next %v, want %v", about, got, next, want)
@@ -102,6 +106,8 @@ func TestObjects(t *testing.T) {
 		var visitor access.Viewer
 		w.has(visitor, "tag:knots", ref.Post, a)
 		w.has(visitor, "stmt:math/thm:rank", ref.Post, a)
+		w.has(visitor, "tag:none stmt:math/thm:rank tag:knots", ref.Post, a)
+		w.has(visitor, "", ref.Post)
 		w.has(visitor, "user:@lan", ref.Post)
 		w.has(visitor, "tag:knots", ref.Note)
 		w.has(access.Viewer{User: kim}, "tag:knots", ref.Note, c)
@@ -126,7 +132,7 @@ func TestPages(t *testing.T) {
 		for i := range PageSize + 1 {
 			w.says("created", ref.Post, 1, i, kim, access.Everybody, "tag:knots")
 		}
-		r := ref.Ref{Kind: ref.Tag, Key: "knots"}
+		r := []ref.Ref{{Kind: ref.Tag, Key: "knots"}}
 		first, next, err := w.Objects(w.ctx, access.Viewer{}, r, ref.Post, 0)
 		w.ok(err)
 		if len(first) != PageSize || next != first[PageSize-1] {

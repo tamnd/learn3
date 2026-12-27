@@ -255,6 +255,13 @@ func (a *Web) Found(r *http.Request, find post.Find) (template.HTML, error) {
 	})
 }
 
+// About returns the posts about a thing as HTML, for its own page. It is the same as Found, but a post does not show the card of the page where it is.
+func (a *Web) About(r *http.Request, thing ref.Ref, find post.Find) (template.HTML, error) {
+	return a.part(r, func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error) {
+		return a.s.Found(ctx, v, find, before)
+	}, thing)
+}
+
 // Inspect returns one post as HTML for the page of a report, as its author sees it. The caller must check that the viewer is a moderator with a report about it.
 func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error) {
 	x, ok := object.ID()
@@ -272,7 +279,7 @@ func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error) {
 	return a.web.Part(r, "post", item{Post: p, Lone: true, Only: true})
 }
 
-func (a *Web) part(r *http.Request, list func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error)) (template.HTML, error) {
+func (a *Web) part(r *http.Request, list func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error), here ...ref.Ref) (template.HTML, error) {
 	before, err := number(r.URL.Query().Get("before"))
 	if err != nil {
 		return "", err
@@ -287,6 +294,9 @@ func (a *Web) part(r *http.Request, list func(ctx context.Context, v access.View
 	}
 	for i := range d.Posts {
 		d.Posts[i].Lone = true
+		if c := d.Posts[i].Card; c != nil && slices.Contains(here, c.Ref) {
+			d.Posts[i].Card = nil
+		}
 	}
 	if page.Next != 0 {
 		d.Next = page.Next.String()

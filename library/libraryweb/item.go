@@ -61,6 +61,7 @@ type itemData struct {
 	Lean    []formal
 	Uses    []ref.Card
 	Write   string // the form for a post about it
+	Talk    talk
 	Rights  Rights
 }
 
@@ -122,6 +123,9 @@ func (a *Web) item(w http.ResponseWriter, r *http.Request, b *book) error {
 		if f, ok := found[to]; ok && f.Gone == "" {
 			d.Uses = append(d.Uses, f.Card)
 		}
+	}
+	if d.Talk, err = a.talk(r, me); err != nil {
+		return err
 	}
 	return a.web.Show(w, r, "item", d)
 }

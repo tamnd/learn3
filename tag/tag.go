@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/tamnd/learn3/access"
@@ -113,8 +114,8 @@ func (s *Service) store(ctx context.Context, e event.Event) error {
 	})
 }
 
-// Objects returns the things of one kind that point to a tag, a concept or a theorem, the newest first. It has only things that the viewer can see, and no things of people whom the viewer blocked or muted. Before is zero for the first page, and next is zero at the end.
-func (s *Service) Objects(ctx context.Context, v access.Viewer, about ref.Ref, thing ref.Kind, before id.ID) (list []id.ID, next id.ID, err error) {
+// Objects returns the things of one kind that point to a tag, a concept or a theorem, the newest first. More than one reference is for a thing with old names: each object is there once. It has only things that the viewer can see, and no things of people whom the viewer blocked or muted. Before is zero for the first page, and next is zero at the end.
+func (s *Service) Objects(ctx context.Context, v access.Viewer, about []ref.Ref, thing ref.Kind, before id.ID) (list []id.ID, next id.ID, err error) {
 	hidden, err := s.hidden(ctx, v)
 	if err != nil {
 		return nil, 0, err
@@ -122,10 +123,18 @@ func (s *Service) Objects(ctx context.Context, v access.Viewer, about ref.Ref, t
 	if before <= 0 {
 		before = math.MaxInt64
 	}
+	if len(about) == 0 {
+		return nil, 0, nil
+	}
+	var args []any
+	for _, r := range about {
+		args = append(args, string(r.Kind), r.Key)
+	}
+	names := "(u.kind = ? AND u.name = ?" + strings.Repeat(" OR u.kind = ? AND u.name = ?", len(about)-1) + ")"
 	filter, more := v.Where("u")
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
-		list, err = tx.All[id.ID]("SELECT u.object FROM tag_use u WHERE u.kind = ? AND u.name = ? AND u.thing = ? AND u.object < ? AND NOT (u.author {{in ids}}) AND "+filter+" ORDER BY u.object DESC LIMIT ?",
-			slices.Concat([]any{string(about.Kind), about.Key, string(thing), before, db.List(hidden)}, more, []any{PageSize + 1})...)
+		list, err = tx.All[id.ID]("SELECT DISTINCT u.object FROM tag_use u WHERE "+names+" AND u.thing = ? AND u.object < ? AND NOT (u.author {{in ids}}) AND "+filter+" ORDER BY u.object DESC LIMIT ?",
+			slices.Concat(args, []any{string(thing), before, db.List(hidden)}, more, []any{PageSize + 1})...)
 		return err
 	})
 	if len(list) > PageSize {

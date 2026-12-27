@@ -84,6 +84,7 @@ other = "Trả lời, {0} câu trả lời"
 
 [errors]
 "this page does not exist" = "trang này không tồn tại"
+"this site cannot find the posts about a thing" = "trang này không tìm được bài viết về một mục"
 "posts have no pictures on this site" = "bài viết trên trang này không có ảnh"
 "a post has at most %d pictures" = "một bài có nhiều nhất %d ảnh"
 "a description has at most %d characters, and this one has %d" = "một mô tả có nhiều nhất %d kí tự, và mô tả này có %d"
