@@ -1,0 +1,11 @@
+{{define "head"}}{{template "reader"}}{{end}}
+{{define "title"}}{{.Data.Name.Plain}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{$d.Name.HTML}}</h1>
+{{range $d.Shelves}}<h2>{{.Name.HTML}}</h2>
+<ul class="toc">
+{{range .Links}}<li>{{template "entry" .}}</li>
+{{end}}</ul>
+{{end}}
+{{template "rights" $d.Rights}}
+{{end}}

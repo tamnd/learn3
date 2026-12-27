@@ -1,0 +1,65 @@
+/* The pages of the books. The text is a little larger than a post, because people read it for a long time. */
+/* The name of the volume and the other language stay at the top while a person reads. */
+.way { position: sticky; top: 0; z-index: 1; margin: 0 calc(-1 * var(--gutter)) .5rem; padding: .5rem var(--gutter); background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(16px); font-size: .875rem; min-height: 3rem; }
+.way p { margin: 0; }
+.way a { color: var(--ink-3); }
+.way button { min-height: 2rem; padding: .25rem .85rem; font-size: .8125rem; }
+h1.book { margin-bottom: 1.25rem; font-size: 1.75rem; letter-spacing: -.01em; }
+.number { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+h1 .number, h2 .number { font-weight: 400; }
+
+.text.book { font-size: 1.0625rem; line-height: 1.6; }
+.text.book h2 { margin: 2em 0 .6em; font-size: 1.25rem; }
+.text.book h3 { margin: 1.6em 0 .5em; font-size: 1.0625rem; }
+.text.book > :first-child { margin-top: 0; }
+.text.book [id] { scroll-margin-top: 4.5rem; }
+.text.book .head { font-weight: 600; }
+.text.book .block { margin: 1.4em 0; padding: 1rem 1.2rem; }
+/* The words of a book are grey only for what a reader looks up again: definitions and theorems. The rest is a part of the text. */
+.text.book .block:is([data-kind="proof"], [data-kind="remark"], [data-kind="example"], [data-kind="informal"], [data-kind="figure"], [data-kind="table"], [data-kind="exercise"]) { padding: 0; background: none; }
+.text.book .block:target, .text.book .display:target { background: var(--accent-soft); border-radius: var(--round); box-shadow: 0 0 0 .6rem var(--accent-soft); }
+.text.book .block:is([data-kind="definition"], [data-kind="theorem"]):target { box-shadow: none; }
+.text.book .block > figcaption { margin-top: .6rem; color: var(--ink-2); font-size: .9375rem; line-height: 1.45; }
+.text.book img { display: block; margin: 0 auto; background: #ffffff; border-radius: 8px; }
+.text.book .display { display: block; }
+.text.book .display:has(> .number) { display: flex; align-items: center; gap: 1rem; }
+.text.book .display > math { flex: 1; }
+.text.book .cont { margin-top: -.2em; }
+.text.book .qed { float: right; color: var(--ink-3); }
+.text.book a.concept { color: inherit; text-decoration: underline dotted var(--ink-3) 1px; text-underline-offset: .22em; }
+.text.book a.concept:hover { color: var(--accent); }
+.text.book .works { padding: 0; }
+.text.book .works li { margin-bottom: .6em; }
+
+/* An algorithm: the number of the line is at the left, and the depth moves the text. */
+.text.book .line { position: relative; display: block; margin: 0; padding: .1rem 0 .1rem calc(2.25rem + var(--depth, 0) * 1.5rem); }
+.text.book .line::before { content: attr(data-number); position: absolute; left: 0; color: var(--ink-3); font-size: .8125rem; line-height: 2; font-variant-numeric: tabular-nums; }
+.text.book .line + :not(.line) { margin-top: 1.4em; }
+.line[data-depth="1"] { --depth: 1; } .line[data-depth="2"] { --depth: 2; } .line[data-depth="3"] { --depth: 3; }
+.line[data-depth="4"] { --depth: 4; } .line[data-depth="5"] { --depth: 5; } .line[data-depth="6"] { --depth: 6; }
+.line[data-depth="7"] { --depth: 7; } .line[data-depth="8"] { --depth: 8; } .line[data-depth="9"] { --depth: 9; }
+.text.book .note { color: var(--ink-3); }
+
+/* A table of contents: each line is a link as wide as the page. */
+.toc { margin: 0 -.75rem 1.5rem; padding: 0; list-style: none; }
+h2 a { color: inherit; }
+.entry-of { display: flex; gap: .75rem; padding: .5rem .75rem; border-radius: 10px; color: var(--ink); line-height: 1.4; }
+a.entry-of:hover { background: var(--fill); text-decoration: none; }
+.entry-of .number { flex: none; min-width: 1.75rem; }
+.toc.small { margin: 0 0 1.5rem; font-size: .875rem; }
+.toc.small .entry-of { padding: .4rem .6rem; color: var(--ink-2); }
+.toc.small .first { color: var(--ink); font-weight: 600; }
+.toc.small [aria-current] { background: var(--fill); color: var(--ink); font-weight: 600; }
+
+.turn { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 3rem 0 1.5rem; }
+.turn a { padding: .75rem 1rem; border-radius: var(--round); background: var(--fill); color: var(--ink); line-height: 1.35; }
+.turn a:hover { background: var(--fill-2); text-decoration: none; }
+.turn .quiet { display: block; font-size: .8125rem; }
+.turn b { font-weight: 600; }
+.turn [rel="next"] { grid-column: 2; text-align: right; }
+.rights { margin: 2rem 0 0; font-size: .8125rem; }
+.rights a { color: inherit; text-decoration: underline; }
+@media (max-width: 30rem) {
+  .turn { grid-template-columns: 1fr; }
+  .turn [rel="next"] { grid-column: 1; }
+}

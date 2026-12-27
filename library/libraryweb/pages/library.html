@@ -1,0 +1,7 @@
+{{define "title"}}{{t "library"}}{{end}}
+{{define "main"}}
+<h1>{{t "library"}}</h1>
+{{with .Data}}<ul class="rows">
+{{range .}}<li><a class="thing" href="{{.URL}}"><b>{{.Name.HTML}}</b> <span class="quiet facts"><span>{{t "volumes" .Counts.Volumes}}</span> <span>{{t "sections" .Counts.Sections}}</span></span></a></li>
+{{end}}</ul>{{else}}<p class="end">{{t "nothing_yet"}}</p>{{end}}
+{{end}}

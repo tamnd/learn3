@@ -26,6 +26,7 @@ import (
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/library"
+	"github.com/tamnd/learn3/library/libraryweb"
 	"github.com/tamnd/learn3/list"
 	"github.com/tamnd/learn3/list/listapi"
 	"github.com/tamnd/learn3/list/listweb"
@@ -229,7 +230,11 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	content, err := library.New(opt.DB, library.Options{Math: math, IDs: ids})
+	content, err := library.New(opt.DB, library.Options{Subjects: subjects, Math: math, IDs: ids})
+	if err != nil {
+		return nil, err
+	}
+	contentWeb, err := libraryweb.New(content, shell)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +251,7 @@ func New(opt Options) (*Site, error) {
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: accountAPI.Authenticate, ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, append(append(features, opt.More...), shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, content, home{pages, accounts})...)
+	}, append(append(features, opt.More...), shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, content, contentWeb, home{pages, accounts})...)
 	if err != nil {
 		return nil, err
 	}
@@ -255,6 +260,9 @@ func New(opt Options) (*Site, error) {
 
 // subject is the subject of a reference that does not name one.
 const subject = "math"
+
+// subjects has the subjects that a site can have.
+var subjects = []string{subject, "physics", "chemistry", "biology"}
 
 // home is the first page. A member goes to the timeline.
 type home struct {

@@ -519,6 +519,7 @@ func TestLimits(t *testing.T) {
 
 func TestVietnamese(t *testing.T) {
 	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
 		b := uitest.NewBrowser(t, url)
 		b.Open("/signup").Press("Use", "lang", "vi", "theme", "dark").Is(200).Misses("Make an account", "Password")
 		b.Open("/signin").Press("Đăng nhập", "handle", "kim", "password", secret).Is(200)
@@ -529,7 +530,7 @@ func TestVietnamese(t *testing.T) {
 		other.Open("/signin").Press("Sign in", "handle", "kim", "password", secret).Is(200).Misses("Following")
 		other.Open("/feed").Press("Đăng", "text", "$x$ và @kim").Is(200)
 		other.ClickIn("và", "Trả lời, 0 câu trả lời").Is(200).Press("Trả lời", "text", "vâng").Is(200).Misses("the ", "Reply")
-		for _, page := range []string{"/", "/feed/all", "/posts/new", "/@kim", "/lists", "/lists/new", "/people/kim/lists", "/tags", "/tags/topology", "/settings", "/settings/people", "/settings/security", "/settings/invites", "/settings/tokens", "/settings/leave", "/nothing", "/no/thing"} {
+		for _, page := range []string{"/", "/feed/all", "/posts/new", "/@kim", "/lists", "/lists/new", "/people/kim/lists", "/tags", "/tags/topology", "/settings", "/settings/people", "/settings/security", "/settings/invites", "/settings/tokens", "/settings/leave", "/math/L9", "/nothing", "/no/thing"} {
 			other.Open(page).Misses("the ", "Settings")
 		}
 	})

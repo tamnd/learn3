@@ -5,7 +5,7 @@ const full = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle:
 for (const t of document.querySelectorAll("time[datetime]")) t.title = full.format(new Date(t.dateTime));
 
 // The two choices at the end of the page work at once, so the button is not necessary.
-const look = document.querySelector('form[action="/look"]');
+const look = document.querySelector('.foot form[action="/look"]');
 if (look) {
   look.querySelector("button").hidden = true;
   look.addEventListener("change", () => look.requestSubmit());

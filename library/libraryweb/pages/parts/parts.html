@@ -1,0 +1,6 @@
+{{define "rights"}}<p class="rights quiet">{{t "text_by" .Holder}} <a href="{{.URL}}">{{.Name}}</a>. {{t "edition" .Edition}}</p>{{end}}
+
+{{define "reader"}}<link rel="stylesheet" href="{{asset "reader.css"}}">
+<script type="module" src="{{asset "reader.js"}}"></script>{{end}}
+
+{{define "entry"}}<a class="entry-of" href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Number}}<span class="number">{{.}}</span> {{end}}<span>{{.Name.HTML}}</span></a>{{end}}

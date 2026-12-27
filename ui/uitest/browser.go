@@ -494,7 +494,7 @@ func words(n *html.Node) string {
 	}
 	var b strings.Builder
 	for c := range n.Descendants() {
-		if c.Type == html.TextNode && c.Parent.DataAtom != atom.Script && c.Parent.DataAtom != atom.Style {
+		if c.Type == html.TextNode && c.Parent.DataAtom != atom.Script && c.Parent.DataAtom != atom.Style && c.Parent.Data != "annotation" {
 			b.WriteString(c.Data)
 		}
 		if c.DataAtom == atom.Img {
