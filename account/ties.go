@@ -145,9 +145,14 @@ func (s *Service) block(ctx context.Context, me, other id.ID, kind int) error {
 	})
 }
 
-// Unblock ends a mute or a block. The follows from before do not come back.
+// Unmute ends a mute. It does not end a block.
+func (s *Service) Unmute(ctx context.Context, me, other id.ID) error {
+	return s.exec(ctx, "DELETE FROM account_block WHERE author = ? AND person = ? AND kind = ?", me, other, muted)
+}
+
+// Unblock ends a block. The follows from before do not come back.
 func (s *Service) Unblock(ctx context.Context, me, other id.ID) error {
-	return s.exec(ctx, "DELETE FROM account_block WHERE author = ? AND person = ?", me, other)
+	return s.exec(ctx, "DELETE FROM account_block WHERE author = ? AND person = ? AND kind = ?", me, other, blocked)
 }
 
 func (s *Service) exec(ctx context.Context, query string, args ...any) error {
