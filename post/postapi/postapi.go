@@ -49,7 +49,7 @@ func (a *API) Name() string { return "post.api" }
 func (a *API) Routes(m *httpx.Mux) {
 	read, write := httpx.Scope(Read), httpx.Scope(Write)
 	m.JSON[pageReq, httpx.List[post.Post]]("GET /api/v1/posts", a.public, read, httpx.Summary("The posts for everybody, the newest first"))
-	m.JSON[post.Draft, post.Post]("POST /api/v1/posts", a.create, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Summary("Write a post, a reply or a quote"))
+	m.JSON[post.Draft, post.Post]("POST /api/v1/posts", a.create, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Write a post, a reply or a quote"))
 	m.JSON[postReq, post.Post]("GET /api/v1/posts/{id}", a.get, read, httpx.Summary("One post"))
 	m.JSON[editReq, post.Post]("PATCH /api/v1/posts/{id}", a.edit, write, httpx.Summary("Change the text of a post. The old text stays in its history"))
 	m.JSON[postReq, httpx.None]("DELETE /api/v1/posts/{id}", a.delete, write, httpx.Summary("Delete a post and its history"))

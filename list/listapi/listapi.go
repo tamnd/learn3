@@ -37,7 +37,7 @@ func (a *API) Name() string { return "list.api" }
 func (a *API) Routes(m *httpx.Mux) {
 	read, write := httpx.Scope(Read), httpx.Scope(Write)
 	m.JSON[whichReq, httpx.List[list.List]]("GET /api/v1/lists", a.lists, httpx.Member(), read, httpx.Summary("Your lists, or with the parameter which: followed for the lists that you follow, with for the public lists that you are on"))
-	m.JSON[list.Draft, list.List]("POST /api/v1/lists", a.create, write, httpx.Status(http.StatusCreated), httpx.Summary("Make a list"))
+	m.JSON[list.Draft, list.List]("POST /api/v1/lists", a.create, write, httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Make a list"))
 	m.JSON[listReq, list.List]("GET /api/v1/lists/{id}", a.get, read, httpx.Summary("One list"))
 	m.JSON[editReq, list.List]("PATCH /api/v1/lists/{id}", a.edit, write, httpx.Summary("Change a list. When it becomes private, nobody else follows it any more"))
 	m.JSON[listReq, httpx.None]("DELETE /api/v1/lists/{id}", a.delete, write, httpx.Summary("Delete a list"))

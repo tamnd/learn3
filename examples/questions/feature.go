@@ -52,7 +52,7 @@ func (q *questions) Name() string { return "question" }
 func (q *questions) Migrations() fs.FS { return files }
 
 func (q *questions) Routes(m *httpx.Mux) {
-	m.JSON[askReq, question]("POST /api/v1/questions", q.ask, httpx.Status(http.StatusCreated), httpx.Summary("Ask a question"))
+	m.JSON[askReq, question]("POST /api/v1/questions", q.ask, httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Ask a question"))
 	m.JSON[listReq, httpx.List[question]]("GET /api/v1/questions", q.list, httpx.Summary("List the questions about one thing"))
 }
 

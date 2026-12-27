@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `sqlite.Check` reads a complete file and finds damage, `blob.Folder` has `Names`, and `event.Status` has `Since`.
 - A container image, `ghcr.io/tamnd/learn3`, for amd64 and arm64, with an attestation. It has no shell, and its user is not root.
 - A unit for systemd in the folder `deploy`, with a user of its own and one folder that the server can write.
+- The API takes the header `Idempotency-Key` for new posts and lists. The same request with the same key gives the first answer again for 24 hours, so a program can repeat a request after a broken connection. `httpx.Once` does this for your own routes.
 
 ### Changed
 

@@ -29,6 +29,7 @@ import (
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/job"
+	"github.com/tamnd/learn3/once"
 	"github.com/tamnd/learn3/ref"
 )
 
@@ -101,6 +102,10 @@ func New(cfg Config, features ...Feature) (*App, error) {
 	if cfg.HTTP.Log == nil {
 		cfg.HTTP.Log = cfg.Log
 	}
+	answers := once.Answers{DB: cfg.DB}
+	if cfg.HTTP.Answers == nil {
+		cfg.HTTP.Answers = answers
+	}
 	if cfg.KeepEvents == 0 {
 		cfg.KeepEvents = 90 * 24 * time.Hour
 	}
@@ -113,13 +118,13 @@ func New(cfg Config, features ...Feature) (*App, error) {
 	a := &App{
 		cfg:      cfg,
 		features: features,
-		sets:     []db.Set{event.Migrations, job.Migrations, access.Migrations},
+		sets:     []db.Set{event.Migrations, job.Migrations, access.Migrations, once.Migrations},
 		bus:      event.NewBus(cfg.DB, cfg.Log),
 		jobs:     job.NewRunner(cfg.DB, cfg.Log),
 		mux:      httpx.New(cfg.HTTP),
 		cards:    map[ref.Kind]Resolver{},
 	}
-	names := map[string]bool{"event": true, "job": true, "access": true}
+	names := map[string]bool{"event": true, "job": true, "access": true, "once": true}
 	for _, f := range features {
 		if names[f.Name()] {
 			return nil, fmt.Errorf("learn3: the name %q is in use", f.Name())
@@ -133,7 +138,7 @@ func New(cfg Config, features ...Feature) (*App, error) {
 		_, err := a.bus.Clean(ctx, time.Now().Add(-cfg.KeepEvents))
 		return err
 	}}
-	if err := a.jobs.Add(clean); err != nil {
+	if err := a.jobs.Add(clean, answers.Clean()); err != nil {
 		return nil, err
 	}
 	a.mux.Page("GET /api/v1/openapi.json", func(w http.ResponseWriter, _ *http.Request) error {
@@ -294,7 +299,7 @@ func (a *App) Erase(ctx context.Context, person id.ID) error {
 				return fmt.Errorf("learn3: erase in %s: %w", a.features[i].Name(), err)
 			}
 		}
-		if err := access.EraseLinks(tx, person); err != nil {
+		if err := errors.Join(access.EraseLinks(tx, person), once.Erase(tx, person)); err != nil {
 			return err
 		}
 		return event.Append(tx, event.Event{Kind: "account.erased", Actor: person, Object: ref.Of(ref.User, person), Author: person}, nil)
