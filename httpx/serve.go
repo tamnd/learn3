@@ -235,7 +235,7 @@ func (m *Mux) fail(w http.ResponseWriter, r *http.Request, err error) {
 func (m *Mux) show(w http.ResponseWriter, r *http.Request, p Problem) {
 	rt := info(r.Context()).route
 	switch {
-	case rt != nil && rt.json, rt == nil && strings.HasPrefix(r.URL.Path, "/api/"), strings.HasPrefix(r.Header.Get("Accept"), "application/json"):
+	case rt != nil && rt.json, strings.HasPrefix(r.URL.Path, "/api/"), strings.HasPrefix(r.Header.Get("Accept"), "application/json"):
 		if err := writeJSON(w, p.Status, "application/problem+json", p); err != nil {
 			m.opt.Log.Warn("http: write an error", "err", err)
 		}

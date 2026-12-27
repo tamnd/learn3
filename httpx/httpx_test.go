@@ -308,3 +308,66 @@ func TestWrongRoutes(t *testing.T) {
 		}()
 	}
 }
+
+type fileReq struct {
+	Name string    `path:"name" json:"-"`
+	Body io.Reader `body:"image/*" json:"-"`
+}
+
+// A route can take a file as it is, and a page can send one.
+func TestFiles(t *testing.T) {
+	m := newMux(httpx.Options{})
+	m.JSON[fileReq, int]("POST /api/v1/files/{name}", func(_ context.Context, r fileReq) (int, error) {
+		b, err := io.ReadAll(r.Body)
+		return len(b), err
+	}, httpx.Scope("files:write"), httpx.MaxBody(10), httpx.Summary("Send a file"))
+	send := func(body string) *httptest.ResponseRecorder {
+		return do(t, m, call{method: "POST", path: "/api/v1/files/a", body: body, viewer: ann, header: http.Header{"Content-Type": {"image/png"}}})
+	}
+	if w := send("{}"); w.Code != 200 || w.Body.String() != "2" {
+		t.Errorf("the answer is %d %s", w.Code, w.Body)
+	}
+	if w := send("more than ten"); w.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("a large file has the status %d", w.Code)
+	}
+
+	m.Page("GET /files/{name}", func(w http.ResponseWriter, r *http.Request) error {
+		return httpx.File(w, r, strings.NewReader("<script>"), "image/png", "abc")
+	})
+	w := do(t, m, call{method: "GET", path: "/files/a"})
+	if h := w.Header(); w.Code != 200 || h.Get("Content-Type") != "image/png" || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Content-Security-Policy") != "default-src 'none'; sandbox" {
+		t.Errorf("the answer is %d with %v", w.Code, h)
+	}
+	if w = do(t, m, call{method: "GET", path: "/files/a", header: http.Header{"If-None-Match": {`"abc"`}}}); w.Code != http.StatusNotModified {
+		t.Errorf("the same file has the status %d", w.Code)
+	}
+}
+
+func TestForm(t *testing.T) {
+	m := newMux(httpx.Options{MaxBody: 400})
+	m.Page("POST /form", func(w http.ResponseWriter, r *http.Request) error {
+		f, err := httpx.Form(r)
+		if err != nil {
+			return err
+		}
+		_, err = io.WriteString(w, f.Get("text"))
+		return err
+	})
+	part := "--x\r\nContent-Disposition: form-data; name=\"text\"\r\n\r\nyes\r\n"
+	for _, c := range []struct {
+		kind, body string
+		status     int
+	}{
+		{"application/x-www-form-urlencoded", "text=yes", 200},
+		{"multipart/form-data; boundary=x", part + "--x--\r\n", 200},
+		{"multipart/form-data; boundary=x", part, 422},
+		{"multipart/form-data; boundary=x", part + strings.Repeat("a", 500), 413},
+		{"application/x-www-form-urlencoded", "text=" + strings.Repeat("a", 500), 413},
+		{"application/x-www-form-urlencoded", "text=%zz", 422},
+	} {
+		w := do(t, m, call{method: "POST", path: "/form", body: c.body, viewer: ann, header: http.Header{"Content-Type": {c.kind}}})
+		if w.Code != c.status || c.status == 200 && w.Body.String() != "yes" {
+			t.Errorf("%s %.30q: %d %s, want %d", c.kind, c.body, w.Code, w.Body, c.status)
+		}
+	}
+}

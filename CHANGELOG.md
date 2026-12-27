@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `post/postapi`: the JSON routes of posts and timelines.
 - `post/postweb`: the timelines, a talk with its replies, the forms to write, quote, edit and delete, and the history of a post.
 - `ui`: an editor that shows how a text will look, a card for a reference, and short times. `doc/docapi` has the route for the editor.
+- `blob`: a store for files, and the pictures of people. The server decodes each picture and writes it again, so the place and the camera do not stay in it. `blob/blobapi` has the routes, and `httpx` has `File`, `Form` and `Body`.
+
+### Changed
+
+- An error on an address below `/api/` is always JSON.
 
 ## 0.1.1 (2026-12-27)
 

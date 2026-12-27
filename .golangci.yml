@@ -21,6 +21,8 @@ linters:
         - (*database/sql.Tx).Rollback
         - (*github.com/tamnd/learn3/db.DB).Close
         - (*os.File).Close
+        - (*github.com/tamnd/learn3/blob.Folder).Close
+        - (*github.com/tamnd/learn3/cmd/learn3.site).Close
         - fmt.Fprintf
         - fmt.Fprintln
         - fmt.Fprint
