@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.1.4 (2026-12-27)
+
+Tags and the tools to keep order. A tag has its own page, everybody can report a post or a person, and moderators have a queue with a record of each action. New accounts have limits, and a filter finds bad links and repeated texts.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - `tag`: a page for each tag in a text, as `#topology`, and a page with the tags of the last 30 days. `tag/tagapi` has the route and `tag/tagweb` has the pages. The table of `tag` also has the links to concepts and theorems.
