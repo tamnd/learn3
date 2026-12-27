@@ -1,6 +1,7 @@
 package doc_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -275,3 +276,31 @@ func FuzzDoc(f *testing.F) {
 type fail struct{}
 
 func (fail) MathML(string, bool) (string, error) { return "", errors.New(`<"&`) }
+
+func TestFinishAsksOnce(t *testing.T) {
+	store := func(src string) string {
+		d, _ := doc.Parse(src, doc.Post.In("math"))
+		stored, _ := (&doc.Renderer{Math: fake{}}).Render(d)
+		return stored
+	}
+	a, b, plain := store("I agree with @kim."), store("See [[rank]]."), store("No reference.")
+	asked := 0
+	look := func(_ context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
+		asked++
+		if len(refs) != 2 {
+			t.Errorf("the references are %v", refs)
+		}
+		return cards, nil
+	}
+	if err := doc.Finish(t.Context(), look, doc.View{}, &a, &b, &plain); err != nil {
+		t.Fatal(err)
+	}
+	if asked != 1 || !strings.Contains(a, `href="/@kim"`) || !strings.Contains(b, `href="/math/concept/rank"`) {
+		t.Fatal(asked, a, b)
+	}
+	failed := errors.New("the database is away")
+	c := store("Hello @kim.")
+	if err := doc.Finish(t.Context(), func(context.Context, []ref.Ref) (map[ref.Ref]ref.Card, error) { return nil, failed }, doc.View{}, &c); !errors.Is(err, failed) {
+		t.Fatal(err)
+	}
+}

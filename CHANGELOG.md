@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - `account`: people, sessions, passwords, invites, API tokens, profiles, and who follows, mutes and blocks whom.
+- `account/accountapi`: the JSON routes of accounts, and the check of cookies and tokens.
 
 ## 0.1.0 (2026-12-27)
 

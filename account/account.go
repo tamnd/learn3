@@ -252,6 +252,16 @@ func (s *Service) Handles(ctx context.Context, handles []string) (map[string]id.
 	})
 }
 
+// Find returns the id of a person by user name.
+func (s *Service) Find(ctx context.Context, handle string) (id.ID, error) {
+	handle = strings.ToLower(strings.TrimPrefix(handle, "@"))
+	ids, err := s.Handles(ctx, []string{handle})
+	if err == nil && ids[handle] == 0 {
+		err = errs.New(errs.NotFound, "there is no person with this user name")
+	}
+	return ids[handle], err
+}
+
 // Kinds returns the kind of a person. In a text, "@kim" is the reference "user:@kim".
 func (s *Service) Kinds() []ref.Kind { return []ref.Kind{ref.User} }
 
@@ -379,14 +389,15 @@ func (s *Service) rename(tx *db.Tx, u user, handle string) error {
 
 // Profile returns the profile of a person for a viewer. A person who blocked the viewer does not exist for them.
 func (s *Service) Profile(ctx context.Context, viewer id.ID, handle string) (p Profile, err error) {
-	ids, err := s.Handles(ctx, []string{strings.ToLower(handle)})
+	person, err := s.Find(ctx, handle)
 	if err != nil {
 		return p, err
 	}
-	person, ok := ids[strings.ToLower(handle)]
-	if !ok {
-		return p, errs.New(errs.NotFound, "there is no person with this user name")
-	}
+	return s.ProfileOf(ctx, viewer, person)
+}
+
+// ProfileOf is Profile for a person whose id is known. The HTML is as it is stored, so give it to doc.Finish.
+func (s *Service) ProfileOf(ctx context.Context, viewer, person id.ID) (p Profile, err error) {
 	return p, s.db.Read(ctx, func(tx *db.Tx) error {
 		u, err := tx.One[user]("SELECT "+userColumns+" FROM account_user WHERE id = ?", person)
 		if err != nil {

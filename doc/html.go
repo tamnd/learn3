@@ -3,6 +3,7 @@ package doc
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"errors"
 	"html"
 	"strconv"
@@ -459,6 +460,25 @@ func Fill(stored string, v View) string {
 	}
 	b.WriteString(stored)
 	return b.String()
+}
+
+// Finish fills stored texts in place. It asks look once for the references of all of them. A nil look gives no cards, and Finish uses the other fields of v as they are.
+func Finish(ctx context.Context, look ref.Lookup, v View, texts ...*string) error {
+	var refs []ref.Ref
+	for _, t := range texts {
+		refs = append(refs, Marks(*t)...)
+	}
+	if look != nil && len(refs) > 0 {
+		cards, err := look(ctx, refs)
+		if err != nil {
+			return err
+		}
+		v.Cards = cards
+	}
+	for _, t := range texts {
+		*t = Fill(*t, v)
+	}
+	return nil
 }
 
 // link writes a reference. The strings written and words are HTML already.
