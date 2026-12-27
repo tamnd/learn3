@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Each volume has a map of its concepts, chapter by chapter, at `/math/map/` and its code. Each concept has a map too, with two steps of what it needs and what it opens. The server draws the picture, so it works without a script, and there is one picture for a wide window and one for a phone.
+
 ## 0.2.1 (2026-12-28)
 
 The library. learn3 can install a pack with books and show them. People read the volumes and sections in English and Vietnamese, open hints and solutions, see the statements in Lean, and look at what a concept needs and opens. No account is necessary for reading.

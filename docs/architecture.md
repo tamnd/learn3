@@ -151,6 +151,8 @@ The package `library/libraryweb` has the reader. The address of a section is its
 
 The package `library/graph` has the order of the concepts, and it works without the rest of learn3. It says what a concept needs and what it opens, directly or in total, and which concepts a person can start with. `Way` gives everything that a person has to learn for a goal, in an order that has each concept after all that it needs. The graph is in memory, so a question costs no query.
 
+The same package finds the places for a map. `Lay` puts each concept in a layer below all that it needs, and then it changes the order in the layers to get fewer crossings. A layer that is too wide takes more rows, so a map never has to scroll to the side. `Ways` leads each line through the gaps between the concepts, never behind one. `Direct` leaves out a line when the picture has a longer way between the same two concepts. `library/libraryweb` writes the result as SVG with a link on each concept, two times: for a wide window and for a phone. The style sheet shows one of them.
+
 The change of the edition is one small transaction at the end. An install that stops before it leaves only rows that nobody reads, and the next install removes them.
 
 ## Moderation

@@ -26,6 +26,13 @@ needs = "It needs"
 opens = "It opens"
 exercises = "Exercises for it"
 used_in = "The book uses it in"
+map = "Map of the concepts"
+on_the_map = "See it on the map"
+map_of = "The map of {0}"
+map_volume = "A line goes down from a concept to one that needs it. A name with no background comes from an earlier chapter."
+map_concept = "A line goes down from a concept to one that needs it. Open a concept to move the map there."
+map_part = "It opens many concepts, so the map shows only some of them."
+to_concept = "Go to the page of the concept"
 
 [volumes]
 one = "{0} volume"

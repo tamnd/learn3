@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
@@ -16,6 +18,7 @@ import (
 
 type conceptData struct {
 	Name     Name
+	Map      string
 	Text     template.HTML // the definition
 	In       string
 	Home     *Link // the section with the definition
@@ -50,7 +53,7 @@ func (b *book) near(ids []string, all int) near {
 	links := make([]Link, len(list))
 	for i, id := range list {
 		c := b.Concept(id)
-		links[i] = Link{URL: b.url("concepts/" + id), Name: b.name(c.Term), Here: c.Home != ""}
+		links[i] = Link{URL: b.url("concepts/" + id), Name: b.term(c), Here: c.Home != ""}
 	}
 	later := slices.ContainsFunc(links, func(l Link) bool { return !l.Here })
 	n := len(links)
@@ -58,6 +61,18 @@ func (b *book) near(ids []string, all int) near {
 		n = fewConcepts
 	}
 	return near{all, later, links[:n], links[n:]}
+}
+
+// term returns the name of a concept with a capital letter at its start. A letter that stands alone, as in "p-adic number", stays small.
+func (b *book) term(c *pack.Concept) Name {
+	n := b.name(c.Term)
+	first, size := utf8.DecodeRuneInString(n.Plain)
+	second, _ := utf8.DecodeRuneInString(n.Plain[size:])
+	if unicode.IsLower(first) && unicode.IsLower(second) && strings.HasPrefix(string(n.HTML), n.Plain[:size]) {
+		up := string(unicode.ToUpper(first))
+		n.Plain, n.HTML = up+n.Plain[size:], template.HTML(up)+n.HTML[size:] //nolint:gosec // a letter has no tag
+	}
+	return n
 }
 
 // names returns all forms of the name of a concept. A translation can keep the English name.
@@ -72,7 +87,7 @@ func (a *Web) concept(w http.ResponseWriter, r *http.Request, b *book, id string
 		return a.lead(w, r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id})
 	}
 	d := conceptData{
-		Name:  b.name(c.Term),
+		Name: b.term(c), Map: b.url("map/concepts/" + id),
 		Needs: b.near(b.Graph.Needs(id), len(b.Graph.AllNeeds(id))), Opens: b.near(b.Graph.Opens(id), len(b.Graph.AllOpens(id))),
 		Rights: b.rights(),
 	}

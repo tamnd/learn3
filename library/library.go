@@ -100,9 +100,10 @@ type Edition struct {
 
 	concepts map[string]*pack.Concept
 	volumes  map[string]*pack.Volume
-	sections map[string]Place  // by path
-	labels   map[string]string // the path of a section by its label
-	order    []string          // the paths of all sections
+	sections map[string]Place    // by path
+	labels   map[string]string   // the path of a section by its label
+	order    []string            // the paths of all sections
+	defines  map[string][]string // the concepts of a section by its path
 }
 
 // Place is a section with the parts of the book around it.
@@ -127,6 +128,9 @@ func (e *Edition) Section(name string) (Place, bool) {
 	p, ok := e.sections[name]
 	return p, ok
 }
+
+// Defines returns the ids of the concepts that a section defines, by its path, in an order for learning.
+func (e *Edition) Defines(path string) []string { return e.defines[path] }
 
 // Around returns the sections before and after a section of the same volume. A place with no Section says that there is none.
 func (e *Edition) Around(p Place) (prev, next Place) {
@@ -183,8 +187,19 @@ func (e *Edition) index(concepts []pack.Concept) (err error) {
 	for i, c := range order {
 		nodes[i] = graph.Node{ID: c.ID, Needs: c.Needs}
 	}
-	e.Graph, err = graph.New(nodes)
-	return err
+	if e.Graph, err = graph.New(nodes); err != nil {
+		return err
+	}
+	e.defines = map[string][]string{}
+	for _, c := range concepts {
+		if c.Home != "" {
+			e.defines[c.Home] = append(e.defines[c.Home], c.ID)
+		}
+	}
+	for _, list := range e.defines {
+		e.Graph.Sort(list)
+	}
+	return nil
 }
 
 // tables has the files of a pack that an edition keeps as they are. The items have a table of their own, because there are many of them.

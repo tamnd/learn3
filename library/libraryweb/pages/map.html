@@ -1,0 +1,17 @@
+{{define "head"}}{{template "reader"}}{{end}}
+{{define "title"}}{{t "map_of" .Data.Name.Plain}}{{end}}
+{{define "main"}}{{$d := .Data}}
+{{with $d.Up.URL}}<p class="way"><a href="{{.}}">{{$d.Up.Number}} {{$d.Up.Name.HTML}}</a></p>{{end}}
+<h1 class="book">{{if $d.Concept}}{{$d.Name.HTML}}{{else}}{{t "map"}}{{end}}</h1>
+<p class="quiet">{{if $d.Concept}}{{t "map_concept"}}{{else}}{{t "map_volume"}}{{end}}{{if $d.Part}} {{t "map_part"}}{{end}}{{if $d.Later}} {{t "grey"}}{{end}}</p>
+{{with $d.Concept}}<p><a href="{{.}}">{{t "to_concept"}}</a></p>{{end}}
+{{range $d.Chapters}}{{if .Name.Plain}}<h2>{{if .URL}}<a href="{{.URL}}">{{template "head-of" .}}</a>{{else}}{{template "head-of" .}}{{end}}</h2>
+{{end}}{{range .Pictures}}{{template "picture" .}}
+{{end}}{{end}}
+{{template "rights" $d.Rights}}
+{{end}}
+{{define "head-of"}}{{with .Number}}<span class="number">{{.}}</span> {{end}}{{.Name.HTML}}{{end}}
+{{define "picture"}}<svg class="map {{.Class}}" viewBox="0 0 {{.Width}} {{.Height}}" role="group" aria-label="{{t "map_of" .Name}}">
+{{range .Lines}}<path data-from="{{.From}}" data-to="{{.To}}" d="{{.Path}}"/>
+{{end}}{{range $i, $b := .Boxes}}<a href="{{.URL}}" data-box="{{$i}}"{{with .Class}} class="{{.}}"{{end}}><rect x="{{.Left}}" y="{{.Top}}" width="{{.Width}}" height="{{.Height}}" rx="17"/><text x="{{.X}}" y="{{.Y}}">{{.Name}}</text></a>
+{{end}}</svg>{{end}}
