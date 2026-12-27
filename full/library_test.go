@@ -55,7 +55,7 @@ func TestReader(t *testing.T) {
 		b.Click("L1 Lines in the plane").Is(200).Sees("Before you start", "1 Lines", "1.2 Two lines")
 		b.Click("Preface").Is(200).Misses("Previous")
 		b.Click("Next Lines").Is(200).Sees("1 Lines", "is the first figure of geometry").Misses("in English")
-		b.Click("line").Is(200).Sees("1.1 The equation", "Definition 1.1 (Line).", "(1.1)")
+		b.Click("line").Is(200).Sees("Definition 1.1 (Line).").Click("Read it in 1.1 The equation ax+by=c").Is(200).Sees("1.1 The equation", "Definition 1.1 (Line).", "(1.1)")
 		b.Click("Next 1.2 Two lines").Is(200).Sees("Theorem 1.2", "Figure 1.1.")
 		if kind, status := b.Picture("A blue line and an orange line that cross in the middle"); kind != "image/svg+xml" || status != 200 {
 			t.Errorf("the figure is %s with the status %d", kind, status)
@@ -91,6 +91,19 @@ func TestItem(t *testing.T) {
 		b.Press("Use", "lang", "vi").Open("/math/item/exr:meet").Is(200).Sees("Lời giải", "Phương trình thứ hai cho", "Solve the second equation for")
 		b.Open("/math/item/thm:none").Is(404)
 		b.Open("/math/item/none").Is(404)
+	})
+}
+
+// The page of a concept has its definition and the concepts around it.
+func TestConcept(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		b := uitest.NewBrowser(t, url)
+		b.Open("/math/concepts/line").Is(200).Sees("Definition 1.1 (Line).", "It opens", "The book does not define the grey ones yet.", "determinant", "plane", "Exercises for it", "Exercise 1.2").Misses("It needs", "The mark", "in all")
+		b.Click("determinant").Is(200).Sees("It needs", "line", "The book uses it in", "Theorem 1.2", "Exercise 1.1").Misses("It opens")
+		b.Open("/math/concepts/plane").Is(200).Sees("The book does not define this concept yet.", "It needs").Click("line").Is(200).Sees("Definition 1.1 (Line).")
+		b.Open("/ref/concept:math/determinant").Is(200).Sees("It needs")
+		b.Press("Use", "lang", "vi").Open("/math/concepts/line").Is(200).Sees("đường thẳng", "Định nghĩa 1.1 (Đường thẳng).", "Mở đường cho", "định thức")
 	})
 }
 

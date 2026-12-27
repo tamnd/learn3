@@ -36,5 +36,10 @@ func (s *Service) Plain(text string) string {
 	if !strings.Contains(text, "$") {
 		return text
 	}
-	return html.UnescapeString(anyTag.ReplaceAllString(mathSource.ReplaceAllString(s.Title(text), ""), ""))
+	return plain(s.Title(text))
+}
+
+// plain makes a text from HTML. A formula loses its TeX and keeps its letters.
+func plain(text string) string {
+	return html.UnescapeString(anyTag.ReplaceAllString(mathSource.ReplaceAllString(text, ""), ""))
 }

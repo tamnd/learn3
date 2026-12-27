@@ -98,6 +98,8 @@ A section is what the reader shows as one page. The path is its address, as `/ma
 
 `home` is the path of the section that defines the concept. It is empty for a concept that the text names and does not define yet. `needs` has the concepts that come directly before this one. The graph has no cycle. `first_met` is an earlier volume, or a section of one, where the reader meets the idea. `forms` has other forms of the term, as the plural.
 
+The section in `home` has the term in `<strong>` at the place that defines it. The page of the concept shows the block around that place, or the paragraph when it is in no block.
+
 ## items.json
 
 ```json

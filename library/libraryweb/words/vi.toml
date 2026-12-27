@@ -19,12 +19,28 @@ uses = "Phần này dùng"
 lean_complete = "Lean đã kiểm tra phần này."
 lean_open = "Chứng minh trong Lean còn chỗ thiếu."
 lean_stated = "Lean có phát biểu nhưng chưa có chứng minh."
+not_defined = "Sách chưa định nghĩa khái niệm này."
+first_met = "Bạn gặp ý tưởng này lần đầu ở"
+grey = "Sách chưa định nghĩa các khái niệm màu xám."
+needs = "Cần biết trước"
+opens = "Mở đường cho"
+exercises = "Bài tập rèn luyện"
+used_in = "Sách dùng khái niệm này ở"
 
 [volumes]
 other = "{0} quyển"
 
 [sections]
 other = "{0} mục"
+
+[all_needs]
+other = "Tổng cộng có {0} khái niệm đứng trước."
+
+[all_opens]
+other = "Tổng cộng có {0} khái niệm đứng sau."
+
+[more_concepts]
+other = "Thêm {0} khái niệm"
 
 [errors]
 "there is no content for this subject" = "chưa có nội dung cho môn này"

@@ -89,3 +89,34 @@ func TestBlock(t *testing.T) {
 		t.Errorf("a block with no end is %q", got)
 	}
 }
+
+func TestDefinition(t *testing.T) {
+	const text = `<p>A <strong>line</strong> here.</p>
+<div class="block" data-kind="definition" id="def:rank"><p><span class="head">Definition.</span> The <strong>rank</strong> of a <strong>big matrix</strong>.</p><div>x</div></div>
+<hr>
+<div class="block" data-kind="remark"><p>A <strong>pivot</strong>.</p></div>
+<h2>More</h2>
+<p>The <strong>row  <math><mi>x</mi><annotation encoding="application/x-tex">x</annotation></math></strong> is</p>
+<span class="display"><span class="number">(1)</span></span>
+<p class="cont">with this.</p>
+<p>The end.</p>
+<ul><li>a <strong>Free variable</strong></li></ul>`
+	for _, c := range []struct{ name, part, label string }{
+		{"line", `<p>A <strong>line</strong> here.</p>`, ""},
+		{"big matrix", `<div class="block" data-kind="definition" id="def:rank"><p><span class="head">Definition.</span> The <strong>rank</strong> of a <strong>big matrix</strong>.</p><div>x</div></div>`, "def:rank"},
+		{"pivot", `<div class="block" data-kind="remark"><p>A <strong>pivot</strong>.</p></div>`, ""},
+		{"free variable", `<ul><li>a <strong>Free variable</strong></li></ul>`, ""},
+		{"matrix", "", ""},
+	} {
+		if part, label := Definition(text, "none", c.name); part != c.part || label != c.label {
+			t.Errorf("the definition of %s is %q with the label %q", c.name, part, label)
+		}
+	}
+	part, _ := Definition(text, "row x")
+	if !strings.HasPrefix(part, "<p>The <strong>row") || !strings.HasSuffix(part, `<p class="cont">with this.</p>`) {
+		t.Errorf("a definition with a formula is %q", part)
+	}
+	if part, _ := Definition("<strong>a", "a"); part != "" {
+		t.Errorf("a text with no end gives %q", part)
+	}
+}

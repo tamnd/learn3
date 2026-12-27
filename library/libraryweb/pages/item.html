@@ -16,8 +16,6 @@
 </details>
 {{end}}
 {{with $d.Uses}}<h2>{{t "uses"}}</h2>
-<ul class="rows">
-{{range .}}<li><a class="thing" href="{{.URL}}"><b>{{.Title}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a></li>
-{{end}}</ul>{{end}}
+{{template "cards" .}}{{end}}
 {{template "rights" $d.Rights}}
 {{end}}
