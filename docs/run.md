@@ -11,6 +11,58 @@ learn3 serve
 
 A browser keeps the cookie of the sign-in only over HTTPS. `--insecure` is for a test on your own computer, so do not use it on a server for others.
 
+## Run it as a service
+
+Each release for Linux has the folder `deploy` with a unit for systemd. The server has its own user and can write only to `/var/lib/learn3`, where the settings file, the database, the pictures and the backups are.
+
+```sh
+sudo install -m 755 learn3 /usr/local/bin/learn3
+sudo install -m 644 deploy/learn3.sysusers /usr/lib/sysusers.d/learn3.conf
+sudo install -m 644 deploy/learn3.service /etc/systemd/system/learn3.service
+sudo systemd-sysusers
+sudo install -d -o learn3 -g learn3 -m 700 /var/lib/learn3
+cd /var/lib/learn3
+sudo -u learn3 learn3 init --owner kim --data /var/lib/learn3 --proxies 127.0.0.1
+sudo systemctl enable --now learn3
+```
+
+Run the other commands in the same way, as `sudo -u learn3 learn3 doctor` in the folder `/var/lib/learn3`.
+
+## Run it in a container
+
+The image `ghcr.io/tamnd/learn3` is for amd64 and arm64. It has the binary and nothing else that can run, and its user is not root. The volume `/data` has all files.
+
+```sh
+docker run -it --rm -v learn3:/data ghcr.io/tamnd/learn3 init --owner kim
+docker run -d --name learn3 --restart unless-stopped --read-only -v learn3:/data -p 127.0.0.1:4330:4330 ghcr.io/tamnd/learn3
+docker exec learn3 /learn3 doctor
+```
+
+In a container the server listens on all addresses, because Docker decides who can connect. A folder of the host in the place of the volume must belong to the user 65532.
+
+To update, make a backup, take the new image, and run `migrate` before the server starts:
+
+```sh
+docker exec learn3 /learn3 backup
+docker pull ghcr.io/tamnd/learn3
+docker rm -f learn3
+docker run --rm -v learn3:/data ghcr.io/tamnd/learn3 migrate
+```
+
+Then start the server as above. A tag as `0.2.0` always has the same image, `0.2` has the newest patch, and `latest` has the newest release.
+
+## Put a proxy in front of it
+
+The server speaks HTTP. When people use it over a network, put a proxy with TLS in front of it. With [Caddy](https://caddyserver.com) this is the complete file:
+
+```
+learn.example.org {
+	reverse_proxy 127.0.0.1:4330
+}
+```
+
+Give the address of the proxy with the setting `proxies`. Without it, all people have the address of the proxy, and then they share one limit of requests. A server in a container sees the address of the Docker network, as `172.17.0.1`.
+
 ## Commands
 
 | Command | Use |
@@ -51,8 +103,6 @@ proxies = ["127.0.0.1"]
 ```
 
 A name that learn3 does not know is an error, so a wrong letter does not go unseen. To keep the password of Postgres out of the file, put it in a file for `PGPASSFILE`.
-
-The server speaks HTTP. Put a proxy with TLS in front of it, as Caddy, when people use it over a network. Give the address of the proxy with `--proxies`. Without it, all people have the address of the proxy, and then they share one limit of requests.
 
 ## Health
 
@@ -104,4 +154,5 @@ Each release has the file `checksums.txt`, a list of dependencies for each file 
 ```sh
 sha256sum --ignore-missing -c checksums.txt
 gh attestation verify learn3_*_linux_amd64.tar.gz --repo tamnd/learn3
+gh attestation verify oci://ghcr.io/tamnd/learn3:latest --repo tamnd/learn3
 ```

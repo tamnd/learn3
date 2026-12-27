@@ -377,7 +377,11 @@ func TestDoctor(t *testing.T) {
 
 	ready = false
 	has(t, look("--quiet"), "is not ready")
+	has(t, look("--server"), "is not ready")
 	ready = true
+	if got := look("--server"); strings.TrimSpace(got) != "<nil>" {
+		t.Error(got)
+	}
 
 	change("UPDATE migration SET at = ?", time.Now().Add(-48*time.Hour))
 	has(t, look(), "there is no backup in")

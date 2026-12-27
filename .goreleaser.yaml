@@ -16,9 +16,28 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
-    files: [LICENSE, README.md, CHANGELOG.md, doc/mathml/mathfont/OFL.txt]
+    files: [LICENSE, README.md, CHANGELOG.md, doc/mathml/mathfont/OFL.txt, deploy/learn3.service, deploy/learn3.sysusers]
     builds_info:
       mtime: "{{ .CommitDate }}"
+
+# One image for amd64 and arm64. The registry gets it before the release is there.
+dockers_v2:
+  - images: [ghcr.io/tamnd/learn3]
+    dockerfile: deploy/Dockerfile
+    platforms: [linux/amd64, linux/arm64]
+    tags:
+      - "{{ .Version }}"
+      - "{{ if not .Prerelease }}{{ .Major }}.{{ .Minor }}{{ end }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    labels: &about
+      org.opencontainers.image.title: learn3
+      org.opencontainers.image.description: A platform for people who learn a subject by themselves and with others
+      org.opencontainers.image.source: https://github.com/tamnd/learn3
+      org.opencontainers.image.licenses: MIT
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.created: "{{ .CommitDate }}"
+    annotations: *about
 
 checksum:
   name_template: checksums.txt

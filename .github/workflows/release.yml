@@ -9,6 +9,8 @@ on:
       - .goreleaser.yaml
       - .github/workflows/release.yml
       - .github/release-notes.sh
+      - .github/try-unit.sh
+      - deploy/**
 
 permissions: {}
 
@@ -33,6 +35,9 @@ jobs:
           go-version-file: go.mod
           cache: false
       - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          cache-binary: false
       - name: notes
         run: .github/release-notes.sh Unreleased || echo "there are no notes for the next version yet"
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
@@ -50,6 +55,24 @@ jobs:
           ./learn3 migrate --data restored
           cd ..
           ls -l dist
+      - name: the image starts
+        run: |
+          image=$(docker image ls --format '{{.Repository}}:{{.Tag}}' ghcr.io/tamnd/learn3 | grep -E 'next-amd64$')
+          echo "a password for this test only" | docker run -i --rm -v learn3:/data "$image" init --owner kim
+          docker run -d --name learn3 -v learn3:/data -p 127.0.0.1:4330:4330 --read-only "$image"
+          for _ in $(seq 30); do
+            state=$(docker inspect -f '{{.State.Health.Status}}' learn3)
+            [ "$state" = healthy ] && break
+            sleep 1
+          done
+          docker logs learn3
+          [ "$state" = healthy ]
+          curl -fsS http://127.0.0.1:4330/readyz
+          docker exec learn3 /learn3 backup --verify
+          docker stop -t 30 learn3
+          [ "$(docker inspect -f '{{.State.ExitCode}}' learn3)" = 0 ]
+      - name: the unit for systemd starts
+        run: sudo .github/try-unit.sh try
 
   release:
     if: github.event_name == 'push'
@@ -57,6 +80,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      packages: write
       id-token: write
       attestations: write
     steps:
@@ -82,6 +106,14 @@ jobs:
           go-version-file: go.mod
           cache: false
       - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          cache-binary: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
       - name: notes from CHANGELOG.md
         run: .github/release-notes.sh "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
@@ -94,3 +126,7 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: dist/checksums.txt
+      - name: attestation of where the image comes from
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/digests.txt
