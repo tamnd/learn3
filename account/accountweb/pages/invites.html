@@ -1,0 +1,17 @@
+{{define "title"}}{{t "tab_invites"}}{{end}}
+{{define "main"}}{{$site := .Data.Site}}
+<h1>{{t "settings"}}</h1>
+{{template "settings" "invites"}}
+{{template "problem" .}}
+{{if eq .Done "invite"}}<p class="done" role="status">{{t "invite_made"}}</p>{{end}}
+{{if eq .Done "invite_end"}}<p class="done" role="status">{{t "invite_ended"}}</p>{{end}}
+<p>{{t "invites_why"}}</p>
+<form class="actions" method="post" action="/settings/invites">
+<label>{{t "invite_uses"}} <input class="short" name="uses" type="number" min="1" max="100" value="1" required {{wrong . "uses"}}></label>
+<button class="main">{{t "invite_new"}}</button>
+</form>
+{{if .Data.List}}<ul class="rows">
+{{range .Data.List}}<li class="row"><span><code class="copy">{{$site}}/invite/{{.Code}}</code><br><span class="quiet">{{t "invite_left" .Uses}} {{t "ends" (date .Ends)}}</span></span>
+<form method="post" action="/settings/invites/{{.Code}}/end"><button>{{t "end"}}</button></form></li>
+{{end}}</ul>{{else}}<p class="quiet">{{t "invites_none"}}</p>{{end}}
+{{end}}

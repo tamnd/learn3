@@ -1,0 +1,28 @@
+{{define "title"}}{{.Data.Name}} (@{{.Data.Handle}}){{end}}
+{{define "main"}}{{$p := .Data}}
+<header class="who">
+{{template "avatar" $p.Person}}
+<div class="names"><h1>{{$p.Name}}</h1>
+<p class="quiet">@{{$p.Handle}}{{if $p.Role}} <span class="mark">{{t "staff"}}</span>{{end}}{{if $p.Bot}} <span class="mark">{{t "bot"}}</span>{{end}}{{if $p.FollowsMe}} <span class="mark">{{t "follows_me"}}</span>{{end}}</p></div>
+{{if $p.Me}}<a class="button" href="/settings">{{t "edit_profile"}}</a>
+{{else if .Viewer.SignedIn}}
+<form method="post" action="/people/{{$p.Handle}}">
+{{if $p.Blocked}}<button name="do" value="unblock">{{t "unblock"}}</button>
+{{else}}
+{{if $p.Follows}}<button name="do" value="unfollow">{{t "unfollow"}}</button>
+{{else if $p.Asked}}<button name="do" value="unfollow">{{t "take_back"}}</button>
+{{else if $p.Approves}}<button class="main" name="do" value="follow">{{t "ask_follow"}}</button>
+{{else}}<button class="main" name="do" value="follow">{{t "follow"}}</button>{{end}}
+<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+<li>{{if $p.Muted}}<button name="do" value="unmute">{{t "unmute"}}</button>{{else}}<button name="do" value="mute">{{t "mute"}}</button>{{end}}</li>
+<li><button class="bad" name="do" value="block">{{t "block"}}</button></li>
+</ul></details>
+{{end}}
+</form>
+{{end}}
+</header>
+{{if $p.Asked}}<p class="hint">{{t "asked_hint"}}</p>{{end}}
+{{if $p.Blocked}}<p class="hint">{{t "blocked_hint"}}</p>{{end}}
+{{with $p.HTML}}<div class="text">{{doc .}}</div>{{end}}
+<p class="quiet">{{t "since" (date $p.Since)}}</p>
+{{end}}

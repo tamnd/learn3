@@ -181,6 +181,9 @@ func (a *App) add(f Feature) error {
 // Handler returns the handler for all routes of all features.
 func (a *App) Handler() http.Handler { return a.handler }
 
+// Scopes returns what an API token can be allowed to do.
+func (a *App) Scopes() []string { return a.mux.Scopes() }
+
 // OpenAPI returns the OpenAPI document of all JSON routes.
 func (a *App) OpenAPI() ([]byte, error) { return a.mux.OpenAPI(a.cfg.Name, a.cfg.Version) }
 

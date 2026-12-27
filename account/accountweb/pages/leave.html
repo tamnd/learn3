@@ -1,0 +1,16 @@
+{{define "title"}}{{t "tab_leave"}}{{end}}
+{{define "main"}}
+<h1>{{t "settings"}}</h1>
+{{template "settings" "leave"}}
+{{template "problem" .}}
+{{if .Data.Export}}<h2>{{t "export"}}</h2>
+<p>{{t "export_why"}}</p>
+<p class="actions"><a class="button" href="/api/v1/account/export" download>{{t "export_get"}}</a></p>{{end}}
+<h2>{{t "leave"}}</h2>
+<p>{{t "leave_why"}}</p>
+<form class="stack" method="post" action="/settings/leave">
+<label for="password">{{t "password"}}</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required {{wrong . "password"}}>
+<p class="actions"><button class="bad">{{t "leave"}}</button></p>
+</form>
+{{end}}

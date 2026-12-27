@@ -1,0 +1,27 @@
+{{define "title"}}{{t "tab_people"}}{{end}}
+{{define "main"}}{{$side := .Data.Side}}{{$back := .Path}}
+<h1>{{t "settings"}}</h1>
+{{template "settings" "people"}}
+<nav class="tabs small" aria-label="{{t "tab_people"}}"><ul>
+<li><a href="?list=following"{{if eq $side "following"}} aria-current="page"{{end}}>{{t "list_following"}} <span class="quiet">{{number .Data.Counts.Following}}</span></a></li>
+<li><a href="?list=followers"{{if eq $side "followers"}} aria-current="page"{{end}}>{{t "list_followers"}} <span class="quiet">{{number .Data.Counts.Followers}}</span></a></li>
+<li><a href="?list=waiting"{{if eq $side "waiting"}} aria-current="page"{{end}}>{{t "list_waiting"}} <span class="quiet">{{number .Data.Counts.Waiting}}</span></a></li>
+<li><a href="?list=asked"{{if eq $side "asked"}} aria-current="page"{{end}}>{{t "list_asked"}}</a></li>
+<li><a href="?list=muted"{{if eq $side "muted"}} aria-current="page"{{end}}>{{t "list_muted"}}</a></li>
+<li><a href="?list=blocked"{{if eq $side "blocked"}} aria-current="page"{{end}}>{{t "list_blocked"}}</a></li>
+</ul></nav>
+<p class="quiet">{{t "only_you"}}</p>
+{{if .Data.People}}<ul class="rows">
+{{range .Data.People}}<li class="row">{{template "person" .}}
+<form class="actions tight" method="post" action="/people/{{.Handle}}"><input type="hidden" name="back" value="{{$back}}">
+{{if eq $side "following"}}<button name="do" value="unfollow">{{t "unfollow"}}</button>
+{{else if eq $side "followers"}}<button name="do" value="remove">{{t "remove"}}</button>
+{{else if eq $side "waiting"}}<button class="main" name="do" value="accept">{{t "accept"}}</button> <button name="do" value="remove">{{t "refuse"}}</button>
+{{else if eq $side "asked"}}<button name="do" value="unfollow">{{t "take_back"}}</button>
+{{else if eq $side "muted"}}<button name="do" value="unmute">{{t "unmute"}}</button>
+{{else}}<button name="do" value="unblock">{{t "unblock"}}</button>{{end}}
+</form></li>
+{{end}}</ul>
+{{with .Data.Next}}<nav class="older"><a href="?list={{$side}}&amp;before={{.}}">{{t "older"}}</a></nav>{{end}}
+{{else}}<p>{{t "nobody_here"}}</p>{{end}}
+{{end}}

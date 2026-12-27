@@ -1,0 +1,441 @@
+// Package accountweb has the pages of accounts: sign up, sign in, the page of a person, and the settings.
+package accountweb
+
+import (
+	"context"
+	"embed"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/account"
+	"github.com/tamnd/learn3/account/accountapi"
+	"github.com/tamnd/learn3/doc"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/ui"
+)
+
+//go:embed pages words
+var files embed.FS
+
+// Options has what the pages need from the app.
+type Options struct {
+	// Cards fills the references in the text of a profile. Give it App.Cards.
+	Cards ref.Lookup
+
+	// Scopes returns what an API token can be allowed to do. Give it App.Scopes.
+	Scopes func() []string
+
+	// Export says that accountapi has the route for all data of a person.
+	Export bool
+
+	// Home is where a person goes after the sign-in, "/" when empty.
+	Home string
+}
+
+// Web is the feature with the pages.
+type Web struct {
+	s   *account.Service
+	api *accountapi.API
+	u   *ui.UI
+	web *ui.Web
+	opt Options
+}
+
+// New reads the files of the pages.
+func New(s *account.Service, api *accountapi.API, u *ui.UI, opt Options) (*Web, error) {
+	web, err := u.Web("account", files, ui.Link{URL: "/settings", Word: "settings", Icon: "settings", Order: 90, Menu: true})
+	if err != nil {
+		return nil, err
+	}
+	if opt.Home == "" {
+		opt.Home = "/"
+	}
+	if opt.Scopes == nil {
+		opt.Scopes = func() []string { return nil }
+	}
+	return &Web{s, api, u, web, opt}, nil
+}
+
+// Name returns "account.web".
+func (a *Web) Name() string { return "account.web" }
+
+// Routes adds the pages.
+func (a *Web) Routes(m *httpx.Mux) {
+	m.Page("GET /signin", a.signInPage)
+	m.Page("POST /signin", a.signIn, httpx.Open(), httpx.Cost(5))
+	m.Page("POST /signout", a.signOut)
+	m.Page("GET /signup", a.signUpPage)
+	m.Page("GET /invite/{code}", a.signUpPage)
+	m.Page("POST /signup", a.signUp, httpx.Open(), httpx.Cost(10))
+
+	m.Page("GET /{handle}", a.person)
+	m.Page("POST /people/{handle}", a.tie)
+
+	m.Page("GET /settings", a.profilePage, httpx.Member())
+	m.Page("POST /settings", a.profile)
+	m.Page("GET /settings/people", a.peoplePage, httpx.Member())
+	m.Page("GET /settings/security", a.securityPage, httpx.Member())
+	m.Page("POST /settings/password", a.password, httpx.Cost(5))
+	m.Page("POST /settings/sessions/{id}/end", a.endSession)
+	m.Page("GET /settings/invites", a.invitesPage, httpx.Member())
+	m.Page("POST /settings/invites", a.invite)
+	m.Page("POST /settings/invites/{code}/end", a.endInvite)
+	m.Page("GET /settings/tokens", a.tokensPage, httpx.Member())
+	m.Page("POST /settings/tokens", a.token)
+	m.Page("POST /settings/tokens/{id}/end", a.endToken)
+	m.Page("GET /settings/leave", a.leavePage, httpx.Member())
+	m.Page("POST /settings/leave", a.leave, httpx.Cost(5))
+}
+
+func me(r *http.Request) id.ID { return access.From(r.Context()).User }
+
+func device(r *http.Request) account.Device { return accountapi.Device(r.Context(), r.UserAgent()) }
+
+// done goes back to a page after a form, and tells it what the form did.
+func done(w http.ResponseWriter, r *http.Request, to, what string) error {
+	if what != "" {
+		to += "?done=" + what
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
+	return nil
+}
+
+// form reads the fields. A field that is not there is empty.
+func form(r *http.Request) (url.Values, error) {
+	if err := r.ParseForm(); err != nil {
+		return nil, errs.Wrap(errs.Invalid, err, "this form is broken")
+	}
+	return r.PostForm, nil
+}
+
+type signInData struct{ Handle, Next string }
+
+func (a *Web) signInPage(w http.ResponseWriter, r *http.Request) error {
+	next := ui.Local(r.URL.Query().Get("next"), a.opt.Home)
+	if access.From(r.Context()).SignedIn() {
+		return done(w, r, next, "")
+	}
+	return a.web.Show(w, r, "signin", signInData{Next: next})
+}
+
+func (a *Web) signIn(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	d := signInData{f.Get("handle"), ui.Local(f.Get("next"), a.opt.Home)}
+	token, err := a.s.SignIn(r.Context(), strings.TrimPrefix(d.Handle, "@"), f.Get("password"), device(r))
+	if err != nil {
+		return a.web.Fail(w, r, "signin", d, err)
+	}
+	a.api.SignedIn(w, token)
+	return done(w, r, d.Next, "")
+}
+
+func (a *Web) signOut(w http.ResponseWriter, r *http.Request) error {
+	if err := a.s.EndSession(r.Context(), me(r), access.From(r.Context()).Session); err != nil {
+		return err
+	}
+	a.api.SignedOut(w)
+	return done(w, r, "/", "")
+}
+
+type signUpData struct {
+	Mode               account.SignUpMode
+	Handle, Name, Year string
+	Invite             string
+}
+
+func (a *Web) signUpPage(w http.ResponseWriter, r *http.Request) error {
+	return a.web.Show(w, r, "signup", signUpData{Mode: a.s.Mode(), Invite: r.PathValue("code")})
+}
+
+func (a *Web) signUp(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	d := signUpData{a.s.Mode(), f.Get("handle"), f.Get("name"), f.Get("year"), f.Get("invite")}
+	year, _ := strconv.Atoi(strings.TrimSpace(d.Year)) // zero is not a year of birth, so the service refuses it
+	_, token, err := a.s.SignUp(r.Context(), account.SignUpReq{
+		Handle: strings.TrimPrefix(d.Handle, "@"), Name: d.Name, Password: f.Get("password"), Lang: a.u.Lang(r), Invite: d.Invite, Year: year,
+	}, device(r))
+	if err != nil {
+		return a.web.Fail(w, r, "signup", d, err)
+	}
+	a.api.SignedIn(w, token)
+	return done(w, r, a.opt.Home, "")
+}
+
+// person shows the page of a person at /@kim.
+func (a *Web) person(w http.ResponseWriter, r *http.Request) error {
+	handle, ok := strings.CutPrefix(r.PathValue("handle"), "@")
+	if !ok {
+		return errs.New(errs.NotFound, "this page does not exist")
+	}
+	p, err := a.s.Profile(r.Context(), me(r), handle)
+	if err != nil {
+		return err
+	}
+	if p.Handle != handle {
+		return done(w, r, "/@"+p.Handle, "") // the address of a person is written in one way
+	}
+	if err := doc.Finish(r.Context(), a.opt.Cards, doc.View{Word: a.u.Word(r)}, &p.HTML); err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "person", p)
+}
+
+// tie changes what is between the viewer and a person. The button of the form names the action.
+func (a *Web) tie(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	do := map[string]func(ctx context.Context, me, other id.ID) error{
+		"follow": func(ctx context.Context, me, other id.ID) error {
+			_, err := a.s.Follow(ctx, me, other)
+			return err
+		},
+		"unfollow": a.s.Unfollow, "accept": a.s.Accept, "remove": a.s.RemoveFollower,
+		"mute": a.s.Mute, "unmute": a.s.Unmute, "block": a.s.Block, "unblock": a.s.Unblock,
+	}[f.Get("do")]
+	if do == nil {
+		return errs.New(errs.Invalid, "this form is broken")
+	}
+	handle := r.PathValue("handle")
+	other, err := a.s.Find(r.Context(), handle)
+	if err != nil {
+		return err
+	}
+	if err := do(r.Context(), me(r), other); err != nil {
+		return err
+	}
+	return done(w, r, ui.Local(f.Get("back"), "/@"+url.PathEscape(handle)), "")
+}
+
+type profileData struct {
+	Handle, Name, Bio string
+	Approves          bool
+}
+
+func (a *Web) profilePage(w http.ResponseWriter, r *http.Request) error {
+	p, err := a.s.ProfileOf(r.Context(), me(r), me(r))
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "profile", profileData{p.Handle, p.Name, p.Bio, p.Approves})
+}
+
+func (a *Web) profile(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	// A browser sends each new line of a text as two characters.
+	d := profileData{f.Get("handle"), f.Get("name"), strings.ReplaceAll(f.Get("bio"), "\r\n", "\n"), f.Has("approves")}
+	if err := a.s.Edit(r.Context(), me(r), account.Edit{Handle: &d.Handle, Name: &d.Name, Bio: &d.Bio, Approves: &d.Approves}); err != nil {
+		return a.web.Fail(w, r, "profile", d, err)
+	}
+	return done(w, r, "/settings", "profile")
+}
+
+type peopleData struct {
+	Side   account.Side
+	Sides  []account.Side
+	Counts account.Counts
+	People []access.Person
+	Next   string
+}
+
+func (a *Web) peoplePage(w http.ResponseWriter, r *http.Request) error {
+	d := peopleData{Side: account.Side(r.URL.Query().Get("list")), Sides: []account.Side{account.Follows, account.Followers, account.Waiting, account.Asked, account.Muted, account.Blocked}}
+	if d.Side == "" {
+		d.Side = account.Follows
+	}
+	var before, next id.ID
+	if s := r.URL.Query().Get("before"); s != "" {
+		var err error
+		if before, err = id.Parse(s); err != nil {
+			return errs.New(errs.NotFound, "this page does not exist")
+		}
+	}
+	var err error
+	if d.People, next, err = a.s.List(r.Context(), me(r), d.Side, before); err != nil {
+		return err
+	}
+	if next != 0 {
+		d.Next = next.String()
+	}
+	if d.Counts, err = a.s.Counts(r.Context(), me(r)); err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "people", d)
+}
+
+func (a *Web) security(r *http.Request) ([]account.Session, error) {
+	return a.s.Sessions(r.Context(), me(r), access.From(r.Context()).Session)
+}
+
+func (a *Web) securityPage(w http.ResponseWriter, r *http.Request) error {
+	list, err := a.security(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "security", list)
+}
+
+func (a *Web) password(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	if err := a.s.SetPassword(r.Context(), me(r), access.From(r.Context()).Session, f.Get("old"), f.Get("password"), device(r)); err != nil {
+		list, errList := a.security(r)
+		if errList != nil {
+			return errList
+		}
+		return a.web.Fail(w, r, "security", list, err)
+	}
+	return done(w, r, "/settings/security", "password")
+}
+
+func (a *Web) endSession(w http.ResponseWriter, r *http.Request) error {
+	x, err := id.Parse(r.PathValue("id"))
+	if err != nil {
+		return errs.New(errs.NotFound, "this page does not exist")
+	}
+	if err := a.s.EndSession(r.Context(), me(r), x); err != nil {
+		return err
+	}
+	return done(w, r, "/settings/security", "session")
+}
+
+type inviteData struct {
+	Site string
+	List []account.InviteLink
+}
+
+func (a *Web) inviteList(r *http.Request) (d inviteData, err error) {
+	// The person copies the address, so it needs the name of the site. A browser takes only HTTPS, except on the own computer.
+	d.Site = "https://" + r.Host
+	if h := r.Host; r.TLS == nil && (strings.HasPrefix(h, "localhost") || strings.HasPrefix(h, "127.0.0.1")) {
+		d.Site = "http://" + h
+	}
+	d.List, err = a.s.Invites(r.Context(), me(r))
+	return d, err
+}
+
+func (a *Web) invitesPage(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.inviteList(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "invites", d)
+}
+
+func (a *Web) invite(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	uses, _ := strconv.Atoi(f.Get("uses")) // the service refuses zero
+	if _, err := a.s.NewInvite(r.Context(), me(r), uses); err != nil {
+		d, errList := a.inviteList(r)
+		if errList != nil {
+			return errList
+		}
+		return a.web.Fail(w, r, "invites", d, err)
+	}
+	return done(w, r, "/settings/invites", "invite")
+}
+
+func (a *Web) endInvite(w http.ResponseWriter, r *http.Request) error {
+	if err := a.s.EndInvite(r.Context(), me(r), r.PathValue("code")); err != nil {
+		return err
+	}
+	return done(w, r, "/settings/invites", "invite_end")
+}
+
+type tokenData struct {
+	List   []account.Token
+	Scopes []string
+	Name   string
+	New    string // the new token, which only this page shows
+}
+
+func (a *Web) tokenList(r *http.Request) (d tokenData, err error) {
+	d.Scopes = a.opt.Scopes()
+	d.List, err = a.s.Tokens(r.Context(), me(r))
+	return d, err
+}
+
+func (a *Web) tokensPage(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.tokenList(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "tokens", d)
+}
+
+// token answers with the page itself and not with another address, because the token must not be in an address.
+func (a *Web) token(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	days, _ := strconv.Atoi(f.Get("days")) // the service refuses zero
+	_, secret, errNew := a.s.NewToken(r.Context(), me(r), f.Get("name"), f["scope"], days)
+	d, err := a.tokenList(r)
+	if err != nil {
+		return err
+	}
+	if errNew != nil {
+		d.Name = f.Get("name")
+		return a.web.Fail(w, r, "tokens", d, errNew)
+	}
+	d.New = secret
+	return a.web.Show(w, r, "tokens", d)
+}
+
+func (a *Web) endToken(w http.ResponseWriter, r *http.Request) error {
+	x, err := id.Parse(r.PathValue("id"))
+	if err != nil {
+		return errs.New(errs.NotFound, "this page does not exist")
+	}
+	if err := a.s.EndToken(r.Context(), me(r), x); err != nil {
+		return err
+	}
+	return done(w, r, "/settings/tokens", "token_end")
+}
+
+type leaveData struct {
+	Export bool
+	Until  time.Time // the last day to come back, after the person left
+}
+
+func (a *Web) leavePage(w http.ResponseWriter, r *http.Request) error {
+	return a.web.Show(w, r, "leave", leaveData{Export: a.opt.Export})
+}
+
+func (a *Web) leave(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	until, err := a.s.Leave(r.Context(), me(r), f.Get("password"), device(r))
+	if err != nil {
+		return a.web.Fail(w, r, "leave", leaveData{Export: a.opt.Export}, err)
+	}
+	a.api.SignedOut(w)
+	// The rest of this answer is for a visitor.
+	r = r.WithContext(access.With(r.Context(), access.Viewer{Lang: a.u.Lang(r)}))
+	return a.web.Show(w, r, "left", leaveData{Until: until})
+}

@@ -1,0 +1,25 @@
+{{define "title"}}{{t "sign_up"}}{{end}}
+{{define "main"}}
+<div class="narrow">
+<h1>{{t "sign_up"}}</h1>
+{{template "problem" .}}
+{{if eq .Data.Mode "closed"}}<p>{{t "sign_up_closed"}}</p>{{else}}
+<p>{{t "sign_up_why"}}</p>
+<form class="stack" method="post" action="/signup">
+{{if eq .Data.Mode "invite"}}<label for="invite">{{t "invite"}}</label>
+<input id="invite" name="invite" value="{{.Data.Invite}}" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="invite_hint" {{wrong . "invite"}}>
+<p class="hint" id="invite_hint">{{t "invite_hint"}}</p>{{end}}
+<label for="handle">{{t "handle"}}</label>
+<input id="handle" name="handle" value="{{.Data.Handle}}" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="31" aria-describedby="handle_hint" {{wrong . "handle"}}>
+<p class="hint" id="handle_hint">{{t "handle_hint"}}</p>
+<label for="name">{{t "name"}}</label>
+<input id="name" name="name" value="{{.Data.Name}}" autocomplete="name" required maxlength="60" {{wrong . "name"}}>
+{{template "new_password" .}}
+<label for="year">{{t "year"}}</label>
+<input id="year" name="year" value="{{.Data.Year}}" inputmode="numeric" autocomplete="bday-year" required maxlength="4" aria-describedby="year_hint" {{wrong . "year"}}>
+<p class="hint" id="year_hint">{{t "year_hint"}}</p>
+<p class="actions"><button class="main">{{t "sign_up"}}</button></p>
+</form>{{end}}
+<p>{{t "have_account"}} <a href="/signin">{{t "sign_in"}}</a></p>
+</div>
+{{end}}
