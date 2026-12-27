@@ -8,7 +8,7 @@ full           all features joined
 features       account  post  tag  moderate  library  note  blog  path  practice
                progress  review  discuss  search  notify  group  chat
 learn3         App and the contract of a feature
-kernel         id  ref  errs  access  db  event  job  live  blob  doc  httpx  ui  mail
+kernel         id  ref  errs  access  db  event  job  live  blob  doc  archive  httpx  ui  mail
 ```
 
 An import goes down. It never goes up, and it never goes from one feature to another feature. The test in `arch` reads the import graph and fails on a wrong import. This is why there is no `internal/` folder. The border is a rule that a test checks, and you can still import each part.
@@ -23,7 +23,20 @@ A feature is one product, as posts or notes. It has up to three packages:
 | `post/postapi` | The JSON handlers |
 | `post/postweb` | The pages |
 
-A feature is a Go type with the method `Name`. Everything else is an optional interface, as migrations, routes, event readers, export and erase. The app looks for these interfaces when it starts.
+A feature is a Go type with the method `Name`. Everything else is an optional interface, and the app looks for these interfaces when it starts:
+
+| Interface | Methods | For |
+| --- | --- | --- |
+| `Migrator` | `Migrations` | Tables |
+| `Keeper` | `Export`, `Erase` | The data of a person. A feature with tables must have it, and without it the app does not start |
+| `Router` | `Routes` | JSON routes and pages |
+| `Subscriber` | `Subscribe` | Events that it wants to read |
+| `Worker` | `Jobs` | Work on a schedule |
+| `Resolver` | `Kinds`, `Resolve` | The title and the address of its things, for texts that point to them |
+
+[examples/questions](../examples/questions) is a small feature with a table, two routes, an event, export and erase. It is a good start for a feature of your own.
+
+`learn3.New` joins features into an app. The app gives you an `http.Handler`, and it does not listen on a port or read a file. So you can put it into a server that you already have, with the sign-in that you already have.
 
 ## How features work together
 

@@ -93,6 +93,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	for _, j := range r.jobs {
 		wg.Go(func() { r.follow(ctx, j) })
 	}
+	<-ctx.Done() // also when there is nothing to do
 	wg.Wait()
 	return ctx.Err()
 }

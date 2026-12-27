@@ -15,3 +15,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `doc/mathml`: formulas in TeX become MathML on the server.
 - `doc/mathml/mathfont`: the font and the style that a page needs for its formulas.
 - `httpx`: typed JSON routes, error answers, limits of speed and size, and an OpenAPI document that comes from the routes.
+- `archive`: the zip file with the data of one person.
+- `learn3`: the app that joins features, with the export and the erasure of the data of a person. `examples/questions` is a small feature that shows all of it.
