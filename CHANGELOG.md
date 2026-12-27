@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.1.2 (2026-12-27)
+
+Posts with formulas, replies, quotes and pictures. The editor shows how a text will look, and all pages work without JavaScript.
+
 ### Added
 
 - `post`: posts, replies, quotes, edits with a history, and the timelines. `access.People` has `Blocks`, and `db` has the token `{{rows ids}}` for a list as a table.
