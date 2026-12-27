@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"testing/synctest"
 	"time"
 
 	"github.com/tamnd/learn3/db"
@@ -175,6 +176,49 @@ func TestWritesAreSerial(t *testing.T) {
 			return nil
 		})
 	}, set)
+}
+
+func TestWritesKeepTheirOrder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := dbtest.SQLite(t, set)
+		var order []int
+		hold := make(chan struct{})
+		var wg sync.WaitGroup
+		for i := range 20 {
+			wg.Go(func() {
+				err := d.Write(t.Context(), func(*db.Tx) error {
+					<-hold
+					order = append(order, i)
+					return nil
+				})
+				if err != nil {
+					t.Error(err)
+				}
+			})
+			synctest.Wait()
+		}
+		close(hold)
+		wg.Wait()
+		if !slices.IsSorted(order) || len(order) != 20 {
+			t.Errorf("the writes ran in the order %v", order)
+		}
+	})
+}
+
+func TestAWaitingWriteCanStop(t *testing.T) {
+	d := dbtest.SQLite(t, set)
+	err := d.Write(t.Context(), func(*db.Tx) error {
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
+		defer cancel()
+		err := d.Write(ctx, func(*db.Tx) error { return nil })
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("a second write gave %v", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestMigrate(t *testing.T) {

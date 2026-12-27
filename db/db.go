@@ -67,7 +67,8 @@ func Register(scheme string, d Driver) {
 type DB struct {
 	dialect     Dialect
 	read, write *sql.DB
-	queries     sync.Map // query text to its rewritten text
+	queries     sync.Map      // query text to its rewritten text
+	turn        chan struct{} // held by the writer when there is only one, and nil when there can be more
 
 	mu      sync.Mutex
 	waiting map[string]chan struct{}
@@ -89,7 +90,11 @@ func Open(ctx context.Context, url string) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("db: open %s: %w", scheme, err)
 	}
-	return &DB{dialect: d.Dialect(), read: r, write: w}, nil
+	o := &DB{dialect: d.Dialect(), read: r, write: w}
+	if w.Stats().MaxOpenConnections == 1 {
+		o.turn = make(chan struct{}, 1)
+	}
+	return o, nil
 }
 
 // Dialect returns the dialect of the open database.
@@ -152,6 +157,15 @@ func (d *DB) Write(ctx context.Context, fn func(*Tx) error) error {
 }
 
 func (d *DB) writeOnce(ctx context.Context, fn func(*Tx) error) ([]func(), error) {
+	if d.turn != nil {
+		// Those who wait on a channel go in the order they came. A pool of database/sql takes any of them, and then some wait very long.
+		select {
+		case d.turn <- struct{}{}:
+			defer func() { <-d.turn }()
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 	opt := &sql.TxOptions{Isolation: sql.LevelSerializable}
 	t, err := d.write.BeginTx(ctx, opt)
 	if err != nil {
