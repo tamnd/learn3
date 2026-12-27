@@ -83,10 +83,6 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,8 +93,11 @@ jobs:
       - name: build with no cgo
         env:
           CGO_ENABLED: "0"
-          TARGET: ${{ matrix.target }}
-        run: GOOS="${TARGET%/*}" GOARCH="${TARGET#*/}" go build -trimpath ./...
+        run: |
+          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+            echo "$t"
+            GOOS="${t%/*}" GOARCH="${t#*/}" go build -trimpath ./...
+          done
 
   vuln:
     runs-on: ubuntu-24.04
