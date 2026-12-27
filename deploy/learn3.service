@@ -1,0 +1,52 @@
+# The unit for systemd. docs/run.md says how to install it.
+[Unit]
+Description=learn3, a platform for people who learn
+Documentation=https://github.com/tamnd/learn3
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=learn3
+Group=learn3
+# All files are in this folder, with the settings file learn3.toml.
+StateDirectory=learn3
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/learn3
+ExecStart=/usr/local/bin/learn3 serve
+Restart=on-failure
+RestartSec=2
+# The server gives open requests 20 seconds.
+TimeoutStopSec=30
+
+# The server writes only to its folder and speaks only to the network.
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateUsers=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+ProcSubset=pid
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RemoveIPC=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

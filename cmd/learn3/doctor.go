@@ -27,12 +27,16 @@ const (
 
 // doctor is the command that looks for problems. It changes nothing, and it returns an error when it finds one, so that a cron job can send a message.
 func doctor(ctx context.Context, args []string, env func(string) string, stdout, stderr io.Writer) error {
-	var quiet bool
+	var quiet, server bool
 	s, err := settingsFrom("doctor", args, env, stderr, func(fs *flag.FlagSet) {
 		fs.BoolVar(&quiet, "quiet", false, "show only the problems")
+		fs.BoolVar(&server, "server", false, "ask only whether the server is ready, as a container does")
 	})
 	if err != nil {
 		return err
+	}
+	if server {
+		return s.ask(ctx)
 	}
 	bad := 0
 	err = s.look(ctx, func(part, problem, good string) {
