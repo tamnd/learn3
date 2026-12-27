@@ -24,7 +24,8 @@
 <p class="quiet">{{t "totals_text"}}</p>
 {{range $d.Sums}}<h3>{{t "quarter" .N .Year}}</h3>
 <dl class="sums"><dt>{{t "sum_reports"}}</dt><dd>{{number .Reports}}</dd>
-{{range .Actions}}<dt>{{t (print "sum_" .Kind)}}</dt><dd>{{number .N}}</dd>
+{{if .Filter}}<dt>{{t "sum_filter"}}</dt><dd>{{number .Filter}}</dd>
+{{end}}{{range .Actions}}<dt>{{t (print "sum_" .Kind)}}</dt><dd>{{number .N}}</dd>
 {{end}}{{if .Appeals}}<dt>{{t "sum_appeals"}}</dt><dd>{{number .Appeals}}</dd><dt>{{t "sum_agreed"}}</dt><dd>{{number .Agreed}}</dd>
 {{end}}</dl>
 {{else}}<p>{{t "totals_none"}}</p>

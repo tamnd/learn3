@@ -404,6 +404,27 @@ func TestModeration(t *testing.T) {
 	})
 }
 
+// The filter brings a text to the moderators, and nobody has to report it.
+func TestFilter(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
+		lan.Open("/moderation/sites").Is(403)
+		kim.Open("/moderation/queue").Click("Sites").Is(200).Sees("There is no site on the list.")
+		kim.Press("Add", "host", "pills").Is(422).Sees("as example.com")
+		kim.Press("Add", "host", "https://pills.example/buy").Is(200).Sees("pills.example", "@kim")
+
+		lan.Open("/feed").Press("Post", "text", "I feel good, see https://shop.pills.example").Is(200)
+		if err := site.App.Bus().Drain(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		lan.Open("/feed").Sees("I feel good").Misses("A moderator wrote to you.")
+		kim.Open("/moderation/queue").Click("I feel good, see https://shop.pills.example").Is(200).Sees("A link to pills.example", "Found by the filter")
+		kim.Press("Save", "kind", "remove", "reason", "This is an advertisement.").Is(200)
+		uitest.NewBrowser(t, url).Open("/moderation").Sees("Texts that the filter found1", "Texts deleted1")
+		kim.Open("/moderation/sites").PressIn("pills.example", "Remove").Is(200).Sees("There is no site on the list.")
+	})
+}
+
 func drawing(t *testing.T, w, h int) []byte {
 	t.Helper()
 	var b bytes.Buffer

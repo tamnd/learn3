@@ -187,7 +187,8 @@ func second(staff []id.ID, viewer id.ID, a Action) bool {
 // Said is a report as a moderator sees it.
 type Said struct {
 	ID     id.ID
-	Person id.ID
+	Person id.ID // zero for the filter
+	Rule   Rule  // what the filter found
 	Reason Reason
 	Note   string
 }
@@ -281,7 +282,7 @@ func (s *Service) file(ctx context.Context, v access.Viewer, c Case) (*File, err
 		return strings.Join(list, ""), err
 	}
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		if f.Said, err = tx.All[Said]("SELECT id, person, reason, note FROM moderate_report WHERE case_id = ? ORDER BY id LIMIT ?", c.ID, pageSize); err != nil {
+		if f.Said, err = tx.All[Said]("SELECT id, person, rule, reason, note FROM moderate_report WHERE case_id = ? ORDER BY id LIMIT ?", c.ID, pageSize); err != nil {
 			return err
 		}
 		if f.Actions, err = tx.All[Action]("SELECT "+actionColumns+" FROM moderate_action a WHERE a.case_id = ? ORDER BY a.id", c.ID); err != nil {

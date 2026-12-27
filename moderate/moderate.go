@@ -1,5 +1,7 @@
 // Package moderate has the reports of people about things and persons, and the work of the moderators: a queue, actions with a reason, a record that nobody can change, and one appeal for each action.
 //
+// A filter reads each new public text. A link to a site on the list of the moderators, or the same text again and again, puts the text in the queue too.
+//
 // It works for the things of every feature and knows a thing only by its reference. A feature that has things gives a Things to the options, and with a Hider the moderators can hide and remove its things too.
 //
 // A moderator has no right to read private things. A report opens one thing for the moderators, and the record says who looked at it.
@@ -191,26 +193,31 @@ func (s *Service) Report(ctx context.Context, v access.Viewer, r Report) error {
 		if n >= maxReports {
 			return errs.New(errs.TooMany, "you sent %d reports in one day. Try again tomorrow", maxReports)
 		}
-		// The reference of the card has the id of a person, and not a user name that can change.
-		_, err = tx.Exec("INSERT INTO moderate_case (id, object, author, title, body, reports, closed) VALUES (?, ?, ?, ?, ?, 0, 0) ON CONFLICT DO NOTHING", s.opt.IDs.Next(), card.Ref, card.Author, card.Title, text)
-		if err != nil {
-			return err
-		}
-		c, err := tx.One[id.ID]("SELECT id FROM moderate_case WHERE object = ? AND closed = 0", card.Ref)
-		if err != nil {
-			return err
-		}
-		if n, err := tx.Exec("INSERT INTO moderate_report (id, case_id, person, reason, note) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING", s.opt.IDs.Next(), c, v.User, string(r.Reason), r.Note); err != nil || n == 0 {
-			return err
-		}
-		if _, err := tx.Exec("UPDATE moderate_case SET reports = reports + 1 WHERE id = ?", c); err != nil {
-			return err
-		}
-		if err := s.count(tx, "report:"+string(r.Reason)); err != nil {
-			return err
-		}
-		return event.Append(tx, event.Event{Kind: "moderate.reported", Object: card.Ref, At: s.now()}, nil)
+		return s.open(tx, card, text, Said{Person: v.User, Reason: r.Reason, Note: r.Note}, "report:"+string(r.Reason))
 	})
+}
+
+// open puts a report in the open case about a thing, and makes the case when there is none. The second report of the same person changes nothing. What is the total that counts it.
+func (s *Service) open(tx *db.Tx, card ref.Card, text string, r Said, what string) error {
+	// The reference of the card has the id of a person, and not a user name that can change.
+	_, err := tx.Exec("INSERT INTO moderate_case (id, object, author, title, body, reports, closed) VALUES (?, ?, ?, ?, ?, 0, 0) ON CONFLICT DO NOTHING", s.opt.IDs.Next(), card.Ref, card.Author, card.Title, text)
+	if err != nil {
+		return err
+	}
+	c, err := tx.One[id.ID]("SELECT id FROM moderate_case WHERE object = ? AND closed = 0", card.Ref)
+	if err != nil {
+		return err
+	}
+	if n, err := tx.Exec("INSERT INTO moderate_report (id, case_id, person, reason, note, rule) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING", s.opt.IDs.Next(), c, r.Person, string(r.Reason), r.Note, string(r.Rule)); err != nil || n == 0 {
+		return err
+	}
+	if _, err := tx.Exec("UPDATE moderate_case SET reports = reports + 1 WHERE id = ?", c); err != nil {
+		return err
+	}
+	if err := s.count(tx, what); err != nil {
+		return err
+	}
+	return event.Append(tx, event.Event{Kind: "moderate.reported", Object: card.Ref, At: s.now()}, nil)
 }
 
 // Sent is a report of a person, and what became of it.

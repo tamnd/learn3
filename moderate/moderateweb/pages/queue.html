@@ -1,10 +1,7 @@
 {{define "title"}}{{t "queue"}}{{end}}
 {{define "main"}}{{$d := .Data}}
 <h1>{{t "queue"}}</h1>
-<nav class="tabs" aria-label="{{t "queue"}}"><ul>
-<li><a href="/moderation/queue"{{if not $d.Done}} aria-current="page"{{end}}>{{t "waiting"}}</a></li>
-<li><a href="/moderation/done"{{if $d.Done}} aria-current="page"{{end}}>{{t "decided"}}</a></li>
-</ul></nav>
+{{if $d.Done}}{{template "tabs" "done"}}{{else}}{{template "tabs" "queue"}}{{end}}
 {{if .Done}}<p class="done" role="status">{{t "saved"}}</p>{{end}}
 {{if $d.Asked}}<h2>{{t "appeals"}}</h2>
 <ul class="rows">
