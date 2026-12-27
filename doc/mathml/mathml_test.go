@@ -76,6 +76,31 @@ func TestALargeBracketWithAnExponentIsInARow(t *testing.T) {
 	}
 }
 
+func TestDotsHaveTheHeightOfTheOperator(t *testing.T) {
+	m, _ := mathml.New(nil)
+	for tex, want := range map[string]string{
+		`x_1 + \dots + x_n`:               "⋯",
+		`U_1 \cup \dots\cup U_n`:          "⋯",
+		`a_1 \le \dots \le a_n`:           "⋯",
+		`n \cdot (n-1) \dots = n!`:        "⋯",
+		`1, 2, \dots, n`:                  "…",
+		`(1, 2, \dots)`:                   "…",
+		`0.1415\dots`:                     "…",
+		`\{1, \dots \}`:                   "…",
+		`x_1 + \ldots + x_n`:              "…",
+		`x_1 \dots x_n`:                   "…",
+		`\lim \dots \left(\frac12\right)`: "…",
+	} {
+		out, err := m.MathML(tex, false)
+		if err != nil || !strings.Contains(out, want+"</m") {
+			t.Errorf("%s gave %s, %v", tex, out, err)
+		}
+		if !strings.Contains(out, `\dots`) && !strings.Contains(out, `\ldots`) {
+			t.Errorf("%s lost its source: %s", tex, out)
+		}
+	}
+}
+
 func TestMacrosAreChecked(t *testing.T) {
 	for name, tex := range map[string]string{"R": "x", `\R2`: "x", `\f`: "#1"} {
 		if _, err := mathml.New(map[string]string{name: tex}); err == nil {
