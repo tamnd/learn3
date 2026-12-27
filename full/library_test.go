@@ -122,6 +122,36 @@ func TestMap(t *testing.T) {
 	})
 }
 
+// A post shows the card of what it is about, or of the first thing that its text names.
+func TestCardsInPosts(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		kim, visitor := enter(t, site, url, "kim", "Kim"), uitest.NewBrowser(t, url)
+		visitor.Open("/math/concepts/line").Misses("Write a post about it")
+		visitor.Open("/math/item/thm:one-point").Misses("Write a post about it")
+
+		kim.Open("/math/item/thm:one-point").Click("Write a post about it").Is(200).Sees("Theorem 1.2", "Two lines meet in one point")
+		kim.Press("Post", "text", "Why must they cross?").Is(200).Sees("Why must they cross?", "Theorem 1.2")
+		visitor.Open("/feed").Click("Two lines meet in one point Theorem 1.2 · Lines in the plane").Is(200).Sees("1.2 Two lines")
+		kim.Open("/math/concepts/plane").Click("Write a post about it").Is(200).Sees("Plane")
+
+		// The name of a concept is small in a sentence and has a capital letter in its card.
+		kim.Open("/feed").Press("Post", "text", "Hello @kim, the [[determinant]] of @exr:meet is not zero").Is(200).Sees("the determinant of", "Determinant Lines in the plane")
+		if got := kim.ClickIn("Hello", "Determinant Lines in the plane").URL; !strings.HasSuffix(got, "/math/concepts/determinant") {
+			t.Errorf("the card leads to %s", got)
+		}
+		kim.Open("/feed").Press("Post", "text", "I have it\n\n::: spoiler exr:meet\nUse the [[determinant]] here.\n:::").Is(200)
+		visitor.Open("/feed").Sees("I have it", "Find the point Exercise 1.1 · Lines in the plane")
+
+		// A new name of the theorem changes the card and not the post.
+		install(t, site, "2026.12.27", "2027.1.5", `"labels": {"thm:lines-meet": "thm:one-point"}`, `"labels": {"thm:one-point": "thm:meet"}`, "thm:one-point", "thm:meet", "Two lines meet in one point", "Lines that cross")
+		visitor.Open("/feed").Sees("Why must they cross?").Click("Lines that cross Theorem 1.2 · Lines in the plane").Is(200).Sees("1.2 Two lines")
+		if !strings.HasSuffix(visitor.URL, "#thm:meet") {
+			t.Errorf("the card leads to %s", visitor.URL)
+		}
+	})
+}
+
 // A new edition gives two things a new name and takes one thing away.
 func TestOldAddresses(t *testing.T) {
 	each(t, func(t *testing.T, site *full.Site, url string) {

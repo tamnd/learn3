@@ -29,6 +29,17 @@ func TestSubject(t *testing.T) {
 	}
 }
 
+func TestHeading(t *testing.T) {
+	for title, want := range map[string]string{"linear map": "Linear map", "định thức": "Định thức", "p-adic number": "p-adic number", "SVD": "SVD", "": ""} {
+		if got := (Card{Ref: Ref{Concept, "math/x"}, Title: title}).Heading(); got != want {
+			t.Errorf("the heading of %q is %q", title, got)
+		}
+	}
+	if got := (Card{Ref: Ref{User, "x"}, Title: "kim"}).Heading(); got != "kim" {
+		t.Errorf("the heading of a person is %q", got)
+	}
+}
+
 func TestScanAndJSON(t *testing.T) {
 	want := Ref{Exercise, "math/exr:rank-of-sum"}
 	v, _ := want.Value()

@@ -12,4 +12,4 @@
 <section class="preview" aria-label="{{t "preview"}}"{{if not .Preview}} hidden{{end}}><div class="text">{{doc .Preview}}</div></section>
 </div>{{end}}
 
-{{define "card"}}<a class="card" href="{{.URL}}"><b>{{.Title}}</b>{{with .Subtitle}}<span class="quiet">{{.}}</span>{{end}}</a>{{end}}
+{{define "card"}}<a class="card" href="{{.URL}}"><b>{{.Heading}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a>{{end}}

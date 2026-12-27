@@ -3,9 +3,9 @@
 {{define "main"}}{{$d := .Data}}
 <h1 class="book">{{$d.Name.HTML}}</h1>
 {{if $d.Text}}<div class="text book" lang="{{$d.In}}">{{$d.Text}}</div>{{end}}
-{{with $d.Home}}<p class="ways"><a href="{{.URL}}">{{t "in_the_text"}} {{with .Number}}{{.}} {{end}}{{.Name.HTML}}</a> <a href="{{$d.Map}}">{{t "on_the_map"}}</a></p>
+{{with $d.Home}}<p class="ways"><a href="{{.URL}}">{{t "in_the_text"}} {{with .Number}}{{.}} {{end}}{{.Name.HTML}}</a> <a href="{{$d.Map}}">{{t "on_the_map"}}</a>{{template "write" $d.Write}}</p>
 {{else}}<p class="quiet">{{t "not_defined"}}{{with $d.FirstMet}} {{t "first_met"}} <a href="{{.URL}}">{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</a>.{{end}}</p>
-<p><a href="{{$d.Map}}">{{t "on_the_map"}}</a></p>
+<p class="ways"><a href="{{$d.Map}}">{{t "on_the_map"}}</a>{{template "write" $d.Write}}</p>
 {{end}}
 {{with $d.Needs}}{{if .All}}<h2>{{t "needs"}}</h2>
 {{if or .Later (ne .All (len .List))}}<p class="quiet">{{if ne .All (len .List)}}{{t "all_needs" .All}} {{end}}{{if .Later}}{{t "grey"}}{{end}}</p>{{end}}

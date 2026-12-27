@@ -60,6 +60,7 @@ type itemData struct {
 	Answers []answer
 	Lean    []formal
 	Uses    []ref.Card
+	Write   string // the form for a post about it
 	Rights  Rights
 }
 
@@ -90,7 +91,7 @@ func (a *Web) item(w http.ResponseWriter, r *http.Request, b *book) error {
 	none := func(string) string { return "" }
 	d := itemData{
 		Volume: b.volume(p.Volume), Section: b.section(p.Section, ""),
-		Text: b.alone(library.Block(text, label), i.Section, none), In: in, Rights: b.rights(),
+		Text: b.alone(library.Block(text, label), i.Section, none), In: in, Write: a.write(r, me), Rights: b.rights(),
 	}
 	d.Section.URL += "#" + label
 	for _, kind := range i.Answers {

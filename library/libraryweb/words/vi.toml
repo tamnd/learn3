@@ -33,6 +33,7 @@ map_volume = "Mỗi đường đi xuống từ một khái niệm đến khái n
 map_concept = "Mỗi đường đi xuống từ một khái niệm đến khái niệm cần nó. Mở một khái niệm để chuyển bản đồ đến đó."
 map_part = "Khái niệm này mở đường cho nhiều khái niệm khác nên bản đồ chỉ có một phần."
 to_concept = "Đến trang của khái niệm"
+write = "Viết bài về mục này"
 
 [volumes]
 other = "{0} quyển"
