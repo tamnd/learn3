@@ -229,11 +229,24 @@ func (a *Web) public(w http.ResponseWriter, r *http.Request) error {
 
 // Of returns the posts of one person as HTML, for the page of the person. The page is at the address of the request, which can have the parameter "before".
 func (a *Web) Of(r *http.Request, person id.ID) (template.HTML, error) {
+	return a.part(r, func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error) {
+		return a.s.Of(ctx, v, person, before)
+	})
+}
+
+// By returns the posts of some people as HTML, for the page of a list. The address of the request can have the parameter "before", as for Of.
+func (a *Web) By(r *http.Request, people []id.ID) (template.HTML, error) {
+	return a.part(r, func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error) {
+		return a.s.By(ctx, v, people, before)
+	})
+}
+
+func (a *Web) part(r *http.Request, list func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error)) (template.HTML, error) {
 	before, err := number(r.URL.Query().Get("before"))
 	if err != nil {
 		return "", err
 	}
-	page, err := a.s.Of(r.Context(), viewer(r), person, before)
+	page, err := list(r.Context(), viewer(r), before)
 	if err != nil {
 		return "", err
 	}

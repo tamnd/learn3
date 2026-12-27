@@ -14,18 +14,28 @@ import (
 	"time"
 
 	"github.com/tamnd/learn3"
+	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/account"
 	"github.com/tamnd/learn3/account/accountapi"
 	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/blob/blobapi"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/db/dbtest"
+	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/post"
 	"github.com/tamnd/learn3/post/postapi"
 	"github.com/tamnd/learn3/ref"
 )
+
+// everybody has one list for each person, with the id of the person.
+func everybody(_ context.Context, _ access.Viewer, list id.ID) ([]id.ID, error) {
+	if list == 1 {
+		return nil, errs.New(errs.NotFound, "no list")
+	}
+	return []id.ID{list}, nil
+}
 
 type site struct {
 	t   *testing.T
@@ -59,7 +69,7 @@ func each(t *testing.T, fn func(s *site)) {
 			t.Fatal(err)
 		}
 		api := accountapi.New(people, accountapi.Options{})
-		app, err = learn3.New(learn3.Config{DB: d, Log: slog.New(slog.DiscardHandler), HTTP: httpx.Options{Authenticate: api.Authenticate}}, people, api, pictures, blobapi.New(pictures), posts, postapi.New(posts, people.Find))
+		app, err = learn3.New(learn3.Config{DB: d, Log: slog.New(slog.DiscardHandler), HTTP: httpx.Options{Authenticate: api.Authenticate}}, people, api, pictures, blobapi.New(pictures), posts, postapi.New(posts, postapi.Options{Find: people.Find, List: everybody}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -127,6 +137,7 @@ type answer struct {
 	Pictures []post.Picture `json:"pictures"`
 	Poll     *post.Poll     `json:"poll"`
 	Author   struct {
+		ID     string `json:"id"`
 		Handle string `json:"handle"`
 	} `json:"author"`
 }
@@ -184,6 +195,10 @@ func TestPosts(t *testing.T) {
 			t.Fatalf("the posts of Kim are %s", got)
 		}
 		s.do("", "GET /people/nobody/posts", "", 404)
+		if got := texts(s.do("", "GET /lists/"+p.Author.ID+"/posts", "", 200)); got != "The rank of $A$." {
+			t.Fatalf("the posts of the list are %s", got)
+		}
+		s.do("", "GET /lists/"+id.ID(1).String()+"/posts", "", 404)
 
 		s.do(lan, "DELETE /posts/"+r.ID, "", 204)
 		s.do(lan, "GET /posts/"+r.ID, "", 404)

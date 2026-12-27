@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `ref.Card` has `Author` and `Helps`, and `ui` has `Reactor`, a slot for the reactions in the page of another feature.
 - Polls in posts, with 2 to 5 choices and formulas in them. A poll is open for 1 to 7 days. A vote is secret and final, and a person sees the votes after an own vote or at the end.
 - `doc.Line`, the profile for a text in one line.
+- `list`: lists of people, private or public, each with its own timeline. Others can follow a public list, and a person on it can leave it. `list/listapi` has the routes and `list/listweb` has the pages.
+- `post.Service.By`, the timeline of some people, and `GET /api/v1/lists/{id}/posts`.
+
+### Changed
+
+- `postapi.New` takes a `postapi.Options` and not a function, so a site can also give it the lists.
 
 ## 0.1.2 (2026-12-27)
 

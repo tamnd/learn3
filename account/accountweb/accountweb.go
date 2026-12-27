@@ -36,6 +36,9 @@ type Options struct {
 	// Export says that accountapi has the route for all data of a person.
 	Export bool
 
+	// Lists says that the site has the page /people/{handle}/lists, as listweb does.
+	Lists bool
+
 	// More returns HTML for the end of the page of a person, as the posts of the person. The address of the page can have parameters for it.
 	More func(r *http.Request, person id.ID) (template.HTML, error)
 
@@ -180,7 +183,8 @@ func (a *Web) signUp(w http.ResponseWriter, r *http.Request) error {
 
 type personData struct {
 	account.Profile
-	More template.HTML
+	Lists bool
+	More  template.HTML
 }
 
 // person shows the page of a person at /@kim.
@@ -199,7 +203,7 @@ func (a *Web) person(w http.ResponseWriter, r *http.Request) error {
 	if err := doc.Finish(r.Context(), a.opt.Cards, doc.View{Word: a.u.Word(r)}, &p.HTML); err != nil {
 		return err
 	}
-	d := personData{Profile: p}
+	d := personData{Profile: p, Lists: a.opt.Lists}
 	if a.opt.More != nil && !p.Blocked {
 		if d.More, err = a.opt.More(r, p.ID); err != nil {
 			return err

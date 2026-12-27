@@ -1,0 +1,16 @@
+{{define "title"}}{{if .Data.List}}{{t "edit"}}{{else}}{{t "new_list"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{if $d.List}}{{t "edit"}}{{else}}{{t "new_list"}}{{end}}</h1>
+{{template "problem" .}}
+<form class="stack" method="post" action="{{with $d.List}}/lists/{{.ID}}/edit{{else}}/lists{{end}}">
+{{with $d.Person}}<input type="hidden" name="person" value="{{.}}"><p class="quiet">{{t "for_person" .}}</p>{{end}}
+<label for="name">{{t "name"}}</label>
+<input id="name" name="name" value="{{$d.Name}}" autocomplete="off" required maxlength="60" {{wrong . "name"}}>
+<label for="about">{{t "about"}}</label>
+<input id="about" name="about" value="{{$d.About}}" autocomplete="off" maxlength="300" {{wrong . "about"}}>
+<label for="who">{{t "who"}}</label>
+<select id="who" name="who" aria-describedby="who_hint"><option value="private">{{t "only_me"}}</option><option value="public"{{if $d.Public}} selected{{end}}>{{t "everybody"}}</option></select>
+<p class="hint" id="who_hint">{{t "who_hint"}}</p>
+<p class="actions"><button class="main">{{if $d.List}}{{t "save"}}{{else}}{{t "make"}}{{end}}</button></p>
+</form>
+{{end}}

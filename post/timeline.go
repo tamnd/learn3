@@ -35,11 +35,16 @@ func (s *Service) Following(ctx context.Context, v access.Viewer, before id.ID) 
 		}
 		people = append(people, list...)
 	}
+	return s.By(ctx, v, people, before)
+}
+
+// By returns the posts of some people that the viewer can read, without replies and without the people whom the viewer blocked or muted. There can be thousands of people.
+func (s *Service) By(ctx context.Context, v access.Viewer, people []id.ID, before id.ID) (Page, error) {
 	hidden, err := s.hidden(ctx, v)
 	if err != nil {
 		return Page{}, err
 	}
-	people = slices.DeleteFunc(people, func(p id.ID) bool { return slices.Contains(hidden, p) })
+	people = slices.DeleteFunc(slices.Clone(people), func(p id.ID) bool { return slices.Contains(hidden, p) })
 	return s.page(ctx, v, hidden, func(tx *db.Tx) ([]row, error) { return newest(tx, v, people, top(before)) })
 }
 

@@ -118,6 +118,14 @@ A page shows the reactions through a slot: `postweb.Options.React` takes a `ui.R
 
 The mark "This helped me" is only for answers. Everybody sees the number, and only the author sees the people. There is no total for a person, and no list is in the order of reactions.
 
+## Lists
+
+A list is a set of people with a name, and it is private or public. It has a timeline of its own: the page of a list shows the posts of the people on it, and each viewer sees only the posts that they can read. A person has at most 100 lists, and a list has at most 500 people.
+
+`list` does not know what a post is. The app gives `listweb.Options.Posts` a function that makes a timeline for some people, and `postapi.Options.List` a function that gives the people of a list. A site without posts can still use lists, and the page of a list then shows the people.
+
+Nobody sees that they are on a private list. A person on a public list sees it on the page with their lists and can leave it, and the owner cannot add them again. A block takes both people off the lists of each other.
+
 ## HTTP
 
 `httpx` has the routes. A JSON route has a Go type for the request and one for the answer, and the OpenAPI document comes from these types.

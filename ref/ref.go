@@ -41,6 +41,7 @@ const (
 	Channel Kind = "channel"
 	Topic   Kind = "topic"
 	Message Kind = "message"
+	List    Kind = "list"
 )
 
 // Tag is a free tag. The key is the word.

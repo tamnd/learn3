@@ -27,7 +27,7 @@ learn3 user add kim --role owner --data ./data
 learn3 serve --data ./data --insecure
 ```
 
-Then open http://127.0.0.1:4330. People can make an account by invite, write posts, reply, quote and react, and follow, mute and block each other. [docs/run.md](docs/run.md) has the settings, and how to check that a file is from us.
+Then open http://127.0.0.1:4330. People can make an account by invite, write posts, reply, quote and react, follow, mute and block each other, and make lists of people. [docs/run.md](docs/run.md) has the settings, and how to check that a file is from us.
 
 ## Use as a library
 

@@ -1,0 +1,14 @@
+{{define "title"}}{{t "lists_of" .Data.Person.Name}}{{end}}
+{{define "main"}}{{$p := .Data.Person}}{{$back := .Path}}
+<h1 class="hide">{{t "lists_of" $p.Name}}</h1>
+<p>{{template "person" $p}}</p>
+{{if and .Viewer.SignedIn (not .Data.Me)}}<div class="row title"><h2>{{t "your_lists"}}</h2> <a class="button" href="/lists/new?person={{$p.Handle}}">{{t "new_list"}}</a></div>
+{{with .Data.Places}}<ul class="rows">
+{{range .}}<li class="row">{{template "list" .List}}
+<form class="actions tight" method="post" action="/lists/{{.ID}}/people"><input type="hidden" name="handle" value="{{$p.Handle}}"><input type="hidden" name="back" value="{{$back}}">{{if .Has}}<button name="do" value="remove">{{t "remove"}}</button>{{else}}<button class="main" name="do" value="add">{{t "add"}}</button>{{end}}</form></li>
+{{end}}</ul>{{else}}<p class="quiet">{{t "why"}}</p>{{end}}
+{{if .Data.Lists}}<h2>{{t "lists_of" $p.Name}}</h2>{{end}}{{end}}
+{{with .Data.Lists}}<ul class="rows">
+{{range .}}<li><a class="thing" href="/lists/{{.ID}}"><b>{{.Name}}</b> <span class="quiet facts"><span>{{t "on_it" .People}}</span></span></a></li>
+{{end}}</ul>{{else}}{{if or .Data.Me (not .Viewer.SignedIn)}}<p class="quiet">{{t "none"}}</p>{{end}}{{end}}
+{{end}}

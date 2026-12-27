@@ -1,0 +1,12 @@
+{{define "title"}}{{t "people_of" .Data.List.Name}}{{end}}
+{{define "main"}}{{$l := .Data.List}}
+<h1><a href="/lists/{{$l.ID}}">{{$l.Name}}</a></h1>
+{{template "problem" .}}
+{{if $l.Mine}}<form class="line" method="post" action="/lists/{{$l.ID}}/people">
+<input name="handle" value="{{.Data.Handle}}" aria-label="{{t "handle"}}" placeholder="{{t "handle"}}" autocapitalize="none" autocomplete="off" spellcheck="false" required maxlength="31" {{wrong . "handle"}}>
+<button class="main" name="do" value="add">{{t "add"}}</button></form>{{end}}
+{{if .Data.People}}<ul class="rows">
+{{range .Data.People}}<li class="row">{{template "person" .}}
+{{if $l.Mine}}<form class="actions tight" method="post" action="/lists/{{$l.ID}}/people"><input type="hidden" name="handle" value="{{.Handle}}"><button name="do" value="remove">{{t "remove"}}</button></form>{{end}}</li>
+{{end}}</ul>{{else}}<p class="end">{{t "empty"}}</p>{{end}}
+{{end}}

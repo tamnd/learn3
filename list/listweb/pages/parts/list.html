@@ -1,0 +1,5 @@
+{{define "list"}}<a class="thing" href="/lists/{{.ID}}"><b>{{.Name}}</b> <span class="quiet facts"><span>{{t "on_it" .People}}</span>{{if not .Mine}} <span>{{t "by" .Owner.Name}}</span>{{else if not .Public}} <span>{{t "private"}}</span>{{end}}</span></a>{{end}}
+
+{{define "rows"}}<ul class="rows">
+{{range .}}<li>{{template "list" .}}</li>
+{{end}}</ul>{{end}}
