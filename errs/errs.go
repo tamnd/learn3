@@ -39,6 +39,18 @@ type Error struct {
 	Field string // the input field, if one field is wrong
 	Msg   string // a sentence for the user
 	Err   error  // the cause, for the log only
+
+	// Format and Args made Msg. A page uses them to say the same sentence in another language.
+	Format string
+	Args   []any
+}
+
+// In returns the message in another language. The function gets the format in English and returns the other one, or an empty string when it has none.
+func (e *Error) In(translate func(format string) string) string {
+	if f := translate(e.Format); e.Format != "" && f != "" {
+		return fmt.Sprintf(f, e.Args...)
+	}
+	return e.Msg
 }
 
 func (e *Error) Error() string {
@@ -77,17 +89,17 @@ var (
 
 // New returns an error of a kind with a message for the user.
 func New(k Kind, format string, args ...any) error {
-	return &Error{Kind: k, Msg: fmt.Sprintf(format, args...)}
+	return &Error{Kind: k, Msg: fmt.Sprintf(format, args...), Format: format, Args: args}
 }
 
 // Field returns an Invalid error for one input field.
 func Field(field, format string, args ...any) error {
-	return &Error{Kind: Invalid, Field: field, Msg: fmt.Sprintf(format, args...)}
+	return &Error{Kind: Invalid, Field: field, Msg: fmt.Sprintf(format, args...), Format: format, Args: args}
 }
 
 // Wrap adds a kind and a message to a cause. The cause is for the log.
 func Wrap(k Kind, err error, format string, args ...any) error {
-	return &Error{Kind: k, Msg: fmt.Sprintf(format, args...), Err: err}
+	return &Error{Kind: k, Msg: fmt.Sprintf(format, args...), Format: format, Args: args, Err: err}
 }
 
 // KindOf returns the kind of err. An error from another package is Internal.

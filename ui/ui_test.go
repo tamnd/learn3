@@ -1,0 +1,221 @@
+package ui_test
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ui"
+	"github.com/tamnd/learn3/ui/uitest"
+)
+
+func TestWords(t *testing.T) { uitest.Words(t, "shell", "../httpx") }
+
+func people(_ context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
+	return map[id.ID]access.Person{ids[0]: {ID: ids[0], Handle: "kim", Name: "Kim <b>"}}, nil
+}
+
+func files(pages map[string]string) fstest.MapFS {
+	m := fstest.MapFS{
+		"words/en.toml": {Data: []byte("notes = \"Notes\"\nhello = \"Hello {0}, read {1}\"\n[count]\none = \"{0} note\"\nother = \"{0} notes\"\n")},
+		"words/vi.toml": {Data: []byte("notes = \"Ghi chú\"\nhello = \"Chào {0}, hãy đọc {1}\"\n[count]\nother = \"{0} ghi chú\"\n[errors]\n\"at most %d notes\" = \"nhiều nhất %d ghi chú\"\n")},
+	}
+	for name, text := range pages {
+		m[name] = &fstest.MapFile{Data: []byte(text)}
+	}
+	return m
+}
+
+const page = `{{define "title"}}{{t "notes"}}{{end}}{{define "main"}}<h1>{{t "count" .Data.N}}</h1><p>{{t "hello" .Data.Who .Data.Link}}</p>{{template "problem" .}}<input name="n" {{wrong . "n"}}>{{ago .Data.At}} {{date .Data.At}}{{end}}`
+
+// site has one page, one form that fails, one page for members and one that breaks.
+func site(t *testing.T, user id.ID) *httptest.Server {
+	t.Helper()
+	now := time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
+	u, err := ui.New(ui.Options{People: people, Now: func() time.Time { return now }, Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	web, err := u.Web("note", files(map[string]string{"pages/list.html": page}), ui.Link{URL: "/notes", Word: "notes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := struct {
+		N    int
+		Who  string
+		Link any
+		At   time.Time
+	}{1234, "<Kim>", "<this>", now.Add(-3 * time.Hour)}
+	m := httpx.New(httpx.Options{Log: slog.New(slog.DiscardHandler), ErrorPage: u.ErrorPage, Authenticate: func(*http.Request) (access.Viewer, error) {
+		return access.Viewer{User: user}, nil
+	}})
+	u.Routes(m)
+	m.Page("GET /notes", func(w http.ResponseWriter, r *http.Request) error { return web.Show(w, r, "list", data) })
+	m.Page("POST /notes", func(w http.ResponseWriter, r *http.Request) error {
+		return web.Fail(w, r, "list", data, errs.Field("n", "at most %d notes", 5))
+	}, httpx.Open())
+	m.Page("GET /mine", func(w http.ResponseWriter, r *http.Request) error { return web.Show(w, r, "list", data) }, httpx.Member())
+	m.Page("GET /broken", func(http.ResponseWriter, *http.Request) error { return io.ErrUnexpectedEOF })
+	srv := httptest.NewServer(m.Handler())
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+type answer struct {
+	StatusCode int
+	Header     http.Header
+	Cookies    []*http.Cookie
+}
+
+func ask(t *testing.T, method, url, body string, head ...string) (answer, string) {
+	t.Helper()
+	r, err := http.NewRequestWithContext(t.Context(), method, url, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body != "" {
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	for i := 0; i < len(head); i += 2 {
+		r.Header.Add(head[i], head[i+1])
+	}
+	resp, err := http.DefaultTransport.RoundTrip(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return answer{resp.StatusCode, resp.Header, resp.Cookies()}, string(b)
+}
+
+func want(t *testing.T, body string, parts ...string) {
+	t.Helper()
+	for _, p := range parts {
+		if !strings.Contains(body, p) {
+			t.Errorf("%q is not in the page:\n%s", p, body)
+		}
+	}
+}
+
+func TestPage(t *testing.T) {
+	srv := site(t, 0)
+	r, body := ask(t, "GET", srv.URL+"/notes", "")
+	want(t, body, `<html lang="en" data-theme="light">`, "<title>Notes | learn3</title>", "1,234 notes", "Hello &lt;Kim&gt;, read &lt;this&gt;", "3 hours ago", "2 January 2027", `<a href="/notes" aria-current="page"><span>Notes</span></a>`, `href="/signin"`)
+	if csp := r.Header.Get("Content-Security-Policy"); strings.Contains(csp, "unsafe") || !strings.Contains(csp, "script-src 'self'") {
+		t.Errorf("the policy is %s", csp)
+	}
+	for _, inline := range []string{"<style", "style=", "onclick", "<script>"} {
+		if strings.Contains(body, inline) {
+			t.Errorf("the page has %s, which its policy stops", inline)
+		}
+	}
+	_, body = ask(t, "GET", srv.URL+"/notes", "", "Accept-Language", "fr, vi;q=0.8, en;q=0.5", "Cookie", "theme=dark")
+	want(t, body, `<html lang="vi" data-theme="dark">`, "1.234 ghi chú", "Chào", "3 giờ trước", "2 tháng 1, 2027")
+}
+
+func TestFormWithAnError(t *testing.T) {
+	r, body := ask(t, "POST", site(t, 7).URL+"/notes", "n=9", "Cookie", "lang=vi")
+	if r.StatusCode != http.StatusUnprocessableEntity || r.Header.Get("Cache-Control") != "private, no-store" {
+		t.Error(r.StatusCode, r.Header)
+	}
+	want(t, body, `role="alert">Nhiều nhất 5 ghi chú.</p>`, `<input name="n" aria-invalid="true"`, "Kim &lt;b&gt;", `href="/@kim"`, `action="/signout"`)
+}
+
+func TestErrorPages(t *testing.T) {
+	srv := site(t, 0)
+	r, _ := ask(t, "GET", srv.URL+"/mine?a=1&b=2", "")
+	if r.StatusCode != http.StatusSeeOther || r.Header.Get("Location") != "/signin?next=%2Fmine%3Fa%3D1%26b%3D2" {
+		t.Error(r.StatusCode, r.Header.Get("Location"))
+	}
+	r, body := ask(t, "GET", srv.URL+"/nothing", "", "Cookie", "lang=vi")
+	if r.StatusCode != http.StatusNotFound {
+		t.Error(r.StatusCode)
+	}
+	want(t, body, "Trang này không tồn tại.")
+	r, body = ask(t, "GET", srv.URL+"/broken", "")
+	if r.StatusCode != http.StatusInternalServerError || strings.Contains(body, "EOF") {
+		t.Error(r.StatusCode, body)
+	}
+	want(t, body, "The server had a problem.", r.Header.Get("X-Request-Id"))
+}
+
+func TestLook(t *testing.T) {
+	srv := site(t, 0)
+	for _, c := range []struct{ back, to string }{{"/notes?a=1", "/notes?a=1"}, {"https://evil.example/", "/"}, {"//evil.example", "/"}, {"/\\evil.example", "/"}, {"", "/"}} {
+		r, _ := ask(t, "POST", srv.URL+"/look", url.Values{"lang": {"vi"}, "theme": {"dark"}, "back": {c.back}}.Encode())
+		if got := r.Header.Get("Location"); r.StatusCode != http.StatusSeeOther || got != c.to {
+			t.Errorf("back %q leads to %q, want %q", c.back, got, c.to)
+		}
+		if len(r.Cookies) != 2 {
+			t.Errorf("the cookies are %v", r.Cookies)
+		}
+	}
+	if r, _ := ask(t, "POST", srv.URL+"/look", "lang=xx&theme=red"); len(r.Cookies) != 0 {
+		t.Errorf("a wrong choice makes the cookies %v", r.Cookies)
+	}
+}
+
+func TestFiles(t *testing.T) {
+	srv := site(t, 0)
+	_, body := ask(t, "GET", srv.URL+"/notes", "")
+	list := regexp.MustCompile(`/assets/[^"]+`).FindAllString(body, -1)
+	if len(list) < 5 {
+		t.Fatal(list)
+	}
+	fonts := 0
+	for i := 0; i < len(list); i++ {
+		r, text := ask(t, "GET", srv.URL+list[i], "")
+		if r.StatusCode != http.StatusOK || !strings.Contains(r.Header.Get("Cache-Control"), "immutable") {
+			t.Error(list[i], r.StatusCode)
+		}
+		if strings.HasSuffix(list[i], ".woff2") {
+			fonts++
+		}
+		if strings.HasSuffix(list[i], ".css") {
+			list = append(list, regexp.MustCompile(`/assets/[^")]+`).FindAllString(text, -1)...)
+		}
+	}
+	if fonts != 1 {
+		t.Errorf("the page and its styles name %d fonts, and only the one of the formulas is necessary", fonts)
+	}
+	r, _ := ask(t, "GET", srv.URL+list[2], "", "Accept-Encoding", "gzip")
+	if r.Header.Get("Content-Encoding") != "gzip" {
+		t.Error("a style comes without compression")
+	}
+}
+
+func TestAWrongPackageDoesNotStart(t *testing.T) {
+	for name, f := range map[string]fstest.MapFS{
+		"there is no word nothing":     files(map[string]string{"pages/a.html": `{{define "main"}}{{t "nothing"}}{{end}}`}),
+		"there is no file a.js":        files(map[string]string{"pages/a.html": `{{define "head"}}{{asset "a.js"}}{{end}}`}),
+		"the word x is in en":          files(map[string]string{"words/en.toml": `x = "y"`, "words/vi.toml": ""}),
+		"no words for the language vi": {"words/en.toml": {Data: []byte(`x = "y"`)}},
+		"has no text for the number 1": files(map[string]string{"words/en.toml": "[a]\nother = \"{0}\"", "words/vi.toml": "[a]\nother = \"{0}\""}),
+		"is a word of the shell":       files(map[string]string{"words/en.toml": `menu = "y"`, "words/vi.toml": `menu = "y"`}),
+		"names the file b.png":         files(map[string]string{"assets/a.css": "a{background:url(b.png)}"}),
+		"two packages have a file":     files(map[string]string{"assets/learn3.js": "1"}),
+	} {
+		u, err := ui.New(ui.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := u.Web("a", f); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("the error is %v, want one with %q", err, name)
+		}
+	}
+}

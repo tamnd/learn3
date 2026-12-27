@@ -1,0 +1,7 @@
+{{define "title"}}{{t "error_title"}}{{end}}
+{{define "main"}}
+<h1>{{t "error_title"}}</h1>
+<p>{{.Data.Text}}</p>
+{{with .Data.Request}}<p class="quiet">{{t "error_request"}} <code>{{.}}</code></p>{{end}}
+<p><a href="/">{{t "home"}}</a></p>
+{{end}}

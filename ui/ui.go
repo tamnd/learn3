@@ -1,0 +1,586 @@
+// Package ui has the shell of all pages, the style, the fonts, and the words in each language.
+//
+// A package with pages gives its files to Web and gets back a Web, which shows them:
+//
+//	//go:embed pages words
+//	var files embed.FS
+//
+//	web, err := u.Web("note", files, ui.Link{URL: "/notes", Word: "notes", Order: 30})
+//	err = web.Show(w, r, "list", notes)
+//
+// The files have three folders. "pages" has one HTML template for each page, and the templates in "pages/parts" are for all of them. "words" has one TOML file for each language. "assets" has styles, scripts and pictures. Only "pages" must exist.
+//
+// A page defines the templates "title" and "main", and it can define "head" and "side". Its dot is a View, and the value from Show is .Data. All pages work without a script.
+package ui
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"embed"
+	"errors"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"golang.org/x/text/language"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/doc/mathml/mathfont"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
+)
+
+//go:embed shell words assets
+var own embed.FS
+
+// Options has the choices of the site.
+type Options struct {
+	// Name is the name of the site, "learn3" when empty.
+	Name string
+
+	// Shell replaces the frame around each page. It is a template that shows .Site, .Nav and .Me as it likes, and it must have {{template "title" .}}, {{template "head" .}} and {{template "main" .}}.
+	Shell string
+
+	// People gives the name of the person who is signed in. Give it the method People of the package account.
+	People func(ctx context.Context, ids []id.ID) (map[id.ID]access.Person, error)
+
+	// SaveLang keeps the language that a person chose. Without it, the language is only in a cookie.
+	SaveLang func(ctx context.Context, person id.ID, lang string) error
+
+	// SignIn is the address of the page to sign in, "/signin" when empty. A visitor who opens a page for members goes there.
+	SignIn string
+
+	// SignOut is the address that ends the session, "/signout" when empty. It takes a POST.
+	SignOut string
+
+	// Insecure leaves out the mark Secure on cookies. It is for a test on your own computer.
+	Insecure bool
+
+	// Log gets the errors of an error page.
+	Log *slog.Logger
+
+	// Now is the clock.
+	Now func() time.Time
+}
+
+// Link is an entry of the main bar, or of the menu of the person.
+type Link struct {
+	URL    string
+	Word   string // a key in the words of the package
+	Icon   string // the name of a drawing in icons.svg, as "feed"
+	Order  int    // the entry with the lowest number is first
+	Menu   bool   // the entry is in the menu of the person and not in the main bar
+	Member bool   // a visitor does not see it
+}
+
+// UI is the feature with the shell. Make it first, and give it to learn3.New with the others.
+type UI struct {
+	opt    Options
+	langs  []string // the first one is for a reader with none of them
+	match  language.Matcher
+	words  map[string]*words
+	assets map[string]*asset // by name
+	files  map[string]*asset // by address
+	nav    []navLink
+	errors map[string]map[string]string // language, then the format in English
+	self   *Web
+}
+
+type navLink struct {
+	Link
+	words map[string]*words
+}
+
+// New reads the files of the shell.
+func New(opt Options) (*UI, error) {
+	opt.Name = cmp.Or(opt.Name, "learn3")
+	opt.SignIn = cmp.Or(opt.SignIn, "/signin")
+	opt.SignOut = cmp.Or(opt.SignOut, "/signout")
+	if opt.Now == nil {
+		opt.Now = time.Now
+	}
+	if opt.Log == nil {
+		opt.Log = slog.Default()
+	}
+	if opt.Shell == "" {
+		b, err := own.ReadFile("shell/shell.html")
+		if err != nil {
+			return nil, err
+		}
+		opt.Shell = string(b)
+	}
+	u := &UI{opt: opt, assets: map[string]*asset{}, files: map[string]*asset{}, errors: map[string]map[string]string{}}
+	var err error
+	if u.words, err = readWords(sub(own, "words")); err != nil {
+		return nil, err
+	}
+	// English is first, because the others are translations of it.
+	u.langs = []string{"en"}
+	for lang := range u.words {
+		if lang != "en" {
+			u.langs = append(u.langs, lang)
+		}
+	}
+	slices.Sort(u.langs[1:])
+	var tags []language.Tag
+	for _, l := range u.langs {
+		tags = append(tags, u.words[l].tag)
+		u.errors[l] = u.words[l].errors
+	}
+	u.match = language.NewMatcher(tags)
+	if err := u.addAsset("math.woff2", mathfont.WOFF2); err != nil {
+		return nil, err
+	}
+	if err := u.addAsset("math.css", []byte(mathfont.CSS(u.assets["math.woff2"].url))); err != nil {
+		return nil, err
+	}
+	if err := u.addAsset("math-font.txt", []byte(mathfont.License)); err != nil {
+		return nil, err
+	}
+	if err := u.addAssets(sub(own, "assets")); err != nil {
+		return nil, err
+	}
+	u.self, err = u.web("ui", own, u.words)
+	return u, err
+}
+
+// sub is for folders of embedded files, whose names are constants.
+func sub(files fs.FS, dir string) fs.FS {
+	s, err := fs.Sub(files, dir)
+	if err != nil {
+		panic(err)
+	}
+	return s
+}
+
+// Name returns "ui".
+func (u *UI) Name() string { return "ui" }
+
+// Langs returns the languages of the shell.
+func (u *UI) Langs() []string { return slices.Clone(u.langs) }
+
+// Routes adds the files and the form for the language and the colours.
+func (u *UI) Routes(m *httpx.Mux) {
+	m.Page("GET /assets/{file}", u.serveAsset, httpx.Cost(0)) // a page without its style is worse than no page
+	m.Page("POST /look", u.look, httpx.Open())
+}
+
+// Web shows the pages of one package.
+type Web struct {
+	u     *UI
+	name  string
+	words map[string]*words
+	pages map[string]map[string]*template.Template // language, then page
+	parts map[string]*template.Template            // language
+}
+
+// Web reads the files of a package with pages. It returns an error for a template that does not parse, for a word that is missing, and for a file that a page names and that does not exist.
+func (u *UI) Web(name string, files fs.FS, links ...Link) (*Web, error) {
+	all := map[string]*words{}
+	if _, err := fs.Stat(files, "words"); err == nil {
+		if all, err = readWords(sub(files, "words")); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	// A page can use the words of the shell too, but it cannot change them.
+	for _, lang := range u.langs {
+		w := all[lang]
+		if w == nil && len(all) > 0 {
+			return nil, fmt.Errorf("%s: ui: there are no words for the language %s", name, lang)
+		}
+		if w == nil {
+			all[lang] = u.words[lang]
+			continue
+		}
+		for k, v := range w.errors {
+			u.errors[lang][k] = v
+		}
+		for k, v := range u.words[lang].texts {
+			if w.has(k) {
+				return nil, fmt.Errorf("%s: ui: the word %s is a word of the shell", name, k)
+			}
+			w.texts[k] = v
+		}
+		for k, v := range u.words[lang].forms {
+			if w.has(k) {
+				return nil, fmt.Errorf("%s: ui: the word %s is a word of the shell", name, k)
+			}
+			w.forms[k] = v
+		}
+	}
+	if _, err := fs.Stat(files, "assets"); err == nil {
+		if err := u.addAssets(sub(files, "assets")); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	for _, l := range links {
+		if !all["en"].has(l.Word) {
+			return nil, fmt.Errorf("%s: ui: there is no word %s for the main bar", name, l.Word)
+		}
+		if l.Icon != "" && !u.hasIcon(l.Icon) {
+			return nil, fmt.Errorf("%s: ui: there is no icon %s", name, l.Icon)
+		}
+		u.nav = append(u.nav, navLink{l, all})
+	}
+	slices.SortStableFunc(u.nav, func(a, b navLink) int { return a.Order - b.Order })
+	web, err := u.web(name, files, all)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	return web, nil
+}
+
+var (
+	wordUse  = regexp.MustCompile(`\bt "([^"]+)"`)
+	assetUse = regexp.MustCompile(`\basset "([^"]+)"`)
+	iconUse  = regexp.MustCompile(`\bicon "([^"]+)"`)
+)
+
+func (u *UI) web(name string, files fs.FS, all map[string]*words) (*Web, error) {
+	web := &Web{u: u, name: name, words: all, pages: map[string]map[string]*template.Template{}, parts: map[string]*template.Template{}}
+	shared, err := fs.ReadFile(own, "shell/parts.html")
+	if err != nil {
+		return nil, err
+	}
+	texts := []string{u.opt.Shell, string(shared)}
+	parts, err := fs.Glob(files, "pages/parts/*.html")
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range parts {
+		b, err := fs.ReadFile(files, p)
+		if err != nil {
+			return nil, err
+		}
+		texts = append(texts, string(b))
+	}
+	folder := "pages"
+	if name == "ui" {
+		folder = "shell/pages"
+	}
+	pages, err := fs.Glob(files, folder+"/*.html")
+	if err != nil {
+		return nil, err
+	}
+	for _, lang := range u.langs {
+		w := all[lang]
+		base := template.New("shell").Funcs(u.funcs(w))
+		for _, text := range texts {
+			if err := u.check(text, w); err != nil {
+				return nil, err
+			}
+			if base, err = base.Parse(text); err != nil {
+				return nil, err
+			}
+		}
+		web.pages[lang] = map[string]*template.Template{}
+		web.parts[lang] = template.Must(base.Clone())
+		for _, p := range pages {
+			b, err := fs.ReadFile(files, p)
+			if err != nil {
+				return nil, err
+			}
+			if err := u.check(string(b), w); err != nil {
+				return nil, fmt.Errorf("%s: %w", p, err)
+			}
+			page, err := template.Must(base.Clone()).Parse(string(b))
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", p, err)
+			}
+			web.pages[lang][strings.TrimSuffix(path.Base(p), ".html")] = page
+		}
+	}
+	return web, nil
+}
+
+// check finds words and files that a template names and that do not exist, so that the program does not start with them.
+func (u *UI) check(text string, w *words) error {
+	for _, m := range wordUse.FindAllStringSubmatch(text, -1) {
+		if !w.has(m[1]) {
+			return fmt.Errorf("ui: there is no word %s", m[1])
+		}
+	}
+	for _, m := range assetUse.FindAllStringSubmatch(text, -1) {
+		if u.assets[m[1]] == nil {
+			return fmt.Errorf("ui: there is no file %s", m[1])
+		}
+	}
+	for _, m := range iconUse.FindAllStringSubmatch(text, -1) {
+		if !u.hasIcon(m[1]) {
+			return fmt.Errorf("ui: there is no icon %s", m[1])
+		}
+	}
+	return nil
+}
+
+func (u *UI) hasIcon(name string) bool {
+	return bytes.Contains(u.assets["icons.svg"].data, []byte(`<symbol id="`+name+`"`))
+}
+
+func (u *UI) funcs(w *words) template.FuncMap {
+	return template.FuncMap{
+		"t":      w.say,
+		"number": w.number,
+		"date":   func(t time.Time) template.HTML { return timeTag(t, w.date(t)) },
+		"ago":    func(t time.Time) template.HTML { return timeTag(t, w.ago(t, u.opt.Now())) },
+		"asset": func(name string) (string, error) {
+			if a := u.assets[name]; a != nil {
+				return a.url, nil
+			}
+			return "", fmt.Errorf("ui: there is no file %s", name)
+		},
+		// icon shows a drawing from icons.svg. A screen reader does not read it, so there must be a word next to it.
+		"icon": func(name string) template.HTML {
+			return template.HTML(`<svg class="icon" aria-hidden="true"><use href="` + u.assets["icons.svg"].url + `#` + template.HTMLEscapeString(name) + `"/></svg>`) //nolint:gosec // the name is escaped
+		},
+		// initial is the first letter of a name, for a person without a picture.
+		"initial": func(name string) string {
+			for _, r := range name {
+				return string(r)
+			}
+			return ""
+		},
+		// doc is for the HTML that the package doc made. Nothing else may use it.
+		"doc": func(s string) template.HTML { return template.HTML(s) }, //nolint:gosec // doc escapes all texts of people
+		// wrong marks the input field that an error is about.
+		"wrong": func(v *View, field string) template.HTMLAttr {
+			if v.Problem != nil && v.Problem.Field == field {
+				return `aria-invalid="true" aria-describedby="problem"`
+			}
+			return ""
+		},
+	}
+}
+
+func timeTag(t time.Time, text string) template.HTML {
+	return template.HTML(`<time datetime="` + t.UTC().Format(time.RFC3339) + `">` + template.HTMLEscapeString(text) + `</time>`) //nolint:gosec // the text is escaped
+}
+
+// View is the dot of each page.
+type View struct {
+	Site    string
+	Me      access.Person // the person who is signed in, or the zero value
+	Viewer  access.Viewer
+	Lang    string
+	Theme   string // light, dark or auto
+	Path    string // the address of this page, with its query
+	SignIn  string
+	SignOut string
+	Nav     []NavItem
+	Menu    []NavItem
+	Langs   []Choice
+	Done    string   // the value of "done" in the address: what the last form did
+	Problem *Problem // what is wrong with the form
+	Data    any
+}
+
+// NavItem is an entry of the main bar in the language of the page.
+type NavItem struct {
+	URL, Text, Icon string
+	Here            bool
+}
+
+// Choice is a language with its own name.
+type Choice struct{ Value, Text string }
+
+// Problem is an error in the language of the page.
+type Problem struct {
+	Field, Text string
+}
+
+// Show writes a page.
+func (web *Web) Show(w http.ResponseWriter, r *http.Request, page string, data any) error {
+	return web.show(w, r, http.StatusOK, page, data, nil)
+}
+
+// Part returns one template of "pages/parts" as HTML, so that another package can put it in its own page. The dot of the template is the data.
+func (web *Web) Part(r *http.Request, name string, data any) (template.HTML, error) {
+	var b bytes.Buffer
+	if err := web.parts[web.u.Lang(r)].ExecuteTemplate(&b, name, data); err != nil {
+		return "", err
+	}
+	return template.HTML(b.String()), nil //nolint:gosec // a template made it
+}
+
+// Fail shows a form again with the error, when the person can do something about it. Any other error goes back to the caller, and httpx makes an error page.
+func (web *Web) Fail(w http.ResponseWriter, r *http.Request, page string, data any, err error) error {
+	e, ok := errors.AsType[*errs.Error](err)
+	if !ok || e.Kind == errs.Internal || e.Kind == errs.NotFound {
+		return err
+	}
+	return web.show(w, r, httpx.StatusOf(err), page, data, &Problem{e.Field, web.u.message(web.u.Lang(r), e)})
+}
+
+func (u *UI) message(lang string, e *errs.Error) string {
+	return sentence(e.In(func(format string) string { return u.errors[lang][format] }))
+}
+
+// sentence gives a message a capital letter and a full stop. The messages of errors have none, because a log joins them.
+func sentence(s string) string {
+	for i := range s {
+		if i > 0 {
+			s = strings.ToUpper(s[:i]) + s[i:]
+			break
+		}
+	}
+	if s != "" && !strings.ContainsAny(s[len(s)-1:], ".!?") {
+		s += "."
+	}
+	return s
+}
+
+func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page string, data any, p *Problem) error {
+	u, lang := web.u, web.u.Lang(r)
+	t := web.pages[lang][page]
+	if t == nil {
+		return fmt.Errorf("ui: %s has no page %s", web.name, page)
+	}
+	v := &View{
+		Site: u.opt.Name, Viewer: access.From(r.Context()), Lang: lang, Theme: theme(r), Path: r.URL.RequestURI(), SignIn: u.opt.SignIn, SignOut: u.opt.SignOut,
+		Done: r.URL.Query().Get("done"), Problem: p, Data: data,
+	}
+	for _, l := range u.langs {
+		v.Langs = append(v.Langs, Choice{l, u.words[l].must("this_language")})
+	}
+	for _, n := range u.nav {
+		item := NavItem{n.URL, n.words[lang].must(n.Word), n.Icon, here(r.URL.Path, n.URL)}
+		switch {
+		case (n.Member || n.Menu) && !v.Viewer.SignedIn():
+		case n.Menu:
+			v.Menu = append(v.Menu, item)
+		default:
+			v.Nav = append(v.Nav, item)
+		}
+	}
+	if v.Viewer.SignedIn() && u.opt.People != nil {
+		people, err := u.opt.People(r.Context(), []id.ID{v.Viewer.User})
+		if err != nil {
+			return err
+		}
+		v.Me = people[v.Viewer.User]
+	}
+	// Make the whole page first, so that an error in it can still become an error page.
+	var b bytes.Buffer
+	if err := t.ExecuteTemplate(&b, "shell", v); err != nil {
+		return err
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Language", lang)
+	h.Set("Content-Security-Policy", policy)
+	h.Set("Referrer-Policy", "same-origin")
+	h.Set("Cross-Origin-Opener-Policy", "same-origin")
+	h.Add("Vary", "Cookie, Accept-Language")
+	if v.Viewer.SignedIn() {
+		h.Set("Cache-Control", "private, no-store")
+	} else {
+		h.Set("Cache-Control", "private, no-cache")
+	}
+	w.WriteHeader(status)
+	_, _ = w.Write(b.Bytes()) // an error here means that the client left
+	return nil
+}
+
+// here says whether a page belongs to an entry of the main bar.
+func here(path, link string) bool {
+	return path == link || link != "/" && strings.HasPrefix(path, link+"/")
+}
+
+// policy lets a page load only files of this site, and no script or style that is inside the page. So a hole in a text of a person cannot run a script.
+const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+
+// Lang returns the language for a request: the one of the person, then of the cookie, then of the browser.
+func (u *UI) Lang(r *http.Request) string {
+	if l := access.From(r.Context()).Lang; slices.Contains(u.langs, l) {
+		return l
+	}
+	if c, err := r.Cookie("lang"); err == nil && slices.Contains(u.langs, c.Value) {
+		return c.Value
+	}
+	tags, _, err := language.ParseAcceptLanguage(r.Header.Get("Accept-Language"))
+	if err != nil {
+		return u.langs[0]
+	}
+	_, i, _ := u.match.Match(tags...)
+	return u.langs[i]
+}
+
+func theme(r *http.Request) string {
+	if c, err := r.Cookie("theme"); err == nil && (c.Value == "dark" || c.Value == "auto") {
+		return c.Value
+	}
+	return "light"
+}
+
+// look keeps the language and the colours of a browser.
+func (u *UI) look(w http.ResponseWriter, r *http.Request) error {
+	if err := r.ParseForm(); err != nil {
+		return errs.Wrap(errs.Invalid, err, "this form is broken")
+	}
+	keep := func(name, value string) {
+		http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/", MaxAge: 365 * 24 * 60 * 60, Secure: !u.opt.Insecure, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	}
+	if l := r.PostForm.Get("lang"); slices.Contains(u.langs, l) {
+		keep("lang", l)
+		if v := access.From(r.Context()); v.SignedIn() && u.opt.SaveLang != nil {
+			if err := u.opt.SaveLang(r.Context(), v.User, l); err != nil {
+				return err
+			}
+		}
+	}
+	if t := r.PostForm.Get("theme"); t == "light" || t == "dark" || t == "auto" {
+		keep("theme", t)
+	}
+	http.Redirect(w, r, Local(r.PostForm.Get("back"), "/"), http.StatusSeeOther)
+	return nil
+}
+
+// Local returns an address of this site that came with a request, or the other one when it leads to another site.
+func Local(to, other string) string {
+	x, err := url.Parse(to)
+	if err != nil || x.Scheme != "" || x.Host != "" || strings.ContainsAny(to, "\\\r\n\t") {
+		return other
+	}
+	// A browser reads "//name" and "/\\name" as the address of another site.
+	if !strings.HasPrefix(to, "/") || strings.HasPrefix(to, "//") || strings.HasPrefix(to, "/\\") {
+		return other
+	}
+	return to
+}
+
+// ErrorPage is for httpx.Options. A visitor who opens a page for members goes to the sign-in, and then comes back.
+func (u *UI) ErrorPage(w http.ResponseWriter, r *http.Request, p httpx.Problem) {
+	if p.Status == http.StatusUnauthorized && !access.From(r.Context()).SignedIn() {
+		to := u.opt.SignIn
+		if r.Method == http.MethodGet {
+			to += "?next=" + url.QueryEscape(r.URL.RequestURI())
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, r, to, http.StatusSeeOther)
+		return
+	}
+	data := struct {
+		Status        int
+		Text, Request string
+	}{p.Status, sentence(p.Title), ""}
+	if e, ok := errors.AsType[*errs.Error](p.Err); ok && e.Msg != "" && p.Status < 500 {
+		data.Text = u.message(u.Lang(r), e)
+	}
+	if p.Status >= 500 {
+		data.Text, data.Request = u.words[u.Lang(r)].must("error_server"), p.Request
+	}
+	if err := u.self.show(w, r, p.Status, "error", data, nil); err != nil {
+		u.opt.Log.ErrorContext(r.Context(), "ui: the error page failed", "request", p.Request, "err", err)
+		http.Error(w, p.Title, p.Status)
+	}
+}

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 - `account`: people, sessions, passwords, invites, API tokens, profiles, and who follows, mutes and blocks whom.
 - `account/accountapi`: the JSON routes of accounts, and the check of cookies and tokens.
+- `ui`: the frame of all pages, the style, the icons, and the words in English and Vietnamese. `ui/uitest` checks the words.
 
 ## 0.1.0 (2026-12-27)
 
