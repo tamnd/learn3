@@ -305,11 +305,31 @@ func (p *Pack) Answer(lang, label, kind string) (string, error) {
 }
 
 func (p *Pack) text(name string) (string, error) {
-	if !fs.ValidPath(name) {
-		return "", fmt.Errorf("%q: %w", name, fs.ErrNotExist)
-	}
-	b, err := p.read(name)
+	b, err := p.File(name)
 	return string(b), err
+}
+
+// File returns the content of any file of the pack. The error is fs.ErrNotExist when there is no such file.
+func (p *Pack) File(name string) ([]byte, error) {
+	if !fs.ValidPath(name) {
+		return nil, fmt.Errorf("%q: %w", name, fs.ErrNotExist)
+	}
+	return p.read(name)
+}
+
+// Figures returns the names of all figures.
+func (p *Pack) Figures() ([]string, error) {
+	entries, err := fs.ReadDir(p.files, "figures")
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	var names []string
+	for _, e := range entries {
+		if name := "figures/" + e.Name(); figureName.MatchString(name) {
+			names = append(names, name)
+		}
+	}
+	return names, err
 }
 
 // Picture returns the bytes of a figure, as "figures/3f1c09a2b47de581.svg".

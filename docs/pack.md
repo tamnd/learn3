@@ -116,7 +116,7 @@ A section is what the reader shows as one page. The path is its address, as `/ma
 | `uses` | The labels and concepts that the text, the proof and the solution name |
 | `lean`, `compute` | `true` for an exercise in Lean, or for one that needs a computer |
 
-learn3 finds out which concepts an exercise trains from `concepts`. When it is empty, learn3 makes a guess from `uses` and from the section.
+learn3 finds out which concepts an exercise trains from `concepts`. When it is empty, learn3 makes a guess from `uses`.
 
 ## notation.json, lean.json and redirects.json
 
@@ -158,7 +158,7 @@ A section is a piece of HTML, and learn3 allows only what this chapter describes
 
 **Figures.** `<img src="figures/3f1c09a2b47de581.svg" alt="Two planes meet in a line" width="480" height="320">`. The name of the file is the start of its SHA-256 in 16 characters, so a browser can keep it for a year. A figure is SVG or PNG. An SVG has no script and no link to another file. The `alt` text must be there.
 
-**Code.** `<pre data-lang="go"><code>`, without colors. learn3 adds them.
+**Code.** `<pre data-lang="go"><code>`, without colors.
 
 **Classes.** `head` for the head of a block, `qed` for the end of a proof, `cont` on a `p` for the text that goes on after a formula, `left`, `right` and `center` for a cell of a table, `line` with `data-depth` from 0 to 9 and `data-number` for a line of an algorithm, `note` for a comment in it, and `works` for a list of sources.
 

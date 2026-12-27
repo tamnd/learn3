@@ -139,6 +139,16 @@ A word with `#` in a text is a tag, as `#topology`. A tag has a page with the po
 
 The page with all tags has the ones of the last 30 days. The tag that somebody used last is first, and the number of people does not change the order. So nobody can lift a tag with many posts.
 
+## Library
+
+`library` holds the content of the subjects: sections, theorems, exercises, figures and concepts. The content comes from a pack, and [pack.md](pack.md) has its format. The package `library/pack` reads and checks one, and it needs no database.
+
+`library.Service.Add` makes the pages when it installs a pack. It makes MathML from the formulas, so a request only reads finished HTML. The table `library_data` keeps each file under the hash of its content, so two editions share all that did not change. The tables of names and concepts are in memory, and each process loads them again when the edition changes.
+
+A text of a person never points to a page. It points to a name, as `stmt:math/thm:rank-nullity`, and `library.Service.Find` gives the page in the current edition. The links between two sections work in the same way. So a new edition can move or rename a theorem, and no saved text needs a change. When a name is gone, `Find` still knows its title and the last edition that had it.
+
+The change of the edition is one small transaction at the end. An install that stops before it leaves only rows that nobody reads, and the next install removes them.
+
 ## Moderation
 
 Everybody with an account can report a post or a person that they can see. All open reports about one thing are one case in the queue of the moderators. The case keeps the text of the first report, so a later change of the author does not hide what was there.

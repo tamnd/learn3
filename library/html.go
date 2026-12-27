@@ -1,0 +1,203 @@
+package library
+
+import (
+	"html"
+	"slices"
+	"strings"
+
+	"github.com/tamnd/learn3/doc"
+	"github.com/tamnd/learn3/library/pack"
+	"github.com/tamnd/learn3/ref"
+)
+
+// renderer is the version of the HTML that render makes. A new number makes all texts again when somebody installs a pack.
+const renderer = "1"
+
+// Mark is the place in a text where a page can put something about an item, as a link to its own page. Marks finds it.
+const (
+	markOpen  = "<l3-item>"
+	markClose = "</l3-item>"
+)
+
+// Marks calls a function for each item in a text and puts the result in the place of the mark. The text has the items in the order of the book.
+func Marks(text string, fn func(label string) string) string {
+	var b strings.Builder
+	b.Grow(len(text))
+	for {
+		start, rest, ok := strings.Cut(text, markOpen)
+		b.WriteString(start)
+		if !ok {
+			return b.String()
+		}
+		label, after, _ := strings.Cut(rest, markClose)
+		b.WriteString(fn(html.UnescapeString(label)))
+		text = after
+	}
+}
+
+// render makes the HTML of a page from the text of a pack. Everything that it writes comes from a token of pack.Scan, so a tag or an attribute that the format does not allow cannot get through. A formula with an error shows its TeX.
+//
+// A link to an item, a section or a concept goes to /ref/, which knows the current name. So the HTML of a text stays correct when the next edition changes a name in another place.
+func render(math doc.Math, subject, src string) string {
+	ids := map[string]bool{}
+	pack.Scan(src, func(t pack.Token) {
+		if id, ok := t.Get("id"); ok {
+			ids[id] = true
+		}
+	})
+	w := &writer{math: math, subject: subject, ids: ids}
+	pack.Scan(src, w.token)
+	return w.b.String()
+}
+
+type writer struct {
+	b       strings.Builder
+	math    doc.Math
+	subject string
+	ids     map[string]bool // the places in this text
+	marks   []string        // the items that have no mark yet, and an empty string for a block that is no item
+	spans   []bool          // whether each open span is the head of a block
+}
+
+func (w *writer) raw(s ...string) {
+	for _, s := range s {
+		w.b.WriteString(s)
+	}
+}
+
+// open writes the start of a tag. The values can have any text.
+func (w *writer) open(tag string, attrs ...string) {
+	w.raw("<", tag)
+	for a := range slices.Chunk(attrs, 2) {
+		if a[1] != "" {
+			w.raw(" ", a[0], `="`, html.EscapeString(a[1]), `"`)
+		}
+	}
+	w.raw(">")
+}
+
+func (w *writer) mark(label string) {
+	if label != "" {
+		w.raw(markOpen, html.EscapeString(label), markClose)
+	}
+}
+
+func (w *writer) token(t pack.Token) {
+	get := func(name string) string {
+		v, _ := t.Get(name)
+		return v
+	}
+	id := get("id")
+	switch {
+	case t.Type == pack.Chars:
+		w.raw(html.EscapeString(t.Text))
+	case t.Type == pack.Formula:
+		_, display := t.Get("display")
+		w.formula(t.Text, display, id, get("data-number"))
+	case t.Type == pack.End:
+		w.end(t.Tag)
+	case t.Tag == "div" && get("data-kind") != "", t.Tag == "figure":
+		label := ""
+		if _, ok := doc.Label(id, w.subject); ok {
+			label = id
+		}
+		w.marks = append(w.marks, label)
+		w.open(t.Tag, "class", "block", "data-kind", get("data-kind"), "id", id)
+	case t.Tag == "div":
+		w.marks = append(w.marks, "")
+		w.open("div", "class", get("class"), "data-depth", get("data-depth"), "data-number", get("data-number"), "id", id)
+	case t.Tag == "table":
+		w.raw(`<div class="table">`)
+		w.open("table", "id", id)
+	case t.Tag == "span":
+		w.spans = append(w.spans, get("class") == "head")
+		w.open("span", "class", get("class"), "id", id)
+	case t.Tag == "a":
+		w.link(get("href"), id)
+	case t.Tag == "img":
+		// The name of a figure is its hash, so the address needs no edition.
+		w.open("img", "src", "/"+w.subject+"/"+get("src"), "alt", get("alt"), "width", get("width"), "height", get("height"), "loading", "lazy")
+	default:
+		var attrs []string
+		for _, a := range t.Attr {
+			attrs = append(attrs, a.Name, a.Value)
+		}
+		w.open(t.Tag, attrs...)
+	}
+}
+
+func (w *writer) end(tag string) {
+	switch tag {
+	case "table":
+		w.raw("</table></div>")
+		return
+	case "div", "figure":
+		// An item with no head has its mark at the end.
+		n := len(w.marks) - 1
+		w.mark(w.marks[n])
+		w.marks = w.marks[:n]
+	}
+	w.raw("</", tag, ">")
+	if tag == "span" {
+		n := len(w.spans) - 1
+		if w.spans[n] && len(w.marks) > 0 {
+			last := &w.marks[len(w.marks)-1]
+			w.mark(*last)
+			*last = ""
+		}
+		w.spans = w.spans[:n]
+	}
+}
+
+func (w *writer) formula(tex string, display bool, id, number string) {
+	out := ""
+	if w.math != nil {
+		if m, err := w.math.MathML(tex, display); err == nil {
+			out = m
+		}
+	}
+	if out == "" {
+		out = `<code class="tex">` + html.EscapeString(strings.TrimSpace(tex)) + "</code>"
+	}
+	if !display {
+		w.raw(out)
+		return
+	}
+	// A formula can be in a paragraph, so this is a span.
+	w.open("span", "class", "display", "id", id)
+	w.raw(out)
+	if number != "" {
+		w.raw(`<span class="number">(`, html.EscapeString(number), ")</span>")
+	}
+	if _, ok := doc.Label(id, w.subject); ok {
+		w.mark(id)
+	}
+	w.raw("</span>")
+}
+
+func (w *writer) link(href, id string) {
+	kind, to, _ := pack.Link(href)
+	class, rel := "", ""
+	switch kind {
+	case pack.ToSite:
+		rel = "noopener"
+	case pack.ToPlace:
+	case pack.ToSection:
+		href = "/" + w.subject + "/" + to
+	case pack.ToConcept:
+		class, href = "concept", "/ref/"+ref.Ref{Kind: ref.Concept, Key: w.subject + "/" + to}.String()
+	case pack.ToLabel:
+		if w.ids[to] {
+			href = "#" + to
+		} else if r := labelRef(to, w.subject); !r.IsZero() {
+			href = "/ref/" + r.String()
+		}
+	}
+	w.open("a", "class", class, "href", href, "rel", rel, "id", id)
+}
+
+// labelRef returns the reference of a label.
+func labelRef(label, subject string) ref.Ref {
+	r, _ := doc.Label(label, subject)
+	return r
+}

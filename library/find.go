@@ -1,0 +1,246 @@
+package library
+
+import (
+	"context"
+	"encoding/json/v2"
+	"net/url"
+	"slices"
+	"strings"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/library/pack"
+	"github.com/tamnd/learn3/ref"
+)
+
+// Found is where a reference leads now.
+type Found struct {
+	ref.Card
+	Name string // the current name, as "thm:rank-nullity" or "A1/02-systems"
+	Kind NameKind
+
+	// Gone is the last edition that had it, or empty when it is still there.
+	Gone string
+}
+
+// Kinds returns the kinds of references to content.
+func (s *Service) Kinds() []ref.Kind {
+	return []ref.Kind{ref.Volume, ref.Section, ref.Concept, ref.Statement, ref.Exercise}
+}
+
+// Resolve returns the cards of references. Everybody can read the content.
+func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
+	found, err := s.Find(ctx, refs, v.Lang)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[ref.Ref]ref.Card, len(found))
+	for r, f := range found {
+		out[r] = f.Card
+	}
+	return out, nil
+}
+
+// Find looks for references in the current editions. An old name leads to the new one, and a name that is gone has the title that it had. A reference to nothing is absent. The Ref in the result has the current name.
+func (s *Service) Find(ctx context.Context, refs []ref.Ref, lang string) (out map[ref.Ref]Found, err error) {
+	bySubject := map[string][]ref.Ref{}
+	for _, r := range refs {
+		if slices.Contains(s.Kinds(), r.Kind) && r.Subject() != "" {
+			bySubject[r.Subject()] = append(bySubject[r.Subject()], r)
+		}
+	}
+	if len(bySubject) == 0 {
+		return nil, nil
+	}
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		out = map[ref.Ref]Found{}
+		for subject, list := range bySubject {
+			e, err := s.now(tx, subject)
+			if errs.KindOf(err) == errs.NotFound {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			f := finder{tx: tx, e: e, lang: lang, items: map[string]*pack.Item{}}
+			if err := f.find(list, out); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+type finder struct {
+	tx    *db.Tx
+	e     *Edition
+	lang  string
+	items map[string]*pack.Item // nil for a label that is not in the edition
+}
+
+// nameOf reads the name in a reference.
+func nameOf(r ref.Ref) name {
+	_, key, _ := strings.Cut(r.Key, "/")
+	switch r.Kind {
+	case ref.Volume:
+		return name{VolumeName, key}
+	case ref.Concept:
+		return name{ConceptName, key}
+	case ref.Section:
+		if !strings.Contains(key, ":") {
+			return name{SectionName, key}
+		}
+	}
+	return name{LabelName, key}
+}
+
+func (f *finder) find(refs []ref.Ref, out map[ref.Ref]Found) error {
+	names := make([]name, len(refs))
+	for i, r := range refs {
+		names[i] = nameOf(r)
+	}
+	if err := f.load(names); err != nil {
+		return err
+	}
+	for i, n := range names {
+		found, ok, err := f.one(n)
+		if err != nil {
+			return err
+		}
+		if ok {
+			out[refs[i]] = found
+		}
+	}
+	return nil
+}
+
+// load gets items from the database in one query.
+func (f *finder) load(names []name) error {
+	var labels []string
+	for _, n := range names {
+		if _, known := f.items[n.name]; n.kind == LabelName && !known {
+			labels = append(labels, n.name)
+			f.items[n.name] = nil
+		}
+	}
+	if len(labels) == 0 {
+		return nil
+	}
+	for data, err := range f.tx.Rows[string]("SELECT data FROM library_item WHERE edition = ? AND label {{in texts}}", f.e.ID, db.List(labels)) {
+		i := &pack.Item{}
+		if err == nil {
+			err = json.Unmarshal([]byte(data), i)
+		}
+		if err != nil {
+			return err
+		}
+		f.items[i.Label] = i
+	}
+	return nil
+}
+
+func (f *finder) one(n name) (Found, bool, error) {
+	first := n
+	for range longest {
+		if err := f.load([]name{n}); err != nil {
+			return Found{}, false, err
+		}
+		if found, ok := f.card(n); ok {
+			return found, true, nil
+		}
+		to, err := f.tx.One[string]("SELECT new_name FROM library_moved WHERE subject = ? AND kind = ? AND name = ?", f.e.Info.Subject, string(n.kind), n.name)
+		if errs.KindOf(err) == errs.NotFound {
+			break
+		}
+		if err != nil {
+			return Found{}, false, err
+		}
+		n.name = to
+	}
+	return f.gone(first, n)
+}
+
+// gone looks for the title that something had. The old name is there when nobody read an edition with the new one.
+func (f *finder) gone(tries ...name) (Found, bool, error) {
+	for _, n := range tries {
+		type row struct{ Title, Edition string }
+		r, err := f.tx.One[row]("SELECT title, edition FROM library_gone WHERE subject = ? AND kind = ? AND name = ?", f.e.Info.Subject, string(n.kind), n.name)
+		if errs.KindOf(err) == errs.NotFound {
+			continue
+		}
+		var title pack.Text
+		if err == nil {
+			err = json.Unmarshal([]byte(r.Title), &title)
+		}
+		if err != nil {
+			return Found{}, false, err
+		}
+		found := f.found(n, title, "", "")
+		found.URL = "/ref/" + found.Ref.String()
+		found.Gone = r.Edition
+		return found, true, nil
+	}
+	return Found{}, false, nil
+}
+
+func (f *finder) found(n name, title pack.Text, subtitle, path string) Found {
+	subject := f.e.Info.Subject
+	r := ref.Ref{Key: subject + "/" + n.name}
+	switch n.kind {
+	case VolumeName:
+		r.Kind = ref.Volume
+	case ConceptName:
+		r.Kind = ref.Concept
+	case SectionName:
+		r.Kind = ref.Section
+	case LabelName:
+		r = labelRef(n.name, subject)
+	}
+	return Found{Name: n.name, Kind: n.kind, Card: ref.Card{Ref: r, Title: f.e.Text(title, f.lang), Subtitle: subtitle, URL: "/" + subject + "/" + path}}
+}
+
+// card returns the card of a name in the edition.
+func (f *finder) card(n name) (Found, bool) {
+	switch n.kind {
+	case VolumeName:
+		if v := f.e.Volume(n.name); v != nil {
+			return f.found(n, v.Title, v.Code, v.Code), true
+		}
+	case ConceptName:
+		if c := f.e.Concept(n.name); c != nil {
+			volume := ""
+			if home, ok := f.e.Section(c.Home); ok {
+				volume = f.e.Text(home.Volume.Title, f.lang)
+			}
+			return f.found(n, c.Term, volume, "concepts/"+url.PathEscape(c.ID)), true
+		}
+	case SectionName, LabelName:
+		// A path is not a label, and a label is not a path.
+		if p, ok := f.e.Section(n.name); ok && (n.kind == LabelName) == (n.name == p.Section.Label) {
+			return f.found(n, p.Section.Title, join(p.Section.Number, f.e.Text(p.Volume.Title, f.lang)), p.Section.Path), true
+		}
+		if i := f.items[n.name]; n.kind == LabelName && i != nil {
+			p, _ := f.e.Section(i.Section)
+			volume := ""
+			if p.Volume != nil {
+				volume = f.e.Text(p.Volume.Title, f.lang)
+			}
+			first := ""
+			if len(i.Title) > 0 {
+				first = called(&f.e.Info, i, f.lang)
+			}
+			return f.found(n, itemTitle(&f.e.Info, i), join(first, volume), i.Section+"#"+i.Label), true
+		}
+	}
+	return Found{}, false
+}
+
+// join puts a point between two parts of a line, and nothing when one of them is empty.
+func join(a, b string) string {
+	if a == "" || b == "" {
+		return a + b
+	}
+	return a + " · " + b
+}

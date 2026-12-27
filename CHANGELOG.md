@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- `learn3 pack add` installs a pack from a file or from an address, `learn3 pack back` returns to the edition before, and `learn3 pack list` shows the editions. The server can run at the same time.
+- The package `library` holds the content of the subjects. It follows an old name of a theorem, a section or a concept to its new name, so a new edition breaks no link. The reader comes in a later version.
+
 ### Fixed
 
 - The columns of `align`, the lines in an `array`, `\boxed`, `\cancel` and small negative spaces look right again on the pages. The formulas had them as inline styles, and the policy of a page stops these. `doc/mathml` writes classes now, and `mathfont.CSS` has their rules.
