@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.1.3 (2026-12-27)
+
+Reactions, polls and lists of people. A reader can say that an answer helped, and a post can ask a question with formulas in the choices.
+
 ### Added
 
 - `react`: reactions with an emoji from a small set, and the mark "This helped me" on an answer. `react/reactapi` has the routes and `react/reactweb` has the pages. A site can choose its own set of emoji.
