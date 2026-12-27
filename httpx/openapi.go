@@ -59,6 +59,10 @@ func (s *schemas) operation(r *route) object {
 	for _, f := range r.bind.fields {
 		params = append(params, object{"in": f.in, "name": f.name, "required": f.in == "path", "schema": s.of(f.t)})
 	}
+	if r.once {
+		params = append(params, object{"in": "header", "name": onceHeader, "required": false, "schema": object{"type": "string", "maxLength": onceMax},
+			"description": "A name that you make for this request. The same request with the same name gives the first answer again for 24 hours"})
+	}
 	if params != nil {
 		op["parameters"] = params
 	}

@@ -8,7 +8,7 @@ full           all features joined
 features       account  post  tag  moderate  library  note  blog  path  practice
                progress  review  discuss  search  notify  group  chat
 learn3         App and the contract of a feature
-kernel         id  ref  errs  access  db  event  job  pace  live  blob  doc  archive  httpx
+kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx
                ui  mail
 ```
 
@@ -179,5 +179,7 @@ The defaults are strict, so a mistake closes a route and does not open it:
 - An API token can use only the routes that name a scope, and only with that scope.
 - A request from another site cannot change anything.
 - A body has a limit of 1 MB, and an unknown field is an error.
+
+A route with `httpx.Once` makes something. When a program does not get the answer, it can send the same request again with the same `Idempotency-Key`, and nothing is made two times. The package `once` keeps the answer for 24 hours. After an error the same key can try again.
 
 An error has the form of RFC 9457. A service returns a kind of error from `errs`, and `httpx` gives it a status. The text of an internal fault goes to the log and not to the client. The log has the route and the id of a request, and it does not have the query, because a query can have words of a person in it.

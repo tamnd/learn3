@@ -1,7 +1,6 @@
 package httpx
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json/v2"
@@ -245,9 +244,11 @@ func (m *Mux) show(w http.ResponseWriter, r *http.Request, p Problem) {
 	rt := info(r.Context()).route
 	switch {
 	case rt != nil && rt.json, strings.HasPrefix(r.URL.Path, "/api/"), strings.HasPrefix(r.Header.Get("Accept"), "application/json"):
-		if err := writeJSON(w, p.Status, "application/problem+json", p); err != nil {
-			m.opt.Log.Warn("http: write an error", "err", err)
+		b, err := json.Marshal(p)
+		if err != nil {
+			m.opt.Log.WarnContext(r.Context(), "http: write an error", "err", err)
 		}
+		send(w, p.Status, "application/problem+json", b)
 	case m.opt.ErrorPage != nil:
 		m.opt.ErrorPage(w, m.known(r), p)
 	default:
@@ -269,14 +270,8 @@ func (m *Mux) known(r *http.Request) *http.Request {
 	return r.WithContext(access.With(r.Context(), in.viewer))
 }
 
-func writeJSON(w http.ResponseWriter, status int, kind string, v any) error {
-	// Make the whole answer first, so that an error in it can still become an error answer.
-	var b bytes.Buffer
-	if err := json.MarshalWrite(&b, v); err != nil {
-		return err
-	}
+func send(w http.ResponseWriter, status int, kind string, b []byte) {
 	w.Header().Set("Content-Type", kind)
 	w.WriteHeader(status)
-	_, _ = w.Write(b.Bytes()) // an error here means that the client left
-	return nil
+	_, _ = w.Write(b) // an error here means that the client left
 }

@@ -157,6 +157,39 @@ func (s *site) signUp(handle string) string {
 	return s.do("", "POST /account/signup", `{"handle":"`+handle+`","password":"a long secret of nobody","year":1990}`, 201).Token
 }
 
+// A program that sends a post again after a broken connection does not make a second one.
+func TestPostOnce(t *testing.T) {
+	each(t, func(s *site) {
+		kim := s.signUp("kim")
+		send := func(text string, want int) (a answer) {
+			t.Helper()
+			r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, s.url+"/api/v1/posts", strings.NewReader(`{"text":"`+text+`"}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.Header = http.Header{"Content-Type": {"application/json"}, "Authorization": {"Bearer " + kim}, "Idempotency-Key": {"7c0e"}}
+			resp, err := http.DefaultClient.Do(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			if err := json.UnmarshalRead(resp.Body, &a); err != nil || resp.StatusCode != want {
+				t.Fatalf("the status is %d, want %d: %+v %v", resp.StatusCode, want, a, err)
+			}
+			return a
+		}
+		send(" ", 422)
+		first := send("A matrix.", 201)
+		if again := send("A matrix.", 201); again.ID != first.ID || again.HTML != first.HTML {
+			t.Errorf("the second answer is %+v, want %+v", again, first)
+		}
+		send("Another matrix.", 422)
+		if a := s.do("", "GET /posts", "", 200); texts(a) != "A matrix." {
+			t.Errorf("the posts are %s", texts(a))
+		}
+	})
+}
+
 func texts(l answer) string {
 	var out []string
 	for _, p := range l.Items {

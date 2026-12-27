@@ -7,6 +7,7 @@ package httpx
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -34,6 +35,9 @@ type Options struct {
 
 	// Limit is the speed for each person, or for each address without an account. When it is nil, there is no limit.
 	Limit *Limiter
+
+	// Answers keeps the answers of routes with Once. When it is nil, these routes do not look at the Idempotency-Key.
+	Answers Answers
 
 	// MaxBody is the largest body of a request in bytes, 1 MB when zero. A route can have its own limit.
 	MaxBody int64
@@ -73,6 +77,7 @@ type route struct {
 	maxBody      int64
 	cost         int
 	json         bool
+	once         bool // the same Idempotency-Key gives the first answer again
 	req, resp    reflect.Type
 	bind         *binder
 }
@@ -153,12 +158,20 @@ func (m *Mux) JSON[Req, Resp any](pattern string, h func(context.Context, Req) (
 			r.status = http.StatusNoContent
 		}
 	}
-	m.handle(pattern, r, func(w http.ResponseWriter, hr *http.Request) error {
+	work := func(hr *http.Request) ([]byte, error) {
 		var req Req
 		if err := b.bind(hr, reflect.ValueOf(&req).Elem()); err != nil {
-			return err
+			return nil, err
 		}
 		resp, err := h(hr.Context(), req)
+		if err != nil || r.status == http.StatusNoContent {
+			return []byte{}, err
+		}
+		// Make the whole answer first, so that an error in it can still become an error answer.
+		return json.Marshal(resp)
+	}
+	m.handle(pattern, r, func(w http.ResponseWriter, hr *http.Request) error {
+		answer, err := m.once(w, hr, work)
 		if err != nil {
 			return err
 		}
@@ -166,7 +179,8 @@ func (m *Mux) JSON[Req, Resp any](pattern string, h func(context.Context, Req) (
 			w.WriteHeader(r.status)
 			return nil
 		}
-		return writeJSON(w, r.status, "application/json", resp)
+		send(w, r.status, "application/json", answer)
+		return nil
 	})
 }
 
