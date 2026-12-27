@@ -51,6 +51,8 @@ func (dialect) Rewrite(q string) string {
 		switch name {
 		case "in ids":
 			return "= ANY(" + next() + "::bigint[])"
+		case "rows ids":
+			return "(SELECT unnest(" + next() + "::bigint[]) AS v)"
 		case "in texts":
 			return "= ANY(" + next() + "::text[])"
 		}

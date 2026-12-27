@@ -16,7 +16,7 @@ import (
 
 type list struct{ v any }
 
-// List makes a slice of ids, integers or texts one parameter, for {{in ids}} and {{in texts}}.
+// List makes a slice of ids, integers or texts one parameter, for {{in ids}}, {{in texts}} and {{rows ids}}.
 func List[S ~[]E, E ~int64 | ~string](s S) any { return list{plain(s)} }
 
 func plain[S ~[]E, E ~int64 | ~string](s S) any {

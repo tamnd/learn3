@@ -86,6 +86,8 @@ func (dialect) Rewrite(q string) string {
 		switch name {
 		case "in ids", "in texts":
 			return "IN (SELECT value FROM json_each(?))"
+		case "rows ids":
+			return "(SELECT value AS v FROM json_each(?))"
 		}
 		return "{{" + name + "}}"
 	})

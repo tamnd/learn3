@@ -38,7 +38,7 @@ func In(space id.ID) Audience { return Audience{Level: Space, Space: space} }
 // Viewer is who asks. The zero value is a visitor with no account.
 type Viewer struct {
 	User   id.ID
-	Spaces []id.ID // all spaces that the viewer belongs to
+	Spaces []id.ID // all spaces that the viewer belongs to, with the one of their own followers
 	Staff  bool    // the viewer works for this installation
 
 	Session id.ID  // the session on the site, zero for a token and for a visitor
@@ -120,6 +120,8 @@ type People interface {
 	Handles(ctx context.Context, handles []string) (map[string]id.ID, error)
 	// Hidden returns the people whom the viewer blocked or muted, and the people who blocked the viewer.
 	Hidden(ctx context.Context, viewer id.ID) ([]id.ID, error)
+	// Blocks says whether one of two people blocked the other. A reply, a quote and a mention ask this.
+	Blocks(ctx context.Context, a, b id.ID) (bool, error)
 }
 
 // Action is something that a member does in a space, as "post" or "manage-messages".

@@ -113,7 +113,7 @@ func (s *Service) OpenToken(ctx context.Context, secret string) (v access.Viewer
 		}
 		r = list[0]
 		v = access.Viewer{User: r.Person, Token: true, Scopes: strings.Fields(r.Scopes), Lang: r.Lang}
-		v.Spaces, err = following(tx, r.Person)
+		v.Spaces, err = circles(tx, r.Person)
 		return err
 	})
 	if err != nil {
