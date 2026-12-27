@@ -1,0 +1,9 @@
+[
+  {"label": "def:line", "kind": "definition", "number": "1.1", "section": "L1/01-lines/01-equations", "title": {"en": "Line", "vi": "Đường thẳng"}},
+  {"label": "eq:line", "kind": "equation", "number": "1.1", "section": "L1/01-lines/01-equations"},
+  {"label": "thm:one-point", "kind": "theorem", "number": "1.2", "section": "L1/01-lines/02-two-lines", "title": {"en": "Two lines meet in one point"}, "uses": ["def:line", "concept:determinant"]},
+  {"label": "fig:two-lines", "kind": "figure", "number": "1.1", "section": "L1/01-lines/02-two-lines", "title": {"en": "Two lines that meet"}},
+  {"label": "chk:parallel", "kind": "check", "number": "1.1", "section": "L1/01-lines/02-two-lines", "answers": ["answer"]},
+  {"label": "exr:meet", "kind": "exercise", "number": "1.1", "section": "L1/01-lines/exercises", "title": {"en": "Find the point", "vi": "Tìm giao điểm"}, "level": 1, "answers": ["hint", "solution"], "concepts": ["determinant"], "uses": ["thm:one-point"]},
+  {"label": "exr:three-lines", "kind": "exercise", "number": "1.2", "section": "L1/01-lines/exercises", "level": 3, "uses": ["thm:one-point", "concept:line"], "lean": true}
+]

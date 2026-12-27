@@ -1,0 +1,19 @@
+[{
+  "code": "L1",
+  "title": {"en": "Lines in the plane", "vi": "Đường thẳng trong mặt phẳng"},
+  "level": "school",
+  "year": 1,
+  "needs": [],
+  "chapters": [
+    {"number": "", "title": {"en": "Before you start", "vi": "Trước khi bắt đầu"}, "sections": [
+      {"path": "L1/front/preface", "kind": "front", "title": {"en": "Preface"}}
+    ]},
+    {"number": "1", "title": {"en": "Lines", "vi": "Đường thẳng"}, "sections": [
+      {"path": "L1/01-lines", "kind": "opening", "title": {"en": "Lines", "vi": "Đường thẳng"}, "state": {"vi": "reviewed"}},
+      {"path": "L1/01-lines/01-equations", "kind": "section", "label": "sec:equations", "number": "1.1", "title": {"en": "The equation $ax + by = c$", "vi": "Phương trình $ax + by = c$"}, "state": {"vi": "draft"}},
+      {"path": "L1/01-lines/02-two-lines", "kind": "section", "label": "sec:two-lines", "number": "1.2", "title": {"en": "Two lines"}},
+      {"path": "L1/01-lines/exercises", "kind": "exercises", "title": {"en": "Exercises", "vi": "Bài tập"}},
+      {"path": "L1/01-lines/works", "kind": "works", "title": {"en": "Works", "vi": "Tài liệu"}}
+    ]}
+  ]
+}]

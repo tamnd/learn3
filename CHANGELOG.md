@@ -24,6 +24,7 @@ Run `learn3 migrate` after the update, because this version has new tables. Set 
 - Passkeys. A person adds them in the settings and signs in without a password. The new setting `url` has the address of the site and switches them on. The API has routes at `/api/v1/account/keys` and `/api/v1/account/signin/key`, and `account/keytest` is a device for tests.
 - A link by mail to sign in on a new device or to choose a new password. A person adds a mail address in the settings and confirms it with a link. The new settings `smtp` and `sender` switch this on. The package `mail` sends the letters, in English and in Vietnamese, and `mail/mailtest` keeps them for a test.
 - Each person can have a picture. The settings page takes a file and keeps the middle of it as a small square, and `PUT /api/v1/account/picture` does the same. A moderator can take the picture away.
+- The format of a pack, which is one file with the content of a subject, in [docs/pack.md](docs/pack.md). `learn3 pack check` tests a pack, and the package `library/pack` does the same in a program. A later version installs packs and shows them in the reader.
 
 ### Changed
 

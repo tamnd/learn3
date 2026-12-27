@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" width="240" height="160">
+  <title>Two lines that meet in one point</title>
+  <path d="M20 140 L220 20" stroke="#1c7ed6" stroke-width="3" fill="none"/>
+  <path d="M20 40 L220 120" stroke="#e8590c" stroke-width="3" fill="none"/>
+  <circle cx="120" cy="80" r="5" fill="#212529"/>
+</svg>
