@@ -8,3 +8,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 - `errs`, `id` and `ref`: the kinds of errors, ids in the order of time, and references to content and to things that people make.
 - `db`: the same SQL on SQLite and on Postgres, with typed rows and migrations.
+- `access`: who may read a thing, with one filter for all lists, and links that give access to one thing.
