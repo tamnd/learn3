@@ -133,9 +133,9 @@ func TestCardsInPosts(t *testing.T) {
 		visitor.Open("/math/concepts/line").Misses("Write a post about it")
 		visitor.Open("/math/item/thm:one-point").Misses("Write a post about it")
 
-		kim.Open("/math/item/thm:one-point").Click("Write a post about it").Is(200).Sees("Theorem 1.2", "Two lines meet in one point")
+		kim.Open("/math/item/thm:one-point").Click("Write a post about it").Is(200).Sees("Theorem 1.2", "Two lines meet in one point", "have exactly one common point")
 		kim.Press("Post", "text", "Why must they cross?").Is(200).Sees("Why must they cross?", "Theorem 1.2")
-		visitor.Open("/feed").Click("Two lines meet in one point Theorem 1.2 · Lines in the plane").Is(200).Sees("1.2 Two lines")
+		visitor.Open("/feed").Sees("Two lines meet in one point Theorem 1.2 · Lines in the plane The lines", "have exactly one common point").Click("Two lines meet in one point").Is(200).Sees("1.2 Two lines")
 		kim.Open("/math/concepts/plane").Click("Write a post about it").Is(200).Sees("Plane")
 
 		// The name of a concept is small in a sentence and has a capital letter in its card.
@@ -148,7 +148,7 @@ func TestCardsInPosts(t *testing.T) {
 
 		// A new name of the theorem changes the card and not the post.
 		install(t, site, "2026.12.27", "2027.1.5", `"labels": {"thm:lines-meet": "thm:one-point"}`, `"labels": {"thm:one-point": "thm:meet"}`, "thm:one-point", "thm:meet", "Two lines meet in one point", "Lines that cross")
-		visitor.Open("/feed").Sees("Why must they cross?").Click("Lines that cross Theorem 1.2 · Lines in the plane").Is(200).Sees("1.2 Two lines")
+		visitor.Open("/feed").Sees("Why must they cross?").Click("Lines that cross").Is(200).Sees("1.2 Two lines")
 		if !strings.HasSuffix(visitor.URL, "#thm:meet") {
 			t.Errorf("the card leads to %s", visitor.URL)
 		}

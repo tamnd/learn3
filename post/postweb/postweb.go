@@ -33,6 +33,9 @@ type Options struct {
 	// React shows the reactions below each post. Without it there are none.
 	React ui.Reactor
 
+	// Starts returns the first words of the things that posts name, as HTML with no link in it. A card shows them below the title. Without it, or for a thing that has none, a card has only the title.
+	Starts func(ctx context.Context, things []ref.Ref, lang string) (map[ref.Ref]string, error)
+
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool
 }
@@ -100,13 +103,14 @@ type item struct {
 	post.Post
 	Member bool // the viewer can answer
 	Mine   bool
-	Report bool   // the menu has an entry to report it
-	Long   bool   // the list cuts the text
-	Here   bool   // the post that the address names
-	Only   bool   // there are no links to reply, quote and react
-	Lone   bool   // the talk around a reply is not on the page
-	Seen   bool   // the first one that the viewer saw on the last visit
-	Back   string // the page and the place in it, for a form in the post
+	Report bool          // the menu has an entry to report it
+	Long   bool          // the list cuts the text
+	Here   bool          // the post that the address names
+	Only   bool          // there are no links to reply, quote and react
+	Lone   bool          // the talk around a reply is not on the page
+	Seen   bool          // the first one that the viewer saw on the last visit
+	Back   string        // the page and the place in it, for a form in the post
+	Start  template.HTML // the first words of the thing on the card
 
 	Reactions template.HTML
 }
@@ -136,7 +140,30 @@ func (a *Web) items(r *http.Request, posts []post.Post) ([]item, error) {
 		list[i] = a.item(r, p)
 		list[i].Long = utf8.RuneCountInString(p.Text) > shortText || strings.Count(p.Text, "\n") >= shortLines
 	}
+	if err := a.starts(r, list); err != nil {
+		return nil, err
+	}
 	return list, a.react(r, list)
+}
+
+// starts adds the first words of the things on the cards.
+func (a *Web) starts(r *http.Request, list []item) error {
+	var things []ref.Ref
+	for _, p := range list {
+		if p.Card != nil && !slices.Contains(things, p.Card.Ref) {
+			things = append(things, p.Card.Ref)
+		}
+	}
+	if a.opt.Starts == nil || len(things) == 0 {
+		return nil
+	}
+	all, err := a.opt.Starts(r.Context(), things, viewer(r).Lang)
+	for i, p := range list {
+		if p.Card != nil {
+			list[i].Start = template.HTML(all[p.Card.Ref]) //nolint:gosec // the feature that has the thing makes this HTML
+		}
+	}
+	return err
 }
 
 // react adds the reactions to the posts of a page, and the place to come back to.
@@ -362,6 +389,7 @@ type draft struct {
 	Quote    *item
 	About    ref.Ref
 	Card     *ref.Card
+	Start    template.HTML
 	Preview  string
 
 	Attach   bool // posts can have pictures here
@@ -420,6 +448,11 @@ func (a *Web) draft(r *http.Request, f url.Values) (d draft, err error) {
 		if d.Card, err = a.s.About(r.Context(), viewer(r), d.About); err != nil {
 			return d, err
 		}
+		about := []item{{Post: post.Post{Card: d.Card}}}
+		if err := a.starts(r, about); err != nil {
+			return d, err
+		}
+		d.Start = about[0].Start
 	}
 	d.Text = strings.ReplaceAll(f.Get("text"), "\r\n", "\n") // a browser sends each new line as two characters
 	d.Audience = post.Audience(f.Get("audience"))

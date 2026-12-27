@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -131,6 +133,11 @@ type Concept struct {
 	Home     string              `json:"home"`      // the path of the section that defines it, or empty
 	Needs    []string            `json:"needs"`     // the concepts that come directly before it
 	FirstMet string              `json:"first_met"` // a volume or a section
+}
+
+// Names returns all forms of the name of a concept, in all languages. A translation can keep the English name.
+func (c *Concept) Names() []string {
+	return slices.Concat(slices.Collect(maps.Values(c.Term)), slices.Concat(slices.Collect(maps.Values(c.Forms))...))
 }
 
 // Item is a part of a text with a label: a statement, an exercise, a figure or an equation.

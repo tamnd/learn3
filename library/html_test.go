@@ -120,3 +120,28 @@ func TestDefinition(t *testing.T) {
 		t.Errorf("a text with no end gives %q", part)
 	}
 }
+
+func TestStart(t *testing.T) {
+	const all = 100
+	for _, c := range []struct {
+		part  string
+		most  int
+		start string
+	}{
+		{"", all, ""},
+		{`<div class="block" data-kind="theorem" id="thm:a"><p><span class="head">Theorem 1.</span><l3-item>thm:a</l3-item> Two <a href="#x">big <em>lines</em></a>,
+and &lt; <strong id="b">one</strong>.</p></div>`, all, `Two big <em>lines</em>, and &lt; <strong>one</strong>.`},
+		{`<p>For <math display="inline"><mi>n</mi></math>-th</p>
+<span class="display" id="eq:a"><math display="block"><mi>x</mi></math><span class="number">(1)</span><l3-item>eq:a</l3-item></span><p class="cont">with</p>`, all, `For <math display="inline"><mi>n</mi></math>-th <math><mi>x</mi></math> with`},
+		{`<ol><li><p>one</p></li><li><p>two</p></li></ol>`, all, "one two"},
+		{`<p>See</p><figure class="block"><img src="a"><figcaption>b</figcaption></figure><p>c</p>`, all, "See"},
+		{`<figure class="block"><img src="a"></figure>`, all, ""},
+		{`<p>end <span class="qed">∎</span></p>`, all, "end"},
+		{`<p>aaaa bbbb <em>cccc dddd eeee</em> ffff</p>`, 17, "aaaa bbbb <em>cccc…</em>"},
+		{`<p>aaaa bbbb cccc <math><mi>x</mi><mi>y</mi><mi>z</mi></math> dd</p>`, 17, "aaaa bbbb cccc …"},
+	} {
+		if got := Start(c.part, c.most); got != c.start {
+			t.Errorf("the start of %s is\n%s and not\n%s", c.part, got, c.start)
+		}
+	}
+}

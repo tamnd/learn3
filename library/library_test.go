@@ -261,6 +261,60 @@ func TestFind(t *testing.T) {
 	})
 }
 
+func TestStarts(t *testing.T) {
+	each(t, func(w *world) {
+		w.add(w.small("2026.12.27"))
+		all := map[string]string{
+			"stmt:math/thm:one-point":             "The lines ax+by=c",
+			"stmt:math/thm:lines-meet":            "The lines ax+by=c",
+			"stmt:math/eq:line":                   "ax+by=c.",
+			"exercise:math/exr:three-lines":       "Three lines are given. When do they have one common point? Write the condition with Theorem 1.2.",
+			"concept:math/line":                   "Let a,b,c",
+			"concept:math/plane":                  "",
+			"concept:math/determinant":            "",
+			"stmt:math/fig:two-lines":             "",
+			"stmt:math/thm:no":                    "",
+			"volume:math/L1":                      "",
+			"section:math/sec:two-lines":          "",
+			"section:math/L1/01-lines/exercises":  "",
+			"section:math/L1/01-lines/02-meeting": "",
+		}
+		var refs []ref.Ref
+		for in := range all {
+			r, err := ref.Parse(in)
+			w.ok(err)
+			refs = append(refs, r)
+		}
+		for range 2 { // the second time they come from the memory
+			got, err := w.Starts(w.ctx, refs, "en")
+			w.ok(err)
+			for _, r := range refs {
+				want := all[r.String()]
+				if text := plain(got[r]); (want == "") != (text == "") || !strings.HasPrefix(text, want) {
+					t.Errorf("%s starts with %q, and not with %q", r, text, want)
+				}
+				if strings.Contains(got[r], "<a ") || strings.Contains(got[r], " id=") || strings.Contains(got[r], "lang=") {
+					t.Errorf("%s has a link, a place or a language: %s", r, got[r])
+				}
+			}
+		}
+		// A text with no translation says its language.
+		theorem, line := ref.Ref{Kind: ref.Statement, Key: "math/thm:one-point"}, ref.Ref{Kind: ref.Concept, Key: "math/line"}
+		got, err := w.Starts(w.ctx, []ref.Ref{theorem, line}, "vi")
+		w.ok(err)
+		if !strings.HasPrefix(got[theorem], `<span lang="en">The lines`) || got[line] == "" || strings.Contains(got[line], "lang=") {
+			t.Errorf("the starts are %v", got)
+		}
+		// The next edition has another text.
+		w.add(w.small("2027.1.5", "The lines <l3-math>", "Both lines <l3-math>"))
+		got, err = w.Starts(w.ctx, []ref.Ref{theorem}, "en")
+		w.ok(err)
+		if !strings.HasPrefix(got[theorem], "Both lines") {
+			t.Errorf("the new start is %q", got[theorem])
+		}
+	})
+}
+
 // next is an edition with other names. The theorem and a section have a new name in redirects.json, and the concept plane is gone.
 func (w *world) next(edition string) *pack.Pack {
 	return w.small(edition,
