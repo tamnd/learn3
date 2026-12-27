@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.2.0 (2026-12-28)
+
+People and posts. This version closes the first milestone that people can use together. A person gets an account by an invite, a password, a passkey or a link by mail. People follow each other, write posts with formulas, pictures and polls, reply, quote, react, and keep lists and tags. They can block, mute and report, and the staff of the site has a queue for the reports. All pages work without JavaScript, in English and in Vietnamese.
+
+The version is ready for a small group that knows each other. It has no notifications and no search yet. A group of ten people has not used it for a longer time, and [issue #52](https://github.com/tamnd/learn3/issues/52) keeps that test open. Run `learn3 migrate` after the update.
+
 ## 0.1.5 (2026-12-28)
 
 The work of the host, and more ways to sign in. One command makes a new site, the server writes a backup each night, and `learn3 doctor` says what is wrong. There is a container image and a unit for systemd. People can sign in with a passkey or with a link by mail, and each person can have a picture.
