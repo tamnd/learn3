@@ -31,6 +31,25 @@ h1 .number, h2 .number { font-weight: 400; }
 .text.book .works { padding: 0; }
 .text.book .works li { margin-bottom: .6em; }
 
+/* What the text does not show: hints, solutions and Lean. The links are at the right end of the head, and each part opens at the end of the block. */
+.text.book .block { position: relative; }
+.more { position: absolute; top: 1rem; right: 1.2rem; display: flex; gap: .9rem; font-size: .875rem; line-height: 1.85; }
+.more a { color: var(--ink-3); }
+.more a:hover, .more a[aria-expanded="true"] { color: var(--ink); }
+.text.book .head:has(+ .more) { padding-right: 5rem; }
+.text.book .head:has(+ .more > :nth-child(2)) { padding-right: 9rem; }
+.answer { margin-top: 1rem; }
+.answer > :first-child { margin-top: 0; }
+.answer > :last-child { margin-bottom: 0; }
+.answer li:last-child > p:last-child { margin-bottom: 0; }
+.answer .facts { font-size: .875rem; }
+.answer pre { padding: 0; background: none; white-space: pre-wrap; }
+.block:is([data-kind="proof"], [data-kind="remark"], [data-kind="example"], [data-kind="informal"], [data-kind="exercise"]) .more { top: 0; right: 0; }
+.block:is([data-kind="proof"], [data-kind="remark"], [data-kind="example"], [data-kind="informal"], [data-kind="exercise"]) .answer { padding: 1rem 1.2rem; border-radius: var(--round); background: var(--fill); }
+.behind { margin: 0 0 .5rem; border-radius: var(--round); background: var(--fill); }
+.behind > summary { padding: .7rem 1.2rem; font-weight: 600; cursor: pointer; }
+.behind .answer { margin: 0; padding: 0 1.2rem 1rem; }
+
 /* An algorithm: the number of the line is at the left, and the depth moves the text. */
 .text.book .line { position: relative; display: block; margin: 0; padding: .1rem 0 .1rem calc(2.25rem + var(--depth, 0) * 1.5rem); }
 .text.book .line::before { content: attr(data-number); position: absolute; left: 0; color: var(--ink-3); font-size: .8125rem; line-height: 2; font-variant-numeric: tabular-nums; }

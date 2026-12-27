@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The package `library` holds the content of the subjects. It follows an old name of a theorem, a section or a concept to its new name, so a new edition breaks no link.
 - The package `library/graph` has the order of the concepts: what each one needs, what it opens, and the way to a goal.
 - The reader, at `/library`. It shows the subjects, the volumes and the sections in English and Vietnamese, with formulas, figures and algorithms, and it needs no account. The contents of the chapter stay beside the text, and a change of the language keeps the place. A page works without a script.
+- Hints, solutions and answers open below the exercise, and the statement in Lean opens below the theorem. Each theorem and exercise has its own page at `/math/item/` and its label, with these parts and with the things that it uses.
 - An old address or an old name of a theorem leads to its current place, at `/ref/` and the name.
 
 ### Fixed

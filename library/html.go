@@ -35,6 +35,34 @@ func Marks(text string, fn func(label string) string) string {
 	}
 }
 
+// Block returns one item of a text, as a theorem or an exercise, with its element. It returns nothing when the text does not have the item. The text comes from Section, so each element in it has an end.
+func Block(text, label string) string {
+	at := strings.Index(text, ` id="`+html.EscapeString(label)+`"`)
+	if at < 0 {
+		return ""
+	}
+	start := strings.LastIndexByte(text[:at], '<')
+	tag, _, _ := strings.Cut(text[start+1:at], " ")
+	for depth, end := 0, start; ; {
+		next := strings.IndexByte(text[end:], '<')
+		if next < 0 {
+			return ""
+		}
+		end += next + 1
+		name, closes := strings.CutPrefix(text[end:], "/")
+		if after, ok := strings.CutPrefix(name, tag); !ok || after == "" || after[0] != ' ' && after[0] != '>' {
+			continue
+		}
+		if !closes {
+			depth++
+			continue
+		}
+		if depth--; depth == 0 {
+			return text[start : end+len(tag)+len("/>")]
+		}
+	}
+}
+
 // render makes the HTML of a page from the text of a pack. Everything that it writes comes from a token of pack.Scan, so a tag or an attribute that the format does not allow cannot get through. A formula with an error shows its TeX.
 //
 // A link to an item, a section or a concept goes to /ref/, which knows the current name. So the HTML of a text stays correct when the next edition changes a name in another place.
