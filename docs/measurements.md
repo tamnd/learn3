@@ -46,3 +46,21 @@ A small write is one message and its event, saved together, while one reader fol
 | 1,000 writes a second | Median about 1 ms, 95 percent in 10 to 25 ms |
 
 The goal of 5 ms holds for the median and not for 95 percent of the writes on this busy machine. A site with 1,000 messages a second is much larger than what we expect on SQLite. We have no result for Postgres on a quiet machine yet.
+
+## Timelines
+
+The table had 5,000,000 posts of one year by 50,000 people, and a few of them wrote most of the posts. We read each first page of 50 posts 50 times. The two databases ran on two different machines, and both machines also did other work, so this table does not compare the databases with each other.
+
+| Who the reader follows | SQLite, 8 cores: median, 95 percent | Postgres 18, 6 cores: median, 95 percent |
+| --- | --- | --- |
+| 1,000 people who write much | 18 ms, 34 ms | 19 ms, 37 ms |
+| 1,000 people of all sorts | 16 ms, 23 ms | 22 ms, 44 ms |
+| 1,000 people who write little | 12 ms, 32 ms | 15 ms, 33 ms |
+| 20 people of all sorts | 4 ms, 10 ms | 8 ms, 14 ms |
+| Nobody, on the public timeline | 1 ms, 5 ms | 2 ms, 12 ms |
+
+A page from 200 days back takes about the same time. The slowest one was on Postgres for 1,000 people who write much, with 51 ms for 95 percent of the reads.
+
+The goal is 50 ms for 95 percent of the reads, so the first page is inside the goal and one old page is just above it. We keep the simple way, in which the database merges the posts of the people at each read. A table with one row for each follower is the next step if a real site is slower.
+
+The result needs a machine with free cores. On a machine with 8 cores and a load of 46, Postgres needed up to 1.1 seconds for 95 percent of the same reads. Run the test yourself with `LEARN3_MEASURE=5000000 go test ./post -run TestMeasureTimelines -v -timeout 30m`.
