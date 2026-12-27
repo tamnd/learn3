@@ -2,6 +2,7 @@
 package accountweb
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"html/template"
@@ -82,6 +83,13 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /signin", a.signInPage)
 	m.Page("POST /signin", a.signIn, httpx.Open(), httpx.Cost(5))
 	m.Page("POST /signout", a.signOut)
+	if a.s.HasKeys() {
+		m.Page("POST /signin/key", a.signInKey, httpx.Open(), httpx.Cost(5))
+		m.Page("GET /settings/keys", a.keyPage, httpx.Member())
+		m.Page("POST /settings/keys", a.askNewKey, httpx.Cost(5))
+		m.Page("POST /settings/keys/done", a.addKey)
+		m.Page("POST /settings/keys/{id}/end", a.endKey)
+	}
 	m.Page("GET /signup", a.signUpPage)
 	m.Page("GET /invite/{code}", a.signUpPage)
 	m.Page("POST /signup", a.signUp, httpx.Open(), httpx.Cost(10))
@@ -133,6 +141,7 @@ func form(r *http.Request) (url.Values, error) {
 type signInData struct {
 	Handle, Next string
 	Closed       bool // a moderator closed the account, and the person can write to them
+	Keys         bool // the site has passkeys
 }
 
 func (a *Web) signInPage(w http.ResponseWriter, r *http.Request) error {
@@ -140,7 +149,7 @@ func (a *Web) signInPage(w http.ResponseWriter, r *http.Request) error {
 	if access.From(r.Context()).SignedIn() {
 		return done(w, r, next, "")
 	}
-	return a.web.Show(w, r, "signin", signInData{Next: next})
+	return a.web.Show(w, r, "signin", signInData{Next: next, Keys: a.s.HasKeys()})
 }
 
 func (a *Web) signIn(w http.ResponseWriter, r *http.Request) error {
@@ -148,8 +157,24 @@ func (a *Web) signIn(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := signInData{Handle: f.Get("handle"), Next: ui.Local(f.Get("next"), a.opt.Home)}
+	d := signInData{Handle: f.Get("handle"), Next: ui.Local(f.Get("next"), a.opt.Home), Keys: a.s.HasKeys()}
 	token, err := a.s.SignIn(r.Context(), strings.TrimPrefix(d.Handle, "@"), f.Get("password"), device(r))
+	if err != nil {
+		d.Closed = a.opt.Report && errs.KindOf(err) == errs.Denied
+		return a.web.Fail(w, r, "signin", d, err)
+	}
+	a.api.SignedIn(w, token)
+	return done(w, r, d.Next, "")
+}
+
+// signInKey takes what the script of the page got from the browser.
+func (a *Web) signInKey(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	d := signInData{Next: ui.Local(f.Get("next"), a.opt.Home), Keys: true}
+	token, err := a.s.SignInKey(r.Context(), []byte(f.Get("credential")), device(r))
 	if err != nil {
 		d.Closed = a.opt.Report && errs.KindOf(err) == errs.Denied
 		return a.web.Fail(w, r, "signin", d, err)
@@ -349,16 +374,27 @@ func (a *Web) peoplePage(w http.ResponseWriter, r *http.Request) error {
 	return a.web.Show(w, r, "people", d)
 }
 
-func (a *Web) security(r *http.Request) ([]account.Session, error) {
-	return a.s.Sessions(r.Context(), me(r), access.From(r.Context()).Session)
+type securityData struct {
+	Sessions []account.Session
+	Keys     []account.Key
+	HasKeys  bool
+}
+
+func (a *Web) security(r *http.Request) (d securityData, err error) {
+	d.HasKeys = a.s.HasKeys()
+	if d.Sessions, err = a.s.Sessions(r.Context(), me(r), access.From(r.Context()).Session); err != nil {
+		return d, err
+	}
+	d.Keys, err = a.s.Keys(r.Context(), me(r))
+	return d, err
 }
 
 func (a *Web) securityPage(w http.ResponseWriter, r *http.Request) error {
-	list, err := a.security(r)
+	d, err := a.security(r)
 	if err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "security", list)
+	return a.web.Show(w, r, "security", d)
 }
 
 func (a *Web) password(w http.ResponseWriter, r *http.Request) error {
@@ -367,11 +403,11 @@ func (a *Web) password(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if err := a.s.SetPassword(r.Context(), me(r), access.From(r.Context()).Session, f.Get("old"), f.Get("password"), device(r)); err != nil {
-		list, errList := a.security(r)
+		d, errList := a.security(r)
 		if errList != nil {
 			return errList
 		}
-		return a.web.Fail(w, r, "security", list, err)
+		return a.web.Fail(w, r, "security", d, err)
 	}
 	return done(w, r, "/settings/security", "password")
 }
@@ -387,15 +423,56 @@ func (a *Web) endSession(w http.ResponseWriter, r *http.Request) error {
 	return done(w, r, "/settings/security", "session")
 }
 
+// keyData is for the page that makes a passkey. It asks for the password first, and then it has the options for the browser.
+type keyData struct{ Options string }
+
+func (a *Web) keyPage(w http.ResponseWriter, r *http.Request) error {
+	return a.web.Show(w, r, "key", keyData{})
+}
+
+func (a *Web) askNewKey(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	options, err := a.s.AskNewKey(r.Context(), me(r), f.Get("old"), device(r))
+	if err != nil {
+		return a.web.Fail(w, r, "key", keyData{}, err)
+	}
+	return a.web.Show(w, r, "key", keyData{string(options)})
+}
+
+func (a *Web) addKey(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	if _, err := a.s.AddKey(r.Context(), me(r), f.Get("name"), []byte(f.Get("credential")), device(r)); err != nil {
+		return a.web.Fail(w, r, "key", keyData{}, err)
+	}
+	return done(w, r, "/settings/security", "key")
+}
+
+func (a *Web) endKey(w http.ResponseWriter, r *http.Request) error {
+	x, err := id.Parse(r.PathValue("id"))
+	if err != nil {
+		return errs.New(errs.NotFound, "this page does not exist")
+	}
+	if err := a.s.EndKey(r.Context(), me(r), x); err != nil {
+		return err
+	}
+	return done(w, r, "/settings/security", "key_end")
+}
+
 type inviteData struct {
 	Site string
 	List []account.InviteLink
 }
 
 func (a *Web) inviteList(r *http.Request) (d inviteData, err error) {
-	// The person copies the address, so it needs the name of the site. A browser takes only HTTPS, except on the own computer.
-	d.Site = "https://" + r.Host
-	if h := r.Host; r.TLS == nil && (strings.HasPrefix(h, "localhost") || strings.HasPrefix(h, "127.0.0.1")) {
+	// The person copies the address, so it needs the name of the site. When the host did not give it, it is the name that the browser used. A browser takes only HTTPS, except on the own computer.
+	d.Site = cmp.Or(a.s.URL(), "https://"+r.Host)
+	if h := r.Host; a.s.URL() == "" && r.TLS == nil && (strings.HasPrefix(h, "localhost") || strings.HasPrefix(h, "127.0.0.1")) {
 		d.Site = "http://" + h
 	}
 	d.List, err = a.s.Invites(r.Context(), me(r))

@@ -2,15 +2,19 @@ package full_test
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"image"
 	"image/png"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/tamnd/learn3/account"
+	"github.com/tamnd/learn3/account/keytest"
 	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/db/dbtest"
@@ -537,6 +541,48 @@ func TestExportOfTheSite(t *testing.T) {
 		if len(site.App.Scopes()) == 0 {
 			t.Error("a token can do nothing")
 		}
+	})
+}
+
+// A person adds a passkey and signs in with it. The test does the part of the script.
+func TestPasskeys(t *testing.T) {
+	const address = "https://learn.example"
+	with(t, full.Options{NoLimits: true, URL: address}, func(t *testing.T, site *full.Site, url string) {
+		kim := enter(t, site, url, "kim", "Kim")
+		kim.Open("/settings/invites").Press("Make an invite").Sees(address + "/invite/")
+		kim.Open("/settings/security").Click("Add a passkey").Press("Continue", "old", "wrong").Is(422).Sees("This is not your password.")
+		kim.Press("Continue", "old", secret).Is(200).Sees("This browser makes no passkeys")
+		phone := keytest.New(t, address)
+		made := string(phone.Make([]byte(kim.Data("data-make"))))
+		kim.Press("Make the passkey", "credential", "{}").Is(422).Sees("The browser made no passkey").Sees("Password")
+		kim.Press("Continue", "old", secret)
+		kim.Press("Make the passkey", "credential", made).Is(200).Sees("The passkey is ready.", "Firefox, Linux", "Never used.")
+
+		b := uitest.NewBrowser(t, url)
+		b.Open("/signin?next=/settings/security")
+		resp, err := http.Post(url+b.Data("data-ask"), "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var ask struct {
+			Options jsontext.Value `json:"options"`
+		}
+		if err := json.UnmarshalRead(resp.Body, &ask); err != nil {
+			t.Fatal(err)
+		}
+		b.Press("Sign in with a passkey", "credential", "x").Is(401).Sees("This passkey does not work here.")
+		b.Open("/signin?next=/settings/security")
+		b.Press("Sign in with a passkey", "credential", string(phone.SignIn(ask.Options))).Is(200).Sees("Passkeys", "Last used")
+		b.PressIn("Firefox, Linux", "Remove").Is(200).Sees("The passkey does not work any more.").Misses("Added on")
+	})
+}
+
+func TestNoPasskeys(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim := enter(t, site, url, "kim", "Kim")
+		kim.Open("/settings/security").Misses("passkey")
+		uitest.NewBrowser(t, url).Open("/signin").Misses("passkey")
 	})
 }
 

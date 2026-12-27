@@ -34,6 +34,7 @@ func TestCommandLine(t *testing.T) {
 		{[]string{"migrate", "--listen", ":1"}, true, "-listen"},
 		{[]string{"serve", "--signup", "all"}, true, `not "all"`},
 		{[]string{"serve", "--proxies", "10.0.0.0/8, home"}, true, `"home"`},
+		{[]string{"serve", "--url", "learn.example"}, true, "https://learn.example"},
 		{[]string{"serve", "--config", "nothing.toml"}, false, ""},
 		{[]string{"init", "--help"}, false, "-owner"},
 		{[]string{"backup", "--backups", ""}, true, "--backups"},

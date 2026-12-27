@@ -190,6 +190,42 @@ document.addEventListener("submit", async (e) => {
   }
 });
 
+// A passkey signs a person in, or the page for a new one makes it. The browser asks the person, and the form takes the answer to the server. In a browser that cannot do this the form stays hidden.
+for (const form of document.querySelectorAll("form.passkey")) {
+  if (!window.PublicKeyCredential?.parseCreationOptionsFromJSON) break;
+  const { ask, make, failed, known } = form.dataset;
+  const button = form.querySelector("button");
+  const problem = document.createElement("p");
+  problem.className = "problem";
+  problem.setAttribute("role", "alert");
+  form.hidden = false;
+  form.parentElement.querySelector(".old")?.remove();
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    problem.remove();
+    button.disabled = true;
+    try {
+      let made;
+      if (make) {
+        made = await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(JSON.parse(make)) });
+      } else {
+        const answer = await fetch(ask, { method: "POST" });
+        if (!answer.ok) throw new Error(answer.status);
+        made = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON((await answer.json()).options) });
+      }
+      form.elements.credential.value = JSON.stringify(made);
+      form.submit(); // this one does not come here again
+    } catch (err) {
+      if (err.name === "NotAllowedError") return; // the person said no
+      problem.textContent = err.name === "InvalidStateError" && known ? known : failed;
+      form.prepend(problem);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 // A picture opens on top of the page. The arrow keys show the others of the same text.
 const viewer = document.querySelector(".viewer");
 let shown;

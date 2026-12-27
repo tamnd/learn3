@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"io"
 	"io/fs"
@@ -16,6 +17,7 @@ import (
 	"github.com/tamnd/learn3"
 	"github.com/tamnd/learn3/account"
 	"github.com/tamnd/learn3/account/accountapi"
+	"github.com/tamnd/learn3/account/keytest"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/db/dbtest"
 	"github.com/tamnd/learn3/httpx"
@@ -33,7 +35,7 @@ type site struct {
 
 func each(t *testing.T, fn func(s *site)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
-		s, err := account.New(d, account.Options{SignUp: account.Open})
+		s, err := account.New(d, account.Options{SignUp: account.Open, URL: "https://learn.example"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -142,6 +144,36 @@ func TestAccountRoutes(t *testing.T) {
 	})
 }
 
+func TestPasskeyRoutes(t *testing.T) {
+	each(t, func(s *site) {
+		kim := s.signUp("kim")
+		options := func(body string) []byte {
+			var o struct {
+				Options jsontext.Value `json:"options"`
+			}
+			if err := json.Unmarshal([]byte(body), &o); err != nil {
+				t.Fatal(err)
+			}
+			return o.Options
+		}
+		phone := keytest.New(t, "https://learn.example")
+		s.do(kim, "POST /api/v1/account/keys/options", `{"password":"wrong"}`, 422)
+		made := phone.Make(options(s.do(kim, "POST /api/v1/account/keys/options", `{"password":"a long secret of nobody"}`, 200)))
+		s.do("", "POST /api/v1/account/keys", `{"credential":`+string(made)+`}`, 401)
+		key := s.do(kim, "POST /api/v1/account/keys", `{"name":"My phone","credential":`+string(made)+`}`, 201)
+		has(t, key, `"name":"My phone"`)
+
+		answer := phone.SignIn(options(s.do("", "POST /api/v1/account/signin/key/options", "", 200)))
+		token := field(t, s.do("", "POST /api/v1/account/signin/key", `{"credential":`+string(answer)+`}`, 201), "token")
+		has(t, s.do(token, "GET /api/v1/account", "", 200), `"handle":"kim"`)
+		s.do("", "POST /api/v1/account/signin/key", `{"credential":`+string(answer)+`}`, 409)
+		s.do("", "POST /api/v1/account/signin/key", `{}`, 401)
+		has(t, s.do(token, "GET /api/v1/account/keys", "", 200), "My phone", `"seen"`)
+		s.do(token, "DELETE /api/v1/account/keys/"+field(t, key, "id"), "", 204)
+		has(t, s.do(token, "GET /api/v1/account/keys", "", 200), `"items":[]`)
+	})
+}
+
 func TestATokenHasOnlyItsScopes(t *testing.T) {
 	each(t, func(s *site) {
 		kim := s.signUp("kim")
@@ -151,7 +183,7 @@ func TestATokenHasOnlyItsScopes(t *testing.T) {
 		s.do(token, "GET /api/v1/account", "", 200)
 		s.do(token, "PUT /api/v1/account/people/following/lan", "", 403)
 		// The routes for the account itself have no scope, so no token can use them.
-		for _, route := range []string{"GET /api/v1/account/sessions", "GET /api/v1/account/tokens", "GET /api/v1/account/export"} {
+		for _, route := range []string{"GET /api/v1/account/sessions", "GET /api/v1/account/tokens", "GET /api/v1/account/keys", "GET /api/v1/account/export"} {
 			s.do(token, route, "", 403)
 		}
 		s.do(token, "POST /api/v1/account/tokens", `{"name":"more","scopes":["people:write"],"days":30}`, 403)

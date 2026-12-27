@@ -167,6 +167,14 @@ The first two are in memory. A new start of the program forgets them, and this c
 
 An error of the kind `TooMany` can have the time to wait, and then the answer has the header `Retry-After`.
 
+## Sign-in
+
+A person signs in with a password or with a passkey, and both end in the same kind of session. A passkey is a key pair on the device of the person. `account` keeps only the public half, so a copy of the database lets nobody in.
+
+A passkey belongs to the address of the site, which is `account.Options.URL`. The browser and the server both compare it, so a false site gets nothing. The server gives a random challenge that works one time and for five minutes. It is in the database, so the answer can come to another server of the same site. The device must ask for a finger, a face or a PIN.
+
+To add a passkey a person writes the password again, because somebody who found an open browser must not make a second way in. The script of the page only carries JSON between the browser and the server, and all errors come from the server. `account/keytest` is a device for the tests of your own pages.
+
 ## HTTP
 
 `httpx` has the routes. A JSON route has a Go type for the request and one for the answer, and the OpenAPI document comes from these types.

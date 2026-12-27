@@ -101,6 +101,14 @@ func (s settings) look(ctx context.Context, say func(part, problem, good string)
 		return nil
 	}
 	say("database", "", "it answers and has the tables of this version")
+	switch {
+	case site.Accounts.HasKeys():
+		say("passkeys", "", "they belong to "+s.url)
+	case s.url == "":
+		say("passkeys", "", "there are none, because the setting url is empty")
+	default:
+		say("passkeys", "", "there are none, because "+s.url+" is not HTTPS with a name")
+	}
 
 	if err := s.lookInside(ctx, site, say); err != nil {
 		return err

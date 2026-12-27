@@ -1,0 +1,21 @@
+{{define "title"}}{{t "key_new"}}{{end}}
+{{define "main"}}
+<div class="narrow">
+<h1>{{t "key_new"}}</h1>
+{{template "problem" .}}
+{{if .Data.Options}}<p class="old">{{t "key_old"}}</p>
+<form class="passkey" method="post" action="/settings/keys/done" hidden data-make="{{.Data.Options}}" data-failed="{{t "key_failed"}}" data-known="{{t "key_known"}}">
+<p>{{t "key_next"}}</p>
+<input type="hidden" name="credential">
+<p class="actions"><button class="main">{{t "key_make"}}</button></p>
+</form>
+{{else}}<form class="stack" method="post" action="/settings/keys">
+<p>{{t "keys_why"}}</p>
+<input type="hidden" name="handle" value="{{.Me.Handle}}" autocomplete="username">
+<label for="old">{{t "password"}}</label>
+<input id="old" name="old" type="password" autocomplete="current-password" required {{wrong . "old"}}>
+<p class="actions"><button class="main">{{t "key_continue"}}</button></p>
+</form>{{end}}
+<p><a href="/settings/security">{{t "key_back"}}</a></p>
+</div>
+{{end}}

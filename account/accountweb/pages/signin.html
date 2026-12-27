@@ -12,6 +12,11 @@
 <input id="password" name="password" type="password" autocomplete="current-password" required>
 <p class="actions"><button class="main">{{t "sign_in"}}</button></p>
 </form>
+{{if .Data.Keys}}<form class="passkey" method="post" action="/signin/key" hidden data-ask="/api/v1/account/signin/key/options" data-failed="{{t "key_failed"}}">
+<input type="hidden" name="next" value="{{.Data.Next}}">
+<input type="hidden" name="credential">
+<p class="actions"><button>{{t "key_sign_in"}}</button></p>
+</form>{{end}}
 <p>{{t "no_account"}} <a href="/signup">{{t "sign_up"}}</a></p>
 </div>
 {{end}}

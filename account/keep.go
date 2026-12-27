@@ -163,6 +163,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Blocked   []tieRow     `json:"blocked"`
 		Sessions  []Session    `json:"sessions"`
 		Tokens    []Token      `json:"tokens"`
+		Keys      []Key        `json:"passkeys"`
 		Invites   []InviteLink `json:"invites"`
 	}
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
@@ -178,6 +179,9 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			return err
 		}
 		if out.Tokens, err = tokens(tx, person); err != nil {
+			return err
+		}
+		if out.Keys, err = keys(tx, person); err != nil {
 			return err
 		}
 		out.Invites, err = tx.All[InviteLink]("SELECT code, uses, made, ends FROM account_invite WHERE author = ? ORDER BY made, code", person)
@@ -200,6 +204,8 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		"DELETE FROM account_handle WHERE person = ?",
 		"DELETE FROM account_session WHERE person = ?",
 		"DELETE FROM account_token WHERE person = ?",
+		"DELETE FROM account_key WHERE person = ?",
+		"DELETE FROM account_challenge WHERE person = ?",
 		"DELETE FROM account_invite WHERE author = ?",
 		"DELETE FROM account_follow WHERE follower = ?",
 		"DELETE FROM account_follow WHERE person = ?",

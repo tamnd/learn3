@@ -5,9 +5,18 @@
 {{template "problem" .}}
 {{if eq .Done "password"}}<p class="done" role="status">{{t "password_changed"}}</p>{{end}}
 {{if eq .Done "session"}}<p class="done" role="status">{{t "session_ended"}}</p>{{end}}
+{{if eq .Done "key"}}<p class="done" role="status">{{t "key_added"}}</p>{{end}}
+{{if eq .Done "key_end"}}<p class="done" role="status">{{t "key_ended"}}</p>{{end}}
+{{if .Data.HasKeys}}<h2>{{t "keys"}}</h2>
+<p>{{t "keys_why"}}</p>
+{{with .Data.Keys}}<ul class="rows">
+{{range .}}<li class="row"><span><b>{{.Name}}</b><br><span class="quiet">{{t "key_made" (date .Made)}} {{if .Seen.IsZero}}{{t "never_used"}}{{else}}{{t "seen" (ago .Seen)}}{{end}}</span></span>
+<form method="post" action="/settings/keys/{{.ID}}/end"><button>{{t "remove"}}</button></form></li>
+{{end}}</ul>{{end}}
+<p class="actions"><a class="button" href="/settings/keys">{{t "key_new"}}</a></p>{{end}}
 <h2>{{t "sessions"}}</h2>
 <ul class="rows">
-{{range .Data}}<li class="row"><span><b>{{or .Device (t "device_unknown")}}</b>{{if .Here}} <span class="mark">{{t "here"}}</span>{{end}}<br><span class="quiet">{{t "seen" (ago .Seen)}}</span></span>
+{{range .Data.Sessions}}<li class="row"><span><b>{{or .Device (t "device_unknown")}}</b>{{if .Here}} <span class="mark">{{t "here"}}</span>{{end}}<br><span class="quiet">{{t "seen" (ago .Seen)}}</span></span>
 {{if not .Here}}<form method="post" action="/settings/sessions/{{.ID}}/end"><button>{{t "end"}}</button></form>{{end}}</li>
 {{end}}</ul>
 <h2>{{t "change_password"}}</h2>

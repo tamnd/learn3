@@ -184,6 +184,18 @@ func (b *Browser) Copy(class string) string {
 	return ""
 }
 
+// Data returns the value of the first attribute with this name, as data-make.
+func (b *Browser) Data(name string) string {
+	b.t.Helper()
+	for n := range b.page.Descendants() {
+		if has(n, name) {
+			return attr(n, name)
+		}
+	}
+	b.t.Fatalf("%s has no element with %s", b.URL, name)
+	return ""
+}
+
 func (b *Browser) address(path string) string {
 	base, err := url.Parse(b.base)
 	if err != nil {
