@@ -26,6 +26,7 @@ import (
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/mail"
 	"github.com/tamnd/learn3/pace"
 	"github.com/tamnd/learn3/ref"
 )
@@ -53,8 +54,11 @@ type Options struct {
 	// URL is the address of the site, as https://learn.example. A passkey belongs to it, so without it there are no passkeys. It must not change, because the passkeys of another address do not work.
 	URL string
 
-	// Site is the name of the site, which a device shows next to a passkey.
+	// Site is the name of the site, which a device shows next to a passkey, and which is in each letter.
 	Site string
+
+	// Mail sends the letters with links for the sign-in. It needs URL too, and without one of them nobody can have a mail address here. Give it a mail.Queue, because a sender that waits for a mail server would show by its time whether an address has an account.
+	Mail mail.Sender
 
 	// Invites is how many invites a member can make in 30 days, 5 when zero. The staff has no limit.
 	Invites int
@@ -105,6 +109,7 @@ func New(d *db.DB, opt Options) (*Service, error) {
 	if opt.Pace == nil {
 		opt.Pace = &pace.Limiter{PerMinute: 20, Burst: 40}
 	}
+	opt.Site = cmp.Or(opt.Site, "learn3")
 	if opt.IDs == nil {
 		var err error
 		if opt.IDs, err = id.NewSource(0, opt.Now); err != nil {
@@ -117,7 +122,7 @@ func New(d *db.DB, opt Options) (*Service, error) {
 		if s.opt.URL, err = CheckURL(opt.URL); err != nil {
 			return nil, err
 		}
-		if s.keys, err = newKeys(s.opt.URL, cmp.Or(opt.Site, "learn3")); err != nil {
+		if s.keys, err = newKeys(s.opt.URL, opt.Site); err != nil {
 			return nil, err
 		}
 	}

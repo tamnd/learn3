@@ -1,0 +1,16 @@
+{{define "title"}}{{t "mail_sign_in"}}{{end}}
+{{define "main"}}
+<div class="narrow">
+<h1>{{t "mail_sign_in"}}</h1>
+{{template "problem" .}}
+{{if eq .Done "sent"}}<p class="done" role="status">{{t "mail_on_the_way"}}</p>
+<p>{{t "mail_where"}}</p>
+{{else}}<form class="stack" method="post" action="/signin/mail">
+<p>{{t "mail_sign_in_why"}}</p>
+<label for="address">{{t "mail_address"}}</label>
+<input id="address" name="address" type="email" value="{{.Data.Address}}" autocomplete="email" required {{wrong . "address"}}>
+<p class="actions"><button class="main">{{t "mail_send"}}</button></p>
+</form>{{end}}
+<p><a href="/signin">{{t "mail_back"}}</a></p>
+</div>
+{{end}}

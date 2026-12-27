@@ -110,6 +110,7 @@ func (s settings) look(ctx context.Context, say func(part, problem, good string)
 		say("passkeys", "", "there are none, because "+s.url+" is not HTTPS with a name")
 	}
 
+	s.lookMail(ctx, say)
 	if err := s.lookInside(ctx, site, say); err != nil {
 		return err
 	}
@@ -120,6 +121,21 @@ func (s settings) look(ctx context.Context, say func(part, problem, good string)
 		say("server", "", "it answers at "+s.listen)
 	}
 	return nil
+}
+
+// lookMail signs in to the mail server and sends nothing.
+func (s settings) lookMail(ctx context.Context, say func(part, problem, good string)) {
+	if s.server == nil {
+		say("mail", "", "there is none, because the setting smtp is empty")
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	if err := s.server.Check(ctx); err != nil {
+		say("mail", fmt.Sprintf("the mail server %s: %v. Look at the settings smtp and sender", s.server.Server(), err), "")
+		return
+	}
+	say("mail", "", s.server.Server()+" takes letters from "+s.server.From())
 }
 
 // lookInside reads the state that the server keeps in the database.

@@ -174,7 +174,7 @@ func TestBackupAndRestore(t *testing.T) {
 }
 
 func TestBackupHasNoSecret(t *testing.T) {
-	s, err := settingsFrom("backup", []string{"--database", "postgres://learn3:hidden@db/learn3?sslmode=disable", "--name", "Study"}, none, io.Discard)
+	s, err := settingsFrom("backup", []string{"--database", "postgres://learn3:hidden@db/learn3?sslmode=disable", "--name", "Study", "--url", "https://learn.example", "--smtp", "smtps://post:covert@mail.example.org"}, none, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,8 +204,11 @@ func TestBackupHasNoSecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	has(t, string(b), `"postgres://learn3@db/learn3?sslmode=disable"`, `name = "Study"`)
-	if strings.Contains(string(b), "hidden") {
+	has(t, string(b), `"postgres://learn3@db/learn3?sslmode=disable"`, `name = "Study"`, `"smtps://post@mail.example.org"`)
+	if s.server.From() != "learn3@learn.example" {
+		t.Errorf("the sender is %s", s.server.From())
+	}
+	if strings.Contains(string(b), "hidden") || strings.Contains(string(b), "covert") {
 		t.Error("the password is in the backup")
 	}
 	has(t, command(t, "", "restore", name, "--data", t.TempDir()), "no database and 0 pictures", "Use pg_restore")
@@ -377,6 +380,8 @@ func TestDoctor(t *testing.T) {
 	has(t, look("--url", "http://learn.example"), "is not HTTPS with a name")
 	has(t, look("--url", "https://learn.example"), "they belong to https://learn.example")
 	has(t, look("--backups", ""), "there is no folder for backups")
+	has(t, look(), "because the setting smtp is empty")
+	has(t, look("--url", "https://learn.example", "--smtp", "smtp://post:covert@127.0.0.1:1"), "problem  mail", "the mail server 127.0.0.1:1")
 
 	ready = false
 	has(t, look("--quiet"), "is not ready")

@@ -1,0 +1,16 @@
+{{define "title"}}{{t "mail_address"}}{{end}}
+{{define "main"}}
+<div class="narrow">
+<h1>{{t "mail_address"}}</h1>
+{{template "problem" .}}
+<form class="stack" method="post" action="/settings/mail">
+{{if .Data.Now}}<p>{{t "mail_now" .Data.Now}}</p>{{else}}<p>{{t "mail_why"}}</p>{{end}}
+<label for="address">{{t (or (and .Data.Now "mail_new") "mail_address")}}</label>
+<input id="address" name="address" type="email" value="{{.Data.Address}}" autocomplete="email" required {{wrong . "address"}}>
+<label for="old">{{t "password"}}</label>
+<input id="old" name="old" type="password" autocomplete="current-password" required {{wrong . "old"}}>
+<p class="actions"><button class="main">{{t "mail_send"}}</button>{{if .Data.Now}}<button name="do" value="remove" formnovalidate>{{t "mail_remove"}}</button>{{end}}</p>
+</form>
+<p><a href="/settings/security">{{t "key_back"}}</a></p>
+</div>
+{{end}}

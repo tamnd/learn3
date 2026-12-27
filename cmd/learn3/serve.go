@@ -18,6 +18,7 @@ import (
 	_ "github.com/tamnd/learn3/db/postgres" // postgres:// in --database
 	_ "github.com/tamnd/learn3/db/sqlite"   // sqlite: in --database
 	"github.com/tamnd/learn3/full"
+	"github.com/tamnd/learn3/mail"
 )
 
 // site is the app with what the caller closes at the end.
@@ -25,9 +26,19 @@ type site struct {
 	*full.Site
 	db    *db.DB
 	files *blob.Folder
+	mail  *mail.Queue // nil when the site sends no mail
 }
 
-func (s *site) Close() error { return errors.Join(s.db.Close(), s.files.Close()) }
+// Close gives the letters that wait some seconds to go out.
+func (s *site) Close() error {
+	var err error
+	if s.mail != nil {
+		ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
+		defer stop()
+		err = s.mail.Close(ctx)
+	}
+	return errors.Join(err, s.db.Close(), s.files.Close())
+}
 
 // pictures is the folder in the data folder for the pictures of people.
 const pictures = "files"
@@ -48,8 +59,13 @@ func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error
 		return nil, err
 	}
 	out := &site{db: d, files: files}
+	var letters mail.Sender // a nil *mail.Queue in it would not be nil
+	if s.server != nil {
+		out.mail = mail.NewQueue(s.server, log)
+		letters = out.mail
+	}
 	out.Site, err = full.New(full.Options{
-		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url,
+		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url, Mail: letters,
 		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets,
 		More: []learn3.Feature{nightly{s, files, log}},
 	})

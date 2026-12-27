@@ -162,6 +162,7 @@ button.round, .round > summary { width: 2.25rem; height: 2.25rem; padding: 0; ju
 .check { display: flex; align-items: center; gap: .6rem; padding: .2rem 0; }
 .narrow { max-width: 23rem; margin: 0 auto; }
 .narrow .main, .narrow .passkey button { width: 100%; min-height: 2.75rem; }
+.narrow .actions { gap: 1rem; }
 input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 
 /* Lists */

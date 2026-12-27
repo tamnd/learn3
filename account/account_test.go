@@ -543,6 +543,10 @@ func TestExport(t *testing.T) {
 		w.ok(err)
 		w.ok(w.Block(ctx, kim, minh))
 		w.signIn("kim")
+		w.ok(w.d.Write(ctx, func(tx *db.Tx) error {
+			_, err := tx.Exec("INSERT INTO account_mail (person, address, made) VALUES (?, 'kim@example.org', ?)", kim, w.now)
+			return err
+		}))
 		var b bytes.Buffer
 		a := archive.New(&b)
 		w.ok(w.Export(ctx, kim, a.Folder("account")))
@@ -552,7 +556,7 @@ func TestExport(t *testing.T) {
 		data, err := fs.ReadFile(z, "account/account.json")
 		w.ok(err)
 		text := string(data)
-		if !strings.Contains(text, `"lan"`) || !strings.Contains(text, `"minh"`) || !strings.Contains(text, home.Name) || strings.Contains(text, "argon") {
+		if !strings.Contains(text, `"lan"`) || !strings.Contains(text, `"minh"`) || !strings.Contains(text, home.Name) || !strings.Contains(text, "kim@example.org") || strings.Contains(text, "argon") {
 			w.t.Fatalf("the file has %s", text)
 		}
 	})

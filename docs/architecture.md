@@ -169,11 +169,15 @@ An error of the kind `TooMany` can have the time to wait, and then the answer ha
 
 ## Sign-in
 
-A person signs in with a password or with a passkey, and both end in the same kind of session. A passkey is a key pair on the device of the person. `account` keeps only the public half, so a copy of the database lets nobody in.
+A person signs in with a password, with a passkey or with a link by mail, and all of them end in the same kind of session. A passkey is a key pair on the device of the person. `account` keeps only the public half, so a copy of the database lets nobody in.
 
 A passkey belongs to the address of the site, which is `account.Options.URL`. The browser and the server both compare it, so a false site gets nothing. The server gives a random challenge that works one time and for five minutes. It is in the database, so the answer can come to another server of the same site. The device must ask for a finger, a face or a PIN.
 
 To add a passkey a person writes the password again, because somebody who found an open browser must not make a second way in. The script of the page only carries JSON between the browser and the server, and all errors come from the server. `account/keytest` is a device for the tests of your own pages.
+
+A link by mail is for a new device and for a lost password. The database has only a hash of its code. The page of a link asks the person before it does something, because some mail servers open each link of a letter. The site gives the same answer for an address that it does not know, so nobody can find out who has an account. One address gets at most 3 letters in an hour. An account has an address only after the person opened the link in the letter to it.
+
+The package `mail` has the interface `Sender` with one method. `mail.SMTP` speaks with a mail server, and `mail.Queue` lets a request go on while a letter waits. The queue is in memory, because a link is too old after 15 minutes and the person can ask for a new one. `mail/mailtest` keeps the letters for a test.
 
 ## HTTP
 

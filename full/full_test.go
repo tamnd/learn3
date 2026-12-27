@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"strconv"
 	"strings"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/db/dbtest"
 	"github.com/tamnd/learn3/full"
+	"github.com/tamnd/learn3/mail/mailtest"
 	"github.com/tamnd/learn3/ui/uitest"
 )
 
@@ -583,6 +585,49 @@ func TestNoPasskeys(t *testing.T) {
 		kim := enter(t, site, url, "kim", "Kim")
 		kim.Open("/settings/security").Misses("passkey")
 		uitest.NewBrowser(t, url).Open("/signin").Misses("passkey")
+	})
+}
+
+func TestLinksByMail(t *testing.T) {
+	const address = "https://learn.example"
+	box := new(mailtest.Box) // for both databases, so each one has its own mail address
+	with(t, full.Options{NoLimits: true, URL: address, Mail: box}, func(t *testing.T, site *full.Site, url string) {
+		me := path.Base(t.Name()) + "@example.org"
+		link := func() string {
+			t.Helper()
+			return strings.TrimPrefix(box.Link(t, me), address)
+		}
+		kim, visitor := enter(t, site, url, "kim", "Kim"), uitest.NewBrowser(t, url)
+		kim.Open("/settings/security").Click("Add a mail address").Press("Send the link", "address", me, "old", "wrong").Is(422).Sees("This is not your password.")
+		if kim.Value("address") != me {
+			t.Errorf("the address in the form is %q", kim.Value("address"))
+		}
+		kim.Press("Send the link", "old", secret).Is(200).Sees("A letter is on the way.", "Add a mail address")
+		visitor.Open(link()).Is(200).Sees("This adds "+me+" to the account @kim.").Press("Confirm your mail address").Is(200).Sees("The mail address is confirmed.", "Password")
+		kim.Open("/settings/security").Sees(me, "Only you can see it.")
+
+		b := uitest.NewBrowser(t, url)
+		b.Open("/signin").Click("Sign in with a link by mail").Press("Send the link", "address", "nobody@example.org").Is(200).Sees("If an account has this address")
+		b.Open("/signin/mail").Press("Send the link", "address", me).Is(200).Sees("If an account has this address")
+		first := link()
+		b.Open(first).Press("Sign in as @kim").Is(200)
+		b.Open("/settings/security").Is(200).Sees(me)
+		visitor.Open(first).Is(409).Sees("This link was used already", "Send the link")
+
+		// With a new password, the other browsers are out.
+		visitor.Press("Send the link", "address", me).Is(200)
+		visitor.Open(link()).Press("Save and sign in", "password", "short").Is(422).Sees("at least 10 characters")
+		visitor.Press("Save and sign in", "password", "another long secret").Is(200)
+		b.Open("/settings/security").Sees("Password").Misses(me)
+
+		visitor.Open("/settings/security").Click("Change").Press("Remove the address", "old", "another long secret").Is(200).Sees("The mail address is removed.", "Add a mail address")
+	})
+}
+
+func TestNoMail(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		enter(t, site, url, "kim", "Kim").Open("/settings/security").Misses("mail")
+		uitest.NewBrowser(t, url).Open("/signin").Misses("mail").Open("/signin/mail").Is(404)
 	})
 }
 

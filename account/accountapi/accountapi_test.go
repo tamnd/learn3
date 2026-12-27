@@ -22,6 +22,7 @@ import (
 	"github.com/tamnd/learn3/db/dbtest"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/mail/mailtest"
 	"github.com/tamnd/learn3/ref"
 )
 
@@ -30,12 +31,14 @@ type site struct {
 	url  string
 	s    *account.Service
 	api  *accountapi.API
+	box  *mailtest.Box
 	last http.Header
 }
 
 func each(t *testing.T, fn func(s *site)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
-		s, err := account.New(d, account.Options{SignUp: account.Open, URL: "https://learn.example"})
+		box := new(mailtest.Box)
+		s, err := account.New(d, account.Options{SignUp: account.Open, URL: "https://learn.example", Mail: box})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -54,7 +57,7 @@ func each(t *testing.T, fn func(s *site)) {
 		}
 		srv := httptest.NewServer(app.Handler())
 		t.Cleanup(srv.Close)
-		fn(&site{t: t, url: srv.URL, s: s, api: api})
+		fn(&site{t: t, url: srv.URL, s: s, api: api, box: box})
 	})
 }
 
@@ -174,6 +177,36 @@ func TestPasskeyRoutes(t *testing.T) {
 	})
 }
 
+func TestMailRoutes(t *testing.T) {
+	each(t, func(s *site) {
+		kim := s.signUp("kim")
+		code := func() string {
+			t.Helper()
+			_, code, _ := strings.Cut(s.box.Link(t, "kim@example.org"), account.LinkPath)
+			return code
+		}
+		s.do(kim, "POST /api/v1/account/mail", `{"address":"kim","password":"a long secret of nobody"}`, 422)
+		s.do(kim, "POST /api/v1/account/mail", `{"address":"kim@example.org","password":"wrong"}`, 422)
+		s.do(kim, "POST /api/v1/account/mail", `{"address":"kim@example.org","password":"a long secret of nobody"}`, 204)
+		has(t, s.do(kim, "GET /api/v1/account/mail", "", 200), `"address":""`)
+		s.do("", "POST /api/v1/account/mail/confirm", `{"code":"`+code()+`"}`, 204)
+		has(t, s.do(kim, "GET /api/v1/account/mail", "", 200), `"address":"kim@example.org"`)
+		if body := s.do("", "GET /api/v1/people/kim", "", 200); strings.Contains(body, "example.org") {
+			t.Fatalf("everybody can read the address in %s", body)
+		}
+
+		s.do("", "POST /api/v1/account/signin/mail", `{"address":"nobody@example.org"}`, 204)
+		s.do("", "POST /api/v1/account/signin/mail", `{"address":"kim@example.org"}`, 204)
+		link := code()
+		s.do("", "POST /api/v1/account/signin/link", `{"code":"`+link+`","password":"short"}`, 422)
+		token := field(t, s.do("", "POST /api/v1/account/signin/link", `{"code":"`+link+`"}`, 201), "token")
+		has(t, s.do(token, "GET /api/v1/account", "", 200), `"handle":"kim"`)
+		s.do("", "POST /api/v1/account/signin/link", `{"code":"`+link+`"}`, 409)
+		s.do(kim, "POST /api/v1/account/mail/remove", `{"password":"a long secret of nobody"}`, 204)
+		has(t, s.do(kim, "GET /api/v1/account/mail", "", 200), `"address":""`)
+	})
+}
+
 func TestATokenHasOnlyItsScopes(t *testing.T) {
 	each(t, func(s *site) {
 		kim := s.signUp("kim")
@@ -183,7 +216,7 @@ func TestATokenHasOnlyItsScopes(t *testing.T) {
 		s.do(token, "GET /api/v1/account", "", 200)
 		s.do(token, "PUT /api/v1/account/people/following/lan", "", 403)
 		// The routes for the account itself have no scope, so no token can use them.
-		for _, route := range []string{"GET /api/v1/account/sessions", "GET /api/v1/account/tokens", "GET /api/v1/account/keys", "GET /api/v1/account/export"} {
+		for _, route := range []string{"GET /api/v1/account/sessions", "GET /api/v1/account/tokens", "GET /api/v1/account/keys", "GET /api/v1/account/mail", "GET /api/v1/account/export"} {
 			s.do(token, route, "", 403)
 		}
 		s.do(token, "POST /api/v1/account/tokens", `{"name":"more","scopes":["people:write"],"days":30}`, 403)

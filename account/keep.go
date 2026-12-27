@@ -113,6 +113,7 @@ func (s *Service) clean(ctx context.Context) error {
 			{"DELETE FROM account_token WHERE ends < ?", now},
 			{"DELETE FROM account_invite WHERE made < ?", now.Add(-inviteTime)},
 			{"DELETE FROM account_handle WHERE until < ?", now},
+			{"DELETE FROM account_link WHERE ends < ?", now.Add(-linkMemory)},
 		} {
 			if _, err := tx.Exec(q.sql, q.at); err != nil {
 				return err
@@ -148,6 +149,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	type profile struct {
 		ID       id.ID     `json:"id"`
 		Handle   string    `json:"handle"`
+		Mail     string    `json:"mail,omitzero" db:"-"`
 		Name     string    `json:"name"`
 		Bio      string    `json:"bio"`
 		Picture  string    `json:"picture,omitzero"` // the name of the file in the folder of the pictures
@@ -168,6 +170,9 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	}
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		if out.Profile, err = tx.One[profile]("SELECT id, handle, name, bio, picture, lang, approves, made FROM account_user WHERE id = ?", person); err != nil {
+			return err
+		}
+		if out.Profile.Mail, err = addressOf(tx, person); err != nil {
 			return err
 		}
 		for side, dest := range map[Side]*[]tieRow{Follows: &out.Following, Followers: &out.Followers, Muted: &out.Muted, Blocked: &out.Blocked} {
@@ -206,6 +211,8 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		"DELETE FROM account_token WHERE person = ?",
 		"DELETE FROM account_key WHERE person = ?",
 		"DELETE FROM account_challenge WHERE person = ?",
+		"DELETE FROM account_mail WHERE person = ?",
+		"DELETE FROM account_link WHERE person = ?",
 		"DELETE FROM account_invite WHERE author = ?",
 		"DELETE FROM account_follow WHERE follower = ?",
 		"DELETE FROM account_follow WHERE person = ?",

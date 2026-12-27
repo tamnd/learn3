@@ -129,6 +129,14 @@ func (a *API) Routes(m *httpx.Mux) {
 		m.JSON[addKeyReq, account.Key]("POST /api/v1/account/keys", a.addKey, made, httpx.Summary("Add the passkey that a browser made"))
 		m.JSON[idReq, httpx.None]("DELETE /api/v1/account/keys/{id}", a.endKey, httpx.Summary("Remove a passkey"))
 	}
+	if a.s.HasMail() {
+		m.JSON[askLinkReq, httpx.None]("POST /api/v1/account/signin/mail", a.askLink, httpx.Open(), httpx.Cost(20), httpx.Summary("Send a link for the sign-in to a mail address. The answer is the same when no account has the address"))
+		m.JSON[signInLinkReq, session]("POST /api/v1/account/signin/link", a.signInLink, httpx.Open(), httpx.Cost(10), made, httpx.Summary("Start a session with the code of a link, and set a new password when there is one"))
+		m.JSON[httpx.None, address]("GET /api/v1/account/mail", a.address, httpx.Member(), httpx.Summary("The mail address, or an empty text"))
+		m.JSON[setAddressReq, httpx.None]("POST /api/v1/account/mail", a.setAddress, httpx.Cost(20), httpx.Summary("Send a link to a new mail address. The account has the address after the person confirms it"))
+		m.JSON[confirmReq, httpx.None]("POST /api/v1/account/mail/confirm", a.confirm, httpx.Open(), httpx.Cost(5), httpx.Summary("Confirm a mail address with the code of a link"))
+		m.JSON[removeAddressReq, httpx.None]("POST /api/v1/account/mail/remove", a.removeAddress, httpx.Cost(5), httpx.Summary("Remove the mail address"))
+	}
 	m.JSON[httpx.None, httpx.List[account.Token]]("GET /api/v1/account/tokens", a.tokens, httpx.Member(), httpx.Summary("The API tokens"))
 	m.JSON[tokenReq, newToken]("POST /api/v1/account/tokens", a.newToken, made, httpx.Summary("Make an API token. The answer is the only place that shows it"))
 	m.JSON[idReq, httpx.None]("DELETE /api/v1/account/tokens/{id}", a.endToken, httpx.Summary("Take an API token away"))
@@ -318,6 +326,63 @@ type signInKeyReq struct {
 func (a *API) signInKey(ctx context.Context, r signInKeyReq) (session, error) {
 	token, err := a.s.SignInKey(ctx, r.Credential, Device(ctx, r.Agent))
 	return session{token}, err
+}
+
+type askLinkReq struct {
+	Address string `json:"address"`
+	Lang    string `header:"Accept-Language" json:"-"`
+}
+
+func (a *API) askLink(ctx context.Context, r askLinkReq) (httpx.None, error) {
+	return httpx.None{}, a.s.AskLink(ctx, r.Address, r.Lang)
+}
+
+type signInLinkReq struct {
+	Code     string `json:"code"`
+	Password string `json:"password,omitzero"` // a new password. It also ends all other sessions, the tokens and the passkeys
+	Agent    string `header:"User-Agent" json:"-"`
+}
+
+func (a *API) signInLink(ctx context.Context, r signInLinkReq) (session, error) {
+	token, err := a.s.SignInLink(ctx, r.Code, r.Password, Device(ctx, r.Agent))
+	return session{token}, err
+}
+
+type address struct {
+	Address string `json:"address"`
+}
+
+func (a *API) address(ctx context.Context, _ httpx.None) (address, error) {
+	to, err := a.s.Address(ctx, access.From(ctx).User)
+	return address{to}, err
+}
+
+type setAddressReq struct {
+	Address  string `json:"address"`
+	Password string `json:"password"`
+	Lang     string `header:"Accept-Language" json:"-"`
+}
+
+func (a *API) setAddress(ctx context.Context, r setAddressReq) (httpx.None, error) {
+	return httpx.None{}, a.s.SetAddress(ctx, access.From(ctx).User, r.Address, r.Password, r.Lang, Device(ctx, ""))
+}
+
+type confirmReq struct {
+	Code string `json:"code"`
+	Lang string `header:"Accept-Language" json:"-"`
+}
+
+func (a *API) confirm(ctx context.Context, r confirmReq) (httpx.None, error) {
+	return httpx.None{}, a.s.Confirm(ctx, r.Code, r.Lang)
+}
+
+type removeAddressReq struct {
+	Password string `json:"password"`
+	Lang     string `header:"Accept-Language" json:"-"`
+}
+
+func (a *API) removeAddress(ctx context.Context, r removeAddressReq) (httpx.None, error) {
+	return httpx.None{}, a.s.RemoveAddress(ctx, access.From(ctx).User, r.Password, r.Lang, Device(ctx, ""))
 }
 
 func (a *API) keys(ctx context.Context, _ httpx.None) (l httpx.List[account.Key], err error) {

@@ -1,0 +1,23 @@
+{{define "title"}}{{if .Data.Address}}{{t "mail_confirm"}}{{else}}{{t "sign_in"}}{{end}}{{end}}
+{{define "main"}}
+<div class="narrow">
+{{if .Data.Address}}<h1>{{t "mail_confirm"}}</h1>
+{{template "problem" .}}
+<form method="post" action="/mail/{{.Data.Code}}">
+<p>{{t "mail_confirm_why" .Data.Address .Data.Handle}}</p>
+<p class="actions"><button class="main">{{t "mail_confirm"}}</button></p>
+</form>
+{{else}}<h1>{{t "sign_in"}}</h1>
+{{template "problem" .}}
+<form method="post" action="/mail/{{.Data.Code}}">
+<p class="actions"><button class="main">{{t "mail_sign_in_as" .Data.Handle}}</button></p>
+</form>
+<h2>{{t "mail_forgot"}}</h2>
+<p>{{t "mail_forgot_why"}}</p>
+<form class="stack" method="post" action="/mail/{{.Data.Code}}">
+<input type="hidden" name="handle" value="{{.Data.Handle}}" autocomplete="username">
+{{template "new_password" .}}
+<p class="actions"><button>{{t "mail_forgot_save"}}</button></p>
+</form>{{end}}
+</div>
+{{end}}

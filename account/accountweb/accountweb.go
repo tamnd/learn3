@@ -90,6 +90,14 @@ func (a *Web) Routes(m *httpx.Mux) {
 		m.Page("POST /settings/keys/done", a.addKey)
 		m.Page("POST /settings/keys/{id}/end", a.endKey)
 	}
+	if a.s.HasMail() {
+		m.Page("GET /signin/mail", a.askLinkPage)
+		m.Page("POST /signin/mail", a.askLink, httpx.Open(), httpx.Cost(20))
+		m.Page("GET "+account.LinkPath+"{code}", a.linkPage)
+		m.Page("POST "+account.LinkPath+"{code}", a.useLink, httpx.Open(), httpx.Cost(10))
+		m.Page("GET /settings/mail", a.mailPage, httpx.Member())
+		m.Page("POST /settings/mail", a.setAddress, httpx.Cost(20))
+	}
 	m.Page("GET /signup", a.signUpPage)
 	m.Page("GET /invite/{code}", a.signUpPage)
 	m.Page("POST /signup", a.signUp, httpx.Open(), httpx.Cost(10))
@@ -142,14 +150,19 @@ type signInData struct {
 	Handle, Next string
 	Closed       bool // a moderator closed the account, and the person can write to them
 	Keys         bool // the site has passkeys
+	Mail         bool // the site sends links by mail
+}
+
+func (a *Web) signInData(next string) signInData {
+	return signInData{Next: ui.Local(next, a.opt.Home), Keys: a.s.HasKeys(), Mail: a.s.HasMail()}
 }
 
 func (a *Web) signInPage(w http.ResponseWriter, r *http.Request) error {
-	next := ui.Local(r.URL.Query().Get("next"), a.opt.Home)
+	d := a.signInData(r.URL.Query().Get("next"))
 	if access.From(r.Context()).SignedIn() {
-		return done(w, r, next, "")
+		return done(w, r, d.Next, "")
 	}
-	return a.web.Show(w, r, "signin", signInData{Next: next, Keys: a.s.HasKeys()})
+	return a.web.Show(w, r, "signin", d)
 }
 
 func (a *Web) signIn(w http.ResponseWriter, r *http.Request) error {
@@ -157,7 +170,8 @@ func (a *Web) signIn(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := signInData{Handle: f.Get("handle"), Next: ui.Local(f.Get("next"), a.opt.Home), Keys: a.s.HasKeys()}
+	d := a.signInData(f.Get("next"))
+	d.Handle = f.Get("handle")
 	token, err := a.s.SignIn(r.Context(), strings.TrimPrefix(d.Handle, "@"), f.Get("password"), device(r))
 	if err != nil {
 		d.Closed = a.opt.Report && errs.KindOf(err) == errs.Denied
@@ -173,7 +187,7 @@ func (a *Web) signInKey(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := signInData{Next: ui.Local(f.Get("next"), a.opt.Home), Keys: true}
+	d := a.signInData(f.Get("next"))
 	token, err := a.s.SignInKey(r.Context(), []byte(f.Get("credential")), device(r))
 	if err != nil {
 		d.Closed = a.opt.Report && errs.KindOf(err) == errs.Denied
@@ -378,10 +392,15 @@ type securityData struct {
 	Sessions []account.Session
 	Keys     []account.Key
 	HasKeys  bool
+	Address  string // the mail address
+	HasMail  bool
 }
 
 func (a *Web) security(r *http.Request) (d securityData, err error) {
-	d.HasKeys = a.s.HasKeys()
+	d.HasKeys, d.HasMail = a.s.HasKeys(), a.s.HasMail()
+	if d.Address, err = a.s.Address(r.Context(), me(r)); err != nil {
+		return d, err
+	}
 	if d.Sessions, err = a.s.Sessions(r.Context(), me(r), access.From(r.Context()).Session); err != nil {
 		return d, err
 	}
