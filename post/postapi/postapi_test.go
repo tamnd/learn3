@@ -1,0 +1,210 @@
+package postapi_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/tamnd/learn3"
+	"github.com/tamnd/learn3/account"
+	"github.com/tamnd/learn3/account/accountapi"
+	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/db/dbtest"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/post"
+	"github.com/tamnd/learn3/post/postapi"
+	"github.com/tamnd/learn3/ref"
+)
+
+type site struct {
+	t   *testing.T
+	url string
+	app *learn3.App
+}
+
+func each(t *testing.T, fn func(s *site)) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		people, err := account.New(d, account.Options{SignUp: account.Open})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var app *learn3.App
+		cards := func(ctx context.Context, r []ref.Ref) (map[ref.Ref]ref.Card, error) { return app.Cards(ctx, r) }
+		posts, err := post.New(d, post.Options{People: people, Follows: people.Following, Cards: cards})
+		if err != nil {
+			t.Fatal(err)
+		}
+		api := accountapi.New(people, accountapi.Options{})
+		app, err = learn3.New(learn3.Config{DB: d, Log: slog.New(slog.DiscardHandler), HTTP: httpx.Options{Authenticate: api.Authenticate}}, people, api, posts, postapi.New(posts, people.Find))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := app.Migrate(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		srv := httptest.NewServer(app.Handler())
+		t.Cleanup(srv.Close)
+		fn(&site{t, srv.URL, app})
+	})
+}
+
+// do sends a request, checks the status, and returns the answer.
+func (s *site) do(token, route, body string, want int) (out answer) {
+	s.t.Helper()
+	method, path, _ := strings.Cut(route, " ")
+	r, err := http.NewRequestWithContext(s.t.Context(), method, s.url+"/api/v1"+path, strings.NewReader(body))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	r.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := http.DefaultClient.Do(r)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if resp.StatusCode != want {
+		s.t.Fatalf("%s: the status is %d, want %d: %s", route, resp.StatusCode, want, b)
+	}
+	if len(b) > 0 {
+		if err := json.Unmarshal(b, &out); err != nil {
+			s.t.Fatalf("%s: %v: %s", route, err, b)
+		}
+	}
+	return out
+}
+
+// answer has the fields of all answers that the tests read. The ids are strings, as in a browser.
+type answer struct {
+	Token   string   `json:"token"`
+	ID      string   `json:"id"`
+	Text    string   `json:"text"`
+	HTML    string   `json:"html"`
+	Version int      `json:"version"`
+	Field   string   `json:"field"`
+	Before  string   `json:"before"`
+	Post    *answer  `json:"post"`
+	Quote   *answer  `json:"quote"`
+	Replies any      `json:"replies"`
+	Items   []answer `json:"items"`
+	Next    string   `json:"next"`
+	Author  struct {
+		Handle string `json:"handle"`
+	} `json:"author"`
+}
+
+func (s *site) signUp(handle string) string {
+	s.t.Helper()
+	return s.do("", "POST /account/signup", `{"handle":"`+handle+`","password":"a long secret of nobody","year":1990}`, 201).Token
+}
+
+func texts(l answer) string {
+	var out []string
+	for _, p := range l.Items {
+		out = append(out, p.Text)
+	}
+	return strings.Join(out, "|")
+}
+
+func TestPosts(t *testing.T) {
+	each(t, func(s *site) {
+		kim, lan := s.signUp("kim"), s.signUp("lan")
+
+		s.do("", "POST /posts", `{"text":"Who am I?"}`, 401)
+		if a := s.do(kim, "POST /posts", `{"text":"   "}`, 422); a.Field != "text" {
+			t.Fatalf("the error is for the field %q", a.Field)
+		}
+		p := s.do(kim, "POST /posts", `{"text":"The *rank* of a matrix. Ask @lan."}`, 201)
+		if !strings.Contains(p.HTML, "<em>rank</em>") || !strings.Contains(p.HTML, `href="/@lan"`) {
+			t.Fatalf("the HTML is %s", p.HTML)
+		}
+
+		r := s.do(lan, "POST /posts", `{"text":"It is the number of pivots.","reply_to":"`+p.ID+`"}`, 201)
+		q := s.do(lan, "POST /posts", `{"text":"Good question.","quote":"`+p.ID+`"}`, 201)
+		if q.Quote == nil || q.Quote.ID != p.ID {
+			t.Fatalf("the quote is %+v", q.Quote)
+		}
+		talk := s.do("", "GET /posts/"+p.ID+"/talk", "", 200)
+		if list, _ := talk.Replies.([]any); talk.Post.ID != p.ID || len(list) != 1 {
+			t.Fatalf("the talk is %+v", talk)
+		}
+
+		s.do(lan, "PATCH /posts/"+p.ID, `{"text":"Mine now.","version":1}`, 403)
+		if e := s.do(kim, "PATCH /posts/"+p.ID, `{"text":"The rank of $A$.","version":1}`, 200); e.Version != 2 {
+			t.Fatalf("the version is %d", e.Version)
+		}
+		s.do(kim, "PATCH /posts/"+p.ID, `{"text":"An old page.","version":1}`, 409)
+		v := s.do("", "GET /posts/"+p.ID+"/versions", "", 200)
+		if len(v.Items) != 2 || !strings.Contains(v.Items[0].HTML, `href="/@lan"`) {
+			t.Fatalf("the versions are %+v", v.Items)
+		}
+
+		if got := texts(s.do("", "GET /posts", "", 200)); got != "Good question.|The rank of $A$." {
+			t.Fatalf("the public posts are %s", got)
+		}
+		if got := texts(s.do("", "GET /people/Kim/posts", "", 200)); got != "The rank of $A$." {
+			t.Fatalf("the posts of Kim are %s", got)
+		}
+		s.do("", "GET /people/nobody/posts", "", 404)
+
+		s.do(lan, "DELETE /posts/"+r.ID, "", 204)
+		s.do(lan, "GET /posts/"+r.ID, "", 404)
+		s.do(lan, "GET /posts/word", "", 404)
+	})
+}
+
+func TestTimeline(t *testing.T) {
+	each(t, func(s *site) {
+		kim, lan := s.signUp("kim"), s.signUp("lan")
+		s.do("", "GET /timeline", "", 401)
+		p := s.do(kim, "POST /posts", `{"text":"For my followers.","audience":"followers"}`, 201)
+		s.do(lan, "GET /posts/"+p.ID, "", 404)
+		if got := texts(s.do(lan, "GET /timeline", "", 200)); got != "" {
+			t.Fatalf("the timeline has %s", got)
+		}
+		s.do(lan, "PUT /account/people/following/kim", "", 200)
+		if got := texts(s.do(lan, "GET /timeline", "", 200)); got != "For my followers." {
+			t.Fatalf("the timeline has %q", got)
+		}
+		if a := s.do(lan, "POST /timeline/seen", `{"post":"`+p.ID+`"}`, 200); a.Before != "" {
+			t.Fatalf("the first visit has %s", a.Before)
+		}
+
+		for range 51 {
+			s.do(kim, "POST /posts", `{"text":"One of many."}`, 201)
+		}
+		l := s.do(lan, "GET /timeline", "", 200)
+		if len(l.Items) != 50 || l.Next == "" {
+			t.Fatalf("the page has %d posts and the next one is %q", len(l.Items), l.Next)
+		}
+		if l = s.do(lan, "GET /timeline?before="+l.Next, "", 200); len(l.Items) != 2 || l.Next != "" {
+			t.Fatalf("the last page has %d posts and the next one is %q", len(l.Items), l.Next)
+		}
+	})
+}
+
+// A token can do only what its scopes say.
+func TestScopes(t *testing.T) {
+	each(t, func(s *site) {
+		kim := s.signUp("kim")
+		reader := s.do(kim, "POST /account/tokens", `{"name":"reader","scopes":["posts:read"],"days":30}`, 201).Token
+		s.do(reader, "GET /timeline", "", 200)
+		s.do(reader, "POST /posts", `{"text":"I only read."}`, 403)
+		for _, want := range []string{postapi.Read, postapi.Write} {
+			if !strings.Contains(strings.Join(s.app.Scopes(), " "), want) {
+				t.Errorf("the scope %s is missing", want)
+			}
+		}
+	})
+}
