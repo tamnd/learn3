@@ -21,7 +21,7 @@ const userUsage = `learn3 user changes accounts from the computer of the server.
 
 Usage:
   learn3 user add <handle>         add a person, and ask for a password
-  learn3 user password <handle>    give a person a new password, and end all sessions and tokens
+  learn3 user password <handle>    give a person a new password, and end all sessions, tokens and passkeys
   learn3 user role <handle>        give a person the role of --role
   learn3 user close <handle>       stop an account for the reason of --reason
   learn3 user open <handle>        open an account again

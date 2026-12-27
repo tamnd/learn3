@@ -22,7 +22,7 @@ sudo install -m 644 deploy/learn3.service /etc/systemd/system/learn3.service
 sudo systemd-sysusers
 sudo install -d -o learn3 -g learn3 -m 700 /var/lib/learn3
 cd /var/lib/learn3
-sudo -u learn3 learn3 init --owner kim --data /var/lib/learn3 --proxies 127.0.0.1
+sudo -u learn3 learn3 init --owner kim --data /var/lib/learn3 --proxies 127.0.0.1 --url https://learn.example.org
 sudo systemctl enable --now learn3
 ```
 
@@ -33,7 +33,7 @@ Run the other commands in the same way, as `sudo -u learn3 learn3 doctor` in the
 The image `ghcr.io/tamnd/learn3` is for amd64 and arm64. It has the binary and nothing else that can run, and its user is not root. The volume `/data` has all files.
 
 ```sh
-docker run -it --rm -v learn3:/data ghcr.io/tamnd/learn3 init --owner kim
+docker run -it --rm -v learn3:/data ghcr.io/tamnd/learn3 init --owner kim --url https://learn.example.org
 docker run -d --name learn3 --restart unless-stopped --read-only -v learn3:/data -p 127.0.0.1:4330:4330 ghcr.io/tamnd/learn3
 docker exec learn3 /learn3 doctor
 ```
@@ -63,6 +63,14 @@ learn.example.org {
 
 Give the address of the proxy with the setting `proxies`. Without it, all people have the address of the proxy, and then they share one limit of requests. A server in a container sees the address of the Docker network, as `172.17.0.1`.
 
+## Passkeys
+
+With a passkey a person signs in with a finger, a face or the PIN of a device, and without a password. Set `url` to the address of the site, and each person can add passkeys in the settings, on the page for the sign-in.
+
+A passkey belongs to the name in the address. When you move the site to another name, the old passkeys do not work any more, and people sign in with their password. Browsers make passkeys only for HTTPS with a name, and for `http://localhost`. So for a test on your own computer use `--url http://localhost:4330` and open this address.
+
+`learn3 user password` also removes the passkeys of the person, because somebody else may have added one.
+
 ## Commands
 
 | Command | Use |
@@ -89,6 +97,7 @@ Each setting comes from the flag, or from the environment, or from the settings 
 | `--listen` | `127.0.0.1:4330` | The address of the server |
 | `--log` | `text` | The form of the log, `text` or `json` |
 | `--name` | `learn3` | The name of the site, which each page shows |
+| `--url` | none | The address that people use, as `https://learn.example.org`. It switches passkeys on |
 | `--signup` | `invite` | Who can make an account: `invite`, `open` or `closed` |
 | `--proxies` | none | The addresses of the proxies in front of the server, as `127.0.0.1, 10.0.0.0/8` |
 | `--insecure` | `false` | Sign-in over plain HTTP, for a test on your own computer |
@@ -99,6 +108,7 @@ A file looks like this:
 data = "/var/lib/learn3"
 listen = "127.0.0.1:4330"
 name = "Study room"
+url = "https://learn.example.org"
 proxies = ["127.0.0.1"]
 ```
 

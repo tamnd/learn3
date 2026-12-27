@@ -49,7 +49,7 @@ func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error
 	}
 	out := &site{db: d, files: files}
 	out.Site, err = full.New(full.Options{
-		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name,
+		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url,
 		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets,
 		More: []learn3.Feature{nightly{s, files, log}},
 	})

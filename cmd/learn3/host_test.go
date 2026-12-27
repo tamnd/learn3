@@ -78,13 +78,13 @@ func TestInit(t *testing.T) {
 	if exists(settingsFile) {
 		t.Fatal("the file is there after an error")
 	}
-	has(t, command(t, secret, "init", "--owner", "@kim", "--name", `The "Study" room`, "--proxies", "127.0.0.1, ::1"),
+	has(t, command(t, secret, "init", "--owner", "@kim", "--name", `The "Study" room`, "--proxies", "127.0.0.1, ::1", "--url", "https://Learn.example/"),
 		"The settings are in learn3.toml", "migrations ran", "@kim has an account and the role owner", "learn3 serve\n")
 	b, err := os.ReadFile(settingsFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	has(t, string(b), "# The folder for all files of learn3.\ndata = \"data\"\n", `proxies = ["127.0.0.1", "::1"]`, "insecure = false")
+	has(t, string(b), "# The folder for all files of learn3.\ndata = \"data\"\n", `proxies = ["127.0.0.1", "::1"]`, "insecure = false", `url = "https://learn.example"`)
 	s, err := settingsFrom("serve", nil, none, io.Discard)
 	if err != nil || !s.found || s.name != `The "Study" room` || s.data != "data" || len(s.nets) != 2 {
 		t.Errorf("got %+v, %v", s, err)
@@ -373,6 +373,9 @@ func TestDoctor(t *testing.T) {
 	}
 	has(t, look(), "ok       database", "ok       events", "ok       jobs", "the site is new", "ok       server")
 	has(t, look("--insecure", "--listen", "0.0.0.0:1"), "passwords go over the network", "problem  server")
+	has(t, look(), "because the setting url is empty")
+	has(t, look("--url", "http://learn.example"), "is not HTTPS with a name")
+	has(t, look("--url", "https://learn.example"), "they belong to https://learn.example")
 	has(t, look("--backups", ""), "there is no folder for backups")
 
 	ready = false

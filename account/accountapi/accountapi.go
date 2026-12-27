@@ -4,6 +4,7 @@ package accountapi
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"io"
 	"net/http"
 	"strings"
@@ -120,6 +121,14 @@ func (a *API) Routes(m *httpx.Mux) {
 	}
 	m.JSON[httpx.None, httpx.List[account.Session]]("GET /api/v1/account/sessions", a.sessions, httpx.Member(), httpx.Summary("The browsers and programs with a session"))
 	m.JSON[idReq, httpx.None]("DELETE /api/v1/account/sessions/{id}", a.endSession, httpx.Summary("End a session"))
+	if a.s.HasKeys() {
+		m.JSON[httpx.None, keyOptions]("POST /api/v1/account/signin/key/options", a.askKey, httpx.Open(), httpx.Cost(5), httpx.Summary("What a browser needs for a sign-in with a passkey"))
+		m.JSON[signInKeyReq, session]("POST /api/v1/account/signin/key", a.signInKey, httpx.Open(), httpx.Cost(5), made, httpx.Summary("Start a session with a passkey"))
+		m.JSON[httpx.None, httpx.List[account.Key]]("GET /api/v1/account/keys", a.keys, httpx.Member(), httpx.Summary("The passkeys"))
+		m.JSON[askNewKeyReq, keyOptions]("POST /api/v1/account/keys/options", a.askNewKey, httpx.Cost(5), httpx.Summary("What a browser needs to make a passkey"))
+		m.JSON[addKeyReq, account.Key]("POST /api/v1/account/keys", a.addKey, made, httpx.Summary("Add the passkey that a browser made"))
+		m.JSON[idReq, httpx.None]("DELETE /api/v1/account/keys/{id}", a.endKey, httpx.Summary("Remove a passkey"))
+	}
 	m.JSON[httpx.None, httpx.List[account.Token]]("GET /api/v1/account/tokens", a.tokens, httpx.Member(), httpx.Summary("The API tokens"))
 	m.JSON[tokenReq, newToken]("POST /api/v1/account/tokens", a.newToken, made, httpx.Summary("Make an API token. The answer is the only place that shows it"))
 	m.JSON[idReq, httpx.None]("DELETE /api/v1/account/tokens/{id}", a.endToken, httpx.Summary("Take an API token away"))
@@ -289,6 +298,54 @@ func (a *API) sessions(ctx context.Context, _ httpx.None) (l httpx.List[account.
 
 func (a *API) endSession(ctx context.Context, r idReq) (httpx.None, error) {
 	return httpx.None{}, a.s.EndSession(ctx, access.From(ctx).User, r.ID)
+}
+
+// keyOptions is for navigator.credentials in a browser, in the form that PublicKeyCredential.parseCreationOptionsFromJSON and parseRequestOptionsFromJSON read.
+type keyOptions struct {
+	Options jsontext.Value `json:"options"`
+}
+
+func (a *API) askKey(ctx context.Context, _ httpx.None) (keyOptions, error) {
+	o, err := a.s.AskKey(ctx)
+	return keyOptions{o}, err
+}
+
+type signInKeyReq struct {
+	Credential jsontext.Value `json:"credential"` // the PublicKeyCredential
+	Agent      string         `header:"User-Agent" json:"-"`
+}
+
+func (a *API) signInKey(ctx context.Context, r signInKeyReq) (session, error) {
+	token, err := a.s.SignInKey(ctx, r.Credential, Device(ctx, r.Agent))
+	return session{token}, err
+}
+
+func (a *API) keys(ctx context.Context, _ httpx.None) (l httpx.List[account.Key], err error) {
+	l.Items, err = a.s.Keys(ctx, access.From(ctx).User)
+	return l, err
+}
+
+type askNewKeyReq struct {
+	Password string `json:"password"`
+}
+
+func (a *API) askNewKey(ctx context.Context, r askNewKeyReq) (keyOptions, error) {
+	o, err := a.s.AskNewKey(ctx, access.From(ctx).User, r.Password, Device(ctx, ""))
+	return keyOptions{o}, err
+}
+
+type addKeyReq struct {
+	Name       string         `json:"name,omitzero"` // the name of the browser when it is empty
+	Credential jsontext.Value `json:"credential"`
+	Agent      string         `header:"User-Agent" json:"-"`
+}
+
+func (a *API) addKey(ctx context.Context, r addKeyReq) (account.Key, error) {
+	return a.s.AddKey(ctx, access.From(ctx).User, r.Name, r.Credential, Device(ctx, r.Agent))
+}
+
+func (a *API) endKey(ctx context.Context, r idReq) (httpx.None, error) {
+	return httpx.None{}, a.s.EndKey(ctx, access.From(ctx).User, r.ID)
 }
 
 func (a *API) tokens(ctx context.Context, _ httpx.None) (l httpx.List[account.Token], err error) {

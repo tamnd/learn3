@@ -33,6 +33,7 @@ type settings struct {
 	listen   string
 	log      string
 	name     string
+	url      string
 	signUp   string
 	insecure bool
 	proxies  string
@@ -40,7 +41,7 @@ type settings struct {
 }
 
 // known has the names of all settings. A setting has one name: with -- it is a flag, in capital letters after LEARN3_ it is in the environment, and as it is it is in the settings file.
-var known = []string{"data", "database", "backups", "listen", "log", "name", "signup", "proxies", "insecure"}
+var known = []string{"data", "database", "backups", "listen", "log", "name", "url", "signup", "proxies", "insecure"}
 
 const settingsFile = "learn3.toml"
 
@@ -58,6 +59,7 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 		flags.StringVar(&s.listen, "listen", "127.0.0.1:4330", "the `address` for HTTP")
 		flags.StringVar(&s.log, "log", "text", "the `form` of the log, text or json")
 		flags.StringVar(&s.name, "name", "learn3", "the `name` of the site")
+		flags.StringVar(&s.url, "url", "", "the `address` that people use, as https://learn.example. Passkeys belong to it, so do not change it later. Empty means no passkeys")
 		flags.StringVar(&s.signUp, "signup", string(account.Invite), "`who` can make an account: invite, open or closed")
 		flags.StringVar(&s.proxies, "proxies", "", "the `addresses` of the proxies in front of the server, with commas between them")
 		flags.BoolVar(&s.insecure, "insecure", false, "let people sign in over plain HTTP, for a test on your own computer")
@@ -124,6 +126,13 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 	}
 	if !slices.Contains([]account.SignUpMode{account.Invite, account.Open, account.Closed}, account.SignUpMode(s.signUp)) {
 		return wrong("--signup is invite, open or closed, not %q", s.signUp)
+	}
+	if s.url != "" {
+		address, err := account.CheckURL(s.url)
+		if err != nil {
+			return wrong("--url cannot be %q: %v", s.url, err)
+		}
+		s.url = address
 	}
 	for _, text := range parts(s.proxies) {
 		p, err := prefix(text)

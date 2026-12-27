@@ -4,6 +4,7 @@
 package account
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"embed"
@@ -16,6 +17,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/go-webauthn/webauthn/webauthn"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/blob"
@@ -46,6 +49,12 @@ func (s *Service) Mode() SignUpMode { return s.opt.SignUp }
 // Options has the settings. The zero value works.
 type Options struct {
 	SignUp SignUpMode
+
+	// URL is the address of the site, as https://learn.example. A passkey belongs to it, so without it there are no passkeys. It must not change, because the passkeys of another address do not work.
+	URL string
+
+	// Site is the name of the site, which a device shows next to a passkey.
+	Site string
 
 	// Invites is how many invites a member can make in 30 days, 5 when zero. The staff has no limit.
 	Invites int
@@ -79,6 +88,7 @@ type Service struct {
 	guard *guard
 	slots chan struct{} // each password needs 19 MB of memory for a moment
 	cost  uint32        // the memory for one password in KB
+	keys  *webauthn.WebAuthn
 }
 
 // New returns the service.
@@ -101,7 +111,17 @@ func New(d *db.DB, opt Options) (*Service, error) {
 			return nil, err
 		}
 	}
-	return &Service{db: d, opt: opt, html: doc.Renderer{Math: opt.Math}, guard: newGuard(opt.Now), slots: make(chan struct{}, 4), cost: argonMemory}, nil
+	s := &Service{db: d, opt: opt, html: doc.Renderer{Math: opt.Math}, guard: newGuard(opt.Now), slots: make(chan struct{}, 4), cost: argonMemory}
+	if opt.URL != "" {
+		var err error
+		if s.opt.URL, err = CheckURL(opt.URL); err != nil {
+			return nil, err
+		}
+		if s.keys, err = newKeys(s.opt.URL, cmp.Or(opt.Site, "learn3")); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
 }
 
 // Name returns "account".

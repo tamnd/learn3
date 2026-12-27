@@ -280,24 +280,29 @@ func (s *Service) SignIn(ctx context.Context, handle, password string, dev Devic
 	if err != nil {
 		return "", err
 	}
-	if u.Closed != "" {
-		return "", errs.New(errs.Denied, "a moderator closed this account: %s", u.Closed)
-	}
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
-		if !u.Leaves.IsZero() {
-			// The job deletes only accounts whose time is over, so one of the two wins.
-			n, err := tx.Exec("UPDATE account_user SET leaves = 0 WHERE id = ? AND leaves > ?", u.ID, s.now())
-			if err != nil {
-				return err
-			}
-			if n == 0 {
-				return wrongSignIn
-			}
-		}
-		token, err = s.newSession(tx, u.ID, dev)
+		token, err = s.start(tx, u, dev)
 		return err
 	})
 	return token, err
+}
+
+// start makes a session for a person who showed who they are.
+func (s *Service) start(tx *db.Tx, u user, dev Device) (token string, err error) {
+	if u.Closed != "" {
+		return "", errs.New(errs.Denied, "a moderator closed this account: %s", u.Closed)
+	}
+	if !u.Leaves.IsZero() {
+		// The job deletes only accounts whose time is over, so one of the two wins.
+		n, err := tx.Exec("UPDATE account_user SET leaves = 0 WHERE id = ? AND leaves > ?", u.ID, s.now())
+		if err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return "", wrongSignIn
+		}
+	}
+	return s.newSession(tx, u.ID, dev)
 }
 
 // enter returns the person with a name and a password, open or closed.
@@ -475,7 +480,7 @@ func (s *Service) check(ctx context.Context, person id.ID, password string, dev 
 	return u, err
 }
 
-// ResetPassword gives a person a new password, and ends all sessions and tokens. It is for the host.
+// ResetPassword gives a person a new password, and ends all sessions, tokens and passkeys, because another person may have made them. It is for the host.
 func (s *Service) ResetPassword(ctx context.Context, handle, password string) error {
 	u, err := s.byHandle(ctx, handle)
 	if err != nil {
@@ -500,8 +505,10 @@ func (s *Service) setPassword(ctx context.Context, u user, password string, keep
 			return err
 		}
 		if keep == 0 {
-			if _, err := tx.Exec("DELETE FROM account_token WHERE person = ?", u.ID); err != nil {
-				return err
+			for _, table := range []string{"account_token", "account_key"} {
+				if _, err := tx.Exec("DELETE FROM "+table+" WHERE person = ?", u.ID); err != nil {
+					return err
+				}
 			}
 		}
 		_, err := tx.Exec("DELETE FROM account_session WHERE person = ? AND id <> ?", u.ID, keep)
