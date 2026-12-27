@@ -99,6 +99,7 @@ type item struct {
 	Mine   bool
 	Long   bool   // the list cuts the text
 	Here   bool   // the post that the address names
+	Lone   bool   // the talk around a reply is not on the page
 	Seen   bool   // the first one that the viewer saw on the last visit
 	Back   string // the page and the place in it, for a form in the post
 
@@ -241,6 +242,13 @@ func (a *Web) By(r *http.Request, people []id.ID) (template.HTML, error) {
 	})
 }
 
+// Found returns the posts that another feature found as HTML, for the page of a tag. The address of the request can have the parameter "before", as for Of.
+func (a *Web) Found(r *http.Request, find post.Find) (template.HTML, error) {
+	return a.part(r, func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error) {
+		return a.s.Found(ctx, v, find, before)
+	})
+}
+
 func (a *Web) part(r *http.Request, list func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error)) (template.HTML, error) {
 	before, err := number(r.URL.Query().Get("before"))
 	if err != nil {
@@ -253,6 +261,9 @@ func (a *Web) part(r *http.Request, list func(ctx context.Context, v access.View
 	d := feed{Before: before != 0}
 	if d.Posts, err = a.items(r, page.Posts); err != nil {
 		return "", err
+	}
+	for i := range d.Posts {
+		d.Posts[i].Lone = true
 	}
 	if page.Next != 0 {
 		d.Next = page.Next.String()

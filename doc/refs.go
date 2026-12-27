@@ -125,25 +125,41 @@ func (hashes) Parse(_ ast.Node, block text.Reader, _ parser.Context) ast.Node {
 		return nil
 	}
 	line, _ := block.PeekLine()
-	n, letter := 1, false
-	for n < len(line) {
-		r, size := utf8.DecodeRune(line[n:])
+	r, n := tag(line[1:])
+	if n == 0 {
+		return nil
+	}
+	block.Advance(1 + n)
+	return &refNode{ref: r, written: string(line[:1+n])}
+}
+
+// tag returns the free tag at the start of s, which has no "#", and its length. The length is zero when there is none.
+func tag(s []byte) (ref.Ref, int) {
+	n, letter := 0, false
+	for n < len(s) {
+		r, size := utf8.DecodeRune(s[n:])
 		if !inWord(r) && r != '-' {
 			break
 		}
 		letter = letter || unicode.IsLetter(r)
 		n += size
 	}
-	word := bytes.TrimRight(line[1:n], "-_")
+	word := bytes.TrimRight(s[:n], "-_")
 	if !letter || len(word) == 0 || word[0] == '-' || word[0] == '_' {
-		return nil
+		return ref.Ref{}, 0
 	}
-	tag := strings.ToLower(norm.NFC.String(string(word)))
-	if utf8.RuneCountInString(tag) > maxTag {
-		return nil
+	name := strings.ToLower(norm.NFC.String(string(word)))
+	if utf8.RuneCountInString(name) > maxTag {
+		return ref.Ref{}, 0
 	}
-	block.Advance(1 + len(word))
-	return &refNode{ref: ref.Ref{Kind: ref.Tag, Key: tag}, written: "#" + string(word)}
+	return ref.Ref{Kind: ref.Tag, Key: name}, len(word)
+}
+
+// Tag reads a free tag as "reading-log" or "#Reading-Log". Two words that differ only in capital letters are the same tag.
+func Tag(s string) (ref.Ref, bool) {
+	s = strings.TrimPrefix(strings.TrimSpace(s), "#")
+	r, n := tag([]byte(s))
+	return r, n == len(s) && n > 0
 }
 
 // wikiLinks reads [[rank]] and [[rank|the rank]].

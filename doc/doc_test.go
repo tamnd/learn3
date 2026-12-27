@@ -81,7 +81,7 @@ func TestHTML(t *testing.T) {
 		{"label that is not there", "@thm:no", `<p><span class="ref none">@thm:no</span></p>`, doc.Post, 0},
 		{"person", "Hi @Kim: look (@kim)", `<p>Hi <a class="ref user" href="/@kim">Kim</a>: look (<a class="ref user" href="/@kim">Kim</a>)</p>`, doc.Post, 0},
 		{"mail is not a person", "a@kim.org x@kim", `<p><a href="mailto:a@kim.org"` + rel + `>a@kim.org</a> x@kim</p>`, doc.Post, 0},
-		{"tag", "#Reading-Log #1 a#b # c", `<p><a class="ref tag" href="/tag/reading-log">#reading-log</a> #1 a#b # c</p>`, doc.Post, 0},
+		{"tag", "#Reading-Log #1 a#b # c", `<p><a class="ref tag" href="/tag/reading-log">#Reading-Log</a> #1 a#b # c</p>`, doc.Post, 0},
 
 		{"link", "[a](https://b.org/?x=1&y=2)", `<p><a href="https://b.org/?x=1&amp;y=2"` + rel + `>a</a></p>`, doc.Post, 0},
 		{"bare link", "see https://b.org/@kim#x.", `<p>see <a href="https://b.org/@kim#x"` + rel + `>https://b.org/@kim#x</a>.</p>`, doc.Post, 0},

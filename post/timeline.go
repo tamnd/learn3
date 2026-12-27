@@ -94,6 +94,33 @@ func (s *Service) Public(ctx context.Context, v access.Viewer, before id.ID) (Pa
 	})
 }
 
+// Find returns the ids of posts that belong together, as the posts with one tag. Before is zero for the first page, and next is zero at the end.
+type Find func(ctx context.Context, v access.Viewer, before id.ID) (posts []id.ID, next id.ID, err error)
+
+// Found returns the posts that another feature found, with the replies among them, the newest first. Posts that the viewer cannot read are left out, so a page can have fewer posts than the feature found.
+func (s *Service) Found(ctx context.Context, v access.Viewer, find Find, before id.ID) (page Page, err error) {
+	ids, next, err := find(ctx, v, before)
+	if err != nil {
+		return page, err
+	}
+	hidden, err := s.hidden(ctx, v)
+	if err != nil {
+		return page, err
+	}
+	filter, more := v.Where("p")
+	var rows []row
+	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		rows, err = tx.All[row]("SELECT "+columns+" FROM post_post p WHERE p.id {{in ids}} AND p.deleted = 0 AND NOT (p.author {{in ids}}) AND "+filter+" ORDER BY p.id DESC",
+			slices.Concat([]any{db.List(ids), db.List(hidden)}, more)...)
+		return err
+	})
+	if err != nil {
+		return page, err
+	}
+	list, err := s.posts(ctx, v, rows, hidden)
+	return Page{slices.DeleteFunc(list, func(p Post) bool { return p.Removed }), next}, err
+}
+
 // Of returns the posts of one person that the viewer can read, without replies.
 func (s *Service) Of(ctx context.Context, v access.Viewer, person, before id.ID) (Page, error) {
 	if v.SignedIn() && v.User != person {

@@ -126,6 +126,16 @@ A list is a set of people with a name, and it is private or public. It has a tim
 
 Nobody sees that they are on a private list. A person on a public list sees it on the page with their lists and can leave it, and the owner cannot add them again. A block takes both people off the lists of each other.
 
+## Tags
+
+A word with `#` in a text is a tag, as `#topology`. A tag has a page with the posts and replies that have it. Capital letters make no difference, so `#Topology` is the same tag.
+
+`tag` does not read texts. An event of a post has all references of its text in the field `About`, and `tag` keeps them in one table: tags, and also concepts and theorems. An event of an edit has the full new set, so it takes the place of the old one. The table has the author and the audience of each post, so the access filter works on it as on the posts. The page of a tag can be a moment behind, because the event comes after the post is there.
+
+`tag.Service.Objects` gives the ids of the posts for a tag or a theorem, and `post.Service.Found` makes a timeline of them. The two features do not know each other. `full` connects them with a function.
+
+The page with all tags has the ones of the last 30 days. The tag that somebody used last is first, and the number of people does not change the order. So nobody can lift a tag with many posts.
+
 ## HTTP
 
 `httpx` has the routes. A JSON route has a Go type for the request and one for the answer, and the OpenAPI document comes from these types.

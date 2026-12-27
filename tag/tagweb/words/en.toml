@@ -1,0 +1,9 @@
+tags = "Tags"
+order = "The tags of the last 30 days. The one that somebody used last is first."
+no_tags = "Nobody used a tag in the last 30 days. Write a word with # in a post, as #topology, to make one."
+write_with_it = "Write a post"
+no_posts = "There is no post with this tag that you can read."
+
+[used_by]
+one = "{0} person"
+other = "{0} people"

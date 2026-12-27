@@ -493,7 +493,11 @@ func (v View) link(b *strings.Builder, key, written, words string) {
 		b.WriteString(`<span class="ref none">` + written + `</span>`)
 		return
 	}
-	if words == "" {
+	switch {
+	case words != "":
+	case r.Kind == ref.Tag:
+		words = written // the capital letters of the writer make a long tag easier to read
+	default:
 		words = html.EscapeString(c.Title)
 	}
 	b.WriteString(`<a class="ref ` + string(r.Kind) + `" href="` + html.EscapeString(c.URL) + `"`)
