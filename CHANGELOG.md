@@ -17,3 +17,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `httpx`: typed JSON routes, error answers, limits of speed and size, and an OpenAPI document that comes from the routes.
 - `archive`: the zip file with the data of one person.
 - `learn3`: the app that joins features, with the export and the erasure of the data of a person. `examples/questions` is a small feature that shows all of it.
+- `cmd/learn3`: the server, with the commands `serve`, `migrate` and `version`. `docs/run.md` has its settings.

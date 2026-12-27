@@ -16,9 +16,27 @@ Everything that a person writes can point to a concept, a theorem or an exercise
 
 [docs/architecture.md](docs/architecture.md) has the packages and the rules between them.
 
-## Build
+## Run
 
-You need Go 1.27.
+Take the file for your system from the [releases](https://github.com/tamnd/learn3/releases), or build it with Go 1.27:
+
+```sh
+go install github.com/tamnd/learn3/cmd/learn3@latest
+learn3 migrate --data ./data
+learn3 serve --data ./data
+```
+
+The server has no feature for users yet. [docs/run.md](docs/run.md) has the settings, and how to check that a file is from us.
+
+## Use as a library
+
+```go
+app, err := learn3.New(learn3.Config{DB: d}, yourFeature)
+```
+
+The app is an `http.Handler`, so it fits into a server that you already have. [examples/questions](examples/questions) is a feature with a table, two routes, an event, export and erase, in about 120 lines.
+
+## Test
 
 ```sh
 go test ./...
