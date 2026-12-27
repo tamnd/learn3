@@ -18,9 +18,10 @@ import (
 // Env is the name of the variable with the address of a Postgres server for tests.
 const Env = "LEARN3_TEST_POSTGRES"
 
-// Each runs fn on a new SQLite database, and on a new Postgres schema when Env is set. It applies the migrations of the sets first.
+// Each runs fn on a new SQLite database, and on a new Postgres schema when Env is set. It applies the migrations of the sets first. The test runs at the same time as the others of its package that use Each.
 func Each(t *testing.T, fn func(t *testing.T, d *db.DB), sets ...db.Set) {
 	t.Helper()
+	t.Parallel()
 	t.Run("sqlite", func(t *testing.T) {
 		t.Parallel()
 		fn(t, SQLite(t, sets...))

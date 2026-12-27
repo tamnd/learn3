@@ -65,6 +65,9 @@ func (s *schemas) operation(r *route) object {
 	if r.bind.body {
 		op["requestBody"] = object{"required": true, "content": object{"application/json": object{"schema": s.of(r.req)}}}
 	}
+	if raw := r.bind.raw; raw != nil {
+		op["requestBody"] = object{"required": true, "content": object{raw.name: object{"schema": object{"type": "string", "format": "binary"}}}}
+	}
 	good := object{"description": http.StatusText(r.status)}
 	if r.status != http.StatusNoContent {
 		good["content"] = object{"application/json": object{"schema": s.of(r.resp)}}

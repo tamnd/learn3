@@ -27,9 +27,14 @@ import (
 //	}
 //
 // The fields with "json" names come from the body. The other fields need json:"-", so that a body cannot set them.
+//
+// A route that takes a file has a field for the whole body instead:
+//
+//	Body io.Reader `body:"image/*" json:"-"`
 type binder struct {
 	fields []field
 	body   bool
+	raw    *field // the field for the whole body. Its name is the media type
 }
 
 type field struct {
@@ -56,6 +61,13 @@ func newBinder(method, path string, t reflect.Type) (*binder, error) {
 			}
 		}
 		js := f.Tag.Get("json")
+		if kind, ok := f.Tag.Lookup("body"); ok {
+			if f.Type != reflect.TypeFor[io.Reader]() || js != "-" {
+				return nil, fmt.Errorf("the field %s of %s has the whole body, so it needs the type io.Reader and json:\"-\"", f.Name, t)
+			}
+			b.raw = &field{name: kind, index: f.Index}
+			continue
+		}
 		if in == "" {
 			if js != "-" {
 				b.body = true
@@ -73,7 +85,10 @@ func newBinder(method, path string, t reflect.Type) (*binder, error) {
 		}
 		b.fields = append(b.fields, field{in, name, f.Index, f.Type})
 	}
-	if b.body && (method == http.MethodGet || method == http.MethodDelete) {
+	if b.body && b.raw != nil {
+		return nil, fmt.Errorf("%s has a field for the whole body and other fields from the body", t)
+	}
+	if (b.body || b.raw != nil) && (method == http.MethodGet || method == http.MethodDelete) {
 		return nil, fmt.Errorf("%s has no body, but %s has body fields", method, t)
 	}
 	return b, checkNames(t)
@@ -84,6 +99,9 @@ func (b *binder) bind(r *http.Request, v reflect.Value) error {
 		if err := readBody(r, v.Addr().Interface()); err != nil {
 			return err
 		}
+	}
+	if b.raw != nil {
+		v.FieldByIndex(b.raw.index).Set(reflect.ValueOf(Body(r)))
 	}
 	var query url.Values
 	for _, f := range b.fields {
@@ -123,8 +141,8 @@ func readBody(r *http.Request, into any) error {
 	if err == nil {
 		return nil
 	}
-	if big, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		return errs.Wrap(errs.TooLarge, err, "the request is larger than %d bytes", big.Limit)
+	if err = tooLarge(err); errs.KindOf(err) == errs.TooLarge {
+		return err
 	}
 	if sem, ok := errors.AsType[*json.SemanticError](err); ok {
 		name := strings.ReplaceAll(strings.TrimPrefix(string(sem.JSONPointer), "/"), "/", ".")
@@ -137,6 +155,27 @@ func readBody(r *http.Request, into any) error {
 		return errs.Wrap(errs.Invalid, err, "the body is not valid JSON")
 	}
 	return errs.Wrap(errs.Invalid, err, "the body cannot be read")
+}
+
+// tooLarge gives the error of a body with too many bytes its kind.
+func tooLarge(err error) error {
+	if big, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		return errs.Wrap(errs.TooLarge, err, "the request is larger than %d bytes", big.Limit)
+	}
+	return err
+}
+
+// Body returns the whole body of a request, for a file. When it is too large, the error of a read says so to the person who sent it.
+func Body(r *http.Request) io.Reader { return body{r.Body} }
+
+type body struct{ r io.Reader }
+
+func (b body) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		err = tooLarge(err)
+	}
+	return n, err
 }
 
 func canSet(t reflect.Type) bool {
