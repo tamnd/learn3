@@ -147,6 +147,8 @@ The page with all tags has the ones of the last 30 days. The tag that somebody u
 
 A text of a person never points to a page. It points to a name, as `stmt:math/thm:rank-nullity`, and `library.Service.Find` gives the page in the current edition. The links between two sections work in the same way. So a new edition can move or rename a theorem, and no saved text needs a change. When a name is gone, `Find` still knows its title and the last edition that had it.
 
+The package `library/libraryweb` has the reader. The address of a section is its path in the pack, as `/math/A1/02-systems/03-row-reduction`, and a theorem is a place in it, as `#thm:rank-nullity`. `/ref/` and a name lead to the current address, also for an old name. A name that is gone gives a page that says which edition had it last. Each subject in `library.Options.Subjects` has its own routes, so a subject cannot take the address of a person. A page for a visitor has an `ETag`, and a browser that has the same page gets only the answer 304.
+
 The package `library/graph` has the order of the concepts, and it works without the rest of learn3. It says what a concept needs and what it opens, directly or in total, and which concepts a person can start with. `Way` gives everything that a person has to learn for a goal, in an order that has each concept after all that it needs. The graph is in memory, so a question costs no query.
 
 The change of the edition is one small transaction at the end. An install that stops before it leaves only rows that nobody reads, and the next install removes them.

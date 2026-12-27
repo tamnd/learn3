@@ -1,0 +1,30 @@
+library = "Thư viện"
+nothing_yet = "Ở đây chưa có sách nào. Chủ trang có thể cài đặt sách."
+read_first = "Đọc trước:"
+no_translation = "Mục này chưa được dịch nên hiển thị bằng tiếng Anh."
+draft = "Bản dịch này là bản nháp."
+turn = "Mục trước và mục sau"
+previous = "Trước"
+next = "Sau"
+chapter = "Chương này"
+text_by = "Nội dung của {0},"
+edition = "Ấn bản {0}."
+gone = "Phần này không còn trong sách. Ấn bản cuối cùng có phần này là {0}."
+contents = "Đến mục lục"
+
+[volumes]
+other = "{0} quyển"
+
+[sections]
+other = "{0} mục"
+
+[errors]
+"there is no content for this subject" = "chưa có nội dung cho môn này"
+"this address leads to nothing" = "địa chỉ này không dẫn đến đâu"
+"there is no such figure" = "không có hình này"
+"there is no such text" = "không có văn bản này"
+"there is no such theorem or exercise" = "không có định lý hoặc bài tập này"
+"people read this edition" = "mọi người đang đọc ấn bản này"
+"nothing was installed" = "chưa cài đặt gì cả"
+"there is no edition before this one" = "không có ấn bản nào trước ấn bản này"
+"another pack was installed at the same time, so try again" = "một gói khác được cài đặt cùng lúc, hãy thử lại"

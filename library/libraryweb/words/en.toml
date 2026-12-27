@@ -1,0 +1,21 @@
+library = "Library"
+nothing_yet = "There is no book here yet. The owner of this site can install one."
+read_first = "Read this first:"
+no_translation = "Nobody has translated this section yet, so it is in English."
+draft = "This translation is a draft."
+turn = "Previous and next section"
+previous = "Previous"
+next = "Next"
+chapter = "This chapter"
+text_by = "Text by {0},"
+edition = "Edition {0}."
+gone = "This is no longer in the book. The last edition with it was {0}."
+contents = "Go to the contents"
+
+[volumes]
+one = "{0} volume"
+other = "{0} volumes"
+
+[sections]
+one = "{0} section"
+other = "{0} sections"

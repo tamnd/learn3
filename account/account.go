@@ -222,7 +222,7 @@ var handleForm = regexp.MustCompile(`^[a-z0-9_]{3,30}$`)
 var reserved = map[string]bool{}
 
 func init() {
-	for _, w := range strings.Fields("about account accounts admin administrator api blob blog everybody everyone feed group groups help here learn3 library list lists login me mod moderator moderators new note notes nobody owner post posts practice root search security settings signin signup staff static support system tag tags team today user users") {
+	for _, w := range strings.Fields("about account accounts admin administrator api assets biology blob blog chemistry everybody everyone feed group groups help here learn3 library list lists login look math me mod moderator moderators new nobody note notes owner physics post posts practice ref root search security settings signin signup staff static support system tag tags team today user users") {
 		reserved[w] = true
 	}
 }

@@ -1,0 +1,14 @@
+{{define "head"}}{{template "reader"}}{{end}}
+{{define "title"}}{{.Data.Code}} {{.Data.Name.Plain}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<p class="way"><a href="{{$d.Subject.URL}}">{{$d.Subject.Name.HTML}}</a></p>
+<h1 class="book"><span class="number">{{$d.Code}}</span> {{$d.Name.HTML}}</h1>
+{{with $d.Needs}}<p class="quiet">{{t "read_first"}} {{range $i, $n := .}}{{if $i}}, {{end}}<a href="{{.URL}}">{{.Number}} {{.Name.HTML}}</a>{{end}}</p>{{end}}
+{{range $d.Chapters}}<h2>{{if .URL}}<a href="{{.URL}}">{{template "chapter" .}}</a>{{else}}{{template "chapter" .}}{{end}}</h2>
+<ul class="toc">
+{{range .Links}}<li>{{template "entry" .}}</li>
+{{end}}</ul>
+{{end}}
+{{template "rights" $d.Rights}}
+{{end}}
+{{define "chapter"}}{{with .Number}}<span class="number">{{.}}</span> {{end}}{{.Name.HTML}}{{end}}

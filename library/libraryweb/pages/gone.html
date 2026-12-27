@@ -1,0 +1,6 @@
+{{define "title"}}{{.Data.Title}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{$d.Title}}</h1>
+<p>{{t "gone" $d.Edition}}</p>
+<p><a class="button" href="{{$d.Subject}}">{{t "contents"}}</a></p>
+{{end}}

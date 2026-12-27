@@ -1,0 +1,322 @@
+// Package libraryweb has the reader: the pages of the subjects, the volumes and the sections.
+package libraryweb
+
+import (
+	"embed"
+	"html/template"
+	"net/http"
+	"strings"
+
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/library"
+	"github.com/tamnd/learn3/library/pack"
+	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/ui"
+)
+
+//go:embed pages words assets
+var files embed.FS
+
+// Web is the feature with the pages.
+type Web struct {
+	s   *library.Service
+	u   *ui.UI
+	web *ui.Web
+}
+
+// New reads the files of the pages. Each subject of the service gets its own address, as /math.
+func New(s *library.Service, u *ui.UI) (*Web, error) {
+	link := ui.Link{URL: "/library", Word: "library", Icon: "library", Order: 15}
+	for _, subject := range s.Subjects() {
+		link.Also = append(link.Also, "/"+subject)
+	}
+	web, err := u.Web("library", files, link)
+	if err != nil {
+		return nil, err
+	}
+	return &Web{s, u, web}, nil
+}
+
+// Name returns "library.web".
+func (a *Web) Name() string { return "library.web" }
+
+// Routes adds the pages.
+func (a *Web) Routes(m *httpx.Mux) {
+	m.Page("GET /library", a.library)
+	m.Page("GET /ref/{ref...}", a.ref)
+	for _, subject := range a.s.Subjects() {
+		m.Page("GET /"+subject, a.with(subject, a.subject))
+		m.Page("GET /"+subject+"/{path...}", a.with(subject, a.read))
+		m.Page("GET /"+subject+"/figures/{name}", a.figure, httpx.Cost(0))
+	}
+}
+
+// book is an edition for one request.
+type book struct {
+	*library.Edition
+	a    *Web
+	lang string
+}
+
+// with finds the current edition of a subject.
+func (a *Web) with(subject string, page func(w http.ResponseWriter, r *http.Request, b *book) error) func(http.ResponseWriter, *http.Request) error {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		e, err := a.s.Current(r.Context(), subject)
+		if err != nil {
+			return err
+		}
+		return page(w, r, &book{e, a, a.u.Lang(r)})
+	}
+}
+
+// Name is a title for a page: as HTML, and as text for a place without HTML.
+type Name struct {
+	HTML  template.HTML
+	Plain string
+}
+
+func (b *book) name(t pack.Text) Name {
+	text := b.Text(t, b.lang)
+	return Name{template.HTML(b.a.s.Title(text)), b.a.s.Plain(text)} //nolint:gosec // Title escapes all but its own formulas
+}
+
+func (b *book) url(path string) string { return "/" + b.Info.Subject + "/" + path }
+
+// Link is a line of a table of contents.
+type Link struct {
+	URL    string
+	Number string
+	Name   Name
+	Here   bool
+}
+
+func (b *book) volume(v *pack.Volume) Link {
+	return Link{b.url(v.Code), v.Code, b.name(v.Title), false}
+}
+
+func (b *book) section(s *pack.Section, here string) Link {
+	return Link{b.url(s.Path), s.Number, b.name(s.Title), s.Path == here}
+}
+
+// Rights says whose text it is, at the end of each page.
+type Rights struct {
+	pack.License
+	Edition string
+}
+
+func (b *book) rights() Rights { return Rights{b.Info.License, b.Info.Edition} }
+
+func (a *Web) library(w http.ResponseWriter, r *http.Request) error {
+	type subject struct {
+		URL    string
+		Name   Name
+		Counts pack.Counts
+	}
+	var list []subject
+	for _, s := range a.s.Subjects() {
+		e, err := a.s.Current(r.Context(), s)
+		if errs.KindOf(err) == errs.NotFound {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		list = append(list, subject{"/" + s, (&book{e, a, a.u.Lang(r)}).name(e.Info.Title), e.Info.Counts})
+	}
+	if len(list) == 1 {
+		http.Redirect(w, r, list[0].URL, http.StatusSeeOther)
+		return nil
+	}
+	return a.web.Show(w, r, "library", list)
+}
+
+type group struct {
+	Name  Name
+	Links []Link
+}
+
+type subjectData struct {
+	Name    Name
+	Shelves []group
+	Rights  Rights
+}
+
+func (a *Web) subject(w http.ResponseWriter, r *http.Request, b *book) error {
+	d := subjectData{Name: b.name(b.Info.Title), Rights: b.rights()}
+	for _, s := range b.Shelves {
+		g := group{Name: b.name(s.Title)}
+		for _, code := range s.Volumes {
+			if v := b.Volume(code); v != nil {
+				g.Links = append(g.Links, b.volume(v))
+			}
+		}
+		if len(g.Links) > 0 {
+			d.Shelves = append(d.Shelves, g)
+		}
+	}
+	return a.web.Show(w, r, "subject", d)
+}
+
+// read shows what an address in a subject means now: a volume, a section, or an old name of one.
+func (a *Web) read(w http.ResponseWriter, r *http.Request, b *book) error {
+	path := r.PathValue("path")
+	if v := b.Volume(path); v != nil {
+		return a.volume(w, r, b, v)
+	}
+	if p, ok := b.Section(path); ok && p.Section.Path == path {
+		return a.section(w, r, b, p)
+	}
+	if id, ok := strings.CutPrefix(path, "concepts/"); ok {
+		return a.concept(w, r, b, id)
+	}
+	kind := ref.Section
+	if !strings.Contains(path, "/") {
+		kind = ref.Volume
+	}
+	return a.lead(w, r, ref.Ref{Kind: kind, Key: b.Info.Subject + "/" + strings.TrimSuffix(path, "/")})
+}
+
+type volumeData struct {
+	Subject  Link
+	Code     string
+	Name     Name
+	Needs    []Link
+	Chapters []chapter
+	Rights   Rights
+}
+
+// chapter has its first page as its own link, so the list does not have the title of the chapter two times.
+type chapter struct {
+	Link
+	Links []Link
+}
+
+func (a *Web) volume(w http.ResponseWriter, r *http.Request, b *book, v *pack.Volume) error {
+	d := volumeData{Subject: Link{URL: "/" + b.Info.Subject, Name: b.name(b.Info.Title)}, Code: v.Code, Name: b.name(v.Title), Rights: b.rights()}
+	for _, code := range v.Needs {
+		if n := b.Volume(code); n != nil {
+			d.Needs = append(d.Needs, b.volume(n))
+		}
+	}
+	for i := range v.Chapters {
+		d.Chapters = append(d.Chapters, b.chapter(&v.Chapters[i], ""))
+	}
+	return a.web.Show(w, r, "volume", d)
+}
+
+func (b *book) chapter(c *pack.Chapter, here string) chapter {
+	out := chapter{Link: Link{Number: c.Number, Name: b.name(c.Title)}}
+	for i := range c.Sections {
+		s := &c.Sections[i]
+		if s.Kind == "opening" {
+			out.URL, out.Here = b.url(s.Path), s.Path == here
+			continue
+		}
+		out.Links = append(out.Links, b.section(s, here))
+	}
+	return out
+}
+
+// concept leads to the section that defines a concept.
+func (a *Web) concept(w http.ResponseWriter, r *http.Request, b *book, id string) error {
+	if c := b.Concept(id); c != nil && c.Home != "" {
+		http.Redirect(w, r, b.url(c.Home), http.StatusFound)
+		return nil
+	}
+	return a.lead(w, r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id})
+}
+
+type sectionData struct {
+	Volume  Link
+	Chapter chapter
+	Number  string
+	Name    Name
+
+	Text  template.HTML
+	In    string   // the language of the text
+	Other []string // the other languages that this text has
+	Draft bool     // nobody has read this translation
+	Prev  *Link
+	Next  *Link
+
+	Rights Rights
+}
+
+func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library.Place) error {
+	text, in, err := a.s.Section(r.Context(), b.Edition, p.Section.Path, b.lang)
+	if err != nil {
+		return err
+	}
+	d := sectionData{
+		Volume: b.volume(p.Volume), Chapter: b.chapter(p.Chapter, p.Section.Path),
+		Number: p.Section.Number, Name: b.name(p.Section.Title),
+		Text: template.HTML(library.Marks(text, func(string) string { return "" })), //nolint:gosec // library makes this HTML from the tokens that a pack can have
+		In:   in, Draft: p.Section.State[in] == "draft", Rights: b.rights(),
+	}
+	if p.Section.Kind == "opening" {
+		d.Number = p.Chapter.Number
+	}
+	for i, lang := range b.Info.Languages {
+		if lang != in && (i == 0 || p.Section.State[lang] != "") {
+			d.Other = append(d.Other, lang)
+		}
+	}
+	prev, next := b.Around(p)
+	for _, x := range []struct {
+		to   library.Place
+		link **Link
+	}{{prev, &d.Prev}, {next, &d.Next}} {
+		if x.to.Section != nil {
+			l := b.section(x.to.Section, "")
+			*x.link = &l
+		}
+	}
+	return a.web.Show(w, r, "section", d)
+}
+
+func (a *Web) ref(w http.ResponseWriter, r *http.Request) error {
+	to, err := ref.Parse(r.PathValue("ref"))
+	if err != nil {
+		return errs.Wrap(errs.NotFound, err, "this address leads to nothing")
+	}
+	return a.lead(w, r, to)
+}
+
+type goneData struct {
+	Title, Edition string
+	Subject        string
+}
+
+// lead sends the browser to the place of a reference. For something that is gone it shows the title that it had.
+func (a *Web) lead(w http.ResponseWriter, r *http.Request, to ref.Ref) error {
+	found, err := a.s.Find(r.Context(), []ref.Ref{to}, a.u.Lang(r))
+	if err != nil {
+		return err
+	}
+	f, ok := found[to]
+	switch {
+	case !ok:
+		return errs.New(errs.NotFound, "this address leads to nothing")
+	case f.Gone != "":
+		return a.web.ShowAs(w, r, http.StatusGone, "gone", goneData{f.Title, f.Gone, "/" + to.Subject()})
+	}
+	// The next edition can move it, so a browser must not keep this answer.
+	w.Header().Set("Cache-Control", "no-cache")
+	http.Redirect(w, r, f.URL, http.StatusFound)
+	return nil
+}
+
+// figure sends a figure. Its name is the hash of its content, so a browser can keep it for a year. The policy stops a script in it, if one should ever come through the check of the pack.
+func (a *Web) figure(w http.ResponseWriter, r *http.Request) error {
+	b, kind, err := a.s.Figure(r.Context(), r.PathValue("name"))
+	if err != nil {
+		return err
+	}
+	h := w.Header()
+	h.Set("Content-Type", kind)
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; font-src data:; sandbox")
+	h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	_, _ = w.Write(b) // an error here means that the client left
+	return nil
+}

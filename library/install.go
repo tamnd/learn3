@@ -58,6 +58,9 @@ func (e *BadPack) Error() string {
 // Add checks a pack, writes it next to the edition that people read, and changes to it in one step. The edition before stays for Back, and older ones go away. An installation that stops in the middle changes nothing for the readers.
 func (s *Service) Add(ctx context.Context, p *pack.Pack, opt AddOptions) (Added, error) {
 	var out Added
+	if len(s.opt.Subjects) > 0 && !slices.Contains(s.opt.Subjects, p.Info.Subject) {
+		return out, fmt.Errorf("library: this site has no pages for the subject %s", p.Info.Subject)
+	}
 	problems, err := p.CheckTexts(ctx)
 	if err != nil {
 		return out, err

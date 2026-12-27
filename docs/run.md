@@ -184,6 +184,10 @@ The server can run at the same time. learn3 first checks the complete pack and c
 
 A new edition can have other names for some theorems and sections. A pack has a list of old and new names, and learn3 keeps this list for all later editions, so a link in an old post still leads to the correct place. When a name is gone and has no new name, the command shows it and asks you. With `--yes` it does not ask.
 
+People read the content at `/library`, and each subject has its own address, as `/math`. The reader is open for visitors with no account. It shows the licence of the pack on each page. When a section has no translation in the language of a person, the page shows the English text and says so.
+
+This version has pages for the subjects `math`, `physics`, `chemistry` and `biology`. learn3 does not install a pack of another subject.
+
 learn3 keeps the edition before the current one. To return to it, run `learn3 pack back math`. A second `learn3 pack back math` brings the new edition again.
 
 The content is in the database, so it is also in each backup. Two editions share the pages that did not change.

@@ -172,6 +172,7 @@ func TestSignUpRefuses(t *testing.T) {
 			"short name":         func(r *SignUpReq) { r.Handle = "la" },
 			"letters":            func(r *SignUpReq) { r.Handle = "l\u0430n" },
 			"reserved":           func(r *SignUpReq) { r.Handle = "Admin" },
+			"reserved subject":   func(r *SignUpReq) { r.Handle = "math" },
 			"short password":     func(r *SignUpReq) { r.Password = "2short" },
 			"known password":     func(r *SignUpReq) { r.Password = "Basketball" },
 			"one letter":         func(r *SignUpReq) { r.Password = "zzzzzzzzzzzzzzzz" },

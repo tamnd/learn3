@@ -1,0 +1,135 @@
+package full_test
+
+import (
+	"io/fs"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/tamnd/learn3/full"
+	"github.com/tamnd/learn3/library"
+	"github.com/tamnd/learn3/library/pack"
+	"github.com/tamnd/learn3/ui/uitest"
+)
+
+// install puts the small pack into the site. The changes are pairs of an old text and a new one, for all files and their names.
+func install(t *testing.T, site *full.Site, changes ...string) {
+	t.Helper()
+	const dir = "../library/pack/testdata/small"
+	r := strings.NewReplacer(changes...)
+	files := fstest.MapFS{}
+	err := fs.WalkDir(os.DirFS(dir), ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(dir + "/" + name)
+		files[r.Replace(name)] = &fstest.MapFile{Data: []byte(r.Replace(string(b)))}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := pack.Read(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := site.Library.Add(t.Context(), p, library.AddOptions{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReader(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		b := uitest.NewBrowser(t, url)
+		b.Open("/library").Is(200).Sees("There is no book here yet.")
+		b.Open("/math").Is(404).Sees("There is no content for this subject.")
+		b.Open("/math/L1").Is(404)
+		b.Open("/ref/section:math/L1/01-lines").Is(404)
+
+		install(t, site)
+
+		// With one subject, the library is the page of the subject.
+		b.Open("/library").Is(200).Sees("A small book", "Linear algebra", "Lines in the plane", "Text by the learn3 authors, CC0 1.0. Edition 2026.12.27.")
+		b.Click("L1 Lines in the plane").Is(200).Sees("Before you start", "1 Lines", "1.2 Two lines")
+		b.Click("Preface").Is(200).Misses("Previous")
+		b.Click("Next Lines").Is(200).Sees("1 Lines", "is the first figure of geometry").Misses("in English")
+		b.Click("line").Is(200).Sees("1.1 The equation", "Definition 1.1 (Line).", "(1.1)")
+		b.Click("Next 1.2 Two lines").Is(200).Sees("Theorem 1.2", "Figure 1.1.")
+		if kind, status := b.Picture("A blue line and an orange line that cross in the middle"); kind != "image/svg+xml" || status != 200 {
+			t.Errorf("the figure is %s with the status %d", kind, status)
+		}
+		b.Click("Previous 1.1 The equation ax+by=c").Is(200)
+
+		// The other language, and a section that is only in English.
+		b.Press("Tiếng Việt").Is(200).Sees("Phương trình ax+by=c", "Định nghĩa 1.1 (Đường thẳng).", "Bản dịch này là bản nháp.")
+		b.Open("/math/L1/01-lines").Is(200).Misses("bản nháp")
+		b.Open("/math/L1/01-lines/02-two-lines").Is(200).Sees("Mục này chưa được dịch nên hiển thị bằng tiếng Anh.")
+		b.Open("/math").Sees("Một quyển sách nhỏ").Press("Dùng", "lang", "en")
+
+		for _, address := range []string{"/math/L9", "/math/L1/09-none", "/math/concepts/none", "/ref/nothing", "/ref/post:0", "/ref/section:math/L1/none", "/physics", "/math/figures/none.svg"} {
+			b.Open(address).Is(404)
+		}
+	})
+}
+
+// A new edition gives two things a new name and takes one thing away.
+func TestOldAddresses(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		b := uitest.NewBrowser(t, url)
+		b.Open("/math/L1/01-lines/02-meeting").Is(200).Sees("1.2 Two lines") // the pack has this old name
+		b.Open("/ref/stmt:math/thm:one-point").Is(200).Sees("Theorem 1.2")
+
+		install(t, site, "2026.12.27", "2027.1.5",
+			`"labels": {"thm:lines-meet": "thm:one-point"}`, `"labels": {"thm:one-point": "thm:meet"}`,
+			`"L1/01-lines/02-meeting": "L1/01-lines/02-two-lines"`, `"L1/01-lines/02-two-lines": "L1/01-lines/02-pairs"`,
+			"thm:one-point", "thm:meet", "02-two-lines", "02-pairs")
+		for _, address := range []string{"/math/L1/01-lines/02-two-lines", "/math/L1/01-lines/02-meeting", "/math/L1/01-lines/02-pairs", "/ref/section:math/sec:two-lines"} {
+			b.Open(address).Is(200).Sees("1.2 Two lines")
+		}
+		b.Open("/ref/stmt:math/thm:one-point").Is(200).Sees("Theorem 1.2")
+		if !strings.HasSuffix(b.URL, "/math/L1/01-lines/02-pairs#thm:meet") {
+			t.Errorf("the old name of the theorem leads to %s", b.URL)
+		}
+
+		if _, err := site.Library.Back(t.Context(), "math", nil); err != nil {
+			t.Fatal(err)
+		}
+		b.Open("/math/L1/01-lines/02-pairs").Is(410).Sees("Two lines", "The last edition with it was 2027.1.5.").Click("Go to the contents").Is(200).Sees("A small book")
+	})
+}
+
+// A browser asks whether a page is still the same, and gets a short answer. A figure stays for a year.
+func TestCacheOfTheReader(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		get := func(path, tag string) (int, http.Header) {
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url+path, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("If-None-Match", tag)
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			return resp.StatusCode, resp.Header
+		}
+		const page = "/math/L1/01-lines"
+		first, h := get(page, "")
+		tag := h.Get("ETag")
+		if second, _ := get(page, tag); first != 200 || tag == "" || second != 304 {
+			t.Errorf("the page has the status %d and the tag %q, and a second request has the status %d", first, tag, second)
+		}
+		_, h = get("/math/figures/5fcdd66e53837497.svg", "")
+		if c := h.Get("Cache-Control"); !strings.Contains(c, "immutable") {
+			t.Errorf("the figure has the cache rule %q", c)
+		}
+		if c := h.Get("Content-Security-Policy"); !strings.Contains(c, "sandbox") {
+			t.Errorf("the figure has the policy %q", c)
+		}
+	})
+}

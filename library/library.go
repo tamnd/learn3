@@ -34,6 +34,9 @@ type Options struct {
 	// Math makes MathML from the formulas. Without it, the pages show the TeX.
 	Math doc.Math
 
+	// Subjects has the names of the subjects that the site can have, as "math". Each one is the start of an address, so the pages need this list. Add refuses a pack of another subject. When the list is empty, Add takes all packs.
+	Subjects []string
+
 	// IDs makes the ids. All features of one app share it.
 	IDs *id.Source
 
@@ -63,6 +66,9 @@ func New(d *db.DB, opt Options) (*Service, error) {
 	}
 	return &Service{db: d, opt: opt, current: map[string]*Edition{}}, nil
 }
+
+// Subjects returns the subjects that the site can have. Current says whether one has content.
+func (s *Service) Subjects() []string { return slices.Clone(s.opt.Subjects) }
 
 // Name returns "library".
 func (s *Service) Name() string { return "library" }

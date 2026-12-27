@@ -1,0 +1,24 @@
+{{define "head"}}{{template "reader"}}{{end}}
+{{define "title"}}{{with .Data.Number}}{{.}} {{end}}{{.Data.Name.Plain}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<div class="row way"><p><a href="{{$d.Volume.URL}}">{{$d.Volume.Number}} {{$d.Volume.Name.HTML}}</a></p>
+{{if $d.Other}}<form class="langs" method="post" action="/look"><input type="hidden" name="back" value="{{.Path}}">{{range $o := $d.Other}}{{range $.Langs}}{{if eq .Value $o}}<button name="lang" value="{{.Value}}" lang="{{.Value}}">{{.Text}}</button>{{end}}{{end}}{{end}}</form>{{end}}</div>
+<article>
+<h1 class="book">{{with $d.Number}}<span class="number">{{.}}</span> {{end}}{{$d.Name.HTML}}</h1>
+{{if ne $d.In .Lang}}<p class="quiet">{{t "no_translation"}}</p>{{else if $d.Draft}}<p class="quiet">{{t "draft"}}</p>{{end}}
+<div class="text book" lang="{{$d.In}}">
+{{$d.Text}}
+</div>
+</article>
+{{if or $d.Prev $d.Next}}<nav class="turn" aria-label="{{t "turn"}}">
+{{with $d.Prev}}<a rel="prev" href="{{.URL}}"><span class="quiet">{{t "previous"}}</span> <b>{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</b></a>{{end}}
+{{with $d.Next}}<a rel="next" href="{{.URL}}"><span class="quiet">{{t "next"}}</span> <b>{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</b></a>{{end}}
+</nav>{{end}}
+{{template "rights" $d.Rights}}
+{{end}}
+{{define "side"}}{{with .Data.Chapter}}<nav class="contents" aria-label="{{t "chapter"}}">
+<ul class="toc small">
+<li>{{if .URL}}<a class="entry-of first" href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Number}}<span class="number">{{.}}</span> {{end}}<span>{{.Name.HTML}}</span></a>{{else}}<b class="entry-of first">{{with .Number}}<span class="number">{{.}}</span> {{end}}<span>{{.Name.HTML}}</span></b>{{end}}</li>
+{{range .Links}}<li>{{template "entry" .}}</li>
+{{end}}</ul>
+</nav>{{end}}{{end}}

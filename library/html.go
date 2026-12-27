@@ -150,15 +150,7 @@ func (w *writer) end(tag string) {
 }
 
 func (w *writer) formula(tex string, display bool, id, number string) {
-	out := ""
-	if w.math != nil {
-		if m, err := w.math.MathML(tex, display); err == nil {
-			out = m
-		}
-	}
-	if out == "" {
-		out = `<code class="tex">` + html.EscapeString(strings.TrimSpace(tex)) + "</code>"
-	}
+	out := formula(w.math, tex, display)
 	if !display {
 		w.raw(out)
 		return
@@ -173,6 +165,16 @@ func (w *writer) formula(tex string, display bool, id, number string) {
 		w.mark(id)
 	}
 	w.raw("</span>")
+}
+
+// formula makes MathML, or shows the TeX of a formula with an error.
+func formula(math doc.Math, tex string, display bool) string {
+	if math != nil {
+		if m, err := math.MathML(tex, display); err == nil {
+			return m
+		}
+	}
+	return `<code class="tex">` + html.EscapeString(strings.TrimSpace(tex)) + "</code>"
 }
 
 func (w *writer) link(href, id string) {

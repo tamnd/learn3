@@ -63,7 +63,7 @@ func (s *Service) Find(ctx context.Context, refs []ref.Ref, lang string) (out ma
 			if err != nil {
 				return err
 			}
-			f := finder{tx: tx, e: e, lang: lang, items: map[string]*pack.Item{}}
+			f := finder{s: s, tx: tx, e: e, lang: lang, items: map[string]*pack.Item{}}
 			if err := f.find(list, out); err != nil {
 				return err
 			}
@@ -74,6 +74,7 @@ func (s *Service) Find(ctx context.Context, refs []ref.Ref, lang string) (out ma
 }
 
 type finder struct {
+	s     *Service
 	tx    *db.Tx
 	e     *Edition
 	lang  string
@@ -198,7 +199,7 @@ func (f *finder) found(n name, title pack.Text, subtitle, path string) Found {
 	case LabelName:
 		r = labelRef(n.name, subject)
 	}
-	return Found{Name: n.name, Kind: n.kind, Card: ref.Card{Ref: r, Title: f.e.Text(title, f.lang), Subtitle: subtitle, URL: "/" + subject + "/" + path}}
+	return Found{Name: n.name, Kind: n.kind, Card: ref.Card{Ref: r, Title: f.s.Plain(f.e.Text(title, f.lang)), Subtitle: f.s.Plain(subtitle), URL: "/" + subject + "/" + path}}
 }
 
 // card returns the card of a name in the edition.

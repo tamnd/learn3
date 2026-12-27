@@ -17,7 +17,9 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"html/template"
@@ -87,6 +89,9 @@ type Link struct {
 	Foot   bool   // the entry is at the end of each page and not in the main bar
 	Member bool   // a visitor does not see it
 	Staff  bool   // only a moderator or an owner sees it
+
+	// Also has other addresses that belong to the entry, as "/math". The entry is marked on all pages below them.
+	Also []string
 }
 
 // UI is the feature with the shell. Make it first, and give it to learn3.New with the others.
@@ -440,6 +445,11 @@ func (web *Web) Show(w http.ResponseWriter, r *http.Request, page string, data a
 	return web.show(w, r, http.StatusOK, page, data, nil)
 }
 
+// ShowAs writes a page with another status than 200, as 410 for a thing that is gone.
+func (web *Web) ShowAs(w http.ResponseWriter, r *http.Request, status int, page string, data any) error {
+	return web.show(w, r, status, page, data, nil)
+}
+
 // Part returns one template of "pages/parts" as HTML, so that another package can put it in its own page. The dot of the template is the data.
 func (web *Web) Part(r *http.Request, name string, data any) (template.HTML, error) {
 	var b bytes.Buffer
@@ -500,7 +510,7 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 		v.Langs = append(v.Langs, Choice{l, u.words[l].must("this_language")})
 	}
 	for _, n := range u.nav {
-		item := NavItem{n.URL, n.words[lang].must(n.Word), n.Icon, here(r.URL.Path, n.URL)}
+		item := NavItem{n.URL, n.words[lang].must(n.Word), n.Icon, here(r.URL.Path, n.URL) || slices.ContainsFunc(n.Also, func(also string) bool { return here(r.URL.Path, also) })}
 		switch {
 		case (n.Member || n.Menu) && !v.Viewer.SignedIn() || n.Staff && !v.Viewer.Staff:
 		case n.Menu:
@@ -539,7 +549,17 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 	if v.Viewer.SignedIn() {
 		h.Set("Cache-Control", "private, no-store")
 	} else {
+		// The browser keeps the page and asks each time whether it is still the same.
 		h.Set("Cache-Control", "private, no-cache")
+		if status == http.StatusOK && r.Method == http.MethodGet {
+			sum := sha256.Sum256(b.Bytes())
+			tag := `"` + hex.EncodeToString(sum[:16]) + `"`
+			h.Set("ETag", tag)
+			if r.Header.Get("If-None-Match") == tag {
+				w.WriteHeader(http.StatusNotModified)
+				return nil
+			}
+		}
 	}
 	w.WriteHeader(status)
 	_, _ = w.Write(b.Bytes()) // an error here means that the client left
