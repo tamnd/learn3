@@ -70,3 +70,20 @@ Showing a text has two steps. `Render` makes HTML when the text is saved, with a
 HTML in a text is shown as text. The package writes all HTML from its own tree, so there is no list of dangerous tags. A fuzz test reads the result as a browser does and checks that only our elements are in it.
 
 `doc/mathml` turns TeX into MathML on the server, so a page needs no script for its formulas. A page needs a font with a `MATH` table, and `doc/mathml/mathfont` has one together with the style. [measurements.md](measurements.md) shows how we tested it.
+
+## HTTP
+
+`httpx` has the routes. A JSON route has a Go type for the request and one for the answer, and the OpenAPI document comes from these types.
+
+```go
+m.JSON[SaveReq, Note]("PATCH /api/v1/notes/{id}", h.save, httpx.Scope("notes:write"))
+```
+
+The defaults are strict, so a mistake closes a route and does not open it:
+
+- A route that changes something needs an account. `httpx.Open` is for the few that do not, as the sign-in.
+- An API token can use only the routes that name a scope, and only with that scope.
+- A request from another site cannot change anything.
+- A body has a limit of 1 MB, and an unknown field is an error.
+
+An error has the form of RFC 9457. A service returns a kind of error from `errs`, and `httpx` gives it a status. The text of an internal fault goes to the log and not to the client. The log has the route and the id of a request, and it does not have the query, because a query can have words of a person in it.

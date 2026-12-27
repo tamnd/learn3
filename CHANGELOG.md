@@ -14,3 +14,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `doc`: the text format, with formulas, references, tags, blocks and spoilers. `docs/format.md` shows it.
 - `doc/mathml`: formulas in TeX become MathML on the server.
 - `doc/mathml/mathfont`: the font and the style that a page needs for its formulas.
+- `httpx`: typed JSON routes, error answers, limits of speed and size, and an OpenAPI document that comes from the routes.
