@@ -3,6 +3,7 @@
 <div class="narrow">
 <h1>{{t "sign_in"}}</h1>
 {{template "problem" .}}
+{{if .Data.Closed}}<p><a href="/moderation/closed">{{t "ask_again"}}</a></p>{{end}}
 <form class="stack" method="post" action="/signin">
 <input type="hidden" name="next" value="{{.Data.Next}}">
 <label for="handle">{{t "handle"}}</label>

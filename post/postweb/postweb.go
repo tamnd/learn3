@@ -32,6 +32,9 @@ var files embed.FS
 type Options struct {
 	// React shows the reactions below each post. Without it there are none.
 	React ui.Reactor
+
+	// Report says that the site has the page /report, as moderateweb does.
+	Report bool
 }
 
 // Web is the feature with the pages.
@@ -97,8 +100,10 @@ type item struct {
 	post.Post
 	Member bool // the viewer can answer
 	Mine   bool
+	Report bool   // the menu has an entry to report it
 	Long   bool   // the list cuts the text
 	Here   bool   // the post that the address names
+	Only   bool   // there are no links to reply, quote and react
 	Lone   bool   // the talk around a reply is not on the page
 	Seen   bool   // the first one that the viewer saw on the last visit
 	Back   string // the page and the place in it, for a form in the post
@@ -114,7 +119,8 @@ const (
 
 func (a *Web) item(r *http.Request, p post.Post) item {
 	v := viewer(r)
-	return item{Post: p, Member: v.SignedIn(), Mine: v.SignedIn() && p.Author.ID == v.User}
+	mine := v.SignedIn() && p.Author.ID == v.User
+	return item{Post: p, Member: v.SignedIn(), Mine: mine, Report: a.opt.Report && v.SignedIn() && !mine}
 }
 
 func (a *Web) items(r *http.Request, posts []post.Post) ([]item, error) {
@@ -247,6 +253,23 @@ func (a *Web) Found(r *http.Request, find post.Find) (template.HTML, error) {
 	return a.part(r, func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error) {
 		return a.s.Found(ctx, v, find, before)
 	})
+}
+
+// Inspect returns one post as HTML for the page of a report, as its author sees it. The caller must check that the viewer is a moderator with a report about it.
+func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error) {
+	x, ok := object.ID()
+	if !ok || object.Kind != ref.Post {
+		return "", errs.New(errs.NotFound, "this page does not exist")
+	}
+	p, err := a.s.Inspect(r.Context(), a.u.Lang(r), x)
+	if err != nil {
+		return "", err
+	}
+	if err := a.s.Finish(r.Context(), a.view(r), &p); err != nil {
+		return "", err
+	}
+	p.Hidden = false // the message is for the author
+	return a.web.Part(r, "post", item{Post: p, Lone: true, Only: true})
 }
 
 func (a *Web) part(r *http.Request, list func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error)) (template.HTML, error) {

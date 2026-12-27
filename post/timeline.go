@@ -184,7 +184,12 @@ func (s *Service) Talk(ctx context.Context, v access.Viewer, post, from id.ID) (
 			return t, err
 		}
 	}
-	if !v.CanRead(root.Author, root.Audience) {
+	// The talk goes on when a moderator hid its first post, for the people who could read it.
+	was, err := s.was(ctx, []row{root})
+	if err != nil {
+		return t, err
+	}
+	if !v.CanRead(root.Author, was[root.ID]) {
 		return t, errGone
 	}
 	hidden, err := s.hidden(ctx, v)

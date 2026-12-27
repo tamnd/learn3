@@ -28,6 +28,9 @@ import (
 	"github.com/tamnd/learn3/list"
 	"github.com/tamnd/learn3/list/listapi"
 	"github.com/tamnd/learn3/list/listweb"
+	"github.com/tamnd/learn3/moderate"
+	"github.com/tamnd/learn3/moderate/moderateapi"
+	"github.com/tamnd/learn3/moderate/moderateweb"
 	"github.com/tamnd/learn3/post"
 	"github.com/tamnd/learn3/post/postapi"
 	"github.com/tamnd/learn3/post/postweb"
@@ -115,16 +118,30 @@ func New(opt Options) (*Site, error) {
 		}
 		features = append(features, pictures, blobapi.New(pictures))
 	}
-	posts, err := post.New(opt.DB, post.Options{Pictures: pictures, People: accounts, Follows: accounts.Following, Cards: cards, Subject: subject, Math: math, IDs: ids})
+	// A post asks the moderators, and the moderators know the posts.
+	var moderators *moderate.Service
+	posts, err := post.New(opt.DB, post.Options{
+		Pictures: pictures, People: accounts, Follows: accounts.Following, Cards: cards, Subject: subject, Math: math, IDs: ids,
+		MayWrite: func(ctx context.Context, v access.Viewer) error { return moderators.MayWrite(ctx, v) },
+		Looks: func(ctx context.Context, v access.Viewer, object ref.Ref) (bool, error) {
+			return moderators.Looks(ctx, v, object)
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	moderators, err = moderate.New(opt.DB, moderate.Options{People: accounts, Cards: cards, IDs: ids, Things: map[ref.Kind]moderate.Things{ref.Post: posts, ref.User: accounts}})
 	if err != nil {
 		return nil, err
 	}
 
+	var moderateWeb *moderateweb.Web
 	shell, err := ui.New(ui.Options{
 		Name: opt.Name, People: accounts.People, Insecure: opt.Insecure, Log: opt.Log,
 		SaveLang: func(ctx context.Context, person id.ID, lang string) error {
 			return accounts.Edit(ctx, person, account.Edit{Lang: &lang})
 		},
+		Notice: func(r *http.Request) (template.HTML, error) { return moderateWeb.Notice(r) },
 	})
 	if err != nil {
 		return nil, err
@@ -140,12 +157,22 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	postWeb, err := postweb.New(posts, shell, postweb.Options{React: reactWeb.React})
+	postWeb, err := postweb.New(posts, shell, postweb.Options{React: reactWeb.React, Report: true})
 	if err != nil {
 		return nil, err
 	}
 	accountWeb, err := accountweb.New(accounts, accountAPI, shell, accountweb.Options{
-		Cards: cards, Export: true, Scopes: func() []string { return app.Scopes() }, Lists: true, More: postWeb.Of, Home: "/feed",
+		Cards: cards, Export: true, Scopes: func() []string { return app.Scopes() }, Lists: true, Report: true, More: postWeb.Of, Home: "/feed",
+	})
+	if err != nil {
+		return nil, err
+	}
+	moderateWeb, err = moderateweb.New(moderators, shell, moderateweb.Options{
+		People: accounts.Anybody, Cards: cards,
+		Show: map[ref.Kind]func(r *http.Request, object ref.Ref) (template.HTML, error){ref.Post: postWeb.Inspect},
+		Closed: func(r *http.Request, handle, password string) (id.ID, error) {
+			return accounts.Closed(r.Context(), handle, password, accountapi.Device(r.Context(), r.UserAgent()))
+		},
 	})
 	if err != nil {
 		return nil, err
@@ -186,7 +213,7 @@ func New(opt Options) (*Site, error) {
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: accountAPI.Authenticate, ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, append(features, shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, home{pages, accounts})...)
+	}, append(features, shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, home{pages, accounts})...)
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,5 @@
+{{define "notice"}}<p class="done"><a href="/moderation">{{t "notice"}}</a></p>{{end}}
+
+{{define "thing"}}{{if .URL}}<a href="{{.URL}}">{{end}}{{if .Title}}{{.Title}}{{else}}{{t "no_text"}}{{end}}{{if .URL}}</a>{{end}}{{end}}
+
+{{define "case"}}<a class="thing" href="/moderation/cases/{{.Case.ID}}"><b>{{if .Case.Title}}{{.Case.Title}}{{else}}{{t "no_text"}}{{end}}</b> <span class="quiet facts"><span>{{t (print "kind_of_" .Case.Object.Kind)}}</span>{{with .Person.Handle}} <span>@{{.}}</span>{{end}} <span>{{t "reports" .Case.Reports}}</span> <span>{{ago .Case.ID.Time}}</span></span></a>{{end}}

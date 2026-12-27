@@ -39,6 +39,9 @@ type Options struct {
 	// Lists says that the site has the page /people/{handle}/lists, as listweb does.
 	Lists bool
 
+	// Report says that the site has the page /report for a person, and /moderation/closed for a person whose account a moderator closed, as moderateweb does.
+	Report bool
+
 	// More returns HTML for the end of the page of a person, as the posts of the person. The address of the page can have parameters for it.
 	More func(r *http.Request, person id.ID) (template.HTML, error)
 
@@ -122,7 +125,10 @@ func form(r *http.Request) (url.Values, error) {
 	return r.PostForm, nil
 }
 
-type signInData struct{ Handle, Next string }
+type signInData struct {
+	Handle, Next string
+	Closed       bool // a moderator closed the account, and the person can write to them
+}
 
 func (a *Web) signInPage(w http.ResponseWriter, r *http.Request) error {
 	next := ui.Local(r.URL.Query().Get("next"), a.opt.Home)
@@ -137,9 +143,10 @@ func (a *Web) signIn(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := signInData{f.Get("handle"), ui.Local(f.Get("next"), a.opt.Home)}
+	d := signInData{Handle: f.Get("handle"), Next: ui.Local(f.Get("next"), a.opt.Home)}
 	token, err := a.s.SignIn(r.Context(), strings.TrimPrefix(d.Handle, "@"), f.Get("password"), device(r))
 	if err != nil {
+		d.Closed = a.opt.Report && errs.KindOf(err) == errs.Denied
 		return a.web.Fail(w, r, "signin", d, err)
 	}
 	a.api.SignedIn(w, token)
@@ -183,8 +190,9 @@ func (a *Web) signUp(w http.ResponseWriter, r *http.Request) error {
 
 type personData struct {
 	account.Profile
-	Lists bool
-	More  template.HTML
+	Lists  bool
+	Report bool
+	More   template.HTML
 }
 
 // person shows the page of a person at /@kim.
@@ -203,7 +211,7 @@ func (a *Web) person(w http.ResponseWriter, r *http.Request) error {
 	if err := doc.Finish(r.Context(), a.opt.Cards, doc.View{Word: a.u.Word(r)}, &p.HTML); err != nil {
 		return err
 	}
-	d := personData{Profile: p, Lists: a.opt.Lists}
+	d := personData{Profile: p, Lists: a.opt.Lists, Report: a.opt.Report}
 	if a.opt.More != nil && !p.Blocked {
 		if d.More, err = a.opt.More(r, p.ID); err != nil {
 			return err

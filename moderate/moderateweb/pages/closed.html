@@ -1,0 +1,19 @@
+{{define "title"}}{{t "closed"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<div class="narrow">
+<h1>{{t "closed"}}</h1>
+{{if $d.Sent}}<p class="done" role="status">{{t "appeal_open"}}</p>{{else}}
+<p>{{t "closed_text"}}</p>
+{{template "problem" .}}
+<form class="stack" method="post" action="/moderation/closed">
+<label for="handle">{{t "handle"}}</label>
+<input id="handle" name="handle" value="{{$d.Handle}}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+<label for="password">{{t "password"}}</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>
+<label for="text">{{t "why_wrong"}}</label>
+<textarea id="text" name="text" required maxlength="1000" {{wrong . "text"}}>
+{{$d.Text}}</textarea>
+<p class="actions"><button class="main">{{t "send"}}</button></p>
+</form>{{end}}
+</div>
+{{end}}

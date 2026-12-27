@@ -44,7 +44,7 @@ func (b *Browser) Open(path string) *Browser {
 	return b
 }
 
-// Click goes to the address of the first link with this text or label.
+// Click goes to the address of the first link with this text or label. A link around a title and more has the text of the title too.
 func (b *Browser) Click(text string) *Browser {
 	b.t.Helper()
 	return b.ClickIn("", text)
@@ -54,12 +54,20 @@ func (b *Browser) Click(text string) *Browser {
 func (b *Browser) ClickIn(item, text string) *Browser {
 	b.t.Helper()
 	for n := range b.all(atom.A) {
-		if (words(n) == text || attr(n, "aria-label") == text) && within(n, item) {
+		if (words(n) == text || attr(n, "aria-label") == text || title(n) == text) && within(n, item) {
 			return b.Open(attr(n, "href"))
 		}
 	}
 	b.t.Fatalf("%s has no link %q in %q\n%s", b.URL, text, item, b.Text)
 	return nil
+}
+
+// title returns the bold text at the start of a link.
+func title(link *html.Node) string {
+	if b := link.FirstChild; b != nil && b.DataAtom == atom.B {
+		return words(b)
+	}
+	return ""
 }
 
 // Press sends the form that has a button with this text. The fields are pairs of a name and a value. All other fields keep the value of the page. Two fields with one name get their values in the order of the pairs. A checkbox has the value "on" or "", or one value for each pair when the form has more of them with this name.

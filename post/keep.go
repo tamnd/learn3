@@ -99,6 +99,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Quote    id.ID     `json:"quote,omitzero"`
 		ReplyTo  id.ID     `json:"reply_to,omitzero"`
 		Edited   time.Time `json:"edited,omitzero"`
+		Hidden   bool      `json:"hidden,omitzero"` // by a moderator
 		Before   []old     `json:"before,omitzero"`
 		Pictures []Attach  `json:"pictures,omitzero"`
 		Poll     []answer  `json:"poll,omitzero"`
@@ -133,11 +134,22 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		if votes, err = tx.All[vote]("SELECT v.post, c.body AS text FROM post_vote v JOIN post_choice c ON c.post = v.post AND c.n = v.n WHERE v.person = ? ORDER BY v.post", person); err != nil {
 			return err
 		}
+		was := map[id.ID]access.Audience{}
+		for h, err := range tx.Rows[hidden]("SELECT h.post, h.aud, h.aud_id FROM post_hidden h JOIN post_post p ON p.id = h.post WHERE p.author = ?", person) {
+			if err != nil {
+				return err
+			}
+			was[h.Post] = h.Audience
+		}
 		for p, err := range tx.Rows[row]("SELECT "+columns+" FROM post_post p WHERE p.author = ? ORDER BY p.id", person) {
 			if err != nil {
 				return err
 			}
-			list = append(list, post{p.ID, p.ID.Time(), audience(p.Audience), p.Body, p.About, p.Quote, p.ReplyTo, p.Edited, texts[p.ID], pictures[p.ID], polls[p.ID]})
+			to := p.Audience
+			if p.hidden() {
+				to = was[p.ID]
+			}
+			list = append(list, post{p.ID, p.ID.Time(), audience(to), p.Body, p.About, p.Quote, p.ReplyTo, p.Edited, p.hidden(), texts[p.ID], pictures[p.ID], polls[p.ID]})
 		}
 		return nil
 	})
@@ -160,6 +172,7 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		{"UPDATE post_post SET replies = replies - (" + mine + "c.root = post_post.id) WHERE id IN (SELECT root FROM post_post WHERE author = ? AND root > 0)", []any{person, person}},
 		{"UPDATE post_post SET replies = replies - (" + mine + "c.reply_to = post_post.id) WHERE root > 0 AND id IN (SELECT reply_to FROM post_post WHERE author = ? AND root > 0)", []any{person, person}},
 		{"DELETE FROM post_version WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},
+		{"DELETE FROM post_hidden WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},
 		{"DELETE FROM post_picture WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},
 		{"DELETE FROM post_vote WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},
 		{"DELETE FROM post_choice WHERE post IN (SELECT id FROM post_post WHERE author = ?)", []any{person}},

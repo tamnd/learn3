@@ -1,0 +1,48 @@
+{{define "title"}}{{t (print "kind_of_" .Data.Object.Kind)}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$person := index $d.People $d.Author}}
+<h1>{{t (print "kind_of_" $d.Object.Kind)}} <span class="quiet">{{t "reports" $d.Reports}}</span></h1>
+{{if $d.Gone}}<p>{{t "gone"}}</p>
+{{else if $d.HTML}}{{$d.HTML}}
+{{else}}<div class="quoted"><p class="said">{{$d.Now}}</p></div>{{end}}
+{{if or $d.Gone $d.Changed}}<h2>{{t "text_then"}}</h2>
+<div class="quoted"><p class="said">{{if $d.Body}}{{$d.Body}}{{else}}{{t "no_text"}}{{end}}</p></div>{{end}}
+{{if or (not $d.HTML) $d.Staff $d.Shut (not $d.Muted.IsZero)}}<div class="row title"><div>{{template "person" $person}}</div>
+<p class="quiet facts">{{if $d.Staff}}<span>{{t "is_staff"}}</span>{{end}}{{if $d.Shut}}<span>{{t "is_closed"}}</span>{{end}}{{if not $d.Muted.IsZero}}<span>{{t "until" (date $d.Muted)}}</span>{{end}}</p></div>{{end}}
+<h2>{{t "new_reports"}}</h2>
+<ul class="rows">
+{{range $d.Said}}<li><b>{{t (print "reason_" .Reason)}}</b> <span class="quiet">{{with (index $d.People .Person).Handle}}<a href="/@{{.}}">@{{.}}</a>{{else}}{{t "nobody"}}{{end}} {{ago .ID.Time}}</span>
+{{with .Note}}<p class="said">{{.}}</p>{{end}}</li>
+{{end}}</ul>
+{{range $d.Asked}}{{$wrong := eq .Action.ID $d.Action}}<h2>{{t "appeal"}}</h2>
+<p class="quiet">{{with (index $d.People .Action.Moderator).Handle}}@{{.}}{{else}}{{t "nobody"}}{{end}} {{t (print "did_" .Action.Kind)}}: {{.Action.Reason}}</p>
+<div class="quoted"><p class="said">{{.Text}}</p></div>
+{{if .Second}}<p class="hint">{{t "second"}}</p>{{else}}{{if $wrong}}{{template "problem" $}}{{end}}
+<form class="stack" method="post" action="/moderation/actions/{{.Action.ID}}/answer"><input type="hidden" name="case" value="{{$d.ID}}">
+<label for="why{{.Action.ID}}">{{t "answer"}}</label>
+<textarea id="why{{.Action.ID}}" name="why" required maxlength="1000">
+{{if $wrong}}{{$d.Why}}{{end}}</textarea>
+<p class="actions"><button class="main" name="do" value="agree">{{t "agree"}}</button> <button name="do" value="stand">{{t "stand"}}</button></p></form>{{end}}
+{{end}}
+<h2>{{t "decide"}}</h2>
+{{if not $d.Action}}{{template "problem" .}}{{end}}
+<form class="stack" method="post" action="/moderation/cases/{{$d.ID}}">
+<fieldset><legend class="hide">{{t "decide"}}</legend>
+{{range $d.Can}}<label class="check"><input type="radio" name="kind" value="{{.}}" required{{if eq . $d.Order.Kind}} checked{{end}}> <span>{{t (print "act_" .)}}</span>{{if eq . "mute"}} <select name="days" aria-label="{{t "how_long"}}">{{range $d.Offers}}<option value="{{.}}"{{if eq . $d.Order.Days}} selected{{end}}>{{t "for_days" .}}</option>{{end}}</select>{{end}}</label>
+{{end}}</fieldset>
+<label for="reason">{{t "reason"}}</label>
+<textarea id="reason" name="reason" maxlength="1000" aria-describedby="reason_hint" {{wrong . "reason"}}>
+{{$d.Order.Reason}}</textarea>
+<p class="hint" id="reason_hint">{{t "reason_hint"}}</p>
+<p class="actions"><button class="main">{{t "save"}}</button></p>
+</form>
+<h2>{{t "record"}}</h2>
+<ul class="rows">
+{{range $d.Actions}}<li><span class="quiet">{{with (index $d.People .Moderator).Handle}}@{{.}}{{else}}{{t "nobody"}}{{end}}</span> {{t (print "did_" .Kind)}} <span class="quiet">{{ago .ID.Time}}</span>
+{{with .Reason}}<p class="said">{{.}}</p>{{end}}</li>
+{{else}}<li class="quiet">{{t "record_none"}}</li>
+{{end}}</ul>
+{{if $d.Earlier}}<h2>{{t "earlier"}}</h2>
+<ul class="rows">
+{{range $d.Earlier}}<li><a class="thing" href="/moderation/cases/{{.ID}}"><b>{{if .Title}}{{.Title}}{{else}}{{t "no_text"}}{{end}}</b> <span class="quiet facts"><span>{{t "reports" .Reports}}</span> <span>{{ago .ID.Time}}</span></span></a></li>
+{{end}}</ul>{{end}}
+{{end}}

@@ -2,6 +2,7 @@ package ui_test
 
 import (
 	"context"
+	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
@@ -102,6 +103,45 @@ func ask(t *testing.T, method, url, body string, head ...string) (answer, string
 		t.Fatal(err)
 	}
 	return answer{resp.StatusCode, resp.Header, resp.Cookies()}, string(b)
+}
+
+// The page of a visitor has the links at its end. The links for moderators and the notice depend on who looks.
+func TestLinksAndNotice(t *testing.T) {
+	who := access.Viewer{}
+	u, err := ui.New(ui.Options{People: people, Log: slog.New(slog.DiscardHandler), Notice: func(r *http.Request) (template.HTML, error) {
+		if access.From(r.Context()).Staff {
+			return "<p>Read <b>this</b></p>", nil
+		}
+		return "", nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	web, err := u.Web("note", files(map[string]string{"pages/list.html": `{{define "title"}}{{t "notes"}}{{end}}{{define "main"}}<h1>{{t "notes"}}</h1>{{end}}`}),
+		ui.Link{URL: "/rules", Word: "notes", Foot: true}, ui.Link{URL: "/queue", Word: "notes", Menu: true, Staff: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := httpx.New(httpx.Options{Log: slog.New(slog.DiscardHandler), ErrorPage: u.ErrorPage, Authenticate: func(*http.Request) (access.Viewer, error) { return who, nil }})
+	m.Page("GET /notes", func(w http.ResponseWriter, r *http.Request) error { return web.Show(w, r, "list", nil) })
+	srv := httptest.NewServer(m.Handler())
+	t.Cleanup(srv.Close)
+	for _, c := range []struct {
+		who   access.Viewer
+		staff bool
+	}{{access.Viewer{}, false}, {access.Viewer{User: 1}, false}, {access.Viewer{User: 1, Staff: true}, true}} {
+		who = c.who
+		_, body := ask(t, "GET", srv.URL+"/notes", "")
+		if _, foot, _ := strings.Cut(body, "<footer"); !strings.Contains(foot, `<a href="/rules">Notes</a>`) {
+			t.Errorf("the end of the page of %+v has no link:\n%s", c.who, foot)
+		}
+		if got := strings.Contains(body, `href="/queue"`); got != c.staff {
+			t.Errorf("the link for moderators on the page of %+v is %v", c.who, got)
+		}
+		if got := strings.Contains(body, "<p>Read <b>this</b></p>"); got != c.staff {
+			t.Errorf("the notice on the page of %+v is %v", c.who, got)
+		}
+	}
 }
 
 func want(t *testing.T, body string, parts ...string) {
