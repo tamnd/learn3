@@ -20,6 +20,9 @@ const (
 	smallWidth = 1200
 	largeWidth = 2400
 	tall       = 4 // the largest height for each unit of width
+
+	squareSize = 320 // of the picture of a person, enough for 80 points on a screen with four pixels for each point
+	maxLong    = 20  // the long side of a picture for a square, for each unit of the short side
 )
 
 // maxMemory is how much a decoded picture may need. It is enough for a photo with 50 million pixels.
@@ -32,36 +35,73 @@ type encoded struct {
 	width, height int
 }
 
-// renew decodes a picture and writes it again, in one or two sizes. The large one is empty when the small one has everything. What is not a pixel is lost: the place, the camera, a second file after the picture.
-func renew(data []byte) (small, large encoded, err error) {
+// decoded is a picture that somebody sent.
+type decoded struct {
+	image.Image
+	kind          string // the format
+	turn          int    // how the camera was held
+	width, height int    // after the turn
+}
+
+// load reads a picture, when its size and its format are good.
+func load(data []byte) (d decoded, err error) {
 	c, kind, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return small, large, errs.Wrap(errs.Invalid, err, "this file is not a picture in the format JPEG, PNG, WebP or GIF")
+		return d, errs.Wrap(errs.Invalid, err, "this file is not a picture in the format JPEG, PNG, WebP or GIF")
 	}
 	turn, progressive := 1, false
 	if kind == "jpeg" {
 		turn, progressive = scan(data)
 	}
 	if c.Width < 1 || c.Height < 1 || int64(c.Width)*int64(c.Height) > maxMemory/perPixel(c, progressive) {
-		return small, large, errs.New(errs.TooLarge, "the picture has %d by %d pixels, and this is too many", c.Width, c.Height)
+		return d, errs.New(errs.TooLarge, "the picture has %d by %d pixels, and this is too many", c.Width, c.Height)
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return small, large, errs.Wrap(errs.Invalid, err, "the picture is broken")
+		return d, errs.Wrap(errs.Invalid, err, "the picture is broken")
 	}
 	full := img.Bounds().Size()
 	if turn >= 5 {
 		full.X, full.Y = full.Y, full.X // the picture lies on its side
 	}
-	w, h := fit(full.X, full.Y, largeWidth)
-	big := upright(img, w, h, turn)
+	return decoded{img, kind, turn, full.X, full.Y}, nil
+}
+
+// renew decodes a picture and writes it again, in one or two sizes. The large one is empty when the small one has everything. What is not a pixel is lost: the place, the camera, a second file after the picture.
+func renew(data []byte) (small, large encoded, err error) {
+	d, err := load(data)
+	if err != nil {
+		return small, large, err
+	}
+	w, h := fit(d.width, d.height, largeWidth)
+	big := upright(d, w, h, d.turn)
 	sw, sh := fit(w, h, smallWidth)
-	if small, err = write(upright(big, sw, sh, 1), kind); err != nil {
+	if small, err = write(upright(big, sw, sh, 1), d.kind); err != nil {
 		return small, large, err
 	}
 	if sw*10 < w*9 { // a little more is not worth a second file
-		large, err = write(big, kind)
+		large, err = write(big, d.kind)
 	}
+	return small, large, err
+}
+
+// square is renew for the picture of a person. It takes the middle of the picture, in one small size.
+func square(data []byte) (small, large encoded, err error) {
+	d, err := load(data)
+	if err != nil {
+		return small, large, err
+	}
+	// First the short side gets its size, and then the ends of the long side go away.
+	side := min(d.width, d.height)
+	to := min(side, squareSize)
+	w, h := max(d.width*to/side, to), max(d.height*to/side, to)
+	if w > to*maxLong || h > to*maxLong {
+		return small, large, errs.New(errs.Invalid, "the picture is too long for a square")
+	}
+	img := upright(d, w, h, d.turn)
+	out := image.NewRGBA(image.Rect(0, 0, to, to))
+	draw.Draw(out, out.Bounds(), img, image.Pt((w-to)/2, (h-to)/2), draw.Src)
+	small, err = write(out, d.kind)
 	return small, large, err
 }
 

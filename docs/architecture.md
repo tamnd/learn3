@@ -105,6 +105,8 @@ A person first adds a picture and gets its id. Only this person can see it then.
 
 The server never sends a file that a person made. It checks the size of the picture before it decodes it, turns it upright, and writes new files with at most 1,200 and 2,400 pixels of width.
 
+The picture of a person is a square with at most 320 pixels on a side. The server cuts it from the middle of the file. `account` keeps its id, and everybody can see it until the person or a moderator takes it away, or the account ends.
+
 ## Polls
 
 A poll is a part of a post, and its question is the text of the post. It has 2 to 5 choices, and each choice is one line that can have a formula. It is open for 1 to 7 days, and nobody can change it.

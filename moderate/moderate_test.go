@@ -40,13 +40,14 @@ type thing struct {
 type town struct {
 	crew   []id.ID
 	shut   map[id.ID]string
+	face   map[id.ID]string // the pictures of people
 	things map[ref.Ref]*thing
 }
 
 func (c *town) Anybody(_ context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
 	out := map[id.ID]access.Person{}
 	for _, p := range ids {
-		out[p] = access.Person{ID: p, Handle: "p" + p.String()}
+		out[p] = access.Person{ID: p, Handle: "p" + p.String(), Picture: c.face[p]}
 	}
 	return out, nil
 }
@@ -55,6 +56,11 @@ func (c *town) Staff(context.Context) ([]id.ID, error) { return c.crew, nil }
 
 func (c *town) Shut(_ *db.Tx, person id.ID, reason string) error {
 	c.shut[person] = reason
+	return nil
+}
+
+func (c *town) NoPicture(_ *db.Tx, person id.ID) error {
+	delete(c.face, person)
 	return nil
 }
 
@@ -417,6 +423,13 @@ func TestReportAPerson(t *testing.T) {
 			t.Errorf("the actions about a person are %v", can)
 		}
 		w.kind(errs.Invalid, w.Act(w.ctx, as(minh), x, Order{Kind: Hide, Reason: "no"}))
+		w.kind(errs.Invalid, w.Act(w.ctx, as(minh), x, Order{Kind: Picture, Reason: "no"}))
+
+		w.face = map[id.ID]string{kim: "/face"}
+		w.ok(w.Act(w.ctx, as(minh), x, Order{Kind: Picture, Reason: "Not here."}))
+		if len(w.face) != 0 || w.told(kim)[0].Kind != Picture {
+			t.Errorf("the pictures are %v, and Kim knows about %v", w.face, w.told(kim))
+		}
 	})
 }
 

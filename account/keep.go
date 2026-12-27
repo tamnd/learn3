@@ -150,6 +150,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Handle   string    `json:"handle"`
 		Name     string    `json:"name"`
 		Bio      string    `json:"bio"`
+		Picture  string    `json:"picture,omitzero"` // the name of the file in the folder of the pictures
 		Lang     string    `json:"lang"`
 		Approves bool      `json:"approves"`
 		Made     time.Time `json:"made"`
@@ -165,7 +166,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Invites   []InviteLink `json:"invites"`
 	}
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		if out.Profile, err = tx.One[profile]("SELECT id, handle, name, bio, lang, approves, made FROM account_user WHERE id = ?", person); err != nil {
+		if out.Profile, err = tx.One[profile]("SELECT id, handle, name, bio, picture, lang, approves, made FROM account_user WHERE id = ?", person); err != nil {
 			return err
 		}
 		for side, dest := range map[Side]*[]tieRow{Follows: &out.Following, Followers: &out.Followers, Muted: &out.Muted, Blocked: &out.Blocked} {

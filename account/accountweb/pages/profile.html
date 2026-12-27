@@ -4,7 +4,21 @@
 {{template "settings" "profile"}}
 {{template "problem" .}}
 {{if eq .Done "profile"}}<p class="done" role="status">{{t "saved"}}</p>{{end}}
-<form class="stack" method="post" action="/settings">
+{{if eq .Done "picture"}}<p class="done" role="status">{{t "picture_saved"}}</p>{{end}}
+{{if eq .Done "picture_gone"}}<p class="done" role="status">{{t "picture_gone"}}</p>{{end}}
+{{with .Data}}{{if .Pictures}}<div class="face">
+{{template "avatar" .Person}}
+<div>
+<form method="post" action="/settings/picture" enctype="multipart/form-data">
+<label for="picture">{{t "face"}}</label>
+<input id="picture" type="file" name="picture" accept="image/jpeg,image/png,image/webp,image/gif" required aria-describedby="picture_hint" {{wrong $ "picture"}}>
+<p class="hint" id="picture_hint">{{t "picture_hint"}}</p>
+<button>{{t "picture_save"}}</button>
+</form>
+{{if .Person.Picture}}<form method="post" action="/settings/picture/remove"><button class="bad">{{t "picture_remove"}}</button></form>{{end}}
+</div>
+</div>
+{{end}}{{end}}<form class="stack" method="post" action="/settings">
 <label for="name">{{t "name"}}</label>
 <input id="name" name="name" value="{{.Data.Name}}" autocomplete="name" required maxlength="60" {{wrong . "name"}}>
 <label for="handle">{{t "handle"}}</label>

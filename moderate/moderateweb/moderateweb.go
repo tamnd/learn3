@@ -223,7 +223,7 @@ func (a *Web) mineData(r *http.Request) (d mineData, err error) {
 		for _, n := range q.Reports {
 			s.Reports += n
 		}
-		for _, k := range []moderate.Kind{moderate.Keep, moderate.Warn, moderate.Hide, moderate.Remove, moderate.Mute, moderate.Close} {
+		for _, k := range []moderate.Kind{moderate.Keep, moderate.Warn, moderate.Hide, moderate.Remove, moderate.Picture, moderate.Mute, moderate.Close} {
 			if n := q.Actions[k]; n > 0 {
 				s.Actions = append(s.Actions, sum{k, n})
 			}

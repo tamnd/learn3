@@ -209,6 +209,34 @@ func TestSizes(t *testing.T) {
 	}
 }
 
+func TestSquare(t *testing.T) {
+	for _, c := range []struct{ w, h, want int }{{900, 400, 320}, {400, 900, 320}, {640, 640, 320}, {200, 90, 90}, {1, 1, 1}} {
+		small, large, err := square(pngOf(t, quarters(c.w, c.h)))
+		if err != nil {
+			t.Errorf("%d by %d: %v", c.w, c.h, err)
+			continue
+		}
+		if small.width != c.want || small.height != c.want || large.data != nil {
+			t.Errorf("%d by %d gives %d by %d", c.w, c.h, small.width, small.height)
+		}
+	}
+	// The middle of the picture is the middle of the square, also when the camera was turned.
+	small, _, err := square(photo(t, quarters(900, 400), 6, binary.BigEndian))
+	if err != nil {
+		t.Fatal(err)
+	}
+	turned, _, err := renew(photo(t, quarters(900, 400), 6, binary.BigEndian))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := corner(decode(t, small)), corner(decode(t, turned)); got != want {
+		t.Errorf("the corners are %s, want %s", got, want)
+	}
+	if _, _, err := square(pngOf(t, image.NewGray(image.Rect(0, 0, 8000, 10)))); errs.KindOf(err) != errs.Invalid {
+		t.Errorf("a line gives %v", err)
+	}
+}
+
 func TestShrink(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(3, 5, 3+7, 5+3)) // the corner of a picture is not always zero
 	for i := range img.Pix {

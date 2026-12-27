@@ -5,6 +5,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"image"
+	"image/png"
+	"io"
 	"io/fs"
 	"slices"
 	"strings"
@@ -13,6 +16,7 @@ import (
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/archive"
+	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/db/dbtest"
 	"github.com/tamnd/learn3/errs"
@@ -42,6 +46,20 @@ func each(t *testing.T, opt Options, fn func(w *world)) {
 		opt.Erase = func(ctx context.Context, person id.ID) error {
 			return d.Write(ctx, func(tx *db.Tx) error { return w.Erase(tx, person) })
 		}
+		if opt.Pictures == nil {
+			folder, err := blob.NewFolder(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { folder.Close() }) // Windows deletes no folder that is open
+			ids, err := id.NewSource(1, opt.Now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if opt.Pictures, err = blob.NewPictures(d, blob.Options{Store: folder, IDs: ids}); err != nil {
+				t.Fatal(err)
+			}
+		}
 		s, err := New(d, opt)
 		if err != nil {
 			t.Fatal(err)
@@ -49,7 +67,7 @@ func each(t *testing.T, opt Options, fn func(w *world)) {
 		s.cost = 64 // the real cost has its own test
 		w.Service = s
 		fn(w)
-	}, event.Migrations, db.Set{Feature: "account", FS: files})
+	}, event.Migrations, db.Set{Feature: "account", FS: files}, db.Set{Feature: "blob", FS: (*blob.Pictures)(nil).Migrations()})
 }
 
 type formula struct{}
@@ -601,5 +619,82 @@ func TestTokens(t *testing.T) {
 		w.ok(w.ResetPassword(ctx, "kim", secret))
 		_, err = w.OpenToken(ctx, text)
 		w.kind(errs.SignIn, err)
+	})
+}
+
+func TestPicture(t *testing.T) {
+	each(t, Options{}, func(w *world) {
+		ctx := w.t.Context()
+		kim, lan := w.add("kim"), w.add("lan")
+		drawing := func(width, height int) io.Reader {
+			var b bytes.Buffer
+			w.ok(png.Encode(&b, image.NewGray(image.Rect(0, 0, width, height))))
+			return &b
+		}
+		// show returns the id of the picture that others see.
+		show := func() id.ID {
+			w.t.Helper()
+			p, err := w.People(ctx, []id.ID{kim})
+			w.ok(err)
+			address, ok := strings.CutPrefix(p[kim].Picture, PicturePath)
+			if !ok {
+				return 0
+			}
+			x, err := id.Parse(address)
+			w.ok(err)
+			return x
+		}
+		open := func(v access.Viewer, x id.ID) error {
+			c, err := w.Picture(ctx, v, x)
+			if err != nil {
+				return err
+			}
+			defer c.Close()
+			img, _, err := image.Decode(c)
+			w.ok(err)
+			if size := img.Bounds().Size(); size.X != size.Y || size.X > 320 {
+				w.t.Errorf("the picture has %v pixels", size)
+			}
+			return nil
+		}
+
+		if show() != 0 {
+			w.t.Fatal("a new person has a picture")
+		}
+		v := access.Viewer{User: kim}
+		w.kind(errs.SignIn, w.SetPicture(ctx, access.Viewer{}, drawing(10, 10)))
+		err := w.SetPicture(ctx, v, strings.NewReader("no picture"))
+		w.kind(errs.Invalid, err)
+		if e, ok := errors.AsType[*errs.Error](err); !ok || e.Field != "picture" {
+			w.t.Errorf("the error %v does not name the field", err)
+		}
+		w.ok(w.SetPicture(ctx, v, drawing(900, 400)))
+		first := show()
+		w.ok(open(access.Viewer{}, first))
+
+		// A bad file changes nothing, and a new picture takes the place of the old one.
+		w.kind(errs.Invalid, w.SetPicture(ctx, v, strings.NewReader("no picture")))
+		w.ok(open(access.Viewer{}, first))
+		w.ok(w.SetPicture(ctx, v, drawing(30, 50)))
+		second := show()
+		w.ok(open(access.Viewer{}, second))
+		w.kind(errs.NotFound, open(access.Viewer{}, first))
+
+		// A picture that waits for a text is not the picture of a person.
+		waiting, err := w.opt.Pictures.Add(ctx, v, drawing(10, 10))
+		w.ok(err)
+		w.kind(errs.NotFound, open(v, waiting.ID))
+		w.ok(w.RemovePicture(ctx, lan))
+
+		w.ok(w.Close(ctx, kim, "spam"))
+		w.kind(errs.NotFound, open(access.Viewer{User: lan}, second))
+		w.ok(open(access.Viewer{User: lan, Staff: true}, second))
+
+		w.ok(w.RemovePicture(ctx, kim))
+		w.ok(w.RemovePicture(ctx, kim))
+		w.kind(errs.NotFound, open(access.Viewer{User: lan, Staff: true}, second))
+		if left, err := w.opt.Pictures.Get(ctx, []id.ID{first, second}); err != nil || len(left) != 0 {
+			w.t.Errorf("old pictures are still there: %v, %v", left, err)
+		}
 	})
 }

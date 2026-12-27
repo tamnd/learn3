@@ -539,3 +539,32 @@ func TestExportOfTheSite(t *testing.T) {
 		}
 	})
 }
+
+func TestPictureOfAPerson(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, lan, visitor := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan"), uitest.NewBrowser(t, url)
+		lan.Open("/feed").Press("Post", "text", "Good morning").Is(200)
+		lan.Open("/settings").Misses("Take it away").Press("Use this picture").Is(422).Sees("Choose a picture first.")
+		lan.Attach("picture", []byte("no picture")).Press("Use this picture").Is(422).Sees("is not a picture")
+		if lan.Value("name") != "Lan" {
+			t.Errorf("the name in the form is %q", lan.Value("name"))
+		}
+		lan.Attach("picture", drawing(t, 600, 400)).Press("Use this picture").Is(200).Sees("This is your new picture.")
+		for _, page := range []string{"/@lan", "/feed/all"} {
+			if kind, status := visitor.Open(page).Picture(""); status != 200 || kind != "image/png" {
+				t.Errorf("the picture on %s has the status %d and the type %s", page, status, kind)
+			}
+		}
+
+		// A moderator can take only the picture away.
+		visitor.Open("/@lan")
+		kim.Open("/@lan").Click("Report").Press("Send", "reason", "adult").Is(200)
+		kim.Open("/moderation/queue").Click("@lan").Press("Save", "kind", "picture", "reason", "Not this picture.").Is(200)
+		if _, status := visitor.Picture(""); status != 404 {
+			t.Errorf("the picture has the status %d after a moderator took it away", status)
+		}
+		lan.Open("/moderation").Sees("A moderator took the picture of your profile away.", "Not this picture.")
+		lan.Open("/settings").Misses("Take it away").Attach("picture", drawing(t, 40, 40)).Press("Use this picture").Is(200)
+		lan.Press("Take it away").Is(200).Sees("Your picture is gone.")
+	})
+}

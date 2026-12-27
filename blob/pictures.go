@@ -93,6 +93,15 @@ func (p picture) show() Picture { return Picture{p.ID, p.Width, p.Height, p.Larg
 
 // Add reads a picture and stores it. The oldest picture of the person that is in no text goes away when there are too many.
 func (p *Pictures) Add(ctx context.Context, v access.Viewer, r io.Reader) (Picture, error) {
+	return p.add(ctx, v, r, renew)
+}
+
+// AddSquare is Add for the picture of a person. It keeps the middle of the picture, as a square with at most 320 pixels on a side.
+func (p *Pictures) AddSquare(ctx context.Context, v access.Viewer, r io.Reader) (Picture, error) {
+	return p.add(ctx, v, r, square)
+}
+
+func (p *Pictures) add(ctx context.Context, v access.Viewer, r io.Reader, renew func([]byte) (small, large encoded, err error)) (Picture, error) {
 	if !v.SignedIn() {
 		return Picture{}, errs.New(errs.SignIn, "sign in to add a picture")
 	}

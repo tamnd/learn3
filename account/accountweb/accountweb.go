@@ -14,6 +14,7 @@ import (
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/account"
 	"github.com/tamnd/learn3/account/accountapi"
+	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
@@ -90,6 +91,10 @@ func (a *Web) Routes(m *httpx.Mux) {
 
 	m.Page("GET /settings", a.profilePage, httpx.Member())
 	m.Page("POST /settings", a.profile)
+	if a.s.Pictures() {
+		m.Page("POST /settings/picture", a.setPicture, httpx.Cost(3), httpx.MaxBody(blob.MaxPicture+1<<20))
+		m.Page("POST /settings/picture/remove", a.removePicture)
+	}
 	m.Page("GET /settings/people", a.peoplePage, httpx.Member())
 	m.Page("GET /settings/security", a.securityPage, httpx.Member())
 	m.Page("POST /settings/password", a.password, httpx.Cost(5))
@@ -251,14 +256,21 @@ func (a *Web) tie(w http.ResponseWriter, r *http.Request) error {
 type profileData struct {
 	Handle, Name, Bio string
 	Approves          bool
+	Person            access.Person
+	Pictures          bool // the site takes pictures
+}
+
+func (a *Web) profileData(r *http.Request) (profileData, error) {
+	p, err := a.s.ProfileOf(r.Context(), me(r), me(r))
+	return profileData{p.Handle, p.Name, p.Bio, p.Approves, p.Person, a.s.Pictures()}, err
 }
 
 func (a *Web) profilePage(w http.ResponseWriter, r *http.Request) error {
-	p, err := a.s.ProfileOf(r.Context(), me(r), me(r))
+	d, err := a.profileData(r)
 	if err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "profile", profileData{p.Handle, p.Name, p.Bio, p.Approves})
+	return a.web.Show(w, r, "profile", d)
 }
 
 func (a *Web) profile(w http.ResponseWriter, r *http.Request) error {
@@ -266,12 +278,42 @@ func (a *Web) profile(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	d, err := a.profileData(r)
+	if err != nil {
+		return err
+	}
 	// A browser sends each new line of a text as two characters.
-	d := profileData{f.Get("handle"), f.Get("name"), strings.ReplaceAll(f.Get("bio"), "\r\n", "\n"), f.Has("approves")}
+	d.Handle, d.Name, d.Bio, d.Approves = f.Get("handle"), f.Get("name"), strings.ReplaceAll(f.Get("bio"), "\r\n", "\n"), f.Has("approves")
 	if err := a.s.Edit(r.Context(), me(r), account.Edit{Handle: &d.Handle, Name: &d.Name, Bio: &d.Bio, Approves: &d.Approves}); err != nil {
 		return a.web.Fail(w, r, "profile", d, err)
 	}
 	return done(w, r, "/settings", "profile")
+}
+
+func (a *Web) setPicture(w http.ResponseWriter, r *http.Request) error {
+	if _, err := httpx.Form(r); err != nil {
+		return err
+	}
+	err := errs.Field("picture", "choose a picture first")
+	if f, _, open := r.FormFile("picture"); open == nil {
+		defer f.Close()
+		err = a.s.SetPicture(r.Context(), access.From(r.Context()), f)
+	}
+	if err != nil {
+		d, broken := a.profileData(r)
+		if broken != nil {
+			return broken
+		}
+		return a.web.Fail(w, r, "profile", d, err)
+	}
+	return done(w, r, "/settings", "picture")
+}
+
+func (a *Web) removePicture(w http.ResponseWriter, r *http.Request) error {
+	if err := a.s.RemovePicture(r.Context(), me(r)); err != nil {
+		return err
+	}
+	return done(w, r, "/settings", "picture_gone")
 }
 
 type peopleData struct {

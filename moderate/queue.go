@@ -25,6 +25,7 @@ const (
 	Hide     Kind = "hide"     // only the author sees the thing
 	Show     Kind = "show"     // the end of Hide
 	Remove   Kind = "remove"   // delete the thing
+	Picture  Kind = "picture"  // take the picture of the person away
 	Warn     Kind = "warn"     // only write to the person
 	Mute     Kind = "mute"     // no new texts for some days
 	Unmute   Kind = "unmute"   // the end of Mute
@@ -37,7 +38,7 @@ const (
 )
 
 // undo has the actions that a person can appeal, with the action that takes each one back.
-var undo = map[Kind]Kind{Hide: Show, Remove: Withdraw, Warn: Withdraw, Mute: Unmute, Close: Open}
+var undo = map[Kind]Kind{Hide: Show, Remove: Withdraw, Picture: Withdraw, Warn: Withdraw, Mute: Unmute, Close: Open}
 
 // silent says that the person does not hear of an action.
 func (k Kind) silent() bool { return k == Keep || k == Note || k == Look }
@@ -222,6 +223,9 @@ func (f *File) Can() (list []Kind) {
 			list = append(list, Hide)
 		}
 		list = append(list, Remove)
+	}
+	if f.Object.Kind == ref.User && f.People[f.Author].Picture != "" {
+		list = append(list, Picture)
 	}
 	list = append(list, Warn)
 	if !f.Staff {
@@ -462,6 +466,8 @@ func (s *Service) do(tx *db.Tx, c Case, a Action) (err error) {
 		}
 	case Mute, Unmute:
 		_, err = tx.Exec("INSERT INTO moderate_person (person, until, reason, unseen) VALUES (?, ?, ?, 0) ON CONFLICT (person) DO UPDATE SET until = excluded.until, reason = excluded.reason", a.Person, a.Until, a.Reason)
+	case Picture:
+		err = s.opt.People.NoPicture(tx, a.Person)
 	case Close:
 		err = s.opt.People.Shut(tx, a.Person, a.Reason)
 	case Open:

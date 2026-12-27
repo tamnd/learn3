@@ -1,6 +1,6 @@
 {{define "problem"}}{{with .Problem}}<p class="problem" id="problem" role="alert">{{.Text}}</p>{{end}}{{end}}
 
-{{define "avatar"}}<span class="avatar" aria-hidden="true">{{initial .Name}}</span>{{end}}
+{{define "avatar"}}{{if .Picture}}<img class="avatar" src="{{.Picture}}" alt="" loading="lazy" decoding="async">{{else}}<span class="avatar" aria-hidden="true">{{initial .Name}}</span>{{end}}{{end}}
 
 {{define "person"}}<span class="person">{{if .Handle}}<a href="/@{{.Handle}}">{{template "avatar" .}}<span class="names"><b>{{.Name}}</b> <span class="quiet">@{{.Handle}}{{if .Bot}} <span class="mark">{{t "bot"}}</span>{{end}}</span></span></a>{{else}}<span class="quiet">{{t "nobody"}}</span>{{end}}</span>{{end}}
 

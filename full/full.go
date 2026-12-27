@@ -54,7 +54,7 @@ type Options struct {
 	// Name is the name of the site.
 	Name string
 
-	// Files keeps the pictures. Without it, posts have no pictures.
+	// Files keeps the pictures. Without it, posts and people have no pictures.
 	Files blob.Store
 
 	// SignUp says who can make an account. The default is by invite.
@@ -112,12 +112,19 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
+	var pictures *blob.Pictures
+	if opt.Files != nil {
+		if pictures, err = blob.NewPictures(opt.DB, blob.Options{Store: opt.Files, IDs: ids}); err != nil {
+			return nil, err
+		}
+	}
 	accounts, err := account.New(opt.DB, account.Options{
-		SignUp: opt.SignUp,
-		IDs:    ids,
-		Math:   math,
-		Pace:   speed,
-		Erase:  func(ctx context.Context, person id.ID) error { return app.Erase(ctx, person) },
+		Pictures: pictures,
+		SignUp:   opt.SignUp,
+		IDs:      ids,
+		Math:     math,
+		Pace:     speed,
+		Erase:    func(ctx context.Context, person id.ID) error { return app.Erase(ctx, person) },
 	})
 	if err != nil {
 		return nil, err
@@ -125,11 +132,7 @@ func New(opt Options) (*Site, error) {
 	accountAPI := accountapi.New(accounts, accountapi.Options{Insecure: opt.Insecure, Cards: cards, Export: export})
 
 	features := []learn3.Feature{accounts, accountAPI}
-	var pictures *blob.Pictures
-	if opt.Files != nil {
-		if pictures, err = blob.NewPictures(opt.DB, blob.Options{Store: opt.Files, IDs: ids}); err != nil {
-			return nil, err
-		}
+	if pictures != nil {
 		features = append(features, pictures, blobapi.New(pictures))
 	}
 	// A post asks the moderators, and the moderators know the posts.
