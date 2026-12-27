@@ -74,6 +74,8 @@ func (a *Web) Routes(m *httpx.Mux) {
 
 	m.Page("GET /moderation/queue", a.queue, httpx.Member())
 	m.Page("GET /moderation/done", a.done, httpx.Member())
+	m.Page("GET /moderation/sites", a.sitesPage, httpx.Member())
+	m.Page("POST /moderation/sites", a.sites)
 	m.Page("GET /moderation/cases/{id}", a.file, httpx.Member())
 	m.Page("POST /moderation/cases/{id}", a.act)
 	m.Page("POST /moderation/actions/{id}/answer", a.answer)
@@ -152,6 +154,7 @@ func (a *Web) report(w http.ResponseWriter, r *http.Request) error {
 type quarter struct {
 	Year, N string
 	Reports int
+	Filter  int
 	Actions []sum
 	Appeals int
 	Agreed  int
@@ -216,7 +219,7 @@ func (a *Web) mineData(r *http.Request) (d mineData, err error) {
 		return d, err
 	}
 	for _, q := range list {
-		s := quarter{Year: q.Quarter[:4], N: q.Quarter[6:], Appeals: q.Appeals, Agreed: q.Agreed}
+		s := quarter{Year: q.Quarter[:4], N: q.Quarter[6:], Filter: q.Filter, Appeals: q.Appeals, Agreed: q.Agreed}
 		for _, n := range q.Reports {
 			s.Reports += n
 		}
@@ -443,4 +446,53 @@ func (a *Web) answer(w http.ResponseWriter, r *http.Request) error {
 		return a.web.Fail(w, r, "case", d, err)
 	}
 	return to(w, r, "/moderation/queue?done=answer")
+}
+
+type sitesData struct {
+	Sites  []moderate.Site
+	People map[id.ID]access.Person
+	Host   string
+}
+
+func (a *Web) sitesData(r *http.Request) (d sitesData, err error) {
+	if d.Sites, err = a.s.Sites(r.Context(), viewer(r)); err != nil {
+		return d, err
+	}
+	var ids []id.ID
+	for _, s := range d.Sites {
+		ids = append(ids, s.Moderator)
+	}
+	slices.Sort(ids)
+	d.People, err = a.opt.People(r.Context(), slices.Compact(ids))
+	return d, err
+}
+
+// sitesPage shows the list of the filter.
+func (a *Web) sitesPage(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.sitesData(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "sites", d)
+}
+
+func (a *Web) sites(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	if f.Get("do") == "remove" {
+		err = a.s.RemoveSite(r.Context(), viewer(r), f.Get("host"))
+	} else {
+		err = a.s.AddSite(r.Context(), viewer(r), f.Get("host"))
+	}
+	if err != nil {
+		d, broken := a.sitesData(r)
+		if broken != nil {
+			return broken
+		}
+		d.Host = f.Get("host")
+		return a.web.Fail(w, r, "sites", d, err)
+	}
+	return to(w, r, "/moderation/sites")
 }

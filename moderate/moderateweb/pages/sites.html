@@ -1,0 +1,14 @@
+{{define "title"}}{{t "sites"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "sites"}}</h1>
+{{template "tabs" "sites"}}
+<p>{{t "sites_text"}}</p>
+{{template "problem" .}}
+<form class="line" method="post" action="/moderation/sites">
+<input name="host" value="{{$d.Host}}" aria-label="{{t "site"}}" placeholder="example.com" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" required {{wrong . "host"}}>
+<button class="main" name="do" value="add">{{t "add"}}</button></form>
+{{if $d.Sites}}<ul class="rows">
+{{range $d.Sites}}<li class="row"><div><b>{{.Host}}</b><p class="quiet facts">{{with (index $d.People .Moderator).Handle}}<span>@{{.}}</span> {{end}}<span>{{ago .At}}</span></p></div>
+<form class="actions tight" method="post" action="/moderation/sites"><input type="hidden" name="host" value="{{.Host}}"><button name="do" value="remove" aria-label="{{t "remove_site" .Host}}">{{t "remove"}}</button></form></li>
+{{end}}</ul>{{else}}<p class="end">{{t "sites_none"}}</p>{{end}}
+{{end}}

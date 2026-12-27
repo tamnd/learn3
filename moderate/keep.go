@@ -16,6 +16,7 @@ import (
 type Quarter struct {
 	Quarter string         `json:"quarter"` // as "2027-Q1"
 	Reports map[Reason]int `json:"reports"`
+	Filter  int            `json:"filter"` // texts that the filter found
 	Actions map[Kind]int   `json:"actions"`
 	Appeals int            `json:"appeals"`
 	Agreed  int            `json:"agreed"` // appeals where the moderators were wrong
@@ -51,6 +52,8 @@ func (s *Service) Totals(ctx context.Context) ([]Quarter, error) {
 			switch r, ok := strings.CutPrefix(t.What, "report:"); {
 			case ok:
 				q.Reports[Reason(r)] = t.N
+			case t.What == "filter":
+				q.Filter = t.N
 			case t.What == "appeal":
 				q.Appeals = t.N
 			case t.What == "agreed":
@@ -64,7 +67,7 @@ func (s *Service) Totals(ctx context.Context) ([]Quarter, error) {
 	return list, err
 }
 
-// Jobs returns the job that deletes old records.
+// Jobs returns the job that deletes old records, and the memory of the filter.
 func (s *Service) Jobs() []job.Job {
 	return []job.Job{{Name: "moderate.clean", When: job.Daily(3, 50), Run: s.clean}}
 }
@@ -78,7 +81,10 @@ func (s *Service) clean(ctx context.Context) error {
 				return err
 			}
 		}
-		_, err := tx.Exec("DELETE FROM moderate_case WHERE closed > 0 AND closed < ?", end)
+		if _, err := tx.Exec("DELETE FROM moderate_case WHERE closed > 0 AND closed < ?", end); err != nil {
+			return err
+		}
+		_, err := tx.Exec("DELETE FROM moderate_text WHERE at < ?", s.now().Add(-oneDay))
 		return err
 	})
 }
@@ -108,6 +114,8 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		"UPDATE moderate_action SET reason = '' WHERE person = ?",
 		"DELETE FROM moderate_appeal WHERE person = ?",
 		"DELETE FROM moderate_person WHERE person = ?",
+		"DELETE FROM moderate_text WHERE author = ?",
+		"UPDATE moderate_site SET moderator = 0 WHERE moderator = ?",
 	} {
 		if _, err := tx.Exec(q, person); err != nil {
 			return err

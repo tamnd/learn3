@@ -149,6 +149,8 @@ The person gets the reason of each action, but not the name of the moderator. Th
 
 A hidden post has the level "private", and the table `post_hidden` keeps the audience that it had. So every filter that works for a private thing works for a hidden one, and the other features hear of it by an event of an edit.
 
+A filter reads each new public text and each edit, by the events of the features. It looks for two things: a link to a site on the list of the moderators, and a text that is there three times in one day. Spaces and capital letters do not make a text different, and a short text without a link does not count. What the filter finds is a report in the queue, and other people still see the text until a moderator decides. When a moderator finds nothing wrong, the filter does not bring the same thing back. It does not read texts that are not public, and it does not read the texts of moderators. It keeps a hash of each text for one day, and not the text.
+
 No method changes a line of the record. A job deletes a case one year after its end. The totals of each quarter stay, and they name nobody.
 
 ## Limits

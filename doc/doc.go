@@ -269,6 +269,18 @@ func (d *Doc) Pictures() []string {
 	return out
 }
 
+// Links returns the addresses of the links to other sites and to mail, as they are in the HTML.
+func (d *Doc) Links() []string {
+	var out []string
+	d.walk(func(n ast.Node) bool {
+		if u := target(n, d.source); safeLink(u) && u[0] != '#' && !slices.Contains(out, u) {
+			out = append(out, u)
+		}
+		return true
+	})
+	return out
+}
+
 // Heading is a heading of a page.
 type Heading struct {
 	Level int

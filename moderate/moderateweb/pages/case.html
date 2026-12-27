@@ -10,9 +10,10 @@
 <p class="quiet facts">{{if $d.Staff}}<span>{{t "is_staff"}}</span>{{end}}{{if $d.Shut}}<span>{{t "is_closed"}}</span>{{end}}{{if not $d.Muted.IsZero}}<span>{{t "until" (date $d.Muted)}}</span>{{end}}</p></div>{{end}}
 <h2>{{t "new_reports"}}</h2>
 <ul class="rows">
-{{range $d.Said}}<li><b>{{t (print "reason_" .Reason)}}</b> <span class="quiet">{{with (index $d.People .Person).Handle}}<a href="/@{{.}}">@{{.}}</a>{{else}}{{t "nobody"}}{{end}} {{ago .ID.Time}}</span>
+{{range $d.Said}}<li>{{if .Rule}}<b>{{t (print "rule_" .Rule) .Note}}</b> <span class="quiet">{{t "filter"}} {{ago .ID.Time}}</span></li>
+{{else}}<b>{{t (print "reason_" .Reason)}}</b> <span class="quiet">{{with (index $d.People .Person).Handle}}<a href="/@{{.}}">@{{.}}</a>{{else}}{{t "nobody"}}{{end}} {{ago .ID.Time}}</span>
 {{with .Note}}<p class="said">{{.}}</p>{{end}}</li>
-{{end}}</ul>
+{{end}}{{end}}</ul>
 {{range $d.Asked}}{{$wrong := eq .Action.ID $d.Action}}<h2>{{t "appeal"}}</h2>
 <p class="quiet">{{with (index $d.People .Action.Moderator).Handle}}@{{.}}{{else}}{{t "nobody"}}{{end}} {{t (print "did_" .Action.Kind)}}: {{.Action.Reason}}</p>
 <div class="quoted"><p class="said">{{.Text}}</p></div>

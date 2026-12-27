@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `account.Service` has `Anybody`, `Staff`, `Copy`, `Shut` and `Closed`. A person whose account is closed can write to the moderators from the sign-in page.
 - A limit of speed for each person: 10 posts, 60 reactions and 20 follows in a minute. The package `pace` has the limiter, and the answer has the header `Retry-After`.
 - Limits for new accounts: 5 posts and 20 replies in a day, for the first 3 days and until 3 posts stayed up for one day. The limits go away by themselves. `post.Options` has `Newcomers` for other numbers.
+- A filter in `moderate` that reads each new public text. A link to a site on the list of the moderators, or the same text three times in one day, puts the text in the queue. The filter does not hide or delete a text. The list is on the page `/moderation/sites`, and the totals show how many texts the filter found.
+- `doc.Doc.Links` returns the addresses of the links in a text.
 - `ui.Link` has `Foot` and `Staff`, and `ui.Options` has `Notice` for a message at the start of each page.
 
 ### Changed

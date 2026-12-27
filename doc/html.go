@@ -149,13 +149,9 @@ func (w *writer) node(n ast.Node) {
 	case *extast.Strikethrough:
 		w.in("<del>", "</del>", n)
 	case *ast.Link:
-		w.link(string(util.URLEscape(n.Destination, true)), n, func() { w.children(n) })
+		w.link(target(n, src), n, func() { w.children(n) })
 	case *ast.AutoLink:
-		u := string(util.URLEscape(n.URL(src), false))
-		if n.AutoLinkType == ast.AutoLinkEmail && !strings.HasPrefix(strings.ToLower(u), "mailto:") {
-			u = "mailto:" + u
-		}
-		w.link(u, n, func() { w.text(string(n.Label(src))) })
+		w.link(target(n, src), n, func() { w.text(string(n.Label(src))) })
 	case *ast.Image:
 		w.picture(n)
 	case *extast.Table:
@@ -194,6 +190,21 @@ func (w *writer) cells(row ast.Node, tag string) {
 		}
 		w.in(">", "</"+tag+">", c)
 	}
+}
+
+// target returns the address of a link, or nothing for another node.
+func target(n ast.Node, src []byte) string {
+	switch n := n.(type) {
+	case *ast.Link:
+		return string(util.URLEscape(n.Destination, true))
+	case *ast.AutoLink:
+		u := string(util.URLEscape(n.URL(src), false))
+		if n.AutoLinkType == ast.AutoLinkEmail && !strings.HasPrefix(strings.ToLower(u), "mailto:") {
+			u = "mailto:" + u
+		}
+		return u
+	}
+	return ""
 }
 
 // safeLink says whether an address can be the target of a link.

@@ -174,6 +174,14 @@ func TestRead(t *testing.T) {
 	}
 }
 
+func TestLinks(t *testing.T) {
+	d, _ := doc.Parse("[a](https://a.example/x) https://b.example www.c.example <kim@d.example> [e][1] [a](https://a.example/x)\n\n[f](javascript:alert) [g](#top) `https://h.example`\n\n::: spoiler\n[i](http://i.example)\n:::\n\n[1]: https://e.example\n[2]: https://j.example\n", doc.Post)
+	want := []string{"https://a.example/x", "https://b.example", "http://www.c.example", "mailto:kim@d.example", "https://e.example", "http://i.example"}
+	if got := d.Links(); !slices.Equal(got, want) {
+		t.Errorf("Links gave %q, want %q", got, want)
+	}
+}
+
 func TestMaySpoil(t *testing.T) {
 	long := strings.Repeat("x + ", 30) + "x"
 	for _, c := range []struct {

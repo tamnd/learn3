@@ -3,3 +3,9 @@
 {{define "thing"}}{{if .URL}}<a href="{{.URL}}">{{end}}{{if .Title}}{{.Title}}{{else}}{{t "no_text"}}{{end}}{{if .URL}}</a>{{end}}{{end}}
 
 {{define "case"}}<a class="thing" href="/moderation/cases/{{.Case.ID}}"><b>{{if .Case.Title}}{{.Case.Title}}{{else}}{{t "no_text"}}{{end}}</b> <span class="quiet facts"><span>{{t (print "kind_of_" .Case.Object.Kind)}}</span>{{with .Person.Handle}} <span>@{{.}}</span>{{end}} <span>{{t "reports" .Case.Reports}}</span> <span>{{ago .Case.ID.Time}}</span></span></a>{{end}}
+
+{{define "tabs"}}<nav class="tabs" aria-label="{{t "queue"}}"><ul>
+<li><a href="/moderation/queue"{{if eq . "queue"}} aria-current="page"{{end}}>{{t "waiting"}}</a></li>
+<li><a href="/moderation/done"{{if eq . "done"}} aria-current="page"{{end}}>{{t "decided"}}</a></li>
+<li><a href="/moderation/sites"{{if eq . "sites"}} aria-current="page"{{end}}>{{t "sites"}}</a></li>
+</ul></nav>{{end}}
