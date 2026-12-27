@@ -3,6 +3,7 @@ package full_test
 import (
 	"log/slog"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -58,7 +59,7 @@ func TestTwoPeople(t *testing.T) {
 		if lan.Value("invite") == "" || lan.Value("name") != "Lan" {
 			t.Error("the form lost its fields")
 		}
-		lan.Press("Make an account", "password", secret).Is(200).Sees("Your page")
+		lan.Press("Make an account", "password", secret).Is(200).Sees("There is no post here yet")
 		uitest.NewBrowser(t, url).Open(invite).Press("Make an account", "handle", "bot", "name", "B", "password", secret, "year", "1990").Is(422)
 
 		lan.Open("/settings").Press("Save", "bio", "I learn **groups**.\r\n\r\nNow $x^2$ and @kim.", "approves", "on").Is(200).Sees("Your profile is saved.")
@@ -110,6 +111,94 @@ func TestTwoPeople(t *testing.T) {
 	})
 }
 
+// enter makes a browser of a person who has an account.
+func enter(t *testing.T, site *full.Site, url, handle, name string) *uitest.Browser {
+	t.Helper()
+	if handle != "kim" {
+		if _, err := site.Accounts.Add(t.Context(), handle, name, secret, account.Member); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b := uitest.NewBrowser(t, url)
+	return b.Open("/signin").Press("Sign in", "handle", handle, "password", secret).Is(200)
+}
+
+// Two people write, answer, quote, change and delete here, and a visitor reads.
+func TestPosts(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
+		visitor := uitest.NewBrowser(t, url)
+		visitor.Open("/feed").Is(200).Sees("There is no post here yet").Misses("Following")
+		visitor.Open("/posts/new").Sees("Password")
+
+		// The preview does not publish, and an empty post stays in the form.
+		kim.Open("/feed").Press("Preview", "text", "A **short** proof of\r\n\r\n- one\r\n- two").Is(200).Sees("A short proof of")
+		if got := kim.Value("text"); got != "A **short** proof of\n\n- one\n- two" {
+			t.Errorf("the text is %q", got)
+		}
+		visitor.Open("/feed").Misses("short")
+		kim.Press("Post", "text", " ").Is(422).Sees("The post is empty.")
+		kim.Press("Post", "text", "What is $x^2$ for @lan?").Is(200).Sees("What is", "Your post is here.")
+		kim.Press("Post", "text", "Only for some people", "audience", "followers").Is(200).Sees("Only for some people")
+		visitor.Open("/feed").Is(200).Sees("What is", "@kim").Misses("Only for some people")
+		lan.Open("/feed").Misses("What is").Click("Everybody").Sees("What is").Misses("Only for some")
+		lan.Open("/@kim").Sees("What is").Misses("Only for some").Press("Follow")
+		lan.Open("/@kim").Sees("Only for some people", "followers")
+		lan.Open("/feed").Sees("What is", "Only for some people")
+
+		// A talk has its answers in the order of time, and an answer to an answer names the person.
+		lan.Open("/@kim").ClickIn("What is", "Reply, 0 replies").Is(200)
+		talk, _, _ := strings.Cut(lan.URL, "#")
+		lan.Press("Reply", "text", "It is a **square**.").Is(200).Sees("It is a square.")
+		if !strings.Contains(lan.URL, "#p") {
+			t.Errorf("the reply is at %s", lan.URL)
+		}
+		kim.Open(talk).Sees("It is a square.").ClickIn("It is a square", "Reply, 0 replies").Is(200).Sees("It is a square.")
+		kim.Press("Reply", "text", "Thank you").Is(200).Sees("Thank you", "Answer to @lan")
+		visitor.Open(talk).Sees("Thank you", "Sign in to reply")
+
+		// The quote keeps the text that it quoted.
+		lan.Open(talk).ClickIn("What is", "Quote").Is(200).Sees("What is")
+		lan.Press("Post", "text", "Look at this").Is(200).Sees("Look at this", "What is")
+		kim.Open(talk).ClickIn("What is", "Edit").Is(200).Press("Save", "text", "What is a square?").Is(200).Sees("What is a square?", "edited")
+		visitor.Open("/feed").Sees("Look at this", "The author changed the text after this.")
+		visitor.Open(talk).Click("edited").Is(200).Sees("What is a square?", "for @lan?")
+
+		// Another window has the old version. The page shows the new text and keeps what the person wrote.
+		kim.Open(talk).ClickIn("What is", "Edit").Press("Save", "text", "A third text", "version", "1").Is(409).Sees("The text now", "What is a square?")
+		if got := kim.Value("text"); got != "A third text" {
+			t.Errorf("the text is %q", got)
+		}
+		kim.Press("Save").Is(200).Sees("A third text")
+
+		visitor.Open(talk).Misses("Edit", "Delete")
+		lan.Open(talk + "/edit").Is(403)
+		lan.Open(talk + "/delete").Is(403)
+		kim.ClickIn("A third text", "Delete").Is(200).Sees("Delete this post?").Press("Delete").Is(200).Sees("The post is deleted.")
+		visitor.Open(talk).Is(200).Sees("This post was deleted.", "It is a square.").Misses("A third text")
+		visitor.Open("/feed").Sees("You cannot see this post, or it was deleted.")
+		visitor.Open("/posts/123456789").Is(404)
+		visitor.Open("/posts/new?reply=x").Sees("Password")
+		kim.Open("/posts/new?reply=x").Is(404)
+		kim.Open("/posts/new?about=user:@nobody").Is(422)
+	})
+}
+
+func TestLongTimeline(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim := enter(t, site, url, "kim", "Kim")
+		long := strings.Repeat("A long line of a proof that goes on. ", 30)
+		kim.Open("/feed").Press("Post", "text", long).Is(200).Sees("Show all of it")
+		kim.Click("Show all of it").Is(200).Misses("Show all of it")
+		for i := range 51 {
+			kim.Open("/posts/new").Press("Post", "text", "Number "+strconv.Itoa(i)).Is(200)
+		}
+		kim.Open("/feed").Sees("Number 50").Misses("A long line", "There are no older posts.")
+		kim.Click("Older").Is(200).Sees("A long line", "There are no older posts.").Misses("Number 50")
+		kim.Open("/@kim").Sees("Number 50").Click("Older").Sees("A long line")
+	})
+}
+
 func TestVietnamese(t *testing.T) {
 	each(t, func(t *testing.T, site *full.Site, url string) {
 		b := uitest.NewBrowser(t, url)
@@ -119,8 +208,10 @@ func TestVietnamese(t *testing.T) {
 		// The account keeps the language, so another browser has it after the sign-in.
 		b.Press("Dùng", "lang", "vi")
 		other := uitest.NewBrowser(t, url)
-		other.Open("/signin").Press("Sign in", "handle", "kim", "password", secret).Is(200).Misses("Your page")
-		for _, page := range []string{"/", "/@kim", "/settings", "/settings/people", "/settings/security", "/settings/invites", "/settings/tokens", "/settings/leave", "/nothing", "/no/thing"} {
+		other.Open("/signin").Press("Sign in", "handle", "kim", "password", secret).Is(200).Misses("Following")
+		other.Open("/feed").Press("Đăng", "text", "$x$ và @kim").Is(200)
+		other.ClickIn("và", "Trả lời, 0 câu trả lời").Is(200).Press("Trả lời", "text", "vâng").Is(200).Misses("the ", "Reply")
+		for _, page := range []string{"/", "/feed/all", "/posts/new", "/@kim", "/settings", "/settings/people", "/settings/security", "/settings/invites", "/settings/tokens", "/settings/leave", "/nothing", "/no/thing"} {
 			other.Open(page).Misses("the ", "Settings")
 		}
 	})

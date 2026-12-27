@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 - `post`: posts, replies, quotes, edits with a history, and the timelines. `access.People` has `Blocks`, and `db` has the token `{{rows ids}}` for a list as a table.
 - `post/postapi`: the JSON routes of posts and timelines.
+- `post/postweb`: the timelines, a talk with its replies, the forms to write, quote, edit and delete, and the history of a post.
+- `ui`: an editor that shows how a text will look, a card for a reference, and short times. `doc/docapi` has the route for the editor.
 
 ## 0.1.1 (2026-12-27)
 

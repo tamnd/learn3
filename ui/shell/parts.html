@@ -5,3 +5,11 @@
 {{define "person"}}<span class="person">{{if .Handle}}<a href="/@{{.Handle}}">{{template "avatar" .}}<span class="names"><b>{{.Name}}</b> <span class="quiet">@{{.Handle}}{{if .Bot}} <span class="mark">{{t "bot"}}</span>{{end}}</span></span></a>{{else}}<span class="quiet">{{t "nobody"}}</span>{{end}}</span>{{end}}
 
 {{define "older"}}{{if .}}<nav class="older"><a href="?before={{.}}">{{t "older"}}</a></nav>{{end}}{{end}}
+
+{{define "editor"}}<div class="editor" data-profile="{{.Profile}}" data-max="{{.Max}}">
+<textarea id="{{.Name}}" name="{{.Name}}" rows="1" aria-label="{{.Label}}" placeholder="{{.Label}}" {{wrong .View .Name}}>
+{{.Text}}</textarea>
+<section class="preview" aria-label="{{t "preview"}}"{{if not .Preview}} hidden{{end}}><div class="text">{{doc .Preview}}</div></section>
+</div>{{end}}
+
+{{define "card"}}<a class="card" href="{{.URL}}"><b>{{.Title}}</b>{{with .Subtitle}}<span class="quiet">{{.}}</span>{{end}}</a>{{end}}

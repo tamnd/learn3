@@ -41,15 +41,21 @@ func (b *Browser) Open(path string) *Browser {
 	return b
 }
 
-// Click goes to the address of the first link with this text.
+// Click goes to the address of the first link with this text or label.
 func (b *Browser) Click(text string) *Browser {
 	b.t.Helper()
+	return b.ClickIn("", text)
+}
+
+// ClickIn is Click for a link in the first list item or article that has a text.
+func (b *Browser) ClickIn(item, text string) *Browser {
+	b.t.Helper()
 	for n := range b.all(atom.A) {
-		if words(n) == text {
+		if (words(n) == text || attr(n, "aria-label") == text) && within(n, item) {
 			return b.Open(attr(n, "href"))
 		}
 	}
-	b.t.Fatalf("%s has no link %q", b.URL, text)
+	b.t.Fatalf("%s has no link %q in %q\n%s", b.URL, text, item, b.Text)
 	return nil
 }
 
@@ -59,11 +65,11 @@ func (b *Browser) Press(button string, fields ...string) *Browser {
 	return b.PressIn("", button, fields...)
 }
 
-// PressIn is Press for a button in the first list item that has a text.
+// PressIn is Press for a button in the first list item or article that has a text.
 func (b *Browser) PressIn(item, button string, fields ...string) *Browser {
 	b.t.Helper()
 	for form := range b.all(atom.Form) {
-		if item != "" && !strings.Contains(words(parent(form, atom.Li)), item) {
+		if !within(form, item) {
 			continue
 		}
 		for n := range form.Descendants() {
@@ -187,7 +193,7 @@ func (b *Browser) send(method, to string, form url.Values) {
 	if kind := resp.Header.Get("Content-Type"); !strings.HasPrefix(kind, "text/html") {
 		b.t.Fatalf("%s has the type %q and is not a page: %s", b.URL, kind, body)
 	}
-	if b.page, err = html.Parse(strings.NewReader(string(body))); err != nil {
+	if b.page, err = html.ParseWithOptions(strings.NewReader(string(body)), html.ParseOptionEnableScripting(false)); err != nil {
 		b.t.Fatal(err)
 	}
 	b.Text = words(b.page)
@@ -332,6 +338,19 @@ func parent(n *html.Node, tag atom.Atom) *html.Node {
 		}
 	}
 	return nil
+}
+
+// within says whether an element is in a list item or an article with a text. No text is everywhere.
+func within(n *html.Node, text string) bool {
+	if text == "" {
+		return true
+	}
+	for p := range n.Ancestors() {
+		if (p.DataAtom == atom.Li || p.DataAtom == atom.Article) && strings.Contains(words(p), text) {
+			return true
+		}
+	}
+	return false
 }
 
 func raw(n *html.Node) string {

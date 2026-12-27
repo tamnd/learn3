@@ -1,0 +1,456 @@
+// Package postweb has the pages of posts: the timelines, a talk, and the forms.
+package postweb
+
+import (
+	"context"
+	"embed"
+	"html/template"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/doc"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/post"
+	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/ui"
+)
+
+//go:embed pages words
+var files embed.FS
+
+// Web is the feature with the pages.
+type Web struct {
+	s   *post.Service
+	u   *ui.UI
+	web *ui.Web
+}
+
+// New reads the files of the pages.
+func New(s *post.Service, u *ui.UI) (*Web, error) {
+	web, err := u.Web("post", files, ui.Link{URL: "/feed", Word: "feed", Icon: "feed", Order: 10})
+	if err != nil {
+		return nil, err
+	}
+	return &Web{s, u, web}, nil
+}
+
+// Name returns "post.web".
+func (a *Web) Name() string { return "post.web" }
+
+// Routes adds the pages.
+func (a *Web) Routes(m *httpx.Mux) {
+	m.Page("GET /feed", a.following)
+	m.Page("GET /feed/all", a.public)
+
+	m.Page("GET /posts/new", a.newPage, httpx.Member())
+	m.Page("POST /posts", a.create, httpx.Cost(3))
+	m.Page("GET /posts/{id}", a.talk)
+	m.Page("GET /posts/{id}/edit", a.editPage, httpx.Member())
+	m.Page("POST /posts/{id}/edit", a.edit)
+	m.Page("GET /posts/{id}/delete", a.deletePage, httpx.Member())
+	m.Page("POST /posts/{id}/delete", a.delete)
+	m.Page("GET /posts/{id}/history", a.history)
+}
+
+func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
+
+func (a *Web) view(r *http.Request) doc.View { return doc.View{Word: a.u.Word(r)} }
+
+// number reads an id from an address. A broken one is a page that does not exist.
+func number(s string) (id.ID, error) {
+	if s == "" {
+		return 0, nil
+	}
+	x, err := id.Parse(s)
+	if err != nil {
+		return 0, errs.New(errs.NotFound, "this page does not exist")
+	}
+	return x, nil
+}
+
+// item is a post as a list shows it.
+type item struct {
+	post.Post
+	Member bool // the viewer can answer
+	Mine   bool
+	Long   bool // the list cuts the text
+	Here   bool // the post that the address names
+	Seen   bool // the first one that the viewer saw on the last visit
+}
+
+// A list shows about eight lines of a text. The page of the post has all of it.
+const (
+	shortLines = 8
+	shortText  = 560
+)
+
+func (a *Web) item(r *http.Request, p post.Post) item {
+	v := viewer(r)
+	return item{Post: p, Member: v.SignedIn(), Mine: v.SignedIn() && p.Author.ID == v.User}
+}
+
+func (a *Web) items(r *http.Request, posts []post.Post) ([]item, error) {
+	all := make([]*post.Post, len(posts))
+	for i := range posts {
+		all[i] = &posts[i]
+	}
+	if err := a.s.Finish(r.Context(), a.view(r), all...); err != nil {
+		return nil, err
+	}
+	list := make([]item, len(posts))
+	for i, p := range posts {
+		list[i] = a.item(r, p)
+		list[i].Long = utf8.RuneCountInString(p.Text) > shortText || strings.Count(p.Text, "\n") >= shortLines
+	}
+	return list, nil
+}
+
+// one returns a post that is ready for a page.
+func (a *Web) one(r *http.Request, x id.ID) (*item, error) {
+	p, err := a.s.Get(r.Context(), viewer(r), x)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.s.Finish(r.Context(), a.view(r), &p); err != nil {
+		return nil, err
+	}
+	i := a.item(r, p)
+	return &i, nil
+}
+
+type feed struct {
+	Following bool
+	Posts     []item
+	Before    bool // this is not the first page
+	Next      string
+	Form      draft
+}
+
+func (a *Web) feed(w http.ResponseWriter, r *http.Request, following bool, list func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error)) error {
+	before, err := number(r.URL.Query().Get("before"))
+	if err != nil {
+		return err
+	}
+	page, err := list(r.Context(), viewer(r), before)
+	if err != nil {
+		return err
+	}
+	d := feed{Following: following, Before: before != 0}
+	if d.Posts, err = a.items(r, page.Posts); err != nil {
+		return err
+	}
+	if page.Next != 0 {
+		d.Next = page.Next.String()
+	}
+	if following && len(d.Posts) > 0 {
+		var newest id.ID
+		if before == 0 {
+			newest = d.Posts[0].ID
+		}
+		was, err := a.s.Visit(r.Context(), viewer(r).User, newest)
+		if err != nil {
+			return err
+		}
+		// When the first post is not new, nothing here is, and the page does not need the line.
+		if i := slices.IndexFunc(d.Posts, func(p item) bool { return p.ID <= was }); i > 0 {
+			d.Posts[i].Seen = true
+		}
+	}
+	return a.web.Show(w, r, "feed", d)
+}
+
+// following shows the posts of the people whom a member follows. A visitor follows nobody and gets the posts for everybody.
+func (a *Web) following(w http.ResponseWriter, r *http.Request) error {
+	if !viewer(r).SignedIn() {
+		return a.public(w, r)
+	}
+	return a.feed(w, r, true, a.s.Following)
+}
+
+func (a *Web) public(w http.ResponseWriter, r *http.Request) error {
+	return a.feed(w, r, false, a.s.Public)
+}
+
+// Of returns the posts of one person as HTML, for the page of the person. The page is at the address of the request, which can have the parameter "before".
+func (a *Web) Of(r *http.Request, person id.ID) (template.HTML, error) {
+	before, err := number(r.URL.Query().Get("before"))
+	if err != nil {
+		return "", err
+	}
+	page, err := a.s.Of(r.Context(), viewer(r), person, before)
+	if err != nil {
+		return "", err
+	}
+	d := feed{Before: before != 0}
+	if d.Posts, err = a.items(r, page.Posts); err != nil {
+		return "", err
+	}
+	if page.Next != 0 {
+		d.Next = page.Next.String()
+	}
+	return a.web.Part(r, "posts", d)
+}
+
+type talk struct {
+	Title   string
+	Post    item
+	Replies []item
+	Earlier bool
+	Next    string
+	Form    draft
+}
+
+func (a *Web) talk(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	from, err := number(r.URL.Query().Get("from"))
+	if err != nil {
+		return err
+	}
+	t, err := a.s.Talk(r.Context(), viewer(r), x, from)
+	if err != nil {
+		return err
+	}
+	list, err := a.items(r, append([]post.Post{t.Post}, t.Replies...))
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		list[i].Long = false
+		list[i].Here = i > 0 && list[i].ID == x
+	}
+	d := talk{Title: title(t.Post.Text), Post: list[0], Replies: list[1:], Earlier: t.Earlier, Form: draft{Reply: &list[0]}}
+	if t.Next != 0 {
+		d.Next = t.Next.String()
+	}
+	return a.web.Show(w, r, "talk", d)
+}
+
+// title is the start of a text, for the title of the window.
+func title(text string) string {
+	text, _, _ = strings.Cut(text, "\n")
+	if r := []rune(text); len(r) > 60 {
+		text = strings.TrimSpace(string(r[:59])) + "…"
+	}
+	return text
+}
+
+// write is the page that has only the form.
+type write struct{ Form draft }
+
+// draft is the form for a text.
+type draft struct {
+	Text     string
+	Audience post.Audience
+	Reply    *item
+	Quote    *item
+	About    ref.Ref
+	Card     *ref.Card
+	Preview  string
+
+	Edit    *item // the post that the form changes
+	Version int
+	Changed bool // somebody, perhaps the same person in another window, changed the post before
+}
+
+// Editor describes the field.
+func (d draft) Editor() ui.Editor {
+	return ui.Editor{Name: "text", Text: d.Text, Profile: "post", Max: post.MaxText, Preview: d.Preview}
+}
+
+// Quoted is the box with the post that the text quotes.
+func (d draft) Quoted() *post.Quote {
+	if d.Quote == nil {
+		return nil
+	}
+	q := d.Quote.Post
+	return &post.Quote{ID: q.ID, Author: q.Author, Text: q.Text, HTML: q.HTML, At: q.At}
+}
+
+// draft reads what a new post answers, quotes or is about.
+func (a *Web) draft(r *http.Request, f url.Values) (d draft, err error) {
+	for name, to := range map[string]**item{"reply": &d.Reply, "quote": &d.Quote} {
+		x, err := number(f.Get(name))
+		if err != nil {
+			return d, err
+		}
+		if x != 0 {
+			if *to, err = a.one(r, x); err != nil {
+				return d, err
+			}
+		}
+	}
+	if s := f.Get("about"); s != "" {
+		if d.About, err = ref.Parse(s); err != nil {
+			return d, errs.New(errs.NotFound, "this page does not exist")
+		}
+		if d.Card, err = a.s.About(r.Context(), viewer(r), d.About); err != nil {
+			return d, err
+		}
+	}
+	d.Text = strings.ReplaceAll(f.Get("text"), "\r\n", "\n") // a browser sends each new line as two characters
+	d.Audience = post.Audience(f.Get("audience"))
+	return d, nil
+}
+
+func (a *Web) newPage(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.draft(r, r.URL.Query())
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "write", write{d})
+}
+
+func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	d, err := a.draft(r, f)
+	if err != nil {
+		return err
+	}
+	if f.Get("do") == "preview" {
+		return a.preview(w, r, d)
+	}
+	n := post.Draft{Text: d.Text, Audience: d.Audience, About: d.About, Lang: a.u.Lang(r)}
+	if d.Reply != nil {
+		n.ReplyTo = d.Reply.ID
+	}
+	if d.Quote != nil {
+		n.Quote = d.Quote.ID
+	}
+	p, err := a.s.Create(r.Context(), viewer(r), n)
+	switch {
+	case err != nil:
+		return a.web.Fail(w, r, "write", write{d}, err)
+	case p.Root != 0:
+		return to(w, r, address(p.ID)+"?done=reply#p"+p.ID.String())
+	}
+	return to(w, r, "/feed?done=post")
+}
+
+// preview shows the form again with the text as a reader sees it, for a browser without a script.
+func (a *Web) preview(w http.ResponseWriter, r *http.Request, d draft) (err error) {
+	if d.Preview, err = a.s.Preview(r.Context(), a.view(r), d.Text); err != nil {
+		return a.web.Fail(w, r, "write", write{d}, err)
+	}
+	return a.web.Show(w, r, "write", write{d})
+}
+
+func address(x id.ID) string { return "/posts/" + x.String() }
+
+func to(w http.ResponseWriter, r *http.Request, address string) error {
+	http.Redirect(w, r, address, http.StatusSeeOther)
+	return nil
+}
+
+func form(r *http.Request) (url.Values, error) {
+	if err := r.ParseForm(); err != nil {
+		return nil, errs.Wrap(errs.Invalid, err, "this form is broken")
+	}
+	return r.PostForm, nil
+}
+
+// mine returns the post of the address when the viewer wrote it.
+func (a *Web) mine(r *http.Request) (*item, error) {
+	x, err := number(r.PathValue("id"))
+	if err != nil {
+		return nil, err
+	}
+	p, err := a.one(r, x)
+	if err == nil && !p.Mine {
+		return nil, errs.New(errs.Denied, "only the author can change a post")
+	}
+	return p, err
+}
+
+func (a *Web) editPage(w http.ResponseWriter, r *http.Request) error {
+	p, err := a.mine(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "write", write{draft{Text: p.Text, Edit: p, Version: p.Version}})
+}
+
+func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
+	f, err := form(r)
+	if err != nil {
+		return err
+	}
+	p, err := a.mine(r)
+	if err != nil {
+		return err
+	}
+	d := draft{Text: strings.ReplaceAll(f.Get("text"), "\r\n", "\n"), Edit: p}
+	d.Version, _ = strconv.Atoi(f.Get("version")) // zero is an old version, and the service says so
+	if f.Get("do") == "preview" {
+		return a.preview(w, r, d)
+	}
+	if _, err := a.s.Edit(r.Context(), viewer(r), p.ID, post.Edit{Text: d.Text, Version: d.Version}); err != nil {
+		if errs.KindOf(err) == errs.Conflict {
+			// The page shows the new text above the form, so the next try is about that one.
+			d.Changed, d.Version = true, p.Version
+		}
+		return a.web.Fail(w, r, "write", write{d}, err)
+	}
+	return to(w, r, address(p.ID)+"?done=edit#p"+p.ID.String())
+}
+
+func (a *Web) deletePage(w http.ResponseWriter, r *http.Request) error {
+	p, err := a.mine(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "delete", p)
+}
+
+func (a *Web) delete(w http.ResponseWriter, r *http.Request) error {
+	p, err := a.mine(r)
+	if err != nil {
+		return err
+	}
+	if err := a.s.Delete(r.Context(), viewer(r), p.ID); err != nil {
+		return err
+	}
+	if p.Root != 0 {
+		// The first post of the talk can be away already.
+		if _, err := a.s.Talk(r.Context(), viewer(r), p.Root, 0); err == nil {
+			return to(w, r, address(p.Root)+"?done=delete")
+		}
+	}
+	return to(w, r, "/feed?done=delete")
+}
+
+type history struct {
+	Post     *item
+	Versions []post.Version
+}
+
+func (a *Web) history(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	var d history
+	if d.Post, err = a.one(r, x); err != nil {
+		return err
+	}
+	if d.Versions, err = a.s.Versions(r.Context(), viewer(r), x); err != nil {
+		return err
+	}
+	if err := a.s.FinishVersions(r.Context(), a.view(r), d.Versions); err != nil {
+		return err
+	}
+	slices.Reverse(d.Versions)
+	return a.web.Show(w, r, "history", d)
+}

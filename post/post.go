@@ -255,13 +255,9 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 		p.Quote, p.QuoteVersion = q.ID, q.Version
 		det.Quote, det.QuoteAuthor = q.ID, q.Author
 	}
-	if !n.About.IsZero() && s.opt.Cards != nil {
-		cards, err := s.opt.Cards(access.With(ctx, v), []ref.Ref{n.About})
-		if err != nil {
+	if !n.About.IsZero() {
+		if _, err := s.About(ctx, v, n.About); err != nil {
 			return Post{}, err
-		}
-		if _, ok := cards[n.About]; !ok {
-			return Post{}, errs.Field("about", "this thing does not exist, or you cannot see it")
 		}
 	}
 	if det.Mentions, err = s.mentions(ctx, v.User, d); err != nil {
@@ -294,6 +290,31 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 		return Post{}, err
 	}
 	return s.show(ctx, v, p)
+}
+
+// About returns the card of a thing that a post can be about. It is nil when the program has no cards.
+func (s *Service) About(ctx context.Context, v access.Viewer, about ref.Ref) (*ref.Card, error) {
+	if s.opt.Cards == nil {
+		return nil, nil
+	}
+	cards, err := s.opt.Cards(access.With(ctx, v), []ref.Ref{about})
+	if err != nil {
+		return nil, err
+	}
+	c, ok := cards[about]
+	if !ok {
+		return nil, errs.Field("about", "this thing does not exist, or you cannot see it")
+	}
+	return &c, nil
+}
+
+// Preview returns the HTML of a text that is not a post yet.
+func (s *Service) Preview(ctx context.Context, view doc.View, text string) (string, error) {
+	_, html, _, err := s.clean(text)
+	if err != nil {
+		return "", err
+	}
+	return html, doc.Finish(ctx, s.opt.Cards, view, &html)
 }
 
 // mayAnswer checks the first post of a talk. A talk whose first post was deleted goes on.

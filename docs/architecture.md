@@ -50,6 +50,8 @@ The server writes HTML, and each page works without a script. The package `ui` h
 
 The program does not start when a template names a word or a file that does not exist, or when a word is missing in one language. `uitest.Words` finds the words that nothing uses, and the error messages in the code that have no text in a language. `uitest.Browser` opens the pages in a test, sends their forms as a browser without JavaScript does, and checks the labels and headings of each page.
 
+The template `editor` of `ui` is a field for a text with formulas. With a script, it shows below the field how the text will look, and it gets this from the route of `doc/docapi`. Without a script it is an ordinary field. The template `card` shows the title and the address of a thing that a text points to.
+
 A page can load only files of its own address, and it can have no script and no style inside. The policy in the answer says this to the browser. A file has a hash in its address, so a browser keeps it for a year.
 
 The colours and the fonts are variables at the top of `ui/assets/learn3.css`. To put the pages into another site, set them, or give `ui.Options` a template of your own as the shell.

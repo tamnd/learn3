@@ -182,6 +182,23 @@ func (w *words) date(t time.Time) string {
 	return w.must("date", strconv.Itoa(t.Day()), w.must("month_"+strconv.Itoa(int(t.Month()))), strconv.Itoa(t.Year()))
 }
 
+// short returns a time as the line over a post has it: "5m", "2h", "3d", and then the day.
+func (w *words) short(t, now time.Time) string {
+	switch d := now.Sub(t); {
+	case d >= 0 && d < time.Minute:
+		return w.must("now")
+	case d >= 0 && d < time.Hour:
+		return w.must("short_minutes", int(d/time.Minute))
+	case d >= 0 && d < 24*time.Hour:
+		return w.must("short_hours", int(d/time.Hour))
+	case d >= 0 && d < 7*24*time.Hour:
+		return w.must("short_days", int(d/(24*time.Hour)))
+	case t.Year() == now.Year():
+		return w.must("short_date", strconv.Itoa(t.Day()), w.must("month_"+strconv.Itoa(int(t.Month()))))
+	}
+	return w.date(t)
+}
+
 // ago returns a time in short words: how long ago for a week, and then the day.
 func (w *words) ago(t, now time.Time) string {
 	switch d := now.Sub(t); {

@@ -1,0 +1,13 @@
+{{define "title"}}{{with .Data.Post}}{{if .Removed}}{{t "talk"}}{{else}}{{.Author.Name}}: {{$.Data.Title}}{{end}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1 class="hide">{{t "talk"}}</h1>
+{{template "said" .}}
+{{template "post" $d.Post}}
+{{if .Viewer.SignedIn}}{{if not $d.Post.Removed}}{{template "form" .}}{{end}}
+{{else}}<p class="actions"><a class="button" href="{{.SignIn}}">{{t "sign_in_reply"}}</a></p>{{end}}
+{{if $d.Earlier}}<nav class="older"><a href="/posts/{{$d.Post.ID}}">{{t "earlier"}}</a></nav>{{end}}
+{{if $d.Replies}}<ol class="entries">
+{{range $d.Replies}}<li>{{template "post" .}}</li>
+{{end}}</ol>{{end}}
+{{with $d.Next}}<nav class="older"><a href="/posts/{{$d.Post.ID}}?from={{.}}">{{t "more_replies"}}</a></nav>{{end}}
+{{end}}

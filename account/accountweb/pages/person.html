@@ -25,4 +25,5 @@
 {{if $p.Blocked}}<p class="hint">{{t "blocked_hint"}}</p>{{end}}
 {{with $p.HTML}}<div class="text">{{doc .}}</div>{{end}}
 <p class="quiet">{{t "since" (date $p.Since)}}</p>
+{{$p.More}}
 {{end}}
