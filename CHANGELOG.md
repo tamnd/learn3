@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- `tag`: a page for each tag in a text, as `#topology`, and a page with the tags of the last 30 days. `tag/tagapi` has the route and `tag/tagweb` has the pages. The table of `tag` also has the links to concepts and theorems.
+- `post.Service.Found`, a timeline of the posts that another feature found, and `GET /api/v1/tags/{tag}/posts`.
+- `doc.Tag` reads a tag from an address or a form.
+
+### Changed
+
+- A tag in a text keeps the capital letters of the writer, so `#ReadingLog` is easy to read. It is still the same tag as `#readinglog`.
+
 ## 0.1.3 (2026-12-27)
 
 Reactions, polls and lists of people. A reader can say that an answer helped, and a post can ask a question with formulas in the choices.

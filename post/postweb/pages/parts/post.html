@@ -47,7 +47,7 @@
 <li><a href="/posts/{{.ID}}/edit">{{icon "edit"}}{{t "edit"}}</a></li>
 <li><a class="bad" href="/posts/{{.ID}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>
 </ul></details>{{end}}</header>
-{{if and .Answers (ne .ReplyTo .Root)}}<p class="answers quiet">{{t "answers"}} <a href="/posts/{{.ReplyTo}}#p{{.ReplyTo}}">@{{.Answers.Handle}}</a></p>{{end}}
+{{if and .Answers (or .Lone (ne .ReplyTo .Root))}}<p class="answers quiet">{{t "answers"}} <a href="/posts/{{.ReplyTo}}#p{{.ReplyTo}}">@{{.Answers.Handle}}</a></p>{{end}}
 {{if .Long}}<div class="cut">{{template "words" .}}</div>
 <p class="whole"><a href="/posts/{{.ID}}">{{t "whole"}}</a></p>{{else}}{{template "words" .}}{{end}}
 {{template "pictures" .}}

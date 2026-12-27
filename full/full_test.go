@@ -301,6 +301,39 @@ func TestLists(t *testing.T) {
 	})
 }
 
+func TestTags(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, lan, visitor := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan"), uitest.NewBrowser(t, url)
+		visitor.Open("/tags").Is(200).Sees("Nobody used a tag")
+		kim.Open("/feed").Press("Post", "text", "A knot is a circle in space #Knots #Topology").Is(200)
+		lan.Open("/feed/all").ClickIn("A knot", "Reply, 0 replies").Press("Reply", "text", "Is a line a knot? #knots").Is(200)
+		lan.Open("/feed").Press("Post", "text", "For my followers #knots", "audience", "followers").Is(200)
+		if err := site.App.Bus().Drain(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+
+		visitor.Open("/feed").Click("#Knots").Is(200).Sees("A knot is a circle", "Is a line a knot?", "Answer to @kim").Misses("For my followers", "Write a post")
+		if !strings.HasSuffix(visitor.URL, "/tags/knots") {
+			t.Errorf("the page of the tag is %s", visitor.URL)
+		}
+		visitor.Open("/tags/KNOTS")
+		if !strings.HasSuffix(visitor.URL, "/tags/knots") {
+			t.Errorf("another form of the tag is at %s", visitor.URL)
+		}
+		visitor.Open("/tags").Is(200).Sees("#knots 2 people", "#topology 1 person")
+		visitor.Open("/tags/algebra").Is(200).Sees("There is no post with this tag")
+		visitor.Open("/tags/12").Is(404).Sees("A tag is one word")
+		lan.Open("/tags/knots").Sees("For my followers").Click("Write a post").Is(200)
+		if got := lan.Value("text"); got != "#knots " {
+			t.Errorf("the form starts with %q", got)
+		}
+
+		lan.Open("/@kim").Press("Block")
+		lan.Open("/tags/knots").Sees("Is a line a knot?").Misses("A knot is a circle")
+		kim.Open("/tags").Sees("#knots 1 person")
+	})
+}
+
 func drawing(t *testing.T, w, h int) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -388,7 +421,7 @@ func TestVietnamese(t *testing.T) {
 		other.Open("/signin").Press("Sign in", "handle", "kim", "password", secret).Is(200).Misses("Following")
 		other.Open("/feed").Press("Đăng", "text", "$x$ và @kim").Is(200)
 		other.ClickIn("và", "Trả lời, 0 câu trả lời").Is(200).Press("Trả lời", "text", "vâng").Is(200).Misses("the ", "Reply")
-		for _, page := range []string{"/", "/feed/all", "/posts/new", "/@kim", "/lists", "/lists/new", "/people/kim/lists", "/settings", "/settings/people", "/settings/security", "/settings/invites", "/settings/tokens", "/settings/leave", "/nothing", "/no/thing"} {
+		for _, page := range []string{"/", "/feed/all", "/posts/new", "/@kim", "/lists", "/lists/new", "/people/kim/lists", "/tags", "/tags/topology", "/settings", "/settings/people", "/settings/security", "/settings/invites", "/settings/tokens", "/settings/leave", "/nothing", "/no/thing"} {
 			other.Open(page).Misses("the ", "Settings")
 		}
 	})

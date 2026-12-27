@@ -6,6 +6,7 @@ package full
 import (
 	"context"
 	"embed"
+	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
@@ -34,6 +35,9 @@ import (
 	"github.com/tamnd/learn3/react/reactapi"
 	"github.com/tamnd/learn3/react/reactweb"
 	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/tag"
+	"github.com/tamnd/learn3/tag/tagapi"
+	"github.com/tamnd/learn3/tag/tagweb"
 	"github.com/tamnd/learn3/ui"
 )
 
@@ -146,6 +150,21 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
+	tags, err := tag.New(opt.DB, tag.Options{People: accounts, Things: []ref.Kind{ref.Post}})
+	if err != nil {
+		return nil, err
+	}
+	tagged := func(t ref.Ref) post.Find {
+		return func(ctx context.Context, v access.Viewer, before id.ID) ([]id.ID, id.ID, error) {
+			return tags.Objects(ctx, v, t, ref.Post, before)
+		}
+	}
+	tagWeb, err := tagweb.New(tags, shell, tagweb.Options{Write: "/posts/new", Posts: func(r *http.Request, t ref.Ref) (template.HTML, error) {
+		return postWeb.Found(r, tagged(t))
+	}})
+	if err != nil {
+		return nil, err
+	}
 	lists, err := list.New(opt.DB, list.Options{People: accounts, IDs: ids})
 	if err != nil {
 		return nil, err
@@ -159,10 +178,15 @@ func New(opt Options) (*Site, error) {
 		return nil, err
 	}
 
+	postAPI := postapi.New(posts, postapi.Options{Find: accounts.Find, List: lists.Members, Tagged: func(name string) (post.Find, error) {
+		t, err := tag.Read(name)
+		return tagged(t), err
+	}})
+
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: accountAPI.Authenticate, ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, append(features, shell, docAPI, accountWeb, posts, postapi.New(posts, postapi.Options{Find: accounts.Find, List: lists.Members}), postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, home{pages, accounts})...)
+	}, append(features, shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, home{pages, accounts})...)
 	if err != nil {
 		return nil, err
 	}

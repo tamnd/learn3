@@ -37,6 +37,15 @@ func everybody(_ context.Context, _ access.Viewer, list id.ID) ([]id.ID, error) 
 	return []id.ID{list}, nil
 }
 
+// tagged finds the one post whose id is the tag, and says that there are more.
+func tagged(tag string) (post.Find, error) {
+	x, err := id.Parse(tag)
+	if err != nil {
+		return nil, errs.New(errs.NotFound, "no tag")
+	}
+	return func(context.Context, access.Viewer, id.ID) ([]id.ID, id.ID, error) { return []id.ID{x}, x, nil }, nil
+}
+
 type site struct {
 	t   *testing.T
 	url string
@@ -69,7 +78,7 @@ func each(t *testing.T, fn func(s *site)) {
 			t.Fatal(err)
 		}
 		api := accountapi.New(people, accountapi.Options{})
-		app, err = learn3.New(learn3.Config{DB: d, Log: slog.New(slog.DiscardHandler), HTTP: httpx.Options{Authenticate: api.Authenticate}}, people, api, pictures, blobapi.New(pictures), posts, postapi.New(posts, postapi.Options{Find: people.Find, List: everybody}))
+		app, err = learn3.New(learn3.Config{DB: d, Log: slog.New(slog.DiscardHandler), HTTP: httpx.Options{Authenticate: api.Authenticate}}, people, api, pictures, blobapi.New(pictures), posts, postapi.New(posts, postapi.Options{Find: people.Find, List: everybody, Tagged: tagged}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -199,6 +208,11 @@ func TestPosts(t *testing.T) {
 			t.Fatalf("the posts of the list are %s", got)
 		}
 		s.do("", "GET /lists/"+id.ID(1).String()+"/posts", "", 404)
+		l := s.do("", "GET /tags/"+p.ID+"/posts", "", 200)
+		if got := texts(l); got != "The rank of $A$." || l.Next != p.ID {
+			t.Fatalf("the posts with the tag are %s, and the next page is %q", got, l.Next)
+		}
+		s.do("", "GET /tags/none/posts", "", 404)
 
 		s.do(lan, "DELETE /posts/"+r.ID, "", 204)
 		s.do(lan, "GET /posts/"+r.ID, "", 404)

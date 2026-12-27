@@ -34,6 +34,9 @@ type Options struct {
 
 	// List returns the people on a list, as list.Service.Members does. Without it, there is no route for the posts of a list.
 	List func(ctx context.Context, v access.Viewer, list id.ID) ([]id.ID, error)
+
+	// Tagged returns the function that finds the posts with a tag. Without it, there is no route for them.
+	Tagged func(tag string) (post.Find, error)
 }
 
 // New returns the routes for a service.
@@ -59,6 +62,9 @@ func (a *API) Routes(m *httpx.Mux) {
 	}
 	if a.opt.List != nil {
 		m.JSON[listReq, httpx.List[post.Post]]("GET /api/v1/lists/{id}/posts", a.by, read, httpx.Summary("The posts of the people on a list"))
+	}
+	if a.opt.Tagged != nil {
+		m.JSON[tagReq, httpx.List[post.Post]]("GET /api/v1/tags/{tag}/posts", a.tagged, read, httpx.Summary("The posts and replies with a tag, the newest first"))
 	}
 	m.JSON[pageReq, httpx.List[post.Post]]("GET /api/v1/timeline", a.following, httpx.Member(), read, httpx.Summary("The posts of the people whom you follow, and your own"))
 	m.JSON[seenReq, seen]("POST /api/v1/timeline/seen", a.seen, write, httpx.Summary("Store the newest post that you saw. The answer is the newest one of the visit before"))
@@ -123,6 +129,20 @@ func Picture(s *post.Service) func(w http.ResponseWriter, r *http.Request) error
 		defer c.Close()
 		return httpx.File(w, r, c, c.Kind, c.Tag)
 	}
+}
+
+type tagReq struct {
+	Tag string `path:"tag" json:"-"`
+	pageReq
+}
+
+func (a *API) tagged(ctx context.Context, r tagReq) (httpx.List[post.Post], error) {
+	find, err := a.opt.Tagged(r.Tag)
+	if err != nil {
+		return httpx.List[post.Post]{}, err
+	}
+	p, err := a.s.Found(ctx, access.From(ctx), find, r.Before)
+	return a.list(ctx, p, err)
 }
 
 type personReq struct {
