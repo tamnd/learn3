@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/library/graph"
 	"github.com/tamnd/learn3/library/pack"
 )
 
@@ -88,6 +90,7 @@ type Edition struct {
 	Info    pack.Info
 	Shelves []pack.Shelf
 	Volumes []pack.Volume
+	Graph   *graph.Graph // what each concept needs
 
 	concepts map[string]*pack.Concept
 	volumes  map[string]*pack.Volume
@@ -138,8 +141,8 @@ func (e *Edition) Text(t pack.Text, lang string) string { return t.In(lang, e.so
 
 func (e *Edition) source() string { return e.Info.Languages[0] }
 
-// index fills the maps.
-func (e *Edition) index(concepts []pack.Concept) {
+// index fills the maps and the graph.
+func (e *Edition) index(concepts []pack.Concept) (err error) {
 	e.concepts, e.volumes = map[string]*pack.Concept{}, map[string]*pack.Volume{}
 	e.sections, e.labels = map[string]Place{}, map[string]string{}
 	for i := range concepts {
@@ -160,6 +163,22 @@ func (e *Edition) index(concepts []pack.Concept) {
 			}
 		}
 	}
+
+	// The graph keeps the order of the book when the needs leave a choice. A concept without a home comes at the end.
+	order := slices.Clone(concepts)
+	place := func(c pack.Concept) int {
+		if p, ok := e.sections[c.Home]; ok {
+			return p.at
+		}
+		return len(e.order)
+	}
+	slices.SortStableFunc(order, func(a, b pack.Concept) int { return place(a) - place(b) })
+	nodes := make([]graph.Node, len(order))
+	for i, c := range order {
+		nodes[i] = graph.Node{ID: c.ID, Needs: c.Needs}
+	}
+	e.Graph, err = graph.New(nodes)
+	return err
 }
 
 // tables has the files of a pack that an edition keeps as they are. The items have a table of their own, because there are many of them.
@@ -217,7 +236,9 @@ func load(tx *db.Tx, row editionRow) (*Edition, error) {
 			return nil, err
 		}
 	}
-	e.index(concepts)
+	if err := e.index(concepts); err != nil {
+		return nil, err
+	}
 	return e, nil
 }
 

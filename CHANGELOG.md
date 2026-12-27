@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 - `learn3 pack add` installs a pack from a file or from an address, `learn3 pack back` returns to the edition before, and `learn3 pack list` shows the editions. The server can run at the same time.
 - The package `library` holds the content of the subjects. It follows an old name of a theorem, a section or a concept to its new name, so a new edition breaks no link. The reader comes in a later version.
+- The package `library/graph` has the order of the concepts: what each one needs, what it opens, and the way to a goal.
 
 ### Fixed
 
