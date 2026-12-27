@@ -15,10 +15,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - A container image, `ghcr.io/tamnd/learn3`, for amd64 and arm64, with an attestation. It has no shell, and its user is not root.
 - A unit for systemd in the folder `deploy`, with a user of its own and one folder that the server can write.
 - The API takes the header `Idempotency-Key` for new posts and lists. The same request with the same key gives the first answer again for 24 hours, so a program can repeat a request after a broken connection. `httpx.Once` does this for your own routes.
+- Each person can have a picture. The settings page takes a file and keeps the middle of it as a small square, and `PUT /api/v1/account/picture` does the same. A moderator can take the picture away.
 
 ### Changed
 
 - A wrong value in the environment, as `LEARN3_INSECURE=maybe`, is an error. Before, the server did not say anything.
+- `account.Options` has `Pictures` in place of the function `Picture`, and `moderate.People` has the new method `NoPicture`.
 
 ## 0.1.4 (2026-12-27)
 

@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
@@ -58,8 +59,8 @@ type Options struct {
 	// Spaces returns more spaces of a person, as groups. The spaces of the people whom they follow are always there.
 	Spaces func(ctx context.Context, person id.ID) ([]id.ID, error)
 
-	// Picture gives the address of a picture. Without it, the address is "/blob/" and the name of the picture.
-	Picture func(name string) string
+	// Pictures keeps the pictures of people. Without it, a person has the first letter of the name.
+	Pictures *blob.Pictures
 
 	// Erase deletes a person in all features. The job for people who left calls it, so give it App.Erase.
 	Erase func(ctx context.Context, person id.ID) error
@@ -99,9 +100,6 @@ func New(d *db.DB, opt Options) (*Service, error) {
 		if opt.IDs, err = id.NewSource(0, opt.Now); err != nil {
 			return nil, err
 		}
-	}
-	if opt.Picture == nil {
-		opt.Picture = func(name string) string { return "/blob/" + name }
 	}
 	return &Service{db: d, opt: opt, html: doc.Renderer{Math: opt.Math}, guard: newGuard(opt.Now), slots: make(chan struct{}, 4), cost: argonMemory}, nil
 }
@@ -185,7 +183,7 @@ const userColumns = "id, handle, name, bio, html, picture, lang, role, approves,
 func (s *Service) person(u user) access.Person {
 	p := access.Person{ID: u.ID, Handle: u.Handle, Name: u.Name}
 	if u.Picture != "" {
-		p.Picture = s.opt.Picture(u.Picture)
+		p.Picture = PicturePath + u.Picture
 	}
 	return p
 }

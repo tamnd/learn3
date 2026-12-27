@@ -61,6 +61,7 @@ img { max-width: 100%; height: auto; }
 .skip:not(:focus) { clip-path: inset(50%); }
 .icon { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .avatar { flex: none; display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--fill-2); color: var(--ink-2); font-size: .9375rem; font-weight: 600; line-height: 1; text-transform: uppercase; user-select: none; }
+img.avatar { object-fit: cover; }
 .avatar.small { width: 2rem; height: 2rem; font-size: .8125rem; }
 
 /* The frame: on a wide window the bar is at the left, on a phone it is at the bottom. */
@@ -135,6 +136,9 @@ form.stack > label, form.stack > fieldset { margin: 1.25rem 0 .4rem; font-weight
 form.stack > fieldset > legend { padding: 0; margin-bottom: .4rem; }
 form.stack .check { font-weight: 400; }
 input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), textarea { display: block; width: 100%; padding: .7rem .9rem; background: var(--fill); border: 0; border-radius: var(--round); }
+input[type="file"] { color: var(--ink-3); font-size: .875rem; border-radius: 999px; }
+input[type="file"]::file-selector-button { min-height: 2.25rem; margin-right: .75rem; padding: .35rem 1rem; background: var(--fill); border: 0; border-radius: 999px; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+input[type="file"]::file-selector-button:hover { background: var(--fill-2); }
 input:focus-visible, textarea:focus-visible { outline-offset: -2px; background: var(--paper); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--strong); width: 1.05rem; height: 1.05rem; margin: 0; }
 textarea { min-height: 7rem; resize: vertical; field-sizing: content; max-height: 70vh; }
@@ -200,7 +204,13 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 .who .names { flex: 1; min-width: 9rem; }
 .who h1, .who p { margin: 0; }
 .who form { display: flex; align-items: center; gap: .5rem; }
-.who .avatar { width: 5rem; height: 5rem; font-size: 1.875rem; }
+.who .avatar, .face > .avatar { width: 5rem; height: 5rem; font-size: 1.875rem; }
+.face { display: flex; align-items: flex-start; gap: 1.25rem; margin: 1.5rem 0 2rem; }
+.face > div { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
+.face form { display: contents; } /* the buttons of both forms stand in one row */
+.face label { font-weight: 500; }
+.face :is(label, input, .hint) { width: 100%; margin: 0; }
+.face .hint { margin-bottom: .25rem; }
 
 /* What people write: a post, a reply, a comment. The picture is at the left, and all the rest has one edge. */
 .entries { list-style: none; margin: 1.75rem 0 0; padding: 0; }

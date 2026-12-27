@@ -54,6 +54,9 @@ type People interface {
 
 	// Shut stops an account for a reason that the person sees. An empty reason opens it again.
 	Shut(tx *db.Tx, person id.ID, reason string) error
+
+	// NoPicture takes the picture of a person away.
+	NoPicture(tx *db.Tx, person id.ID) error
 }
 
 // Options has what the service needs from the program.

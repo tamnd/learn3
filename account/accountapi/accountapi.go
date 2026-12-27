@@ -11,6 +11,7 @@ import (
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/account"
+	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
@@ -112,6 +113,11 @@ func (a *API) Routes(m *httpx.Mux) {
 
 	m.JSON[httpx.None, me]("GET /api/v1/account", a.me, httpx.Member(), httpx.Scope(Read), httpx.Summary("The profile and the numbers of the person who asks"))
 	m.JSON[account.Edit, me]("PATCH /api/v1/account", a.edit, httpx.Summary("Change the profile"))
+	if a.s.Pictures() {
+		m.JSON[pictureReq, me]("PUT /api/v1/account/picture", a.setPicture, httpx.Cost(3), httpx.MaxBody(blob.MaxPicture+1), httpx.Summary("Set the picture of the profile. The server keeps the middle of it, as a square"))
+		m.JSON[httpx.None, me]("DELETE /api/v1/account/picture", a.removePicture, httpx.Summary("Take the picture of the profile away"))
+		m.Page("GET "+account.PicturePath+"{id}", a.picture, httpx.Scope(Read), httpx.Cost(0))
+	}
 	m.JSON[httpx.None, httpx.List[account.Session]]("GET /api/v1/account/sessions", a.sessions, httpx.Member(), httpx.Summary("The browsers and programs with a session"))
 	m.JSON[idReq, httpx.None]("DELETE /api/v1/account/sessions/{id}", a.endSession, httpx.Summary("End a session"))
 	m.JSON[httpx.None, httpx.List[account.Token]]("GET /api/v1/account/tokens", a.tokens, httpx.Member(), httpx.Summary("The API tokens"))
@@ -237,6 +243,38 @@ func (a *API) edit(ctx context.Context, e account.Edit) (me, error) {
 		return me{}, err
 	}
 	return a.me(ctx, httpx.None{})
+}
+
+type pictureReq struct {
+	Body io.Reader `body:"image/*" json:"-"`
+}
+
+func (a *API) setPicture(ctx context.Context, r pictureReq) (me, error) {
+	if err := a.s.SetPicture(ctx, access.From(ctx), r.Body); err != nil {
+		return me{}, err
+	}
+	return a.me(ctx, httpx.None{})
+}
+
+func (a *API) removePicture(ctx context.Context, _ httpx.None) (me, error) {
+	if err := a.s.RemovePicture(ctx, access.From(ctx).User); err != nil {
+		return me{}, err
+	}
+	return a.me(ctx, httpx.None{})
+}
+
+// picture sends the picture of a person.
+func (a *API) picture(w http.ResponseWriter, r *http.Request) error {
+	x, err := id.Parse(r.PathValue("id"))
+	if err != nil {
+		return errs.Wrap(errs.NotFound, err, "this picture does not exist, or you cannot see it")
+	}
+	c, err := a.s.Picture(r.Context(), access.From(r.Context()), x)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	return httpx.File(w, r, c, c.Kind, c.Tag)
 }
 
 type idReq struct {

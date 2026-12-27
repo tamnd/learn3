@@ -30,6 +30,7 @@ func (town) Anybody(context.Context, []id.ID) (map[id.ID]access.Person, error) {
 }
 func (town) Staff(context.Context) ([]id.ID, error) { return []id.ID{9}, nil }
 func (town) Shut(*db.Tx, id.ID, string) error       { return nil }
+func (town) NoPicture(*db.Tx, id.ID) error          { return nil }
 func (town) Hide(*db.Tx, ref.Ref, bool) error       { return nil }
 func (town) Remove(*db.Tx, ref.Ref) error           { return nil }
 func (town) Copy(_ context.Context, r ref.Ref) (ref.Card, string, error) {
