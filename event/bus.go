@@ -65,6 +65,7 @@ func (b *Bus) Run(ctx context.Context) error {
 	for _, r := range b.readers {
 		wg.Go(func() { b.follow(ctx, r) })
 	}
+	<-ctx.Done() // also when there is nothing to do
 	wg.Wait()
 	b.release()
 	return ctx.Err()

@@ -16,7 +16,7 @@ import (
 const module = "github.com/tamnd/learn3"
 
 // kernel has the packages under every feature.
-var kernel = []string{"id", "ref", "errs", "access", "db", "event", "job", "live", "blob", "doc", "httpx", "ui", "mail"}
+var kernel = []string{"id", "ref", "errs", "access", "db", "event", "job", "live", "blob", "doc", "archive", "httpx", "ui", "mail"}
 
 // features has one entry for each product.
 var features = []string{"account", "post", "tag", "moderate", "library", "note", "blog", "path", "practice", "progress", "review", "discuss", "search", "notify", "group", "chat"}
