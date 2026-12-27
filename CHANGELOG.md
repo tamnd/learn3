@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.1.5 (2026-12-28)
+
+The work of the host, and more ways to sign in. One command makes a new site, the server writes a backup each night, and `learn3 doctor` says what is wrong. There is a container image and a unit for systemd. People can sign in with a passkey or with a link by mail, and each person can have a picture.
+
+Run `learn3 migrate` after the update, because this version has new tables. Set `url` to the address of your site to switch the passkeys on, and `smtp` to switch the mail on. [Run the server](https://github.com/tamnd/learn3/blob/main/docs/run.md) has the details.
+
 ### Added
 
 - `learn3 init` writes a settings file, makes the tables and adds the first owner.
