@@ -22,7 +22,7 @@ import (
 )
 
 // Version changes when Render gives other HTML for the same text. Store it with the HTML, and render again when it is old.
-const Version = 1
+const Version = 2
 
 // Profile says which forms a text can have.
 type Profile struct {

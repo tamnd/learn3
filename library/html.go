@@ -11,7 +11,7 @@ import (
 )
 
 // renderer is the version of the HTML that render makes. A new number makes all texts again when somebody installs a pack.
-const renderer = "1"
+const renderer = "2"
 
 // Mark is the place in a text where a page can put something about an item, as a link to its own page. Marks finds it.
 const (

@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - A post shows the card of the first theorem, exercise, section, concept or volume that its text names, with the title and the place in the book. The page of a theorem, an exercise and a concept has a link that starts a post about it. Nothing in a spoiler gets a card.
 - The page of a theorem, an exercise and a concept shows the posts about it, also the posts that use an old name. A program gets them from `GET /api/v1/posts` with the parameter `about`.
 
+### Fixed
+
+- The dots of `\dots` are at the height of the operator after them, as in `x_1 + \dots + x_n`, and on the line before a comma. They were on the line in all places. A post shows the new dots at once. Install a pack again to get them in the books.
+
 ## 0.2.1 (2026-12-28)
 
 The library. learn3 can install a pack with books and show them. People read the volumes and sections in English and Vietnamese, open hints and solutions, see the statements in Lean, and look at what a concept needs and opens. No account is necessary for reading.

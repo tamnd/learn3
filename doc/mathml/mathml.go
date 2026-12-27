@@ -167,7 +167,9 @@ func (m *Math) expand(tex string) (string, []span) {
 				continue
 			}
 		}
-		if r, ok := m.macros[name]; ok {
+		if name == `\dots` && operator(tex[j:]) {
+			replace(i, j, `\cdots`)
+		} else if r, ok := m.macros[name]; ok {
 			// After ^ and _ the macro is one argument. In other places braces would take away the space around an operator.
 			if last == '^' || last == '_' || argument(tex[:i]) {
 				r = "{" + r + "}"
@@ -180,6 +182,34 @@ func (m *Math) expand(tex string) (string, []span) {
 		i = j
 	}
 	return b.String(), spans
+}
+
+// operators has the commands for operators and relations that can stand after dots.
+var operators = func() map[string]bool {
+	set := map[string]bool{}
+	for name := range strings.FieldsSeq(`
+		dotsb not mathbin mathrel
+		cdot times div ast star circ bullet pm mp cap cup sqcap sqcup uplus wedge vee land lor setminus smallsetminus oplus ominus otimes odot boxplus boxtimes amalg wr rtimes ltimes
+		le lt leq leqslant ll ge gt geq geqslant gg ne neq equiv cong sim simeq approx asymp propto mid nmid parallel perp in ni notin models vdash prec preceq succ succeq coloneqq
+		subset subseteq subseteqq subsetneq subsetneqq supset supseteq supseteqq supsetneq supsetneqq nsubseteq nsupseteq sqsubseteq sqsupseteq vartriangleleft trianglelefteq lhd unlhd
+		to gets mapsto longmapsto iff implies impliedby leftarrow rightarrow leftrightarrow Leftarrow Rightarrow Leftrightarrow longleftarrow longrightarrow longleftrightarrow
+		Longleftarrow Longrightarrow Longleftrightarrow xleftarrow xrightarrow hookrightarrow twoheadrightarrow`) {
+		set[`\`+name] = true
+	}
+	return set
+}()
+
+// operator reports whether a text starts with an operator or a relation. The dots before it are at its height, as in x_1 + \dots + x_n, and before a comma or a bracket they are on the line. This is the rule of amsmath.
+func operator(tex string) bool {
+	tex = strings.TrimLeft(tex, " \n\t")
+	if tex == "" || tex[0] != '\\' {
+		return tex != "" && strings.IndexByte("-+*/=<>:", tex[0]) >= 0
+	}
+	end := 1
+	for end < len(tex) && (tex[end]|0x20 >= 'a' && tex[end]|0x20 <= 'z') {
+		end++
+	}
+	return operators[tex[:end]]
 }
 
 // group finds the braces of the argument that starts at i.
