@@ -17,6 +17,8 @@ import (
 	"github.com/tamnd/learn3/account"
 	"github.com/tamnd/learn3/account/accountapi"
 	"github.com/tamnd/learn3/account/accountweb"
+	"github.com/tamnd/learn3/blob"
+	"github.com/tamnd/learn3/blob/blobapi"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/doc/docapi"
 	"github.com/tamnd/learn3/doc/mathml"
@@ -37,6 +39,9 @@ type Options struct {
 
 	// Name is the name of the site.
 	Name string
+
+	// Files keeps the pictures. Without it, posts have no pictures.
+	Files blob.Store
 
 	// SignUp says who can make an account. The default is by invite.
 	SignUp account.SignUpMode
@@ -92,7 +97,15 @@ func New(opt Options) (*Site, error) {
 	}
 	accountAPI := accountapi.New(accounts, accountapi.Options{Insecure: opt.Insecure, Cards: cards, Export: export})
 
-	posts, err := post.New(opt.DB, post.Options{People: accounts, Follows: accounts.Following, Cards: cards, Subject: subject, Math: math, IDs: ids})
+	features := []learn3.Feature{accounts, accountAPI}
+	var pictures *blob.Pictures
+	if opt.Files != nil {
+		if pictures, err = blob.NewPictures(opt.DB, blob.Options{Store: opt.Files, IDs: ids}); err != nil {
+			return nil, err
+		}
+		features = append(features, pictures, blobapi.New(pictures))
+	}
+	posts, err := post.New(opt.DB, post.Options{Pictures: pictures, People: accounts, Follows: accounts.Following, Cards: cards, Subject: subject, Math: math, IDs: ids})
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +140,7 @@ func New(opt Options) (*Site, error) {
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: accountAPI.Authenticate, ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, shell, docAPI, accounts, accountAPI, accountWeb, posts, postapi.New(posts, accounts.Find), postWeb, home{pages, accounts})
+	}, append(features, shell, docAPI, accountWeb, posts, postapi.New(posts, accounts.Find), postWeb, home{pages, accounts})...)
 	if err != nil {
 		return nil, err
 	}

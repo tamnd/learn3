@@ -13,6 +13,7 @@ import (
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/archive"
+	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/db/dbtest"
 	"github.com/tamnd/learn3/doc"
@@ -86,15 +87,32 @@ type world struct {
 	ctx context.Context
 	d   *db.DB
 	now time.Time
+
+	pictures *blob.Pictures
 }
 
 func each(t *testing.T, fn func(w *world)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := &world{t: t, d: d, ctx: t.Context(), now: time.Date(2027, 3, 1, 9, 0, 0, 0, time.UTC)}
 		w.crowd = &crowd{muted: map[id.ID][]id.ID{}, blocked: map[id.ID][]id.ID{}, follows: map[id.ID][]id.ID{}}
+		clock := func() time.Time { return w.now }
+		ids, err := id.NewSource(1, clock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, err := blob.NewFolder(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { files.Close() })
+		if w.pictures, err = blob.NewPictures(d, blob.Options{Store: files, IDs: ids, Now: clock}); err != nil {
+			t.Fatal(err)
+		}
 		s, err := New(d, Options{
-			People:  w.crowd,
-			Follows: func(_ context.Context, p id.ID) ([]id.ID, error) { return w.follows[p], nil },
+			Pictures: w.pictures,
+			IDs:      ids,
+			People:   w.crowd,
+			Follows:  func(_ context.Context, p id.ID) ([]id.ID, error) { return w.follows[p], nil },
 			Cards: func(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
 				out, err := w.Resolve(ctx, access.From(ctx), refs)
 				for _, r := range refs {
@@ -105,14 +123,14 @@ func each(t *testing.T, fn func(w *world)) {
 				return out, err
 			},
 			Subject: "math",
-			Now:     func() time.Time { return w.now },
+			Now:     clock,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		w.Service = s
 		fn(w)
-	}, event.Migrations, db.Set{Feature: "post", FS: files})
+	}, event.Migrations, db.Set{Feature: "blob", FS: (*blob.Pictures)(nil).Migrations()}, db.Set{Feature: "post", FS: files})
 }
 
 func (w *world) ok(err error) {
@@ -240,7 +258,7 @@ func TestAudience(t *testing.T) {
 		q := w.add(lan, Draft{Quote: p.ID})
 		got, err := w.Get(w.ctx, w.as(minh), q.ID)
 		w.ok(err)
-		if *got.Quote != (Quote{Hidden: true}) {
+		if !got.Quote.Hidden || got.Quote.Text != "" || !got.Quote.ID.IsZero() || got.Quote.Pictures != nil {
 			w.t.Fatalf("Minh sees the quote %+v", got.Quote)
 		}
 		got, err = w.Get(w.ctx, w.as(kim), q.ID)
@@ -341,20 +359,20 @@ func TestEditAndQuote(t *testing.T) {
 		p := w.add(kim, Draft{Text: "one"})
 		q := w.add(lan, Draft{Text: "look", Quote: p.ID})
 		w.now = w.now.Add(time.Hour)
-		_, err := w.Edit(w.ctx, w.as(lan), p.ID, Edit{"mine", 1})
+		_, err := w.Edit(w.ctx, w.as(lan), p.ID, Edit{Text: "mine", Version: 1})
 		w.kind(errs.Denied, err)
-		_, err = w.Edit(w.ctx, access.Viewer{}, p.ID, Edit{"mine", 1})
+		_, err = w.Edit(w.ctx, access.Viewer{}, p.ID, Edit{Text: "mine", Version: 1})
 		w.kind(errs.Denied, err)
-		_, err = w.Edit(w.ctx, w.as(kim), p.ID, Edit{"", 1})
+		_, err = w.Edit(w.ctx, w.as(kim), p.ID, Edit{Text: "", Version: 1})
 		w.kind(errs.Invalid, err)
-		e, err := w.Edit(w.ctx, w.as(kim), p.ID, Edit{"two", 1})
+		e, err := w.Edit(w.ctx, w.as(kim), p.ID, Edit{Text: "two", Version: 1})
 		w.ok(err)
 		if e.Version != 2 || !e.Edited.Equal(w.now) || e.Text != "two" {
 			w.t.Fatalf("the post is %+v", e)
 		}
-		_, err = w.Edit(w.ctx, w.as(kim), p.ID, Edit{"three", 1})
+		_, err = w.Edit(w.ctx, w.as(kim), p.ID, Edit{Text: "three", Version: 1})
 		w.kind(errs.Conflict, err)
-		e, err = w.Edit(w.ctx, w.as(kim), p.ID, Edit{"two", 2})
+		e, err = w.Edit(w.ctx, w.as(kim), p.ID, Edit{Text: "two", Version: 2})
 		w.ok(err)
 		if e.Version != 2 {
 			w.t.Fatal("the same text makes a new version")
@@ -365,7 +383,7 @@ func TestEditAndQuote(t *testing.T) {
 			w.t.Fatalf("the quote is %+v", q.Quote)
 		}
 		w.now = w.now.Add(time.Hour)
-		_, err = w.Edit(w.ctx, w.as(kim), p.ID, Edit{"three", 2})
+		_, err = w.Edit(w.ctx, w.as(kim), p.ID, Edit{Text: "three", Version: 2})
 		w.ok(err)
 		list, err := w.Versions(w.ctx, w.as(minh), p.ID)
 		w.ok(err)
@@ -465,7 +483,7 @@ func TestEvents(t *testing.T) {
 		w.blocked[thu] = []id.ID{kim}
 		p := w.add(lan, Draft{Text: "root"})
 		r := w.add(kim, Draft{Text: "@lan @minh @thu @kim @nobody see [[rank]] #algebra", ReplyTo: p.ID, Quote: p.ID})
-		_, err := w.Edit(w.ctx, w.as(kim), r.ID, Edit{"@minh", 1})
+		_, err := w.Edit(w.ctx, w.as(kim), r.ID, Edit{Text: "@minh", Version: 1})
 		w.ok(err)
 		w.ok(w.Delete(w.ctx, w.as(kim), r.ID))
 		var got []event.Event
@@ -517,7 +535,7 @@ func TestExportAndErase(t *testing.T) {
 		c := w.add(kim, Draft{Text: "c", ReplyTo: a.ID})
 		w.add(lan, Draft{Text: "d", ReplyTo: c.ID})
 		w.add(kim, Draft{Text: "alone"})
-		_, err := w.Edit(w.ctx, w.as(kim), root.ID, Edit{"root 2", 1})
+		_, err := w.Edit(w.ctx, w.as(kim), root.ID, Edit{Text: "root 2", Version: 1})
 		w.ok(err)
 		_, err = w.Visit(w.ctx, kim, root.ID)
 		w.ok(err)

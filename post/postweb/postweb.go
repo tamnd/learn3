@@ -13,11 +13,13 @@ import (
 	"unicode/utf8"
 
 	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/post"
+	"github.com/tamnd/learn3/post/postapi"
 	"github.com/tamnd/learn3/ref"
 	"github.com/tamnd/learn3/ui"
 )
@@ -50,7 +52,13 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /feed/all", a.public)
 
 	m.Page("GET /posts/new", a.newPage, httpx.Member())
-	m.Page("POST /posts", a.create, httpx.Cost(3))
+	if a.s.Pictures() != nil {
+		m.Page("POST /posts", a.create, httpx.Cost(3), httpx.MaxBody(post.MaxPictures*blob.MaxPicture+1<<20))
+		m.Page("POST /posts/pictures", a.addPicture, httpx.Cost(3), httpx.MaxBody(blob.MaxPicture+1))
+		m.Page("GET /posts/{id}/pictures/{n}", postapi.Picture(a.s), httpx.Cost(0))
+	} else {
+		m.Page("POST /posts", a.create, httpx.Cost(3))
+	}
 	m.Page("GET /posts/{id}", a.talk)
 	m.Page("GET /posts/{id}/edit", a.editPage, httpx.Member())
 	m.Page("POST /posts/{id}/edit", a.edit)
@@ -142,7 +150,7 @@ func (a *Web) feed(w http.ResponseWriter, r *http.Request, following bool, list 
 	if err != nil {
 		return err
 	}
-	d := feed{Following: following, Before: before != 0}
+	d := feed{Following: following, Before: before != 0, Form: a.blank()}
 	if d.Posts, err = a.items(r, page.Posts); err != nil {
 		return err
 	}
@@ -228,7 +236,8 @@ func (a *Web) talk(w http.ResponseWriter, r *http.Request) error {
 		list[i].Long = false
 		list[i].Here = i > 0 && list[i].ID == x
 	}
-	d := talk{Title: title(t.Post.Text), Post: list[0], Replies: list[1:], Earlier: t.Earlier, Form: draft{Reply: &list[0]}}
+	d := talk{Title: title(t.Post.Text), Post: list[0], Replies: list[1:], Earlier: t.Earlier, Form: a.blank()}
+	d.Form.Reply = &list[0]
 	if t.Next != 0 {
 		d.Next = t.Next.String()
 	}
@@ -257,10 +266,20 @@ type draft struct {
 	Card     *ref.Card
 	Preview  string
 
+	Attach   bool // posts can have pictures here
+	Pictures []attached
+	Added    bool // the last request brought pictures, so the person can describe them now
+
 	Edit    *item // the post that the form changes
 	Version int
 	Changed bool // somebody, perhaps the same person in another window, changed the post before
 }
+
+// blank is a form with no text.
+func (a *Web) blank() draft { return draft{Attach: a.s.Pictures() != nil} }
+
+// Most is the largest number of pictures.
+func (draft) Most() int { return post.MaxPictures }
 
 // Editor describes the field.
 func (d draft) Editor() ui.Editor {
@@ -268,16 +287,20 @@ func (d draft) Editor() ui.Editor {
 }
 
 // Quoted is the box with the post that the text quotes.
-func (d draft) Quoted() *post.Quote {
+func (d draft) Quoted() *quote {
 	if d.Quote == nil {
 		return nil
 	}
 	q := d.Quote.Post
-	return &post.Quote{ID: q.ID, Author: q.Author, Text: q.Text, HTML: q.HTML, At: q.At}
+	return &quote{&post.Quote{ID: q.ID, Author: q.Author, Text: q.Text, HTML: q.HTML, Pictures: q.Pictures, At: q.At}}
 }
 
 // draft reads what a new post answers, quotes or is about.
 func (a *Web) draft(r *http.Request, f url.Values) (d draft, err error) {
+	d = a.blank()
+	if d.Pictures, err = pictures(f); err != nil {
+		return d, err
+	}
 	for name, to := range map[string]**item{"reply": &d.Reply, "quote": &d.Quote} {
 		x, err := number(f.Get(name))
 		if err != nil {
@@ -311,7 +334,10 @@ func (a *Web) newPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
-	f, err := form(r)
+	if !viewer(r).SignedIn() {
+		return errs.New(errs.SignIn, "sign in to write a post") // before the server reads large files
+	}
+	f, err := httpx.Form(r)
 	if err != nil {
 		return err
 	}
@@ -319,8 +345,14 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if f.Get("do") == "preview" {
+	if err := a.upload(r, &d); err != nil {
+		return a.web.Fail(w, r, "write", write{d}, err)
+	}
+	switch {
+	case f.Get("do") == "preview":
 		return a.preview(w, r, d)
+	case d.Added || f.Has("remove"):
+		return a.web.Show(w, r, "write", write{d})
 	}
 	n := post.Draft{Text: d.Text, Audience: d.Audience, About: d.About, Lang: a.u.Lang(r)}
 	if d.Reply != nil {
@@ -328,6 +360,9 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 	}
 	if d.Quote != nil {
 		n.Quote = d.Quote.ID
+	}
+	for _, p := range d.Pictures {
+		n.Pictures = append(n.Pictures, post.Attach{ID: p.ID, Alt: p.Alt})
 	}
 	p, err := a.s.Create(r.Context(), viewer(r), n)
 	switch {
@@ -354,13 +389,6 @@ func to(w http.ResponseWriter, r *http.Request, address string) error {
 	return nil
 }
 
-func form(r *http.Request) (url.Values, error) {
-	if err := r.ParseForm(); err != nil {
-		return nil, errs.Wrap(errs.Invalid, err, "this form is broken")
-	}
-	return r.PostForm, nil
-}
-
 // mine returns the post of the address when the viewer wrote it.
 func (a *Web) mine(r *http.Request) (*item, error) {
 	x, err := number(r.PathValue("id"))
@@ -374,16 +402,27 @@ func (a *Web) mine(r *http.Request) (*item, error) {
 	return p, err
 }
 
+// described returns the pictures of a post for the form that changes it, with the descriptions that the person wrote.
+func described(p *item, alts []string) (list []attached) {
+	for i, s := range p.Shown() {
+		if i < len(alts) {
+			s.Alt = alts[i]
+		}
+		list = append(list, attached{URL: s.URL, Alt: s.Alt})
+	}
+	return list
+}
+
 func (a *Web) editPage(w http.ResponseWriter, r *http.Request) error {
 	p, err := a.mine(r)
 	if err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "write", write{draft{Text: p.Text, Edit: p, Version: p.Version}})
+	return a.web.Show(w, r, "write", write{draft{Text: p.Text, Edit: p, Version: p.Version, Pictures: described(p, nil)}})
 }
 
 func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
-	f, err := form(r)
+	f, err := httpx.Form(r)
 	if err != nil {
 		return err
 	}
@@ -391,12 +430,12 @@ func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := draft{Text: strings.ReplaceAll(f.Get("text"), "\r\n", "\n"), Edit: p}
+	d := draft{Text: strings.ReplaceAll(f.Get("text"), "\r\n", "\n"), Edit: p, Pictures: described(p, f["alt"])}
 	d.Version, _ = strconv.Atoi(f.Get("version")) // zero is an old version, and the service says so
 	if f.Get("do") == "preview" {
 		return a.preview(w, r, d)
 	}
-	if _, err := a.s.Edit(r.Context(), viewer(r), p.ID, post.Edit{Text: d.Text, Version: d.Version}); err != nil {
+	if _, err := a.s.Edit(r.Context(), viewer(r), p.ID, post.Edit{Text: d.Text, Alts: f["alt"], Version: d.Version}); err != nil {
 		if errs.KindOf(err) == errs.Conflict {
 			// The page shows the new text above the form, so the next try is about that one.
 			d.Changed, d.Version = true, p.Version

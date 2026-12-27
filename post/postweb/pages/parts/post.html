@@ -2,8 +2,21 @@
 
 {{define "quoted"}}<div class="quoted">{{if .Hidden}}<p class="quiet">{{t "quote_hidden"}}</p>{{else}}
 <p class="head"><b>{{.Author.Name}}</b> <span class="quiet">@{{.Author.Handle}}</span> <a class="quiet" href="/posts/{{.ID}}#p{{.ID}}">{{short .At}}</a></p>
-<div class="text">{{doc .HTML}}</div>
+{{with .HTML}}<div class="text">{{doc .}}</div>{{end}}
+{{template "pictures" .}}
 {{if .Changed}}<p class="quiet">{{t "quote_changed"}}</p>{{end}}{{end}}</div>{{end}}
+
+{{define "pictures"}}{{with .Shown}}<ul class="pictures">
+{{range .}}<li><a href="{{.URL}}?large"><img src="{{.URL}}" alt="{{if .Alt}}{{.Alt}}{{else}}{{t "picture_number" .N}}{{end}}" width="{{.Width}}" height="{{.Height}}" loading="lazy" decoding="async"></a></li>
+{{end}}</ul>{{end}}{{end}}
+
+{{define "attached"}}<li{{if .Problem}} class="problem" role="alert"{{end}}>
+{{if .Problem}}<span>{{.Problem}}</span>{{else}}<img src="{{.URL}}" alt="">
+{{if .ID}}<input type="hidden" name="picture" value="{{.ID}}">{{end}}
+<textarea name="alt" rows="1" aria-label="{{t "describe"}}" placeholder="{{t "describe"}}">
+{{.Alt}}</textarea>{{end}}
+{{if .ID}}<button class="round" name="remove" value="{{.ID}}" aria-label="{{t "remove"}}" title="{{t "remove"}}">{{icon "close"}}</button>{{end}}
+</li>{{end}}
 
 {{define "words"}}{{with .HTML}}<div class="text"{{with $.Lang}} lang="{{.}}"{{end}}>{{doc .}}</div>{{end}}{{end}}
 
@@ -19,8 +32,9 @@
 {{if and .Answers (ne .ReplyTo .Root)}}<p class="answers quiet">{{t "answers"}} <a href="/posts/{{.ReplyTo}}#p{{.ReplyTo}}">@{{.Answers.Handle}}</a></p>{{end}}
 {{if .Long}}<div class="cut">{{template "words" .}}</div>
 <p class="whole"><a href="/posts/{{.ID}}">{{t "whole"}}</a></p>{{else}}{{template "words" .}}{{end}}
+{{template "pictures" .}}
 {{with .Card}}{{template "card" .}}{{end}}
-{{with .Quote}}{{template "quoted" .}}{{end}}
+{{with .Quoted}}{{template "quoted" .}}{{end}}
 <ul class="acts">
 <li><a href="{{if .Root}}{{if .Member}}/posts/new?reply={{.ID}}{{else}}/posts/{{.ID}}#p{{.ID}}{{end}}{{else}}/posts/{{.ID}}{{if .Member}}#text{{end}}{{end}}" aria-label="{{t "replies" .Replies}}" title="{{t "reply"}}">{{icon "reply"}}{{if .Replies}}{{number .Replies}}{{end}}</a></li>
 {{if .Member}}<li><a href="/posts/new?quote={{.ID}}" aria-label="{{t "quote"}}" title="{{t "quote"}}">{{icon "quote"}}</a></li>{{end}}
@@ -33,7 +47,7 @@
 {{end}}</ol>{{end}}
 {{template "older" .Next}}{{end}}
 
-{{define "form"}}{{$d := .Data.Form}}<form class="compose" method="post" action="{{if $d.Edit}}/posts/{{$d.Edit.ID}}/edit{{else}}/posts{{end}}">
+{{define "form"}}{{$d := .Data.Form}}<form class="compose" method="post" action="{{if $d.Edit}}/posts/{{$d.Edit.ID}}/edit{{else}}/posts{{end}}"{{if $d.Attach}} enctype="multipart/form-data"{{end}}>
 {{template "avatar" .Me}}
 <div class="paper">
 {{template "problem" .}}
@@ -42,12 +56,15 @@
 {{with $d.Quote}}<input type="hidden" name="quote" value="{{.ID}}">{{end}}
 {{if not $d.About.IsZero}}<input type="hidden" name="about" value="{{$d.About}}">{{end}}
 {{if $d.Reply}}{{template "editor" (editor . (t "write_reply") $d.Editor)}}{{else}}{{template "editor" (editor . (t "write_post") $d.Editor)}}{{end}}
+<ul class="attached">{{range $d.Pictures}}{{template "attached" .}}{{end}}</ul>
+{{if $d.Added}}<p class="hint" role="status">{{t "describe_now"}}</p>{{end}}
 {{with $d.Card}}{{template "card" .}}{{end}}
 {{with $d.Quoted}}{{template "quoted" .}}{{end}}
 <div class="send">
+<span class="choices">{{if $d.Attach}}<label class="attach" title="{{t "add_pictures"}}" data-max="{{$d.Most}}" data-full="{{t "too_many_pictures" $d.Most}}" data-failed="{{t "upload_failed"}}">{{icon "picture"}}<input type="file" name="files" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="{{t "add_pictures"}}"></label>{{end}}
 {{if $d.Edit}}<span class="quiet">{{t "edit_hint"}}</span>
 {{else if $d.Reply}}<span class="quiet">{{if eq $d.Reply.Audience "followers"}}{{t "as_the_talk"}}{{else}}{{t "to_everybody"}}{{end}}</span>
-{{else}}<select name="audience" aria-label="{{t "audience"}}"><option value="everybody">{{t "to_everybody"}}</option><option value="followers"{{if eq $d.Audience "followers"}} selected{{end}}>{{t "to_followers"}}</option></select>{{end}}
+{{else}}<select name="audience" aria-label="{{t "audience"}}"><option value="everybody">{{t "to_everybody"}}</option><option value="followers"{{if eq $d.Audience "followers"}} selected{{end}}>{{t "to_followers"}}</option></select>{{end}}</span>
 <span class="count quiet" hidden></span>
 <noscript><button name="do" value="preview">{{t "show_preview"}}</button></noscript>
 <button class="main">{{if $d.Edit}}{{t "save"}}{{else if $d.Reply}}{{t "reply"}}{{else}}{{t "publish"}}{{end}}</button>

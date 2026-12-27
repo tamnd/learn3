@@ -1,6 +1,9 @@
 package full_test
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"log/slog"
 	"net/http/httptest"
 	"strconv"
@@ -8,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/tamnd/learn3/account"
+	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/db/dbtest"
 	"github.com/tamnd/learn3/full"
@@ -20,7 +24,12 @@ const secret = "a long secret of nobody"
 // each runs the full site on each database.
 func each(t *testing.T, fn func(t *testing.T, site *full.Site, url string)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
-		site, err := full.New(full.Options{DB: d, Log: slog.New(slog.DiscardHandler), Name: "Test site", Insecure: true, Limit: &httpx.Limiter{PerMinute: 1e6, Burst: 1e6}})
+		files, err := blob.NewFolder(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { files.Close() })
+		site, err := full.New(full.Options{DB: d, Files: files, Log: slog.New(slog.DiscardHandler), Name: "Test site", Insecure: true, Limit: &httpx.Limiter{PerMinute: 1e6, Burst: 1e6}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -181,6 +190,66 @@ func TestPosts(t *testing.T) {
 		visitor.Open("/posts/new?reply=x").Sees("Password")
 		kim.Open("/posts/new?reply=x").Is(404)
 		kim.Open("/posts/new?about=user:@nobody").Is(422)
+	})
+}
+
+func drawing(t *testing.T, w, h int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, w, h))); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// A browser without a script sends the files with the form. The form comes back, so that the person can describe them.
+func TestPictures(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, visitor := enter(t, site, url, "kim", "Kim"), uitest.NewBrowser(t, url)
+		picture := func(b *uitest.Browser, alt string, want int) {
+			t.Helper()
+			if kind, status := b.Picture(alt); status != want || want == 200 && kind != "image/png" {
+				t.Errorf("the picture %q has the status %d and the type %s", alt, status, kind)
+			}
+		}
+		kim.Open("/feed").Attach("files", []byte("no picture")).Press("Post", "text", "Look").Is(422).Sees("is not a picture")
+		kim.Attach("files", drawing(t, 300, 200)).Attach("files", drawing(t, 50, 90)).Press("Post").Is(200).Sees("The pictures are here.")
+		if kim.Value("text") != "Look" {
+			t.Errorf("the text is %q", kim.Value("text"))
+		}
+		picture(kim, "", 200)
+		kim.Press("Preview", "alt", "a triangle", "alt", "").Is(200)
+		if kim.Value("alt") != "a triangle" {
+			t.Errorf("the description is %q", kim.Value("alt"))
+		}
+		kim.Press("Post").Is(200).Sees("Look", "a triangle", "Picture 2")
+		visitor.Open(kim.URL).Sees("a triangle")
+		picture(visitor, "a triangle", 200)
+		picture(visitor, "Picture 2", 200)
+
+		kim.ClickIn("Look", "Edit").Is(200).Press("Save", "text", "", "alt", "a square", "alt", "a line").Is(200).Sees("a square", "a line").Misses("Look", "a triangle")
+		kim.ClickIn("a square", "Quote").Is(200).Press("Post", "text", "Again").Is(200).Sees("Again", "a square")
+
+		// One picture is taken out of the form, and five are too many.
+		kim.Open("/posts/new").Attach("files", drawing(t, 20, 20)).Press("Post", "text", "One").Is(200).Press("Remove").Is(200)
+		for range 5 {
+			kim.Attach("files", drawing(t, 20, 20))
+		}
+		kim.Press("Post").Is(422).Sees("at most 4 pictures")
+		kim.Press("Post", "audience", "followers").Is(200).Sees("One").Misses("Picture 1")
+
+		// A post for followers keeps its picture for them.
+		kim.Open("/posts/new").Attach("files", drawing(t, 20, 20)).Press("Post", "audience", "followers").Is(200)
+		kim.Press("Post", "alt", "a secret").Is(200)
+		picture(kim, "a secret", 200)
+		kim.ClickIn("a secret", "Reply, 0 replies")
+		visitor.Open(strings.Split(kim.URL, "#")[0]).Is(404)
+		visitor.Open("/feed").Sees("a square").Misses("a secret")
+
+		visitor.Open(url + "/feed")
+		kim.Open("/feed").ClickIn("Again", "Delete").Press("Delete")
+		kim.Open("/feed").ClickIn("a square", "Delete").Sees("a square").Press("Delete")
+		picture(visitor, "a square", 404)
 	})
 }
 

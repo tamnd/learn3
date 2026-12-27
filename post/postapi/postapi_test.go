@@ -3,19 +3,25 @@ package postapi_test
 import (
 	"context"
 	"encoding/json/v2"
+	"image"
+	"image/png"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tamnd/learn3"
 	"github.com/tamnd/learn3/account"
 	"github.com/tamnd/learn3/account/accountapi"
+	"github.com/tamnd/learn3/blob"
+	"github.com/tamnd/learn3/blob/blobapi"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/db/dbtest"
 	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/post"
 	"github.com/tamnd/learn3/post/postapi"
 	"github.com/tamnd/learn3/ref"
@@ -35,12 +41,25 @@ func each(t *testing.T, fn func(s *site)) {
 		}
 		var app *learn3.App
 		cards := func(ctx context.Context, r []ref.Ref) (map[ref.Ref]ref.Card, error) { return app.Cards(ctx, r) }
-		posts, err := post.New(d, post.Options{People: people, Follows: people.Following, Cards: cards})
+		ids, err := id.NewSource(0, time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, err := blob.NewFolder(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { files.Close() })
+		pictures, err := blob.NewPictures(d, blob.Options{Store: files, IDs: ids})
+		if err != nil {
+			t.Fatal(err)
+		}
+		posts, err := post.New(d, post.Options{IDs: ids, Pictures: pictures, People: people, Follows: people.Following, Cards: cards})
 		if err != nil {
 			t.Fatal(err)
 		}
 		api := accountapi.New(people, accountapi.Options{})
-		app, err = learn3.New(learn3.Config{DB: d, Log: slog.New(slog.DiscardHandler), HTTP: httpx.Options{Authenticate: api.Authenticate}}, people, api, posts, postapi.New(posts, people.Find))
+		app, err = learn3.New(learn3.Config{DB: d, Log: slog.New(slog.DiscardHandler), HTTP: httpx.Options{Authenticate: api.Authenticate}}, people, api, pictures, blobapi.New(pictures), posts, postapi.New(posts, people.Find))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,6 +81,9 @@ func (s *site) do(token, route, body string, want int) (out answer) {
 		s.t.Fatal(err)
 	}
 	r.Header.Set("Content-Type", "application/json")
+	if strings.HasPrefix(body, "\x89PNG") {
+		r.Header.Set("Content-Type", "image/png")
+	}
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -77,7 +99,9 @@ func (s *site) do(token, route, body string, want int) (out answer) {
 	if resp.StatusCode != want {
 		s.t.Fatalf("%s: the status is %d, want %d: %s", route, resp.StatusCode, want, b)
 	}
-	if len(b) > 0 {
+	if kind := resp.Header.Get("Content-Type"); kind == "image/png" {
+		out.Kind = kind
+	} else if len(b) > 0 {
 		if err := json.Unmarshal(b, &out); err != nil {
 			s.t.Fatalf("%s: %v: %s", route, err, b)
 		}
@@ -87,19 +111,21 @@ func (s *site) do(token, route, body string, want int) (out answer) {
 
 // answer has the fields of all answers that the tests read. The ids are strings, as in a browser.
 type answer struct {
-	Token   string   `json:"token"`
-	ID      string   `json:"id"`
-	Text    string   `json:"text"`
-	HTML    string   `json:"html"`
-	Version int      `json:"version"`
-	Field   string   `json:"field"`
-	Before  string   `json:"before"`
-	Post    *answer  `json:"post"`
-	Quote   *answer  `json:"quote"`
-	Replies any      `json:"replies"`
-	Items   []answer `json:"items"`
-	Next    string   `json:"next"`
-	Author  struct {
+	Kind     string         `json:"-"` // of a picture
+	Token    string         `json:"token"`
+	ID       string         `json:"id"`
+	Text     string         `json:"text"`
+	HTML     string         `json:"html"`
+	Version  int            `json:"version"`
+	Field    string         `json:"field"`
+	Before   string         `json:"before"`
+	Post     *answer        `json:"post"`
+	Quote    *answer        `json:"quote"`
+	Replies  any            `json:"replies"`
+	Items    []answer       `json:"items"`
+	Next     string         `json:"next"`
+	Pictures []post.Picture `json:"pictures"`
+	Author   struct {
 		Handle string `json:"handle"`
 	} `json:"author"`
 }
@@ -161,6 +187,37 @@ func TestPosts(t *testing.T) {
 		s.do(lan, "DELETE /posts/"+r.ID, "", 204)
 		s.do(lan, "GET /posts/"+r.ID, "", 404)
 		s.do(lan, "GET /posts/word", "", 404)
+	})
+}
+
+func TestPictures(t *testing.T) {
+	each(t, func(s *site) {
+		kim, lan := s.signUp("kim"), s.signUp("lan")
+		var b strings.Builder
+		if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 30, 20))); err != nil {
+			t.Fatal(err)
+		}
+		s.do("", "POST /pictures", b.String(), 401)
+		s.do(kim, "POST /pictures", "\x89PNG and no more", 422)
+		x := s.do(kim, "POST /pictures", b.String(), 201)
+		if a := s.do(kim, "GET /pictures/"+x.ID, "", 200); a.Kind != "image/png" {
+			t.Errorf("the type is %q", a.Kind)
+		}
+		s.do(lan, "GET /pictures/"+x.ID, "", 404)
+		s.do(kim, "GET /pictures/word", "", 404)
+
+		p := s.do(kim, "POST /posts", `{"pictures":[{"id":"`+x.ID+`","alt":"a field"}]}`, 201)
+		if len(p.Pictures) != 1 || p.Pictures[0] != (post.Picture{N: 1, Alt: "a field", Width: 30, Height: 20}) {
+			t.Fatalf("the pictures are %+v", p.Pictures)
+		}
+		if a := s.do("", "GET /posts/"+p.ID+"/pictures/1?large", "", 200); a.Kind != "image/png" {
+			t.Errorf("the type is %q", a.Kind)
+		}
+		s.do("", "GET /posts/"+p.ID+"/pictures/2", "", 404)
+		s.do(kim, "GET /pictures/"+x.ID, "", 404)
+		if e := s.do(kim, "PATCH /posts/"+p.ID, `{"text":"","alts":["a hill"],"version":1}`, 200); e.Pictures[0].Alt != "a hill" {
+			t.Errorf("the pictures are %+v", e.Pictures)
+		}
 	})
 }
 

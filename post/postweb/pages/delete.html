@@ -2,6 +2,6 @@
 {{define "main"}}
 <h1>{{t "delete_title"}}</h1>
 <p>{{t "delete_text"}}</p>
-<div class="quoted">{{template "words" .Data}}</div>
+<div class="quoted">{{template "words" .Data}}{{template "pictures" .Data}}</div>
 <form class="actions" method="post" action="/posts/{{.Data.ID}}/delete"><button class="bad">{{t "delete"}}</button> <a class="button" href="/posts/{{.Data.ID}}">{{t "keep"}}</a></form>
 {{end}}

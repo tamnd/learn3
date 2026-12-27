@@ -27,7 +27,7 @@ Each setting comes from the flag, or from the environment, or from the default, 
 
 | Flag | Environment | Default | Use |
 | --- | --- | --- | --- |
-| `--data` | `LEARN3_DATA` | `data` | The folder for the database and the files |
+| `--data` | `LEARN3_DATA` | `data` | The folder for the database and the pictures |
 | `--database` | `LEARN3_DATABASE` | SQLite in the data folder | The address of a Postgres database, as `postgres://learn3@localhost/learn3` |
 | `--listen` | `LEARN3_LISTEN` | `127.0.0.1:4330` | The address of the server |
 | `--log` | `LEARN3_LOG` | `text` | The form of the log, `text` or `json` |
@@ -43,6 +43,10 @@ The server speaks HTTP. Put a proxy with TLS in front of it, as Caddy, when peop
 ## Health
 
 `/healthz` says that the process works. `/readyz` says that the database answers and has the tables of this version. Neither of them needs an account.
+
+## Pictures
+
+The server decodes each picture and writes it again in at most two sizes, so nothing of the original file stays: no place, no camera, and no hidden data. A picture has at most 10 MB. A moving GIF becomes a still picture, and a picture loses its colour profile. The files are in the folder `files` of the data folder, also with a Postgres database, so copy both. After a person deletes a post, the files of its pictures go away in the clean-up of the night.
 
 ## Stop and update
 

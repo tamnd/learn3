@@ -72,10 +72,105 @@ for (const box of document.querySelectorAll(".editor")) {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) field.form.requestSubmit(field.form.querySelector("button.main"));
   });
   field.form.addEventListener("submit", (e) => {
-    if (sent) e.preventDefault(); // a second click does not send the text again
+    // A second click does not send the text again, and a picture that is on its way comes first.
+    if (sent || field.form.querySelector("[aria-busy]")) return e.preventDefault();
     sent = true;
   });
   addEventListener("pageshow", () => { sent = false; });
   changed();
   if (location.hash === "#" + field.id) field.focus();
 }
+
+// A form takes pictures from its button, from the clipboard and from a drop. The server answers each one with its row in the form.
+for (const add of document.querySelectorAll(".attach")) {
+  const input = add.querySelector("input");
+  const { form } = input;
+  const rows = form.querySelector(".attached");
+  const main = form.querySelector("button.main");
+
+  const problem = (text) => {
+    const row = document.createElement("li");
+    row.className = "problem";
+    row.setAttribute("role", "alert");
+    row.textContent = text;
+    return row;
+  };
+  const send = async (file, row) => {
+    try {
+      const answer = await fetch("/posts/pictures", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+      if (!answer.ok) throw new Error(answer.status);
+      const made = document.createElement("template");
+      made.innerHTML = await answer.text(); // the server made it, as it makes the form
+      row.replaceWith(made.content);
+    } catch {
+      row.replaceWith(problem(add.dataset.failed));
+    }
+    main.disabled = rows.querySelector("[aria-busy]") !== null;
+  };
+  const forget = () => { for (const row of rows.querySelectorAll(".problem")) row.remove(); };
+  const take = (files) => {
+    forget();
+    const free = add.dataset.max - rows.children.length;
+    for (const file of files.slice(0, free)) {
+      const row = document.createElement("li");
+      row.setAttribute("aria-busy", "true");
+      rows.append(row);
+      main.disabled = true;
+      send(file, row);
+    }
+    if (files.length > free) rows.append(problem(add.dataset.full));
+  };
+  input.addEventListener("change", () => {
+    take([...input.files]);
+    input.value = ""; // the form does not send the files a second time
+  });
+  form.addEventListener("paste", (e) => {
+    const { files, types } = e.clipboardData;
+    if (!files.length || types.includes("text/plain")) return; // a spreadsheet gives its text and a picture of it
+    e.preventDefault();
+    take([...files]);
+  });
+  form.addEventListener("dragover", (e) => {
+    if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+  });
+  form.addEventListener("drop", (e) => {
+    if (!e.dataTransfer.files.length) return;
+    e.preventDefault();
+    take([...e.dataTransfer.files]);
+  });
+  rows.addEventListener("click", (e) => {
+    const button = e.target.closest('button[name="remove"]');
+    if (!button) return;
+    e.preventDefault();
+    button.closest("li").remove();
+    forget();
+    input.focus();
+  });
+}
+
+// A picture opens on top of the page. The arrow keys show the others of the same text.
+const viewer = document.querySelector(".viewer");
+let shown;
+const view = (link) => {
+  if (!link) return;
+  shown = link;
+  const small = link.querySelector("img");
+  const large = new Image();
+  large.alt = small.alt;
+  large.src = link.href;
+  viewer.querySelector("img")?.remove();
+  viewer.append(large);
+  if (!viewer.open) viewer.showModal();
+};
+document.addEventListener("click", (e) => {
+  const link = e.target.closest(".pictures a");
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  view(link);
+});
+viewer.addEventListener("click", () => viewer.close());
+viewer.addEventListener("keydown", (e) => {
+  const row = shown.closest("li");
+  if (e.key === "ArrowRight") view(row.nextElementSibling?.querySelector("a"));
+  if (e.key === "ArrowLeft") view(row.previousElementSibling?.querySelector("a"));
+});
