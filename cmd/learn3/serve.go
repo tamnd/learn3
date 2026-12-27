@@ -3,18 +3,12 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
-	"net/netip"
 	"os"
-	"path/filepath"
-	"slices"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/tamnd/learn3"
@@ -26,88 +20,6 @@ import (
 	"github.com/tamnd/learn3/full"
 )
 
-type settings struct {
-	listen   string
-	data     string
-	database string
-	log      string
-
-	name     string
-	signUp   string
-	insecure bool
-	proxies  []netip.Prefix
-}
-
-// settingsFrom reads the flags. The environment gives the default of each flag. A command adds its own flags with more.
-func settingsFrom(command string, args []string, env func(string) string, stderr io.Writer, more ...func(*flag.FlagSet)) (settings, error) {
-	var s settings
-	var proxies string
-	fs := flag.NewFlagSet("learn3 "+command, flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	add := func(p *string, name, value, text string) {
-		if v := env("LEARN3_" + strings.ToUpper(name)); v != "" {
-			value = v
-		}
-		fs.StringVar(p, name, value, text)
-	}
-	add(&s.data, "data", "data", "the `folder` for all files of learn3")
-	add(&s.database, "database", "sqlite:learn3.db", "the `address` of the database, as sqlite:learn3.db in the data folder or postgres://user@host/name")
-	if command == "serve" {
-		add(&s.listen, "listen", "127.0.0.1:4330", "the `address` for HTTP")
-		add(&s.log, "log", "text", "the `form` of the log, text or json")
-		add(&s.name, "name", "learn3", "the `name` of the site")
-		add(&s.signUp, "signup", string(account.Invite), "`who` can make an account: invite, open or closed")
-		add(&proxies, "proxies", "", "the `addresses` of the proxies in front of the server, with commas between them")
-		insecure, _ := strconv.ParseBool(env("LEARN3_INSECURE"))
-		fs.BoolVar(&s.insecure, "insecure", insecure, "let people sign in over plain HTTP, for a test on your own computer")
-	}
-	for _, f := range more {
-		f(fs)
-	}
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return s, err
-		}
-		return s, errUsage
-	}
-	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "learn3 %s: %q is not a setting\n", command, fs.Arg(0))
-		return s, errUsage
-	}
-	if command != "serve" {
-		return s, nil
-	}
-	if s.log != "text" && s.log != "json" {
-		fmt.Fprintf(stderr, "learn3 serve: --log is text or json, not %q\n", s.log)
-		return s, errUsage
-	}
-	if !slices.Contains([]account.SignUpMode{account.Invite, account.Open, account.Closed}, account.SignUpMode(s.signUp)) {
-		fmt.Fprintf(stderr, "learn3 serve: --signup is invite, open or closed, not %q\n", s.signUp)
-		return s, errUsage
-	}
-	for text := range strings.FieldsFuncSeq(proxies, func(r rune) bool { return r == ',' || r == ' ' }) {
-		p, err := prefix(text)
-		if err != nil {
-			fmt.Fprintf(stderr, "learn3 serve: --proxies has %q, which is not an address\n", text)
-			return s, errUsage
-		}
-		s.proxies = append(s.proxies, p)
-	}
-	return s, nil
-}
-
-// prefix reads an address, as 10.0.0.2, or a network, as 10.0.0.0/8.
-func prefix(text string) (netip.Prefix, error) {
-	if strings.Contains(text, "/") {
-		return netip.ParsePrefix(text)
-	}
-	a, err := netip.ParseAddr(text)
-	if err != nil {
-		return netip.Prefix{}, err
-	}
-	return a.Prefix(a.BitLen())
-}
-
 // site is the app with what the caller closes at the end.
 type site struct {
 	*full.Site
@@ -117,19 +29,19 @@ type site struct {
 
 func (s *site) Close() error { return errors.Join(s.db.Close(), s.files.Close()) }
 
+// pictures is the folder in the data folder for the pictures of people.
+const pictures = "files"
+
 // open makes the site. The caller closes it.
 func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error) {
 	if err := os.MkdirAll(s.data, 0o700); err != nil {
 		return nil, err
 	}
-	addr := s.database
-	if name, ok := strings.CutPrefix(addr, "sqlite:"); ok && !filepath.IsAbs(name) {
-		addr = "sqlite:" + filepath.ToSlash(filepath.Join(s.data, name))
-	}
-	files, err := blob.NewFolder(filepath.Join(s.data, "files"))
+	files, err := blob.NewFolder(s.in(pictures))
 	if err != nil {
 		return nil, err
 	}
+	addr, _ := s.address()
 	d, err := db.Open(ctx, addr)
 	if err != nil {
 		files.Close()
@@ -138,7 +50,8 @@ func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error
 	out := &site{db: d, files: files}
 	out.Site, err = full.New(full.Options{
 		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name,
-		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.proxies,
+		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets,
+		More: []learn3.Feature{nightly{s, files, log}},
 	})
 	if err != nil {
 		out.Close()
@@ -147,7 +60,11 @@ func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error
 	return out, nil
 }
 
-func migrate(ctx context.Context, s settings, stdout io.Writer) error {
+func migrate(ctx context.Context, args []string, env func(string) string, stdout, stderr io.Writer) error {
+	s, err := settingsFrom("migrate", args, env, stderr)
+	if err != nil {
+		return err
+	}
 	site, err := open(ctx, s, slog.New(slog.DiscardHandler))
 	if err != nil {
 		return err
@@ -158,7 +75,7 @@ func migrate(ctx context.Context, s settings, stdout io.Writer) error {
 		fmt.Fprintf(stdout, "%s %s\n", m.Feature, m.Name)
 	}
 	if err == nil {
-		fmt.Fprintf(stdout, "%d migrations ran\n", len(list))
+		fmt.Fprintf(stdout, "%s ran\n", count(len(list), "migration"))
 	}
 	return err
 }
@@ -171,7 +88,11 @@ func newLog(form string, w io.Writer) *slog.Logger {
 }
 
 // serve runs the server until the context ends. Then it takes no new requests and gives the open ones 20 seconds.
-func serve(ctx context.Context, s settings, stderr io.Writer) error {
+func serve(ctx context.Context, args []string, env func(string) string, stderr io.Writer) error {
+	s, err := settingsFrom("serve", args, env, stderr)
+	if err != nil {
+		return err
+	}
 	log := newLog(s.log, stderr)
 	site, err := open(ctx, s, log)
 	if err != nil {

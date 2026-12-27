@@ -250,11 +250,11 @@ func (b *Bus) Drain(ctx context.Context) error {
 	for {
 		busy := false
 		for _, r := range b.readers {
-			n, err := b.behind(ctx, r.name)
+			w, err := b.behind(ctx, r.name)
 			if err != nil {
 				return err
 			}
-			if n == 0 {
+			if w.Behind == 0 {
 				continue
 			}
 			busy = true
@@ -277,30 +277,37 @@ func (b *Bus) Drain(ctx context.Context) error {
 	}
 }
 
-func (b *Bus) behind(ctx context.Context, name string) (n int, err error) {
+// waiting is what a reader did not handle yet.
+type waiting struct {
+	Behind int
+	Since  time.Time
+}
+
+func (b *Bus) behind(ctx context.Context, name string) (w waiting, err error) {
 	err = b.db.Read(ctx, func(tx *db.Tx) (err error) {
-		n, err = tx.One[int]("SELECT COUNT(*) FROM event WHERE (xid, seq) > (COALESCE((SELECT xid FROM event_reader WHERE name = ?), 0), COALESCE((SELECT seq FROM event_reader WHERE name = ?), 0))", name, name)
+		w, err = tx.One[waiting]("SELECT COUNT(*) AS behind, COALESCE(MIN(at), 0) AS since FROM event WHERE (xid, seq) > (COALESCE((SELECT xid FROM event_reader WHERE name = ?), 0), COALESCE((SELECT seq FROM event_reader WHERE name = ?), 0))", name, name)
 		return err
 	})
-	return n, err
+	return w, err
 }
 
 // Status is the state of one reader, for the page of the host.
 type Status struct {
 	Reader string
-	Behind int // events that it did not handle yet
-	Failed int // events that it gave up on
+	Behind int       // events that it did not handle yet
+	Since  time.Time // when the oldest of them happened, zero when there is none
+	Failed int       // events that it gave up on
 }
 
 // Status returns the state of all readers.
 func (b *Bus) Status(ctx context.Context) ([]Status, error) {
 	var out []Status
 	for _, r := range b.readers {
-		n, err := b.behind(ctx, r.name)
+		w, err := b.behind(ctx, r.name)
 		if err != nil {
 			return nil, err
 		}
-		s := Status{Reader: r.name, Behind: n}
+		s := Status{Reader: r.name, Behind: w.Behind, Since: w.Since}
 		err = b.db.Read(ctx, func(tx *db.Tx) (err error) {
 			s.Failed, err = tx.One[int]("SELECT COUNT(*) FROM event_failed WHERE reader = ?", r.name)
 			return err

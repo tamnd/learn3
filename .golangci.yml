@@ -16,6 +16,8 @@ linters:
     errcheck:
       exclude-functions:
         - (io.Closer).Close
+        - (io/fs.File).Close
+        - (*archive/zip.ReadCloser).Close
         - (*database/sql.Rows).Close
         - (*database/sql.DB).Close
         - (*database/sql.Tx).Rollback

@@ -34,6 +34,12 @@ func TestCommandLine(t *testing.T) {
 		{[]string{"migrate", "--listen", ":1"}, true, "-listen"},
 		{[]string{"serve", "--signup", "all"}, true, `not "all"`},
 		{[]string{"serve", "--proxies", "10.0.0.0/8, home"}, true, `"home"`},
+		{[]string{"serve", "--config", "nothing.toml"}, false, ""},
+		{[]string{"init", "--help"}, false, "-owner"},
+		{[]string{"backup", "--backups", ""}, true, "--backups"},
+		{[]string{"restore"}, true, "learn3 restore <file>"},
+		{[]string{"restore", "help"}, false, "learn3 restore <file>"},
+		{[]string{"doctor", "--help"}, false, "-quiet"},
 		{[]string{"user"}, true, "learn3 user add"},
 		{[]string{"user", "help"}, false, "learn3 user add"},
 		{[]string{"user", "fly", "kim"}, true, "learn3 user add"},
@@ -140,7 +146,7 @@ func TestUser(t *testing.T) {
 
 func TestProxies(t *testing.T) {
 	s, err := settingsFrom("serve", []string{"--proxies", "10.0.0.0/8, 127.0.0.1,::1"}, none, io.Discard)
-	if err != nil || fmt.Sprint(s.proxies) != "[10.0.0.0/8 127.0.0.1/32 ::1/128]" {
-		t.Errorf("got %v, %v", s.proxies, err)
+	if err != nil || fmt.Sprint(s.nets) != "[10.0.0.0/8 127.0.0.1/32 ::1/128]" {
+		t.Errorf("got %v, %v", s.nets, err)
 	}
 }

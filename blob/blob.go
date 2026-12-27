@@ -111,6 +111,32 @@ func (f *Folder) Open(_ context.Context, name string) (File, error) {
 	return r, nil
 }
 
+// Names returns the names of all files, for a backup.
+func (f *Folder) Names(ctx context.Context) (list []string, err error) {
+	dirs, err := fs.ReadDir(f.root.FS(), ".")
+	if err != nil {
+		return nil, err
+	}
+	for _, dir := range dirs {
+		if !dir.IsDir() || len(dir.Name()) != 2 {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		files, err := fs.ReadDir(f.root.FS(), dir.Name())
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range files {
+			if isName(e.Name()) {
+				list = append(list, e.Name())
+			}
+		}
+	}
+	return list, nil
+}
+
 // Clean deletes the files that nobody uses, and what an upload that stopped has left.
 func (f *Folder) Clean(ctx context.Context, before time.Time, used func(names []string) (map[string]bool, error)) (n int, err error) {
 	dirs, err := fs.ReadDir(f.root.FS(), ".")

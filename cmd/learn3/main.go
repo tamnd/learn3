@@ -1,10 +1,9 @@
 // Command learn3 is the server.
 //
-//	learn3 migrate --data /var/lib/learn3
-//	learn3 user add kim --role owner --data /var/lib/learn3
-//	learn3 serve --data /var/lib/learn3 --listen 127.0.0.1:4330
+//	learn3 init --owner kim --data /var/lib/learn3
+//	learn3 serve
 //
-// A setting comes from the flag, or from the environment, as LEARN3_LISTEN for --listen, or from the default.
+// A setting comes from the flag, as --listen, or from the environment, as LEARN3_LISTEN, or from the file learn3.toml, or from the default.
 package main
 
 import (
@@ -26,9 +25,13 @@ var version = ""
 const usage = `learn3 is a platform for people who learn.
 
 Usage:
+  learn3 init       write the settings file, make the tables and add the first owner
   learn3 serve      run the server
   learn3 migrate    bring the database to the state that this version needs
   learn3 user       add a person, or change the password or the role of a person
+  learn3 backup     write a backup of the database and the pictures
+  learn3 restore    bring a backup into an empty data folder
+  learn3 doctor     look for problems, and say how to correct them
   learn3 version    show the version
 
 Use learn3 <command> --help for the settings of a command.
@@ -56,34 +59,34 @@ func run(ctx context.Context, args []string, env func(string) string, stdin io.R
 		fmt.Fprint(stderr, usage)
 		return errUsage
 	}
-	switch args[0] {
-	case "serve", "migrate":
-		s, err := settingsFrom(args[0], args[1:], env, stderr)
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if args[0] == "migrate" {
-			return migrate(ctx, s, stdout)
-		}
-		return serve(ctx, s, stderr)
+	var err error
+	switch command, rest := args[0], args[1:]; command {
+	case "init":
+		err = initSite(ctx, rest, env, stdin, stdout, stderr)
+	case "serve":
+		err = serve(ctx, rest, env, stderr)
+	case "migrate":
+		err = migrate(ctx, rest, env, stdout, stderr)
 	case "user":
-		err := user(ctx, args[1:], env, stdin, stdout, stderr)
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
-		return err
+		err = user(ctx, rest, env, stdin, stdout, stderr)
+	case "backup":
+		err = backup(ctx, rest, env, stdout, stderr)
+	case "restore":
+		err = restore(ctx, rest, env, stdout, stderr)
+	case "doctor":
+		err = doctor(ctx, rest, env, stdout, stderr)
 	case "version", "--version":
 		fmt.Fprintln(stdout, "learn3", versionText())
-		return nil
 	case "help", "--help", "-h":
 		fmt.Fprint(stdout, usage)
+	default:
+		fmt.Fprintf(stderr, "learn3: there is no command %q\n\n%s", command, usage)
+		return errUsage
+	}
+	if errors.Is(err, flag.ErrHelp) {
 		return nil
 	}
-	fmt.Fprintf(stderr, "learn3: there is no command %q\n\n%s", args[0], usage)
-	return errUsage
+	return err
 }
 
 // versionText returns the version of the release, or the one that "go install" wrote into the binary.

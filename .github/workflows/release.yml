@@ -43,7 +43,12 @@ jobs:
         run: |
           mkdir try && tar -xzf dist/learn3_*_linux_amd64.tar.gz -C try
           try/learn3 version
-          try/learn3 migrate --data try/data
+          cd try
+          echo "a password for this test only" | ./learn3 init --owner kim
+          ./learn3 backup --verify
+          ./learn3 restore data/backups/learn3-*.zip --data restored
+          ./learn3 migrate --data restored
+          cd ..
           ls -l dist
 
   release:
