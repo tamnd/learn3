@@ -99,11 +99,26 @@ func TestConcept(t *testing.T) {
 	each(t, func(t *testing.T, site *full.Site, url string) {
 		install(t, site)
 		b := uitest.NewBrowser(t, url)
-		b.Open("/math/concepts/line").Is(200).Sees("Definition 1.1 (Line).", "It opens", "The book does not define the grey ones yet.", "determinant", "plane", "Exercises for it", "Exercise 1.2").Misses("It needs", "The mark", "in all")
-		b.Click("determinant").Is(200).Sees("It needs", "line", "The book uses it in", "Theorem 1.2", "Exercise 1.1").Misses("It opens")
-		b.Open("/math/concepts/plane").Is(200).Sees("The book does not define this concept yet.", "It needs").Click("line").Is(200).Sees("Definition 1.1 (Line).")
+		b.Open("/math/concepts/line").Is(200).Sees("Definition 1.1 (Line).", "It opens", "The book does not define the grey ones yet.", "Determinant", "Plane", "Exercises for it", "Exercise 1.2").Misses("It needs", "The mark", "in all")
+		b.Click("Determinant").Is(200).Sees("It needs", "Line", "The book uses it in", "Theorem 1.2", "Exercise 1.1").Misses("It opens")
+		b.Open("/math/concepts/plane").Is(200).Sees("The book does not define this concept yet.", "It needs").Click("Line").Is(200).Sees("Definition 1.1 (Line).")
 		b.Open("/ref/concept:math/determinant").Is(200).Sees("It needs")
-		b.Press("Use", "lang", "vi").Open("/math/concepts/line").Is(200).Sees("đường thẳng", "Định nghĩa 1.1 (Đường thẳng).", "Mở đường cho", "định thức")
+		b.Press("Use", "lang", "vi").Open("/math/concepts/line").Is(200).Sees("Đường thẳng", "Định nghĩa 1.1 (Đường thẳng).", "Mở đường cho", "Định thức")
+	})
+}
+
+func TestMap(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		b := uitest.NewBrowser(t, url)
+		b.Open("/math/L1").Click("Map of the concepts").Is(200).Sees("1 Lines", "Line", "Determinant").Misses("Plane")
+		b.Click("Determinant").Is(200).Sees("It needs").Click("See it on the map").Is(200).Sees("Determinant", "Line").Misses("Plane")
+		b.Click("Line").Is(200).Sees("Plane", "The book does not define the grey ones yet.").Click("Go to the page of the concept").Is(200).Sees("Definition 1.1 (Line).")
+		b.Open("/ref/concept:math/plane").Click("See it on the map").Is(200).Sees("Plane", "Line")
+		for _, address := range []string{"/math/map/L9", "/math/map/concepts/none", "/math/map/"} {
+			b.Open(address).Is(404)
+		}
+		b.Press("Use", "lang", "vi").Open("/math/map/L1").Is(200).Sees("Bản đồ khái niệm", "Đường thẳng", "Định thức")
 	})
 }
 

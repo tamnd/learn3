@@ -171,6 +171,9 @@ func (a *Web) read(w http.ResponseWriter, r *http.Request, b *book) error {
 	if id, ok := strings.CutPrefix(path, "concepts/"); ok {
 		return a.concept(w, r, b, id)
 	}
+	if name, ok := strings.CutPrefix(path, "map/"); ok {
+		return a.mapOf(w, r, b, name)
+	}
 	kind := ref.Section
 	if !strings.Contains(path, "/") {
 		kind = ref.Volume
@@ -183,6 +186,7 @@ type volumeData struct {
 	Code     string
 	Name     Name
 	Needs    []Link
+	Map      string // empty for a volume that defines no concept
 	Chapters []chapter
 	Rights   Rights
 }
@@ -202,6 +206,9 @@ func (a *Web) volume(w http.ResponseWriter, r *http.Request, b *book, v *pack.Vo
 	}
 	for i := range v.Chapters {
 		d.Chapters = append(d.Chapters, b.chapter(&v.Chapters[i], ""))
+		if len(b.defines(&v.Chapters[i])) > 0 {
+			d.Map = b.url("map/" + v.Code)
+		}
 	}
 	return a.web.Show(w, r, "volume", d)
 }

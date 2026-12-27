@@ -70,12 +70,31 @@ a.entry-of:hover { background: var(--fill); text-decoration: none; }
 .toc.small .first { color: var(--ink); font-weight: 600; }
 .toc.small [aria-current] { background: var(--fill); color: var(--ink); font-weight: 600; }
 /* Concepts next to one, in columns. A concept that the book does not define yet is grey. */
-h1.term::first-letter, .terms a::first-letter { text-transform: uppercase; }
 .terms { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); margin-bottom: 1rem; }
 .terms .entry-of { display: block; }
 .terms .later { color: var(--ink-3); }
 .rest { margin: 0 0 1.5rem; }
 .rest > summary { width: fit-content; margin-bottom: .5rem; color: var(--ink-3); cursor: pointer; }
+.ways { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+
+/* The map: a pill for each concept, and a thin line to each one that needs it. The server draws it two times, for a wide window and for a phone. */
+.map { display: block; width: 100%; height: auto; margin: .5rem 0 2.5rem; }
+.map.narrow { display: none; }
+.map text { fill: var(--ink); font-family: var(--sans); font-size: 14px; text-anchor: middle; dominant-baseline: central; }
+.map rect { fill: var(--fill); }
+.map path { fill: none; stroke: var(--ink-3); stroke-opacity: .35; stroke-width: 1.25; }
+.map a:hover { text-decoration: none; }
+.map :hover > rect, .map .next rect { fill: var(--fill-2); }
+.map path.next { stroke: var(--ink); stroke-opacity: 1; }
+.map .later text { fill: var(--ink-3); }
+.map .early rect { fill: var(--paper); }
+.map .early text { fill: var(--ink-2); }
+.map .here rect, .map .here:hover rect { fill: var(--strong); }
+.map .here text { fill: var(--on-strong); font-weight: 600; }
+@media (max-width: 36rem) {
+  .map.wide { display: none; }
+  .map.narrow { display: block; }
+}
 
 .turn { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 3rem 0 1.5rem; }
 .turn a { padding: .75rem 1rem; border-radius: var(--round); background: var(--fill); color: var(--ink); line-height: 1.35; }

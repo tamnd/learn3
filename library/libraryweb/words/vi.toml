@@ -26,6 +26,13 @@ needs = "Cần biết trước"
 opens = "Mở đường cho"
 exercises = "Bài tập rèn luyện"
 used_in = "Sách dùng khái niệm này ở"
+map = "Bản đồ khái niệm"
+on_the_map = "Xem trên bản đồ"
+map_of = "Bản đồ của {0}"
+map_volume = "Mỗi đường đi xuống từ một khái niệm đến khái niệm cần nó. Tên không có nền là khái niệm của chương trước."
+map_concept = "Mỗi đường đi xuống từ một khái niệm đến khái niệm cần nó. Mở một khái niệm để chuyển bản đồ đến đó."
+map_part = "Khái niệm này mở đường cho nhiều khái niệm khác nên bản đồ chỉ có một phần."
+to_concept = "Đến trang của khái niệm"
 
 [volumes]
 other = "{0} quyển"

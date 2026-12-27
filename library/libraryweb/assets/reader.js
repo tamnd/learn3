@@ -43,3 +43,19 @@ document.addEventListener("click", async (e) => {
   }
   link.ariaExpanded = String(!part.hidden);
 });
+
+// On the map, a concept under the pointer shows its own lines and the concepts at their ends.
+for (const map of document.querySelectorAll(".map")) {
+  const mark = (e) => {
+    const box = e.type === "pointerover" || e.type === "focusin" ? e.target.closest("a") : null;
+    const near = new Set([box?.dataset.box]);
+    for (const line of map.querySelectorAll("path")) {
+      const { from, to } = line.dataset;
+      const on = box !== null && (from === box.dataset.box || to === box.dataset.box);
+      line.classList.toggle("next", on);
+      if (on) near.add(from).add(to);
+    }
+    for (const a of map.querySelectorAll("a")) a.classList.toggle("next", near.has(a.dataset.box));
+  };
+  for (const type of ["pointerover", "pointerleave", "focusin", "focusout"]) map.addEventListener(type, mark);
+}
