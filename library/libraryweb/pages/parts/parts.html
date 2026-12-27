@@ -4,3 +4,7 @@
 <script type="module" src="{{asset "reader.js"}}"></script>{{end}}
 
 {{define "entry"}}<a class="entry-of" href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Number}}<span class="number">{{.}}</span> {{end}}<span>{{.Name.HTML}}</span></a>{{end}}
+
+{{define "kind"}}{{if eq . "hint"}}{{t "hint"}}{{else if eq . "solution"}}{{t "solution"}}{{else if eq . "answer"}}{{t "answer"}}{{else}}Lean{{end}}{{end}}
+
+{{define "more"}}<span class="more">{{range .}}<a href="{{.URL}}">{{template "kind" .Kind}}</a>{{end}}</span>{{end}}

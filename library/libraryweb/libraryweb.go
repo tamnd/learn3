@@ -48,6 +48,7 @@ func (a *Web) Routes(m *httpx.Mux) {
 	for _, subject := range a.s.Subjects() {
 		m.Page("GET /"+subject, a.with(subject, a.subject))
 		m.Page("GET /"+subject+"/{path...}", a.with(subject, a.read))
+		m.Page("GET /"+subject+"/item/{label}", a.with(subject, a.item))
 		m.Page("GET /"+subject+"/figures/{name}", a.figure, httpx.Cost(0))
 	}
 }
@@ -248,10 +249,14 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 	if err != nil {
 		return err
 	}
+	marks, err := a.marks(r, b, p.Section.Path)
+	if err != nil {
+		return err
+	}
 	d := sectionData{
 		Volume: b.volume(p.Volume), Chapter: b.chapter(p.Chapter, p.Section.Path),
 		Number: p.Section.Number, Name: b.name(p.Section.Title),
-		Text: template.HTML(library.Marks(text, func(string) string { return "" })), //nolint:gosec // library makes this HTML from the tokens that a pack can have
+		Text: template.HTML(library.Marks(text, func(label string) string { return marks[label] })), //nolint:gosec // library makes this HTML from the tokens that a pack can have
 		In:   in, Draft: p.Section.State[in] == "draft", Rights: b.rights(),
 	}
 	if p.Section.Kind == "opening" {

@@ -74,6 +74,26 @@ func TestReader(t *testing.T) {
 	})
 }
 
+// A hint, a solution and a statement in Lean are one click away, on the page of the item.
+func TestItem(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		b := uitest.NewBrowser(t, url)
+		b.Open("/math/L1/01-lines/exercises").Is(200).Sees("Exercise 1.1 (Find the point).").Misses("The second equation gives")
+		b.Click("Hint").Is(200).Sees("Exercise 1.1 (Find the point).", "Solve the second equation for", "The second equation gives", "Theorem 1.2").Misses("Three lines are given")
+		if !strings.HasSuffix(b.URL, "/math/item/exr:meet#hint") {
+			t.Errorf("the hint is at %s", b.URL)
+		}
+		b.Click("Read it in Exercises").Is(200).Sees("Three lines are given")
+
+		b.Open("/math/L1/01-lines/02-two-lines").Click("Lean").Is(200).Sees("Theorem 1.2 (Two lines meet in one point).", "theorem one_point", "Lean has the statement, but no proof yet.", "Small.one_point", "determinant").Misses("Proof.")
+		b.Open("/math/item/chk:parallel").Is(200).Sees("Check yourself 1.1.", "Answer", "Two times the first equation is")
+		b.Press("Use", "lang", "vi").Open("/math/item/exr:meet").Is(200).Sees("Lời giải", "Phương trình thứ hai cho", "Solve the second equation for")
+		b.Open("/math/item/thm:none").Is(404)
+		b.Open("/math/item/none").Is(404)
+	})
+}
+
 // A new edition gives two things a new name and takes one thing away.
 func TestOldAddresses(t *testing.T) {
 	each(t, func(t *testing.T, site *full.Site, url string) {
@@ -90,6 +110,7 @@ func TestOldAddresses(t *testing.T) {
 			b.Open(address).Is(200).Sees("1.2 Two lines")
 		}
 		b.Open("/ref/stmt:math/thm:one-point").Is(200).Sees("Theorem 1.2")
+		b.Open("/math/item/thm:one-point").Is(200).Sees("Theorem 1.2")
 		if !strings.HasSuffix(b.URL, "/math/L1/01-lines/02-pairs#thm:meet") {
 			t.Errorf("the old name of the theorem leads to %s", b.URL)
 		}

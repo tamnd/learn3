@@ -71,3 +71,21 @@ func TestMarks(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestBlock(t *testing.T) {
+	const text = `<p>a</p><div class="block" id="thm:a"><p>b</p><div class="line">c</div><div>d</div></div><figure class="block" id="fig:a"><figcaption>e</figcaption></figure><p id="thm:b">f</p><pre>g</pre>`
+	for label, want := range map[string]string{
+		"thm:a": `<div class="block" id="thm:a"><p>b</p><div class="line">c</div><div>d</div></div>`,
+		"fig:a": `<figure class="block" id="fig:a"><figcaption>e</figcaption></figure>`,
+		"thm:b": `<p id="thm:b">f</p>`,
+		"thm:c": "",
+		`a"b`:   "",
+	} {
+		if got := Block(text, label); got != want {
+			t.Errorf("the block %s is %q, want %q", label, got, want)
+		}
+	}
+	if got := Block(`<div id="x"><p>`, "x"); got != "" {
+		t.Errorf("a block with no end is %q", got)
+	}
+}

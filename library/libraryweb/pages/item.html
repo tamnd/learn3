@@ -1,0 +1,23 @@
+{{define "head"}}{{template "reader"}}{{end}}
+{{define "title"}}{{.Data.Name}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<p class="way"><a href="{{$d.Volume.URL}}">{{$d.Volume.Number}} {{$d.Volume.Name.HTML}}</a></p>
+<h1 class="hide">{{$d.Name}}</h1>
+<div class="text book" lang="{{$d.In}}">{{$d.Text}}</div>
+<p><a href="{{$d.Section.URL}}">{{t "in_the_text"}} {{with $d.Section.Number}}{{.}} {{end}}{{$d.Section.Name.HTML}}</a></p>
+{{range $d.Answers}}<details class="behind"><summary>{{template "kind" .Kind}}</summary>
+<div id="{{.Kind}}" class="text book answer" lang="{{.In}}">{{.Text}}</div>
+</details>
+{{end}}{{with $d.Lean}}<details class="behind"><summary>{{template "kind" "lean"}}</summary>
+<div id="lean" class="text book answer">{{range .}}
+<pre><code>{{.Statement}}</code></pre>
+<p class="quiet facts"><span>{{if eq .State "complete"}}{{t "lean_complete"}}{{else if eq .State "open"}}{{t "lean_open"}}{{else}}{{t "lean_stated"}}{{end}}</span> {{if .URL}}<a href="{{.URL}}" rel="noopener">{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}</p>{{end}}
+</div>
+</details>
+{{end}}
+{{with $d.Uses}}<h2>{{t "uses"}}</h2>
+<ul class="rows">
+{{range .}}<li><a class="thing" href="{{.URL}}"><b>{{.Title}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a></li>
+{{end}}</ul>{{end}}
+{{template "rights" $d.Rights}}
+{{end}}
