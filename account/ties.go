@@ -196,6 +196,12 @@ func following(tx *db.Tx, person id.ID) ([]id.ID, error) {
 	return tx.All[id.ID]("SELECT person FROM account_follow WHERE follower = ? AND accepted = 1", person)
 }
 
+// circles returns the spaces of the followers that a person can read: of the people whom they follow, and their own.
+func circles(tx *db.Tx, person id.ID) ([]id.ID, error) {
+	list, err := following(tx, person)
+	return append(list, person), err
+}
+
 // Side chooses a list of People.
 type Side string
 

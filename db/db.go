@@ -4,6 +4,8 @@
 //
 //	tx.All[Post]("SELECT id, body FROM post_post WHERE author {{in ids}} ORDER BY id DESC", ids)
 //
+// The token {{rows ids}} makes a table of a list of ids, with the column v.
+//
 // These conventions keep the two databases equal:
 //
 //   - A column is never NULL. Zero or an empty text means "none".
@@ -32,7 +34,7 @@ type Dialect interface {
 	Name() string
 	// Rewrite changes the parameters and the tokens of a query.
 	Rewrite(query string) string
-	// List makes the parameter for {{in ids}} and {{in texts}}.
+	// List makes the parameter for {{in ids}}, {{in texts}} and {{rows ids}}.
 	List(v any) (any, error)
 	// Schema changes the tokens of a migration.
 	Schema(ddl string) string

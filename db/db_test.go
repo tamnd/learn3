@@ -76,6 +76,10 @@ func TestRoundTrip(t *testing.T) {
 			if !got.When.IsZero() || !got.About.IsZero() || got.Open {
 				t.Errorf("the zero values are %+v", got)
 			}
+			both, err := tx.All[id.ID]("SELECT a.v FROM {{rows ids}} a WHERE a.v > ? ORDER BY a.v DESC", db.List([]id.ID{2, 1 << 60, 7}), 2)
+			if err != nil || !slices.Equal(both, []id.ID{1 << 60, 7}) {
+				t.Errorf("the rows of a list are %v, %v", both, err)
+			}
 			ids, err := tx.All[id.ID]("SELECT id FROM thing WHERE id {{in ids}} AND name {{in texts}} ORDER BY id", db.List([]id.ID{2, 1 << 60, 7}), db.List([]string{"", want.Name}))
 			if err != nil {
 				return err

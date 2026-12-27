@@ -388,7 +388,7 @@ func (s *Service) Open(ctx context.Context, token string) (v access.Viewer, err 
 		}
 		r = list[0]
 		v = access.Viewer{User: r.Person, Staff: r.Role >= Moderator, Session: r.Session, Lang: r.Lang}
-		v.Spaces, err = following(tx, r.Person)
+		v.Spaces, err = circles(tx, r.Person)
 		return err
 	})
 	if err != nil {
