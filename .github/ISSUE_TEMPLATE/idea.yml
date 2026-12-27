@@ -1,0 +1,11 @@
+name: Idea
+description: Something that learn3 should do
+labels: ["type: feature"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need
+      description: Say what you want to do as a learner, a teacher or a programmer. The way to do it can come later.
+    validations:
+      required: true

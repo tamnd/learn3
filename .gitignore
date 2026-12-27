@@ -1,0 +1,9 @@
+/dist/
+/bin/
+/learn3
+*.db
+*.db-shm
+*.db-wal
+*.test
+*.out
+.DS_Store
