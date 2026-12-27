@@ -34,3 +34,15 @@ A feature is a Go type with the method `Name`. Everything else is an optional in
 ## Access
 
 Each row that can be shared has an author and an audience. The audience is private, one space, or public. A space is a group, a channel or the followers of a person. All lists use one filter, from the package `access`.
+
+## Database
+
+A feature writes plain SQL that SQLite and Postgres both accept. The package `db` changes the parameters and the types for each database, and it has one test helper that runs a test on both.
+
+```go
+notes, err := tx.All[Note]("SELECT id, title FROM note_note WHERE author = ? ORDER BY id DESC LIMIT 50", author)
+```
+
+`Read` gives a transaction that sees one state. `Write` gives a serializable transaction, so it can read, decide and write. The database can ask for a second try, and then the function runs again. An effect outside the database goes into `tx.After`.
+
+The migrations of a feature are SQL files in its package. A file that ran must not change later, and `Migrate` checks its hash.

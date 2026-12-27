@@ -17,6 +17,9 @@ linters:
       exclude-functions:
         - (io.Closer).Close
         - (*database/sql.Rows).Close
+        - (*database/sql.DB).Close
+        - (*database/sql.Tx).Rollback
+        - (*github.com/tamnd/learn3/db.DB).Close
         - (*os.File).Close
         - fmt.Fprintf
         - fmt.Fprintln
