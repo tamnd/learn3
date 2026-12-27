@@ -1,0 +1,48 @@
+# Measurements
+
+This page has the tests that decided something in the design. Each part says what we measured, what came out, and what it does not show.
+
+## Formulas
+
+**All formulas of one large text.** We converted the 592,343 different formulas of the Math 3.0 handbook from TeX to MathML. 14 of them have an error, which is 0.0024 percent. All 14 have a mistake in the source, or a formula inside text, which the converter does not support.
+
+**Pictures.** We took 300 formulas from the same text by chance, 150 inline and 150 display, and showed them next to KaTeX 0.19.3 in Chromium 161, Firefox 162 and WebKit 27.2. One reader looked for formulas that a person can misread. The limit was 3 percent. Above it, we would send KaTeX to the browser as a second way.
+
+| Browser | Hard to read at first | Hard to read now |
+| --- | --- | --- |
+| Chromium | 27 | 1 |
+| Firefox | 0 | 0 |
+| WebKit | 21 | 0 |
+
+The first problem was the prime in f', which was as small as a dot in 21 formulas. A rule in the style of `mathfont` asks the font for the larger form. The second problem was a closing bracket with an exponent, which stayed small in Chromium in 6 formulas. `doc/mathml` now puts such a bracket in a row of its own. The one that is left is a long arrow with a text over it. In Chromium it has no head at some sizes of the page.
+
+The font matters more than the converter. A browser reads the sizes of roots and brackets from the `MATH` table of the font. The copy of Libertinus Math on npm that we tried first has no such table, and also not the WOFF2 file of the Libertinus release. With that font the brackets do not grow, and some relations are upside down. `mathfont` has a copy with the table, and a test checks it.
+
+This test does not show how Safari on a phone draws the formulas. WebKit is the engine of Safari, but it ran on Linux.
+
+## The SQLite driver
+
+We compared two drivers without cgo: `modernc.org/sqlite` and `github.com/ncruces/go-sqlite3`. The machine had 6 cores and also did other work. The table had 300,000 rows, both drivers had the same settings, and each test ran two times in turn. The numbers are microseconds of processor time for one operation.
+
+| Work | modernc | ncruces |
+| --- | --- | --- |
+| One page of a list, 1 caller | 140, 150 | 155, 156 |
+| One page of a list, 8 callers | 161, 176 | 197, 206 |
+| One page of a list while another caller writes | 432, 507 | 352, 378 |
+| Text search, 1 caller | 284, 315 | 251, 266 |
+| Text search, 8 callers | 452, 513 | 295, 305 |
+| One small write, 1 caller | 121, 140 | 124, 142 |
+| One small write, 64 callers | 134, 145 | 130, 137 |
+
+We use modernc. Lists and writes are most of the work, and there the two are close. For many searches at the same time ncruces needs about 35 to 40 percent less, so this is a choice and not a clear win. Only `db/sqlite` knows the driver, so a change stays in one package.
+
+## Small writes with SQLite
+
+A small write is one message and its event, saved together, while one reader follows the events. SQLite has one writer at a time. The machine is the same as above.
+
+| Test | Result |
+| --- | --- |
+| 32 callers without a pause | 2,500 to 3,600 writes a second, 99 percent of them in 30 to 44 ms |
+| 1,000 writes a second | Median about 1 ms, 95 percent in 10 to 25 ms |
+
+The goal of 5 ms holds for the median and not for 95 percent of the writes on this busy machine. A site with 1,000 messages a second is much larger than what we expect on SQLite. We have no result for Postgres on a quiet machine yet.
