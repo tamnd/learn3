@@ -60,3 +60,13 @@ bus.On("tag", []string{"note.created", "note.changed"}, func(ctx context.Context
 A reader can get the same event twice after a crash, so its work must be safe to repeat. After an error it tries again with longer pauses. After 20 errors it puts the event on a list for the host and goes on. An event has no text of a person in it, only references.
 
 `job` runs work on a schedule, as cleaning old sessions each night. The time of the next run is a row in the database, so a restart does not lose a run. With more processes on one database, each run happens in one of them.
+
+## Texts and formulas
+
+All texts have one format: Markdown with formulas, references, tags and blocks. [format.md](format.md) shows it. The package `doc` reads it, and a feature chooses a profile that says which forms are possible. A message has no headings, and only a note has review cards.
+
+Showing a text has two steps. `Render` makes HTML when the text is saved, with a mark for each reference. `Fill` puts the titles and links into it when the page is made, because a title can change and one reader can see a thing that another cannot.
+
+HTML in a text is shown as text. The package writes all HTML from its own tree, so there is no list of dangerous tags. A fuzz test reads the result as a browser does and checks that only our elements are in it.
+
+`doc/mathml` turns TeX into MathML on the server, so a page needs no script for its formulas.
