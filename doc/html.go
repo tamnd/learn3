@@ -416,6 +416,36 @@ func Marks(stored string) []ref.Ref {
 	}
 }
 
+// Shown returns the references of a stored text that a reader sees at once, in the order of the text. The ones in a spoiler are not there, but its exercise is.
+func Shown(stored string) []ref.Ref {
+	var b strings.Builder
+	for depth := 0; ; {
+		open, end := strings.Index(stored, spoilerOpen), strings.Index(stored, spoilerEnd)
+		at := end
+		if open >= 0 && open < end {
+			at = open
+		}
+		if at < 0 {
+			if depth == 0 {
+				b.WriteString(stored)
+			}
+			return Marks(b.String())
+		}
+		if depth == 0 {
+			b.WriteString(stored[:at])
+		}
+		if at == end {
+			stored, depth = stored[end+len(spoilerEnd):], max(depth-1, 0)
+			continue
+		}
+		head, rest, _ := strings.Cut(stored[at:], ">")
+		if depth == 0 {
+			b.WriteString(head + ">")
+		}
+		stored, depth = rest, depth+1
+	}
+}
+
 // View is what one viewer gets.
 type View struct {
 	// Cards has the references that the viewer may see.

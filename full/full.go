@@ -234,7 +234,7 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	contentWeb, err := libraryweb.New(content, shell)
+	contentWeb, err := libraryweb.New(content, shell, libraryweb.Options{Write: "/posts/new"})
 	if err != nil {
 		return nil, err
 	}

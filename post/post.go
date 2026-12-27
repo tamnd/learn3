@@ -131,7 +131,7 @@ type Post struct {
 	Pictures []Picture     `json:"pictures,omitzero"`
 
 	About ref.Ref   `json:"about,omitzero"` // the thing that the post is about
-	Card  *ref.Card `json:"card,omitzero"`  // its card, after Finish
+	Card  *ref.Card `json:"card,omitzero"`  // the card of About or of the first content that the text names, after Finish
 	Quote *Quote    `json:"quote,omitzero"`
 	Poll  *Poll     `json:"poll,omitzero"`
 
@@ -807,9 +807,21 @@ func (s *Service) Finish(ctx context.Context, view doc.View, posts ...*Post) err
 	for _, p := range posts {
 		if c, ok := view.Cards[p.About]; ok && !p.About.IsZero() {
 			p.Card = &c
+		} else if p.About.IsZero() {
+			p.Card = named(p.HTML, view.Cards)
 		}
 	}
 	return doc.Finish(ctx, nil, view, texts...)
+}
+
+// named returns the card of the first theorem, exercise, section, concept or volume that a reader sees in a text. The names of people and of other posts get no card.
+func named(html string, cards map[ref.Ref]ref.Card) *ref.Card {
+	for _, r := range doc.Shown(html) {
+		if c, ok := cards[r]; ok && r.Subject() != "" {
+			return &c
+		}
+	}
+	return nil
 }
 
 // FinishVersions fills the references in the texts of a history.

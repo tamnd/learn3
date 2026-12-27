@@ -3,6 +3,7 @@ package doc_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -198,6 +199,18 @@ func TestMaySpoil(t *testing.T) {
 		if got := d.MaySpoil(); len(got) != c.want {
 			t.Errorf("%q gave %v, want %d", c.src, got, c.want)
 		}
+	}
+}
+
+// A page can show more about a reference, but not about one that the reader has not opened.
+func TestShown(t *testing.T) {
+	d, _ := doc.Parse("See @thm:a.\n\n::: spoiler exr:b\nUse @thm:c.\n:::\n\nThen @lem:d and @thm:a.\n\n::: spoiler\n@lem:e\n:::\n", doc.Post.In("math"))
+	html, _ := (&doc.Renderer{}).Render(d)
+	if got := fmt.Sprint(doc.Shown(html)); got != "[stmt:math/thm:a exercise:math/exr:b stmt:math/lem:d]" {
+		t.Errorf("a reader sees %s", got)
+	}
+	if got := doc.Marks(html); len(got) != 5 {
+		t.Errorf("the text has %v", got)
 	}
 }
 

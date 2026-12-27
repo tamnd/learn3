@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - Each volume has a map of its concepts, chapter by chapter, at `/math/map/` and its code. Each concept has a map too, with two steps of what it needs and what it opens. The server draws the picture, so it works without a script, and there is one picture for a wide window and one for a phone.
+- A post shows the card of the first theorem, exercise, section, concept or volume that its text names, with the title and the place in the book. The page of a theorem, an exercise and a concept has a link that starts a post about it. Nothing in a spoiler gets a card.
 
 ## 0.2.1 (2026-12-28)
 

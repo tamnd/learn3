@@ -169,5 +169,23 @@ type Card struct {
 	Helps bool `json:"-"`
 }
 
+// Heading is the title when it stands alone. The name of a concept starts with a small letter, because a card puts it into a sentence too.
+func (c Card) Heading() string {
+	if c.Ref.Kind == Concept {
+		return Capital(c.Title)
+	}
+	return c.Title
+}
+
+// Capital gives a text a capital letter at its start. A letter that stands alone, as in "p-adic number", stays small.
+func Capital(s string) string {
+	first, size := utf8.DecodeRuneInString(s)
+	second, _ := utf8.DecodeRuneInString(s[size:])
+	if !unicode.IsLower(first) || !unicode.IsLower(second) {
+		return s
+	}
+	return string(unicode.ToUpper(first)) + s[size:]
+}
+
 // Lookup turns references into cards for the viewer in the context. A reference that the viewer may not see is absent from the result, as a reference to nothing is.
 type Lookup func(ctx context.Context, refs []Ref) (map[Ref]Card, error)

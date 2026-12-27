@@ -10,5 +10,7 @@
 {{define "more"}}<span class="more">{{range .}}<a href="{{.URL}}">{{template "kind" .Kind}}</a>{{end}}</span>{{end}}
 
 {{define "cards"}}<ul class="rows">
-{{range .}}<li><a class="thing" href="{{.URL}}"><b>{{.Title}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a></li>
+{{range .}}<li><a class="thing" href="{{.URL}}"><b>{{.Heading}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a></li>
 {{end}}</ul>{{end}}
+
+{{define "write"}}{{with .}} <a href="{{.}}">{{t "write"}}</a>{{end}}{{end}}

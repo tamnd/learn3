@@ -33,6 +33,7 @@ map_volume = "A line goes down from a concept to one that needs it. A name with 
 map_concept = "A line goes down from a concept to one that needs it. Open a concept to move the map there."
 map_part = "It opens many concepts, so the map shows only some of them."
 to_concept = "Go to the page of the concept"
+write = "Write a post about it"
 
 [volumes]
 one = "{0} volume"

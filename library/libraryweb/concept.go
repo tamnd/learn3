@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/tamnd/learn3/doc"
@@ -27,6 +26,7 @@ type conceptData struct {
 	Opens    near
 	Train    []ref.Card
 	Used     []ref.Card
+	Write    string // the form for a post about it
 	Rights   Rights
 }
 
@@ -63,14 +63,14 @@ func (b *book) near(ids []string, all int) near {
 	return near{all, later, links[:n], links[n:]}
 }
 
-// term returns the name of a concept with a capital letter at its start. A letter that stands alone, as in "p-adic number", stays small.
+// term returns the name of a concept with a capital letter at its start.
 func (b *book) term(c *pack.Concept) Name {
 	n := b.name(c.Term)
-	first, size := utf8.DecodeRuneInString(n.Plain)
-	second, _ := utf8.DecodeRuneInString(n.Plain[size:])
-	if unicode.IsLower(first) && unicode.IsLower(second) && strings.HasPrefix(string(n.HTML), n.Plain[:size]) {
-		up := string(unicode.ToUpper(first))
-		n.Plain, n.HTML = up+n.Plain[size:], template.HTML(up)+n.HTML[size:] //nolint:gosec // a letter has no tag
+	_, size := utf8.DecodeRuneInString(n.Plain)
+	up := ref.Capital(n.Plain)
+	if up != n.Plain && strings.HasPrefix(string(n.HTML), n.Plain[:size]) {
+		_, large := utf8.DecodeRuneInString(up)
+		n.Plain, n.HTML = up, template.HTML(up[:large])+n.HTML[size:] //nolint:gosec // a letter has no tag
 	}
 	return n
 }
@@ -89,7 +89,7 @@ func (a *Web) concept(w http.ResponseWriter, r *http.Request, b *book, id string
 	d := conceptData{
 		Name: b.term(c), Map: b.url("map/concepts/" + id),
 		Needs: b.near(b.Graph.Needs(id), len(b.Graph.AllNeeds(id))), Opens: b.near(b.Graph.Opens(id), len(b.Graph.AllOpens(id))),
-		Rights: b.rights(),
+		Write: a.write(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}), Rights: b.rights(),
 	}
 	if p, ok := b.Section(c.Home); ok {
 		home := b.section(p.Section, "")

@@ -29,6 +29,8 @@ A formula that cannot be read shows its source, and the editor says what is wron
 
 The first part of a label says what it is: `thm` theorem, `prop` proposition, `lem` lemma, `cor` corollary, `def` definition, `rem` remark, `ex` example, `exr` exercise, `chk` check, `alg` algorithm, `pit` pitfall, `law` law, `eq` equation, `fig` figure, `sec` section.
 
+A post shows a card below its text for the first theorem, exercise, section, concept or volume in it.
+
 ## Blocks
 
 A block starts with `:::` and its kind, and ends with `:::`.

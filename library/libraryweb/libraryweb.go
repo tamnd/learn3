@@ -5,8 +5,10 @@ import (
 	"embed"
 	"html/template"
 	"net/http"
+	"net/url"
 	"strings"
 
+	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/library"
@@ -18,15 +20,22 @@ import (
 //go:embed pages words assets
 var files embed.FS
 
+// Options connects the pages with other features.
+type Options struct {
+	// Write is the address of the form for a new post, as "/posts/new". The page of a theorem, an exercise or a concept adds the parameter "about" with the reference. Without it, there is no link.
+	Write string
+}
+
 // Web is the feature with the pages.
 type Web struct {
 	s   *library.Service
 	u   *ui.UI
 	web *ui.Web
+	opt Options
 }
 
 // New reads the files of the pages. Each subject of the service gets its own address, as /math.
-func New(s *library.Service, u *ui.UI) (*Web, error) {
+func New(s *library.Service, u *ui.UI, opt Options) (*Web, error) {
 	link := ui.Link{URL: "/library", Word: "library", Icon: "library", Order: 15}
 	for _, subject := range s.Subjects() {
 		link.Also = append(link.Also, "/"+subject)
@@ -35,7 +44,7 @@ func New(s *library.Service, u *ui.UI) (*Web, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Web{s, u, web}, nil
+	return &Web{s, u, web, opt}, nil
 }
 
 // Name returns "library.web".
@@ -51,6 +60,14 @@ func (a *Web) Routes(m *httpx.Mux) {
 		m.Page("GET /"+subject+"/item/{label}", a.with(subject, a.item))
 		m.Page("GET /"+subject+"/figures/{name}", a.figure, httpx.Cost(0))
 	}
+}
+
+// write returns the address of the form for a post about something. It is empty for a visitor, who cannot write.
+func (a *Web) write(r *http.Request, about ref.Ref) string {
+	if a.opt.Write == "" || !access.From(r.Context()).SignedIn() {
+		return ""
+	}
+	return a.opt.Write + "?about=" + url.QueryEscape(about.String())
 }
 
 // book is an edition for one request.
