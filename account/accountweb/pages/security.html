@@ -7,6 +7,9 @@
 {{if eq .Done "session"}}<p class="done" role="status">{{t "session_ended"}}</p>{{end}}
 {{if eq .Done "key"}}<p class="done" role="status">{{t "key_added"}}</p>{{end}}
 {{if eq .Done "key_end"}}<p class="done" role="status">{{t "key_ended"}}</p>{{end}}
+{{if eq .Done "mail"}}<p class="done" role="status">{{t "mail_confirmed"}}</p>{{end}}
+{{if eq .Done "mail_sent"}}<p class="done" role="status">{{t "mail_sent"}}</p>{{end}}
+{{if eq .Done "mail_gone"}}<p class="done" role="status">{{t "mail_gone"}}</p>{{end}}
 {{if .Data.HasKeys}}<h2>{{t "keys"}}</h2>
 <p>{{t "keys_why"}}</p>
 {{with .Data.Keys}}<ul class="rows">
@@ -14,6 +17,10 @@
 <form method="post" action="/settings/keys/{{.ID}}/end"><button>{{t "remove"}}</button></form></li>
 {{end}}</ul>{{end}}
 <p class="actions"><a class="button" href="/settings/keys">{{t "key_new"}}</a></p>{{end}}
+{{if .Data.HasMail}}<h2>{{t "mail_address"}}</h2>
+{{if .Data.Address}}<ul class="rows"><li class="row"><span><b>{{.Data.Address}}</b><br><span class="quiet">{{t "mail_only_you"}}</span></span><a class="button" href="/settings/mail">{{t "mail_change"}}</a></li></ul>
+{{else}}<p>{{t "mail_why"}}</p>
+<p class="actions"><a class="button" href="/settings/mail">{{t "mail_add"}}</a></p>{{end}}{{end}}
 <h2>{{t "sessions"}}</h2>
 <ul class="rows">
 {{range .Data.Sessions}}<li class="row"><span><b>{{or .Device (t "device_unknown")}}</b>{{if .Here}} <span class="mark">{{t "here"}}</span>{{end}}<br><span class="quiet">{{t "seen" (ago .Seen)}}</span></span>

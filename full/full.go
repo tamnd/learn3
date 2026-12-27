@@ -28,6 +28,7 @@ import (
 	"github.com/tamnd/learn3/list"
 	"github.com/tamnd/learn3/list/listapi"
 	"github.com/tamnd/learn3/list/listweb"
+	"github.com/tamnd/learn3/mail"
 	"github.com/tamnd/learn3/moderate"
 	"github.com/tamnd/learn3/moderate/moderateapi"
 	"github.com/tamnd/learn3/moderate/moderateweb"
@@ -54,8 +55,11 @@ type Options struct {
 	// Name is the name of the site.
 	Name string
 
-	// URL is the address of the site, as https://learn.example. Without it there are no passkeys.
+	// URL is the address of the site, as https://learn.example. Without it there are no passkeys and no links by mail.
 	URL string
+
+	// Mail sends letters to people. It must return at once, as mail.Queue does. Without it, or without URL, people have no mail address.
+	Mail mail.Sender
 
 	// Files keeps the pictures. Without it, posts and people have no pictures.
 	Files blob.Store
@@ -125,6 +129,7 @@ func New(opt Options) (*Site, error) {
 		Pictures: pictures,
 		SignUp:   opt.SignUp,
 		URL:      opt.URL,
+		Mail:     opt.Mail,
 		Site:     opt.Name,
 		IDs:      ids,
 		Math:     math,

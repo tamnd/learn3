@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - A unit for systemd in the folder `deploy`, with a user of its own and one folder that the server can write.
 - The API takes the header `Idempotency-Key` for new posts and lists. The same request with the same key gives the first answer again for 24 hours, so a program can repeat a request after a broken connection. `httpx.Once` does this for your own routes.
 - Passkeys. A person adds them in the settings and signs in without a password. The new setting `url` has the address of the site and switches them on. The API has routes at `/api/v1/account/keys` and `/api/v1/account/signin/key`, and `account/keytest` is a device for tests.
+- A link by mail to sign in on a new device or to choose a new password. A person adds a mail address in the settings and confirms it with a link. The new settings `smtp` and `sender` switch this on. The package `mail` sends the letters, in English and in Vietnamese, and `mail/mailtest` keeps them for a test.
 - Each person can have a picture. The settings page takes a file and keeps the middle of it as a small square, and `PUT /api/v1/account/picture` does the same. A moderator can take the picture away.
 
 ### Changed

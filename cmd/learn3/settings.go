@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	netmail "net/mail"
 	"net/netip"
 	"net/url"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/tamnd/learn3/account"
+	"github.com/tamnd/learn3/mail"
 )
 
 // settings has the values for one run of a command.
@@ -34,6 +36,9 @@ type settings struct {
 	log      string
 	name     string
 	url      string
+	smtp     string
+	sender   string
+	server   *mail.SMTP // the server of smtp, nil when there is none
 	signUp   string
 	insecure bool
 	proxies  string
@@ -41,7 +46,7 @@ type settings struct {
 }
 
 // known has the names of all settings. A setting has one name: with -- it is a flag, in capital letters after LEARN3_ it is in the environment, and as it is it is in the settings file.
-var known = []string{"data", "database", "backups", "listen", "log", "name", "url", "signup", "proxies", "insecure"}
+var known = []string{"data", "database", "backups", "listen", "log", "name", "url", "smtp", "sender", "signup", "proxies", "insecure"}
 
 const settingsFile = "learn3.toml"
 
@@ -59,7 +64,9 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 		flags.StringVar(&s.listen, "listen", "127.0.0.1:4330", "the `address` for HTTP")
 		flags.StringVar(&s.log, "log", "text", "the `form` of the log, text or json")
 		flags.StringVar(&s.name, "name", "learn3", "the `name` of the site")
-		flags.StringVar(&s.url, "url", "", "the `address` that people use, as https://learn.example. Passkeys belong to it, so do not change it later. Empty means no passkeys")
+		flags.StringVar(&s.url, "url", "", "the `address` that people use, as https://learn.example. Passkeys belong to it, so do not change it later. Empty means no passkeys and no mail")
+		flags.StringVar(&s.smtp, "smtp", "", "the `address` of a mail server, as smtp://name:password@mail.example.org:587. Then people can sign in with a link by mail. Empty means no mail")
+		flags.StringVar(&s.sender, "sender", "", "the `address` that the mail comes from, as learn3@example.org. Empty means learn3 at the name in url")
 		flags.StringVar(&s.signUp, "signup", string(account.Invite), "`who` can make an account: invite, open or closed")
 		flags.StringVar(&s.proxies, "proxies", "", "the `addresses` of the proxies in front of the server, with commas between them")
 		flags.BoolVar(&s.insecure, "insecure", false, "let people sign in over plain HTTP, for a test on your own computer")
@@ -133,6 +140,19 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 			return wrong("--url cannot be %q: %v", s.url, err)
 		}
 		s.url = address
+	}
+	if s.smtp != "" {
+		if s.url == "" {
+			return wrong("--smtp needs --url, because a letter has a link to the site in it")
+		}
+		sender := s.sender
+		if sender == "" {
+			u, _ := url.Parse(s.url) // CheckURL read it above
+			sender = (&netmail.Address{Name: s.name, Address: "learn3@" + u.Hostname()}).String()
+		}
+		if s.server, err = mail.NewSMTP(s.smtp, sender); err != nil {
+			return wrong("%v", err)
+		}
 	}
 	for _, text := range parts(s.proxies) {
 		p, err := prefix(text)
@@ -240,7 +260,7 @@ func (s settings) address() (addr, file string) {
 	return addr, file
 }
 
-// write writes the settings as a file with a comment for each value. A password in the address of the database goes into the file only when secrets is true.
+// write writes the settings as a file with a comment for each value. A password in the address of the database or of the mail server goes into the file only when secrets is true.
 func (s settings) write(w io.Writer, secrets bool) error {
 	fmt.Fprint(w, "# The settings of learn3. A flag, as --listen, and a variable, as LEARN3_LISTEN, win over this file.\n")
 	enc := toml.NewEncoder(w)
@@ -255,8 +275,8 @@ func (s settings) write(w io.Writer, secrets bool) error {
 			value = s.insecure
 		case "proxies":
 			value = append([]string{}, parts(s.proxies)...)
-		case "database":
-			if u, err := url.Parse(s.database); err == nil && u.User != nil && !secrets {
+		case "database", "smtp":
+			if u, err := url.Parse(f.Value.String()); err == nil && u.User != nil && !secrets {
 				u.User = url.User(u.User.Username())
 				value = u.String()
 			}

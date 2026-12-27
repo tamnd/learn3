@@ -1,0 +1,31 @@
+{{define "signin"}}Sign in to {{.Site}}
+Hello @{{.Handle}},
+
+this link signs you in to {{.Site}}:
+
+{{.Link}}
+
+It works one time and for {{.Minutes}} minutes. On its page you can also choose a new password.
+
+If you did not ask for this letter, you can delete it. Nobody can sign in without the link.
+{{end}}
+
+{{define "confirm"}}Confirm your mail address for {{.Site}}
+Hello @{{.Handle}},
+
+this link adds this mail address to your account on {{.Site}}:
+
+{{.Link}}
+
+It works one time and for {{.Minutes}} minutes.
+
+If you are not @{{.Handle}}, delete this letter. Then the site does not use your address.
+{{end}}
+
+{{define "gone"}}Your mail address on {{.Site}} has changed
+Hello @{{.Handle}},
+
+this address does not belong to your account on {{.Site}} any more. It gets no more links to sign in.
+
+If you did not do this, somebody knows your password. Sign in and change it, or write to the person who runs the site.
+{{end}}

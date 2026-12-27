@@ -1,0 +1,31 @@
+{{define "signin"}}Đăng nhập vào {{.Site}}
+Chào @{{.Handle}},
+
+đường dẫn này giúp bạn đăng nhập vào {{.Site}}:
+
+{{.Link}}
+
+Nó dùng được một lần và trong {{.Minutes}} phút. Ở trang đó bạn cũng có thể chọn mật khẩu mới.
+
+Nếu bạn không yêu cầu thư này, bạn có thể xóa nó. Không ai đăng nhập được khi không có đường dẫn này.
+{{end}}
+
+{{define "confirm"}}Xác nhận địa chỉ thư của bạn cho {{.Site}}
+Chào @{{.Handle}},
+
+đường dẫn này thêm địa chỉ thư này vào tài khoản của bạn trên {{.Site}}:
+
+{{.Link}}
+
+Nó dùng được một lần và trong {{.Minutes}} phút.
+
+Nếu bạn không phải là @{{.Handle}}, hãy xóa thư này. Khi đó trang không dùng địa chỉ của bạn.
+{{end}}
+
+{{define "gone"}}Địa chỉ thư của bạn trên {{.Site}} đã thay đổi
+Chào @{{.Handle}},
+
+địa chỉ này không còn thuộc về tài khoản của bạn trên {{.Site}}. Nó sẽ không nhận đường dẫn đăng nhập nữa.
+
+Nếu bạn không làm việc này, có người biết mật khẩu của bạn. Hãy đăng nhập và đổi mật khẩu, hoặc viết cho người quản lí trang.
+{{end}}

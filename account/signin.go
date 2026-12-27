@@ -457,7 +457,11 @@ func (s *Service) SetPassword(ctx context.Context, person, session id.ID, old, p
 	if err != nil {
 		return err
 	}
-	return s.setPassword(ctx, u, password, session)
+	h, err := s.newHash(ctx, u, password)
+	if err != nil {
+		return err
+	}
+	return s.db.Write(ctx, func(tx *db.Tx) error { return newPassword(tx, u.ID, h, session) })
 }
 
 // check compares the password of a person who is signed in, before a step that a thief of the session must not take.
@@ -480,7 +484,7 @@ func (s *Service) check(ctx context.Context, person id.ID, password string, dev 
 	return u, err
 }
 
-// ResetPassword gives a person a new password, and ends all sessions, tokens and passkeys, because another person may have made them. It is for the host.
+// ResetPassword gives a person a new password, and ends all sessions, tokens and passkeys, because another person may have made them. For the same reason it removes the mail address. It is for the host.
 func (s *Service) ResetPassword(ctx context.Context, handle, password string) error {
 	u, err := s.byHandle(ctx, handle)
 	if err != nil {
@@ -489,31 +493,40 @@ func (s *Service) ResetPassword(ctx context.Context, handle, password string) er
 	if u.ID == 0 {
 		return errs.New(errs.NotFound, "there is no person with this user name")
 	}
-	return s.setPassword(ctx, u, password, 0)
-}
-
-func (s *Service) setPassword(ctx context.Context, u user, password string, keep id.ID) error {
-	if err := checkPassword(password, u.Handle); err != nil {
-		return err
-	}
-	h, err := s.hash(ctx, password)
+	h, err := s.newHash(ctx, u, password)
 	if err != nil {
 		return err
 	}
 	return s.db.Write(ctx, func(tx *db.Tx) error {
-		if _, err := tx.Exec("UPDATE account_user SET password = ? WHERE id = ?", h, u.ID); err != nil {
+		if err := newPassword(tx, u.ID, h, 0); err != nil {
 			return err
 		}
-		if keep == 0 {
-			for _, table := range []string{"account_token", "account_key"} {
-				if _, err := tx.Exec("DELETE FROM "+table+" WHERE person = ?", u.ID); err != nil {
-					return err
-				}
+		return forgetAddress(tx, u.ID)
+	})
+}
+
+// newHash checks a new password of a person and returns what the database keeps of it.
+func (s *Service) newHash(ctx context.Context, u user, password string) (string, error) {
+	if err := checkPassword(password, u.Handle); err != nil {
+		return "", err
+	}
+	return s.hash(ctx, password)
+}
+
+// newPassword stores a password and ends all sessions except one. With no session to keep, the tokens and the passkeys end too.
+func newPassword(tx *db.Tx, person id.ID, hash string, keep id.ID) error {
+	if _, err := tx.Exec("UPDATE account_user SET password = ? WHERE id = ?", hash, person); err != nil {
+		return err
+	}
+	if keep == 0 {
+		for _, table := range []string{"account_token", "account_key"} {
+			if _, err := tx.Exec("DELETE FROM "+table+" WHERE person = ?", person); err != nil {
+				return err
 			}
 		}
-		_, err := tx.Exec("DELETE FROM account_session WHERE person = ? AND id <> ?", u.ID, keep)
-		return err
-	})
+	}
+	_, err := tx.Exec("DELETE FROM account_session WHERE person = ? AND id <> ?", person, keep)
+	return err
 }
 
 func signOutAll(tx *db.Tx, person id.ID) error {

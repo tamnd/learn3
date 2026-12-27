@@ -69,7 +69,25 @@ With a passkey a person signs in with a finger, a face or the PIN of a device, a
 
 A passkey belongs to the name in the address. When you move the site to another name, the old passkeys do not work any more, and people sign in with their password. Browsers make passkeys only for HTTPS with a name, and for `http://localhost`. So for a test on your own computer use `--url http://localhost:4330` and open this address.
 
-`learn3 user password` also removes the passkeys of the person, because somebody else may have added one.
+`learn3 user password` also removes the passkeys and the mail address of the person, because somebody else may have added them.
+
+## Mail
+
+With a mail server, a person can add a mail address in the settings. Then the person can ask for a link by mail to sign in on a new device, or to choose a new password. A link works one time and for 15 minutes. learn3 needs no mail server, and without one the pages do not show this.
+
+Set `url`, the mail server and the address that the mail comes from:
+
+```toml
+url = "https://learn.example.org"
+smtp = "smtp://learn3:password@mail.example.org:587"
+sender = "Study room <learn3@example.org>"
+```
+
+With `smtp://` the connection must change to TLS (STARTTLS), and with `smtps://` it has TLS from the start, usually on the port 465. A mail server on the same computer needs no TLS, as `smtp://127.0.0.1:25`. Write a special character in the password as in a web address, for example `%40` for `@`.
+
+Do not give the password on the command line, because other users of the computer can read it there. Put it into the settings file, which only the user of the server can read, or into `LEARN3_SMTP`. It is not in the backups, so write it again after `learn3 restore`.
+
+`learn3 doctor` signs in to the mail server and says what is wrong. It sends no letter. The server tries a letter again for some minutes when the mail server does not answer. The log says when a letter did not go out, and it does not have the address of the person.
 
 ## Commands
 
@@ -97,7 +115,9 @@ Each setting comes from the flag, or from the environment, or from the settings 
 | `--listen` | `127.0.0.1:4330` | The address of the server |
 | `--log` | `text` | The form of the log, `text` or `json` |
 | `--name` | `learn3` | The name of the site, which each page shows |
-| `--url` | none | The address that people use, as `https://learn.example.org`. It switches passkeys on |
+| `--url` | none | The address that people use, as `https://learn.example.org`. It switches passkeys on, and links in the mail need it |
+| `--smtp` | none | The mail server, as `smtp://name:password@mail.example.org:587`. It switches the sign-in by mail on |
+| `--sender` | `learn3@` and the name in `url` | The address that the mail comes from, as `Study room <learn3@example.org>` |
 | `--signup` | `invite` | Who can make an account: `invite`, `open` or `closed` |
 | `--proxies` | none | The addresses of the proxies in front of the server, as `127.0.0.1, 10.0.0.0/8` |
 | `--insecure` | `false` | Sign-in over plain HTTP, for a test on your own computer |
@@ -118,7 +138,7 @@ A name that learn3 does not know is an error, so a wrong letter does not go unse
 
 `/healthz` says that the process works. `/readyz` says that the database answers and has the tables of this version. Neither of them needs an account.
 
-`learn3 doctor` looks at more: the settings, the space on the disk, the tables, the events and the jobs, the age of the last backup, and the answer of the server. It changes nothing. It returns an error when there is a problem, so a line for cron is enough to get a message:
+`learn3 doctor` looks at more: the settings, the space on the disk, the tables, the events and the jobs, the age of the last backup, the mail server, and the answer of the server. It changes nothing. It returns an error when there is a problem, so a line for cron is enough to get a message:
 
 ```
 */15 * * * * learn3 doctor --quiet --config /etc/learn3/learn3.toml
@@ -128,7 +148,7 @@ It says that there is a problem when the disk is 85 percent full, when an event 
 
 ## Backups
 
-The server writes a backup each night at 02:40 UTC. A backup is one zip file, as `learn3-20261227-024000.zip`, with a complete copy of the database and the settings. A password in the address of the database is not in it. The pictures are next to it in the folder `files`. All backups share this folder, so each picture is there only once.
+The server writes a backup each night at 02:40 UTC. A backup is one zip file, as `learn3-20261227-024000.zip`, with a complete copy of the database and the settings. A password in the address of the database or of the mail server is not in it. The pictures are next to it in the folder `files`. All backups share this folder, so each picture is there only once.
 
 The server keeps all backups of the last two days, one for each of the last 7 days, and one for each of the last 4 weeks. So the texts of a person who left stay in the backups for up to 4 weeks.
 

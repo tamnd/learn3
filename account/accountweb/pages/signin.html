@@ -3,6 +3,7 @@
 <div class="narrow">
 <h1>{{t "sign_in"}}</h1>
 {{template "problem" .}}
+{{if eq .Done "mail"}}<p class="done" role="status">{{t "mail_confirmed"}}</p>{{end}}
 {{if .Data.Closed}}<p><a href="/moderation/closed">{{t "ask_again"}}</a></p>{{end}}
 <form class="stack" method="post" action="/signin">
 <input type="hidden" name="next" value="{{.Data.Next}}">
@@ -17,6 +18,7 @@
 <input type="hidden" name="credential">
 <p class="actions"><button>{{t "key_sign_in"}}</button></p>
 </form>{{end}}
+{{if .Data.Mail}}<p><a href="/signin/mail">{{t "mail_link"}}</a></p>{{end}}
 <p>{{t "no_account"}} <a href="/signup">{{t "sign_up"}}</a></p>
 </div>
 {{end}}
