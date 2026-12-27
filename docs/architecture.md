@@ -69,4 +69,4 @@ Showing a text has two steps. `Render` makes HTML when the text is saved, with a
 
 HTML in a text is shown as text. The package writes all HTML from its own tree, so there is no list of dangerous tags. A fuzz test reads the result as a browser does and checks that only our elements are in it.
 
-`doc/mathml` turns TeX into MathML on the server, so a page needs no script for its formulas.
+`doc/mathml` turns TeX into MathML on the server, so a page needs no script for its formulas. A page needs a font with a `MATH` table, and `doc/mathml/mathfont` has one together with the style. [measurements.md](measurements.md) shows how we tested it.

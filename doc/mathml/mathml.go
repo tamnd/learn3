@@ -56,8 +56,11 @@ func (m *Math) MathML(tex string, display bool) (string, error) {
 	if err != nil {
 		return "", place(err, src, tex, places)
 	}
-	return annotate(string(out), strings.TrimSpace(tex)), nil
+	return annotate(closing.ReplaceAllString(string(out), "$1<mrow>$2</mrow>"), strings.TrimSpace(tex)), nil
 }
+
+// closing finds a bracket with a size of its own that has an exponent or an index, as in \Big(x\Big)^2. Chromium does not make such a bracket larger when it is the direct base, but it does so in an mrow.
+var closing = regexp.MustCompile(`(<m(?:sup|sub|subsup)>)(<mo stretchy="true" [^>]*minsize="[^>]*>[^<]*</mo>)`)
 
 // annotate puts the formula and its source in a <semantics> element.
 func annotate(out, tex string) string {

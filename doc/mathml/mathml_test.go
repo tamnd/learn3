@@ -61,6 +61,21 @@ func TestErrorsPointIntoTheSource(t *testing.T) {
 	}
 }
 
+func TestALargeBracketWithAnExponentIsInARow(t *testing.T) {
+	m, _ := mathml.New(nil)
+	for _, tex := range []string{`\Big(\frac{a}{b}\Big)^2`, `\big[x\big]_n`, `\Big|x\Big|_n^2`} {
+		out, err := m.MathML(tex, true)
+		if err != nil || !strings.Contains(out, "<mrow><mo stretchy=\"true\"") || !strings.Contains(out, "</mo></mrow>") {
+			t.Errorf("%s gave %s, %v", tex, out, err)
+		}
+	}
+	// With \left and \right the whole pair is the base, and it has a row already.
+	out, err := m.MathML(`\left(\frac{a}{b}\right)^2`, true)
+	if err != nil || !strings.Contains(out, "<msup><mrow><mo") {
+		t.Errorf("a pair gave %s, %v", out, err)
+	}
+}
+
 func TestMacrosAreChecked(t *testing.T) {
 	for name, tex := range map[string]string{"R": "x", `\R2`: "x", `\f`: "#1"} {
 		if _, err := mathml.New(map[string]string{name: tex}); err == nil {

@@ -13,3 +13,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `job`: work on a schedule that a restart does not lose.
 - `doc`: the text format, with formulas, references, tags, blocks and spoilers. `docs/format.md` shows it.
 - `doc/mathml`: formulas in TeX become MathML on the server.
+- `doc/mathml/mathfont`: the font and the style that a page needs for its formulas.
