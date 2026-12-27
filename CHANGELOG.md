@@ -4,6 +4,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- `learn3 init` writes a settings file, makes the tables and adds the first owner.
+- The settings file `learn3.toml`. A flag and the environment win over it, and a name that learn3 does not know is an error.
+- `learn3 backup` and `learn3 restore`. The server also writes a backup each night, and it keeps 7 days and 4 weeks. `--verify` reads a new backup again and checks the database and each picture.
+- `learn3 doctor` looks for problems with the settings, the disk, the database, the events, the jobs, the backups and the server, and says how to correct them.
+- `full.Options` has `More` for features of your own.
+- `sqlite.Check` reads a complete file and finds damage, `blob.Folder` has `Names`, and `event.Status` has `Since`.
+
+### Changed
+
+- A wrong value in the environment, as `LEARN3_INSECURE=maybe`, is an error. Before, the server did not say anything.
+
 ## 0.1.4 (2026-12-27)
 
 Tags and the tools to keep order. A tag has its own page, everybody can report a post or a person, and moderators have a queue with a record of each action. New accounts have limits, and a filter finds bad links and repeated texts.

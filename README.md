@@ -22,9 +22,8 @@ Take the file for your system from the [releases](https://github.com/tamnd/learn
 
 ```sh
 go install github.com/tamnd/learn3/cmd/learn3@latest
-learn3 migrate --data ./data
-learn3 user add kim --role owner --data ./data
-learn3 serve --data ./data --insecure
+learn3 init --owner kim --insecure
+learn3 serve
 ```
 
 Then open http://127.0.0.1:4330. People can make an account by invite, write posts, reply, quote and react, follow, mute and block each other, make lists of people, and find posts by tag. They can report a post or a person, and the moderators have a queue. [docs/run.md](docs/run.md) has the settings, and how to check that a file is from us.

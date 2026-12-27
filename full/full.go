@@ -71,6 +71,9 @@ type Options struct {
 
 	// NoLimits switches off all limits of speed, and the limits for new accounts. It is for tests.
 	NoLimits bool
+
+	// More has features of your own. They get the same database and the same address.
+	More []learn3.Feature
 }
 
 // Site is the app and the services that a command of the binary needs.
@@ -224,7 +227,7 @@ func New(opt Options) (*Site, error) {
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: accountAPI.Authenticate, ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, append(features, shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, home{pages, accounts})...)
+	}, append(append(features, opt.More...), shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, home{pages, accounts})...)
 	if err != nil {
 		return nil, err
 	}

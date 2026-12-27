@@ -135,3 +135,20 @@ func Backup(ctx context.Context, addr, to string) error {
 	_, err = w.ExecContext(ctx, "VACUUM INTO ?", to)
 	return err
 }
+
+// Check reads a complete file and returns an error when it is damaged. It does not change the file.
+func Check(ctx context.Context, file string) error {
+	d, err := open(ctx, file, "deferred", []string{"query_only(1)"})
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	var text string
+	if err := d.QueryRowContext(ctx, "PRAGMA integrity_check(1)").Scan(&text); err != nil {
+		return fmt.Errorf("sqlite: %s: %w", file, err)
+	}
+	if text != "ok" {
+		return fmt.Errorf("sqlite: %s is damaged: %s", file, text)
+	}
+	return nil
+}

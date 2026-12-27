@@ -3,12 +3,11 @@
 ## Start
 
 ```sh
-learn3 migrate --data ./data
-learn3 user add kim --name "Kim" --role owner --data ./data
-learn3 serve --data ./data --insecure
+learn3 init --owner kim --insecure
+learn3 serve
 ```
 
-The second command asks for a password. Then open http://127.0.0.1:4330 and sign in. People make an account with an invite, and each member can make invites in the settings.
+`init` asks for a password. It writes the settings file `learn3.toml`, makes the folder `data` with the database, and gives `kim` an account with the role owner. Then open http://127.0.0.1:4330 and sign in. People make an account with an invite, and each member can make invites in the settings.
 
 A browser keeps the cookie of the sign-in only over HTTPS. `--insecure` is for a test on your own computer, so do not use it on a server for others.
 
@@ -16,27 +15,42 @@ A browser keeps the cookie of the sign-in only over HTTPS. `--insecure` is for a
 
 | Command | Use |
 | --- | --- |
-| `learn3 migrate` | Makes the tables, or changes them for this version, and says what it did |
+| `learn3 init` | Writes the settings file, makes the tables and adds the first owner |
 | `learn3 serve` | Runs the server. It does not start when `learn3 migrate` has work to do |
+| `learn3 migrate` | Makes the tables, or changes them for this version, and says what it did |
 | `learn3 user` | Adds a person, gives a new password or a role, and closes or opens an account. `learn3 user help` shows how |
+| `learn3 backup` | Writes a backup now. With `--verify` it reads the backup again and checks all of it |
+| `learn3 restore` | Brings a backup into a data folder without a database |
+| `learn3 doctor` | Looks for problems and says how to correct them. With `--quiet` it shows only the problems |
 | `learn3 version` | Shows the version |
 
 ## Settings
 
-Each setting comes from the flag, or from the environment, or from the default, in this order.
+Each setting comes from the flag, or from the environment, or from the settings file, or from the default, in this order. A setting has the same name in all places: `--listen` is `LEARN3_LISTEN` in the environment and `listen` in the file.
 
-| Flag | Environment | Default | Use |
-| --- | --- | --- | --- |
-| `--data` | `LEARN3_DATA` | `data` | The folder for the database and the pictures |
-| `--database` | `LEARN3_DATABASE` | SQLite in the data folder | The address of a Postgres database, as `postgres://learn3@localhost/learn3` |
-| `--listen` | `LEARN3_LISTEN` | `127.0.0.1:4330` | The address of the server |
-| `--log` | `LEARN3_LOG` | `text` | The form of the log, `text` or `json` |
-| `--name` | `LEARN3_NAME` | `learn3` | The name of the site, which each page shows |
-| `--signup` | `LEARN3_SIGNUP` | `invite` | Who can make an account: `invite`, `open` or `closed` |
-| `--proxies` | `LEARN3_PROXIES` | none | The addresses of the proxies in front of the server, as `127.0.0.1, 10.0.0.0/8` |
-| `--insecure` | `LEARN3_INSECURE` | `false` | Sign-in over plain HTTP, for a test on your own computer |
+| Flag | Default | Use |
+| --- | --- | --- |
+| `--config` | `learn3.toml` when it is there | The settings file. This setting cannot be in the file |
+| `--data` | `data` | The folder for the database and the pictures. In the file, the path starts from the folder of the file |
+| `--database` | `sqlite:learn3.db`, in the data folder | The address of the database. For Postgres it is as `postgres://learn3@localhost/learn3` |
+| `--backups` | `backups`, in the data folder | The folder for the backup of each night. An empty value switches it off |
+| `--listen` | `127.0.0.1:4330` | The address of the server |
+| `--log` | `text` | The form of the log, `text` or `json` |
+| `--name` | `learn3` | The name of the site, which each page shows |
+| `--signup` | `invite` | Who can make an account: `invite`, `open` or `closed` |
+| `--proxies` | none | The addresses of the proxies in front of the server, as `127.0.0.1, 10.0.0.0/8` |
+| `--insecure` | `false` | Sign-in over plain HTTP, for a test on your own computer |
 
-`migrate` and `user` take only the first two.
+A file looks like this:
+
+```toml
+data = "/var/lib/learn3"
+listen = "127.0.0.1:4330"
+name = "Study room"
+proxies = ["127.0.0.1"]
+```
+
+A name that learn3 does not know is an error, so a wrong letter does not go unseen. To keep the password of Postgres out of the file, put it in a file for `PGPASSFILE`.
 
 The server speaks HTTP. Put a proxy with TLS in front of it, as Caddy, when people use it over a network. Give the address of the proxy with `--proxies`. Without it, all people have the address of the proxy, and then they share one limit of requests.
 
@@ -44,13 +58,44 @@ The server speaks HTTP. Put a proxy with TLS in front of it, as Caddy, when peop
 
 `/healthz` says that the process works. `/readyz` says that the database answers and has the tables of this version. Neither of them needs an account.
 
+`learn3 doctor` looks at more: the settings, the space on the disk, the tables, the events and the jobs, the age of the last backup, and the answer of the server. It changes nothing. It returns an error when there is a problem, so a line for cron is enough to get a message:
+
+```
+*/15 * * * * learn3 doctor --quiet --config /etc/learn3/learn3.toml
+```
+
+It says that there is a problem when the disk is 85 percent full, when an event waits for more than 5 minutes, or when the last backup is older than 36 hours.
+
+## Backups
+
+The server writes a backup each night at 02:40 UTC. A backup is one zip file, as `learn3-20261227-024000.zip`, with a complete copy of the database and the settings. A password in the address of the database is not in it. The pictures are next to it in the folder `files`. All backups share this folder, so each picture is there only once.
+
+The server keeps all backups of the last two days, one for each of the last 7 days, and one for each of the last 4 weeks. So the texts of a person who left stay in the backups for up to 4 weeks.
+
+The folder is on the same disk as the data when you do not change `backups`. This helps after a mistake, but not when the disk breaks. Copy the complete folder to another computer each day:
+
+```sh
+rsync -a /var/lib/learn3/backups/ other-computer:learn3-backups/
+```
+
+To bring a backup back, use a data folder that has no database:
+
+```sh
+learn3 restore learn3-backups/learn3-20261227-024000.zip --data ./restored
+learn3 migrate --data ./restored
+```
+
+Do this one time before you need it. `learn3 backup --verify` does the same check without a second folder.
+
+With Postgres, a backup has the settings and the pictures, but not the database. Use `pg_dump` for the database, and start it before the backup of the pictures.
+
 ## Pictures
 
-The server decodes each picture and writes it again in at most two sizes, so nothing of the original file stays: no place, no camera, and no hidden data. A picture has at most 10 MB. A moving GIF becomes a still picture, and a picture loses its colour profile. The files are in the folder `files` of the data folder, also with a Postgres database, so copy both. After a person deletes a post, the files of its pictures go away in the clean-up of the night.
+The server decodes each picture and writes it again in at most two sizes, so nothing of the original file stays: no place, no camera, and no hidden data. A picture has at most 10 MB. A moving GIF becomes a still picture, and a picture loses its colour profile. The files are in the folder `files` of the data folder, also with a Postgres database. After a person deletes a post, the files of its pictures go away in the clean-up of the night.
 
 ## Stop and update
 
-The server ends open requests when it gets SIGTERM, and then it stops. To update, stop the server, copy the data folder, change the file, run `learn3 migrate` and start the server again. The changes of the database go in one direction only. To go back to an older version, put the copy of the data folder back too.
+The server ends open requests when it gets SIGTERM, and then it stops. To update, stop the server, run `learn3 backup`, change the program, run `learn3 migrate` and start the server again. The changes of the database go in one direction only. To go back to an older version, restore the backup too.
 
 ## Check a download
 
