@@ -11,3 +11,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `access`: who may read a thing, with one filter for all lists, and links that give access to one thing.
 - `event`: events that are written with the change, and readers that get each one in order.
 - `job`: work on a schedule that a restart does not lose.
+- `doc`: the text format, with formulas, references, tags, blocks and spoilers. `docs/format.md` shows it.
+- `doc/mathml`: formulas in TeX become MathML on the server.

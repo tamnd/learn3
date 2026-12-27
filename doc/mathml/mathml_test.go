@@ -1,0 +1,82 @@
+package mathml_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/tamnd/learn3/doc"
+	"github.com/tamnd/learn3/doc/mathml"
+)
+
+func TestMathML(t *testing.T) {
+	m, err := mathml.New(map[string]string{`\rank`: `\operatorname{rank}`, `\R`: `\mathbb{R}`, `\loop`: `\loop\loop`, `\deg`: `\circ`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, _ := mathml.New(nil)
+	// A macro gives the same formula as its LaTeX.
+	for macro, tex := range map[string]string{
+		`\rank A + 1`:                     `\operatorname{rank} A + 1`,
+		`x^\R_\rank`:                      `x^{\mathbb{R}}_{\operatorname{rank}}`,
+		`f:\R\to\R^n`:                     `f:\mathbb{R}\to\mathbb{R}^n`,
+		`90^\deg C`:                       `90^{\circ} C`,
+		`\frac\R2 + \hat\R`:               `\frac{\mathbb{R}}2 + \hat{\mathbb{R}}`,
+		`\frac{a}\R`:                      `\frac{a}{\mathbb{R}}`,
+		`\deg C`:                          `\circ C`,
+		`\sum_{\substack{a\in\R \\ b}} x`: `\sum_{{\begin{smallmatrix}a\in\mathbb{R} \\ b\end{smallmatrix}}} x`,
+		`\varprojlim_n A`:                 `\mathop{\underleftarrow{\lim}}_n A`,
+		`\{x\} \\R`:                       `\{x\} \\R`,
+	} {
+		got, err := m.MathML(macro, false)
+		want, werr := plain.MathML(tex, false)
+		cut := func(s string) string { a, _, _ := strings.Cut(s, "<annotation"); return a }
+		if (err == nil) != (werr == nil) || cut(got) != cut(want) {
+			t.Errorf("%s gave\n%s %v\nwant\n%s %v", macro, got, err, want, werr)
+		}
+	}
+	got, err := m.MathML(` a<b `, true)
+	if err != nil || !strings.Contains(got, `<annotation encoding="application/x-tex">a&lt;b</annotation></semantics></math>`) || !strings.Contains(got, `display="block"`) {
+		t.Errorf("got %s %v", got, err)
+	}
+}
+
+func TestErrorsPointIntoTheSource(t *testing.T) {
+	m, _ := mathml.New(map[string]string{`\R`: `\mathbb{R}`, `\loop`: `\loop\loop`})
+	for _, c := range []struct {
+		tex          string
+		line, column int
+	}{
+		{`\R + \nothere`, 1, 6},
+		{"\\R \\in\n é \\R^\\R \\nothere", 2, 10},
+		{`a + \loop`, 1, 5},
+		{`\substack{a\\ \nothere}`, 1, 15},
+		{`\substack{a} \nothere`, 1, 14},
+	} {
+		_, err := m.MathML(c.tex, false)
+		e, ok := errors.AsType[*doc.MathError](err)
+		if !ok || e.Line != c.line || e.Column != c.column || e.Message == "" {
+			t.Errorf("%s gave %+v, want line %d and column %d", c.tex, err, c.line, c.column)
+		}
+	}
+}
+
+func TestMacrosAreChecked(t *testing.T) {
+	for name, tex := range map[string]string{"R": "x", `\R2`: "x", `\f`: "#1"} {
+		if _, err := mathml.New(map[string]string{name: tex}); err == nil {
+			t.Errorf("the macro %s for %s has no error", name, tex)
+		}
+	}
+}
+
+func FuzzMathML(f *testing.F) {
+	f.Add(`\R^\R + \frac\R{2}`)
+	f.Add("\\\n\\")
+	m, _ := mathml.New(map[string]string{`\R`: `\mathbb{R}`})
+	f.Fuzz(func(t *testing.T, tex string) {
+		out, err := m.MathML(tex, false)
+		if err == nil && (!strings.HasPrefix(out, "<math") || !strings.HasSuffix(out, "</math>")) {
+			t.Errorf("%q gave %s", tex, out)
+		}
+	})
+}
