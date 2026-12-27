@@ -46,3 +46,17 @@ notes, err := tx.All[Note]("SELECT id, title FROM note_note WHERE author = ? ORD
 `Read` gives a transaction that sees one state. `Write` gives a serializable transaction, so it can read, decide and write. The database can ask for a second try, and then the function runs again. An effect outside the database goes into `tx.After`.
 
 The migrations of a feature are SQL files in its package. A file that ran must not change later, and `Migrate` checks its hash.
+
+## Events and jobs
+
+Features do not call each other when something happens. `event.Append` writes an event in the same transaction as the change, so there is no event without its change and no change without its event. Each reader has a name and a place in the list of events. It gets the events one at a time and in order.
+
+```go
+bus.On("tag", []string{"note.created", "note.changed"}, func(ctx context.Context, e event.Event) error {
+	return tags.Index(ctx, e.Object, e.About)
+})
+```
+
+A reader can get the same event twice after a crash, so its work must be safe to repeat. After an error it tries again with longer pauses. After 20 errors it puts the event on a list for the host and goes on. An event has no text of a person in it, only references.
+
+`job` runs work on a schedule, as cleaning old sessions each night. The time of the next run is a row in the database, so a restart does not lose a run. With more processes on one database, each run happens in one of them.
