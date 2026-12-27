@@ -19,6 +19,13 @@ uses = "It uses"
 lean_complete = "Lean has checked this."
 lean_open = "The proof in Lean has a gap."
 lean_stated = "Lean has the statement, but no proof yet."
+not_defined = "The book does not define this concept yet."
+first_met = "You meet the idea first in"
+grey = "The book does not define the grey ones yet."
+needs = "It needs"
+opens = "It opens"
+exercises = "Exercises for it"
+used_in = "The book uses it in"
 
 [volumes]
 one = "{0} volume"
@@ -27,3 +34,15 @@ other = "{0} volumes"
 [sections]
 one = "{0} section"
 other = "{0} sections"
+
+[all_needs]
+one = "{0} concept comes before it in all."
+other = "{0} concepts come before it in all."
+
+[all_opens]
+one = "{0} concept comes after it in all."
+other = "{0} concepts come after it in all."
+
+[more_concepts]
+one = "{0} more"
+other = "{0} more"

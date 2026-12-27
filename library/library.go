@@ -386,3 +386,17 @@ func (s *Service) Items(ctx context.Context, e *Edition, section string) (list [
 	})
 	return list, err
 }
+
+// Uses says which exercises train a concept, and which other items name it. Both lists have labels in the order of the book, and each one has at most limit of them.
+func (s *Service) Uses(ctx context.Context, e *Edition, concept string, limit int) (train, name []string, err error) {
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		for trains, to := range map[bool]*[]string{true: &train, false: &name} {
+			*to, err = tx.All[string]("SELECT u.label FROM library_use u JOIN library_item i ON i.edition = u.edition AND i.label = u.label WHERE u.edition = ? AND u.name = ? AND u.trains = ? ORDER BY i.place LIMIT ?", e.ID, conceptPrefix+concept, trains, limit)
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return train, name, err
+}

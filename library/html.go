@@ -41,9 +41,16 @@ func Block(text, label string) string {
 	if at < 0 {
 		return ""
 	}
-	start := strings.LastIndexByte(text[:at], '<')
-	tag, _, _ := strings.Cut(text[start+1:at], " ")
-	for depth, end := 0, start; ; {
+	return element(text[strings.LastIndexByte(text[:at], '<'):])
+}
+
+// element returns the first element of a text, which starts with its tag. It returns nothing when the element has no end.
+func element(text string) string {
+	tag := text[1:]
+	if n := strings.IndexAny(tag, " >"); n >= 0 {
+		tag = tag[:n]
+	}
+	for depth, end := 0, 0; ; {
 		next := strings.IndexByte(text[end:], '<')
 		if next < 0 {
 			return ""
@@ -58,8 +65,60 @@ func Block(text, label string) string {
 			continue
 		}
 		if depth--; depth == 0 {
-			return text[start : end+len(tag)+len("/>")]
+			return text[:end+len(tag)+len("/>")]
 		}
+	}
+}
+
+// Definition returns the part of a text that defines a term, and the label of its item when it has one. A book prints a term in bold letters where it defines it, so this is the definition or the paragraph with the first of the names in bold letters. A paragraph comes with the formulas that belong to it.
+func Definition(text string, names ...string) (part, label string) {
+	at := bold(text, names)
+	if at < 0 {
+		return "", ""
+	}
+	for start := 0; start <= at; {
+		next := strings.IndexByte(text[start:], '<')
+		start += next
+		e := element(text[start:])
+		if start+len(e) <= at {
+			start += max(len(e), 1)
+			continue
+		}
+		end := start + len(e)
+		if !strings.HasPrefix(e, "<p>") && !strings.HasPrefix(e, "<p ") {
+			if id, ok := strings.CutPrefix(e[:strings.IndexByte(e, '>')], `<div class="block"`); ok {
+				_, id, _ = strings.Cut(id, ` id="`)
+				id, _, _ = strings.Cut(id, `"`)
+				label = html.UnescapeString(id)
+			}
+			return e, label
+		}
+		for {
+			rest := strings.TrimLeft(text[end:], "\n")
+			if !strings.HasPrefix(rest, `<span class="display"`) && !strings.HasPrefix(rest, `<p class="cont"`) {
+				return text[start:end], ""
+			}
+			end = len(text) - len(rest) + len(element(rest))
+		}
+	}
+	return "", ""
+}
+
+// bold returns the place of the first name that a text has in bold letters, or -1.
+func bold(text string, names []string) int {
+	const open, end = "<strong>", "</strong>"
+	for at := 0; ; {
+		next := strings.Index(text[at:], open)
+		if next < 0 {
+			return -1
+		}
+		at += next
+		words, _, _ := strings.Cut(text[at+len(open):], end)
+		words = strings.Join(strings.Fields(plain(words)), " ")
+		if slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, words) }) {
+			return at
+		}
+		at += len(open)
 	}
 }
 

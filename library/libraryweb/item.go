@@ -87,12 +87,10 @@ func (a *Web) item(w http.ResponseWriter, r *http.Request, b *book) error {
 	if err != nil {
 		return err
 	}
-	// The other places of the section are not on this page.
-	text = strings.ReplaceAll(library.Block(text, label), `href="#`, `href="`+b.url(i.Section)+"#")
+	none := func(string) string { return "" }
 	d := itemData{
 		Volume: b.volume(p.Volume), Section: b.section(p.Section, ""),
-		Text: template.HTML(library.Marks(text, func(string) string { return "" })), //nolint:gosec // library makes this HTML
-		In:   in, Rights: b.rights(),
+		Text: b.alone(library.Block(text, label), i.Section, none), In: in, Rights: b.rights(),
 	}
 	d.Section.URL += "#" + label
 	for _, kind := range i.Answers {
@@ -100,7 +98,7 @@ func (a *Web) item(w http.ResponseWriter, r *http.Request, b *book) error {
 		if err != nil {
 			return err
 		}
-		d.Answers = append(d.Answers, answer{kind, template.HTML(library.Marks(text, func(string) string { return "" })), in}) //nolint:gosec // library makes this HTML
+		d.Answers = append(d.Answers, answer{kind, template.HTML(library.Marks(text, none)), in}) //nolint:gosec // library makes this HTML from the tokens that a pack can have
 	}
 	for _, l := range i.Formal {
 		d.Lean = append(d.Lean, formal{l, leanURL(b.Info.Lean, l)})

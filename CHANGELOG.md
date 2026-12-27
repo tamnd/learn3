@@ -11,11 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The package `library/graph` has the order of the concepts: what each one needs, what it opens, and the way to a goal.
 - The reader, at `/library`. It shows the subjects, the volumes and the sections in English and Vietnamese, with formulas, figures and algorithms, and it needs no account. The contents of the chapter stay beside the text, and a change of the language keeps the place. A page works without a script.
 - Hints, solutions and answers open below the exercise, and the statement in Lean opens below the theorem. Each theorem and exercise has its own page at `/math/item/` and its label, with these parts and with the things that it uses.
+- Each concept has a page at `/math/concepts/` and its name. It shows the definition from the book, what the concept needs, what it opens, and the exercises that train it. A concept that the text names has a link to its page.
 - An old address or an old name of a theorem leads to its current place, at `/ref/` and the name.
 
 ### Fixed
 
-- The columns of `align`, the lines in an `array`, `\boxed`, `\cancel` and small negative spaces look right again on the pages. The formulas had them as inline styles, and the policy of a page stops these. `doc/mathml` writes classes now, and `mathfont.CSS` has their rules.
+- The columns of `align`, the lines in an `array`, `\boxed`, `\cancel` and small negative spaces look right on the pages now. The formulas had them as inline styles, and the policy of a page stops these. `doc/mathml` writes classes now, and `mathfont.CSS` has their rules.
 
 ## 0.2.0 (2026-12-28)
 

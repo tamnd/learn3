@@ -1,0 +1,25 @@
+{{define "head"}}{{template "reader"}}{{end}}
+{{define "title"}}{{.Data.Name.Plain}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1 class="book term">{{$d.Name.HTML}}</h1>
+{{if $d.Text}}<div class="text book" lang="{{$d.In}}">{{$d.Text}}</div>{{end}}
+{{with $d.Home}}<p><a href="{{.URL}}">{{t "in_the_text"}} {{with .Number}}{{.}} {{end}}{{.Name.HTML}}</a></p>
+{{else}}<p class="quiet">{{t "not_defined"}}{{with $d.FirstMet}} {{t "first_met"}} <a href="{{.URL}}">{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</a>.{{end}}</p>
+{{end}}
+{{with $d.Needs}}{{if .All}}<h2>{{t "needs"}}</h2>
+{{if or .Later (ne .All (len .List))}}<p class="quiet">{{if ne .All (len .List)}}{{t "all_needs" .All}} {{end}}{{if .Later}}{{t "grey"}}{{end}}</p>{{end}}
+{{template "concepts" .}}{{end}}{{end}}
+{{with $d.Opens}}{{if .All}}<h2>{{t "opens"}}</h2>
+{{if or .Later (ne .All (len .List))}}<p class="quiet">{{if ne .All (len .List)}}{{t "all_opens" .All}} {{end}}{{if .Later}}{{t "grey"}}{{end}}</p>{{end}}
+{{template "concepts" .}}{{end}}{{end}}
+{{with $d.Train}}<h2>{{t "exercises"}}</h2>
+{{template "cards" .}}{{end}}
+{{with $d.Used}}<h2>{{t "used_in"}}</h2>
+{{template "cards" .}}{{end}}
+{{template "rights" $d.Rights}}
+{{end}}
+{{define "concepts"}}{{template "terms" .List}}{{with .Rest}}<details class="rest"><summary>{{t "more_concepts" (len .)}}</summary>
+{{template "terms" .}}</details>{{end}}{{end}}
+{{define "terms"}}<ul class="toc terms">
+{{range .}}<li><a class="entry-of{{if not .Here}} later{{end}}" href="{{.URL}}">{{.Name.HTML}}</a></li>
+{{end}}</ul>{{end}}

@@ -219,15 +219,6 @@ func (b *book) chapter(c *pack.Chapter, here string) chapter {
 	return out
 }
 
-// concept leads to the section that defines a concept.
-func (a *Web) concept(w http.ResponseWriter, r *http.Request, b *book, id string) error {
-	if c := b.Concept(id); c != nil && c.Home != "" {
-		http.Redirect(w, r, b.url(c.Home), http.StatusFound)
-		return nil
-	}
-	return a.lead(w, r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id})
-}
-
 type sectionData struct {
 	Volume  Link
 	Chapter chapter
