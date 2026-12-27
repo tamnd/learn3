@@ -48,7 +48,7 @@ A feature is a Go type with the method `Name`. Everything else is an optional in
 
 The server writes HTML, and each page works without a script. The package `ui` has the frame of a page, the style, the fonts and the words. A package with pages gives `ui.Web` a folder with three parts: `pages` for the templates, `words` for one TOML file per language, and `assets` for styles, scripts and pictures.
 
-The program does not start when a template names a word or a file that does not exist, or when a word is missing in one language. `uitest.Words` finds the words that nothing uses, and the error messages in the code that have no text in a language.
+The program does not start when a template names a word or a file that does not exist, or when a word is missing in one language. `uitest.Words` finds the words that nothing uses, and the error messages in the code that have no text in a language. `uitest.Browser` opens the pages in a test, sends their forms as a browser without JavaScript does, and checks the labels and headings of each page.
 
 A page can load only files of its own address, and it can have no script and no style inside. The policy in the answer says this to the browser. A file has a hash in its address, so a browser keeps it for a year.
 

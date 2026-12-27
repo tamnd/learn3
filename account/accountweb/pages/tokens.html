@@ -1,0 +1,24 @@
+{{define "title"}}{{t "tab_tokens"}}{{end}}
+{{define "main"}}
+<h1>{{t "settings"}}</h1>
+{{template "settings" "tokens"}}
+{{template "problem" .}}
+{{if eq .Done "token_end"}}<p class="done" role="status">{{t "token_ended"}}</p>{{end}}
+{{with .Data.New}}<div class="done" role="status"><p>{{t "token_made"}}</p><p><code class="copy">{{.}}</code></p></div>{{end}}
+<p>{{t "tokens_why"}}</p>
+{{if .Data.List}}<ul class="rows">
+{{range .Data.List}}<li class="row"><span><b>{{.Name}}</b><br><span class="quiet">{{range .Scopes}}<code>{{.}}</code> {{end}}<br>{{if .Seen.IsZero}}{{t "never_used"}}{{else}}{{t "seen" (ago .Seen)}}{{end}} {{t "ends" (date .Ends)}}</span></span>
+<form method="post" action="/settings/tokens/{{.ID}}/end"><button>{{t "end"}}</button></form></li>
+{{end}}</ul>{{end}}
+<h2>{{t "token_new"}}</h2>
+<form class="stack" method="post" action="/settings/tokens">
+<label for="name">{{t "token_name"}}</label>
+<input id="name" name="name" value="{{.Data.Name}}" autocomplete="off" required maxlength="60" {{wrong . "name"}}>
+<fieldset><legend>{{t "token_scopes"}}</legend>
+{{range .Data.Scopes}}<label class="check"><input type="checkbox" name="scope" value="{{.}}"> <code>{{.}}</code></label>
+{{end}}</fieldset>
+<label for="days">{{t "token_days"}}</label>
+<input class="short" id="days" name="days" type="number" min="1" max="365" value="90" required {{wrong . "days"}}>
+<p class="actions"><button class="main">{{t "token_new"}}</button></p>
+</form>
+{{end}}

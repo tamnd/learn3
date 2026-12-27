@@ -10,6 +10,8 @@ import (
 	"encoding/hex"
 	"io/fs"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -35,6 +37,9 @@ const (
 	Open   SignUpMode = "open"
 	Closed SignUpMode = "closed"
 )
+
+// Mode returns who can make an account.
+func (s *Service) Mode() SignUpMode { return s.opt.SignUp }
 
 // Options has the settings. The zero value works.
 type Options struct {
@@ -111,6 +116,29 @@ const (
 	Moderator      // reads reports and acts on them
 	Owner          // all of it, and gives roles
 )
+
+var roles = []string{Member: "member", Moderator: "moderator", Owner: "owner"}
+
+// String returns the word of the role, as "owner".
+func (r Role) String() string {
+	if int(r) < len(roles) {
+		return roles[r]
+	}
+	return "role " + strconv.Itoa(int(r))
+}
+
+// MarshalText writes the word.
+func (r Role) MarshalText() ([]byte, error) { return []byte(r.String()), nil }
+
+// UnmarshalText reads the word.
+func (r *Role) UnmarshalText(b []byte) error {
+	i := slices.Index(roles, string(b))
+	if i < 0 {
+		return errs.New(errs.Invalid, "a role is member, moderator or owner")
+	}
+	*r = Role(i)
+	return nil
+}
 
 // Profile is what a person shows, together with what the viewer has to do with them.
 type Profile struct {
@@ -260,6 +288,15 @@ func (s *Service) Find(ctx context.Context, handle string) (id.ID, error) {
 		err = errs.New(errs.NotFound, "there is no person with this user name")
 	}
 	return ids[handle], err
+}
+
+// FindAny is Find for the host and for moderators. It finds a person whose account is closed too.
+func (s *Service) FindAny(ctx context.Context, handle string) (id.ID, error) {
+	u, err := s.byHandle(ctx, strings.ToLower(strings.TrimPrefix(handle, "@")))
+	if err == nil && u.ID == 0 {
+		err = errs.New(errs.NotFound, "there is no person with this user name")
+	}
+	return u.ID, err
 }
 
 // Kinds returns the kind of a person. In a text, "@kim" is the reference "user:@kim".

@@ -1,0 +1,16 @@
+{{define "title"}}{{t "sign_in"}}{{end}}
+{{define "main"}}
+<div class="narrow">
+<h1>{{t "sign_in"}}</h1>
+{{template "problem" .}}
+<form class="stack" method="post" action="/signin">
+<input type="hidden" name="next" value="{{.Data.Next}}">
+<label for="handle">{{t "handle"}}</label>
+<input id="handle" name="handle" value="{{.Data.Handle}}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+<label for="password">{{t "password"}}</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>
+<p class="actions"><button class="main">{{t "sign_in"}}</button></p>
+</form>
+<p>{{t "no_account"}} <a href="/signup">{{t "sign_up"}}</a></p>
+</div>
+{{end}}

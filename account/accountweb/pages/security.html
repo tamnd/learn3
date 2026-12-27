@@ -1,0 +1,21 @@
+{{define "title"}}{{t "tab_security"}}{{end}}
+{{define "main"}}
+<h1>{{t "settings"}}</h1>
+{{template "settings" "security"}}
+{{template "problem" .}}
+{{if eq .Done "password"}}<p class="done" role="status">{{t "password_changed"}}</p>{{end}}
+{{if eq .Done "session"}}<p class="done" role="status">{{t "session_ended"}}</p>{{end}}
+<h2>{{t "sessions"}}</h2>
+<ul class="rows">
+{{range .Data}}<li class="row"><span><b>{{or .Device (t "device_unknown")}}</b>{{if .Here}} <span class="mark">{{t "here"}}</span>{{end}}<br><span class="quiet">{{t "seen" (ago .Seen)}}</span></span>
+{{if not .Here}}<form method="post" action="/settings/sessions/{{.ID}}/end"><button>{{t "end"}}</button></form>{{end}}</li>
+{{end}}</ul>
+<h2>{{t "change_password"}}</h2>
+<form class="stack" method="post" action="/settings/password">
+<input type="hidden" name="handle" value="{{.Me.Handle}}" autocomplete="username">
+<label for="old">{{t "old_password"}}</label>
+<input id="old" name="old" type="password" autocomplete="current-password" required {{wrong . "old"}}>
+{{template "new_password" .}}
+<p class="actions"><button class="main">{{t "change_password"}}</button></p>
+</form>
+{{end}}

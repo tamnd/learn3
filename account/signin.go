@@ -224,7 +224,7 @@ func (s *Service) SignUp(ctx context.Context, r SignUpReq, dev Device) (p access
 
 // prepare checks the fields of a new person and makes the row.
 func (s *Service) prepare(ctx context.Context, r SignUpReq) (u user, err error) {
-	u = user{ID: s.opt.IDs.Next(), Lang: "en", Made: s.now()}
+	u = user{ID: s.opt.IDs.Next(), Made: s.now()}
 	if u.Handle, err = cleanHandle(r.Handle); err != nil {
 		return u, err
 	}
@@ -234,7 +234,7 @@ func (s *Service) prepare(ctx context.Context, r SignUpReq) (u user, err error) 
 	if u.Name, err = cleanName(r.Name); err != nil {
 		return u, err
 	}
-	if r.Lang == "vi" {
+	if r.Lang == "en" || r.Lang == "vi" { // an empty language means that the browser of the person says it
 		u.Lang = r.Lang
 	}
 	if err := checkPassword(r.Password, u.Handle); err != nil {

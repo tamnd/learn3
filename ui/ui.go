@@ -515,6 +515,12 @@ func (u *UI) Lang(r *http.Request) string {
 	return u.langs[i]
 }
 
+// Word gives the names of the blocks in a text, as "theorem", in the language of a request. It is for doc.View.
+func (u *UI) Word(r *http.Request) func(kind string) string {
+	w := u.words[u.Lang(r)]
+	return func(kind string) string { return w.must("kind_" + kind) }
+}
+
 func theme(r *http.Request) string {
 	if c, err := r.Cookie("theme"); err == nil && (c.Value == "dark" || c.Value == "auto") {
 		return c.Value
@@ -547,15 +553,20 @@ func (u *UI) look(w http.ResponseWriter, r *http.Request) error {
 
 // Local returns an address of this site that came with a request, or the other one when it leads to another site.
 func Local(to, other string) string {
+	if IsLocalURL(to) {
+		return to
+	}
+	return other
+}
+
+// IsLocalURL says whether an address stays on this site.
+func IsLocalURL(to string) bool {
 	x, err := url.Parse(to)
 	if err != nil || x.Scheme != "" || x.Host != "" || strings.ContainsAny(to, "\\\r\n\t") {
-		return other
+		return false
 	}
 	// A browser reads "//name" and "/\\name" as the address of another site.
-	if !strings.HasPrefix(to, "/") || strings.HasPrefix(to, "//") || strings.HasPrefix(to, "/\\") {
-		return other
-	}
-	return to
+	return strings.HasPrefix(to, "/") && !strings.HasPrefix(to, "//") && !strings.HasPrefix(to, "/\\")
 }
 
 // ErrorPage is for httpx.Options. A visitor who opens a page for members goes to the sign-in, and then comes back.

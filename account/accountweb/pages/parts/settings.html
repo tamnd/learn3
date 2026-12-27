@@ -1,0 +1,12 @@
+{{define "settings"}}<nav class="tabs" aria-label="{{t "settings"}}"><ul>
+<li><a href="/settings"{{if eq . "profile"}} aria-current="page"{{end}}>{{t "tab_profile"}}</a></li>
+<li><a href="/settings/people"{{if eq . "people"}} aria-current="page"{{end}}>{{t "tab_people"}}</a></li>
+<li><a href="/settings/security"{{if eq . "security"}} aria-current="page"{{end}}>{{t "tab_security"}}</a></li>
+<li><a href="/settings/invites"{{if eq . "invites"}} aria-current="page"{{end}}>{{t "tab_invites"}}</a></li>
+<li><a href="/settings/tokens"{{if eq . "tokens"}} aria-current="page"{{end}}>{{t "tab_tokens"}}</a></li>
+<li><a href="/settings/leave"{{if eq . "leave"}} aria-current="page"{{end}}>{{t "tab_leave"}}</a></li>
+</ul></nav>{{end}}
+
+{{define "new_password"}}<label for="password">{{t "new_password"}}</label>
+<input id="password" name="password" type="password" autocomplete="new-password" required minlength="10" aria-describedby="password_hint" {{wrong . "password"}}>
+<p class="hint" id="password_hint">{{t "password_hint"}}</p>{{end}}

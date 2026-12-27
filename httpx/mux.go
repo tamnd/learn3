@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -85,6 +86,18 @@ func Scope(s string) Option { return func(r *route) { r.scope = s } }
 
 // Summary says what the route does, for the OpenAPI document.
 func Summary(s string) Option { return func(r *route) { r.summary = s } }
+
+// Scopes returns the scopes of all routes, which are the ones that an API token can have.
+func (m *Mux) Scopes() []string {
+	var list []string
+	for _, r := range m.routes {
+		if r.scope != "" && !slices.Contains(list, r.scope) {
+			list = append(list, r.scope)
+		}
+	}
+	slices.Sort(list)
+	return list
+}
 
 // Status sets the status of a good answer.
 func Status(code int) Option { return func(r *route) { r.status = code } }

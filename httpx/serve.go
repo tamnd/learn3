@@ -240,10 +240,24 @@ func (m *Mux) show(w http.ResponseWriter, r *http.Request, p Problem) {
 			m.opt.Log.Warn("http: write an error", "err", err)
 		}
 	case m.opt.ErrorPage != nil:
-		m.opt.ErrorPage(w, r, p)
+		m.opt.ErrorPage(w, m.known(r), p)
 	default:
 		http.Error(w, p.Title, p.Status)
 	}
+}
+
+// known returns the request with its viewer, so that an error page is in the language of the person and has their menu. An address without a route has asked nobody yet.
+func (m *Mux) known(r *http.Request) *http.Request {
+	in := info(r.Context())
+	if in.route == nil && m.opt.Authenticate != nil {
+		if v, err := m.opt.Authenticate(r); err == nil {
+			in.viewer = v
+		}
+	}
+	if !in.viewer.SignedIn() {
+		return r
+	}
+	return r.WithContext(access.With(r.Context(), in.viewer))
 }
 
 func writeJSON(w http.ResponseWriter, status int, kind string, v any) error {
