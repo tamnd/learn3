@@ -44,6 +44,9 @@ import (
 	"github.com/tamnd/learn3/note/noteapi"
 	"github.com/tamnd/learn3/note/noteweb"
 	"github.com/tamnd/learn3/pace"
+	"github.com/tamnd/learn3/path"
+	"github.com/tamnd/learn3/path/pathapi"
+	"github.com/tamnd/learn3/path/pathweb"
 	"github.com/tamnd/learn3/post"
 	"github.com/tamnd/learn3/post/postapi"
 	"github.com/tamnd/learn3/post/postweb"
@@ -99,7 +102,7 @@ type Options struct {
 	// NoLimits switches off all limits of speed, and the limits for new accounts. It is for tests.
 	NoLimits bool
 
-	// Features has the names of the features that the site has, as in Parts. When it is empty, the site has all of them, and with Single the accounts, the library, the practice, the progress and the notes. A feature that is not in the list has no tables, no pages and no routes.
+	// Features has the names of the features that the site has, as in Parts. When it is empty, the site has all of them, and with Single the accounts, the library, the practice, the progress, the cards, the paths and the notes. A feature that is not in the list has no tables, no pages and no routes.
 	Features []string
 
 	// Single is for one person on their own computer. There is no sign-in: each request has the rights of the only account, and account.Service.Sole says who that is. The server answers only programs on the same computer. See accountapi.Options.Single.
@@ -121,11 +124,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "note", "blog", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"react": {"post", "blog"}, "tag": {"post", "blog"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}}
+var needs = map[string][]string{"react": {"post", "blog"}, "tag": {"post", "blog"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -153,7 +156,7 @@ func New(opt Options) (*Site, error) {
 	}
 	if opt.Single && len(opt.Features) == 0 {
 		// One person has nobody to write to.
-		opt.Features = []string{"account", "library", "practice", "progress", "review", "note"}
+		opt.Features = []string{"account", "library", "practice", "progress", "review", "path", "note"}
 	}
 	has := func(name string) bool { return len(opt.Features) == 0 || slices.Contains(opt.Features, name) }
 	if opt.Log == nil {
@@ -290,6 +293,15 @@ func New(opt Options) (*Site, error) {
 			return nil, err
 		}
 		things[ref.Article], tagged = articles, append(tagged, ref.Article)
+	}
+	var paths *path.Service
+	if has("path") {
+		y := ways{content, known, exercises}
+		paths, err = path.New(opt.DB, path.Options{People: accounts, Current: y.current(cards), Done: y.done, Way: y.way, MayWrite: mayWrite, IDs: ids, Pace: speed})
+		if err != nil {
+			return nil, err
+		}
+		things[ref.Path] = paths
 	}
 	if has("moderate") {
 		if moderators, err = moderate.New(opt.DB, moderate.Options{People: accounts, Cards: cards, IDs: ids, Things: things}); err != nil {
@@ -493,8 +505,22 @@ func New(opt Options) (*Site, error) {
 		}
 		features = append(features, deck, reviewapi.New(deck), deckWeb)
 	}
+	var newPath string
+	if has("path") {
+		y := ways{content, known, exercises}
+		o := pathweb.Options{Cards: cards, Search: y.search, Places: y.places, Page: libraryweb.Item, Starts: starts, Report: report}
+		if known != nil {
+			o.Ask, o.Say = y.ask, y.say
+		}
+		pathWeb, err := pathweb.New(paths, shell, o)
+		if err != nil {
+			return nil, err
+		}
+		newPath, show[ref.Path] = "/paths/new", pathWeb.Inspect
+		features = append(features, paths, pathapi.New(paths), pathWeb)
+	}
 	if has("library") {
-		on := libraryweb.Options{Note: newNote, Posts: postsAbout}
+		on := libraryweb.Options{Note: newNote, Path: newPath, Posts: postsAbout}
 		if postsAbout != nil {
 			on.Write = newPost
 		}

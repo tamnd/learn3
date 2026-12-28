@@ -1,0 +1,19 @@
+{{define "head"}}{{template "sheets"}}{{end}}
+{{define "title"}}{{t "add_title"}}{{end}}
+{{define "main"}}{{$x := .Data}}
+<p class="quiet"><a href="{{$x.URL}}">{{$x.Title}}</a> · {{t "steps" $x.Size}}</p>
+<h1>{{t "add_title"}}</h1>
+{{template "problem" .}}
+{{if $x.Search}}<form class="line" method="get" role="search"><input type="search" name="q" value="{{$x.Q}}" aria-label="{{t "thing"}}" placeholder="{{t "thing"}}" maxlength="500"> <button>{{t "find"}}</button></form>
+<p class="hint">{{t "thing_hint"}}</p>
+{{if $x.Found}}<form method="post" action="{{$x.URL}}/add"><input type="hidden" name="q" value="{{$x.Q}}">
+<ul class="rows">
+{{range $x.Found}}<li class="row"><a class="thing" href="{{.URL}}"><b>{{.Heading}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a>{{if .In}}<span class="quiet">{{t "in_it"}}</span>{{else}}<button name="ref" value="{{.Ref}}" aria-label="{{t "add_this" .Heading}}">{{t "add_it"}}</button>{{end}}</li>
+{{end}}</ul></form>{{else if $x.Q}}<p class="empty">{{t "not_found"}}</p>{{end}}{{end}}
+<h2>{{t "own_words"}}</h2>
+<form class="stack" method="post" action="{{$x.URL}}/add" autocomplete="off">
+<textarea name="note" maxlength="500" rows="2" aria-label="{{t "own_words"}}" placeholder="{{t "own_example"}}" {{wrong . "steps"}}>
+{{$x.Note}}</textarea>
+<div class="actions"><button>{{t "add_it"}}</button> <a class="button main" href="{{$x.URL}}">{{t "ready"}}</a></div>
+</form>
+{{end}}

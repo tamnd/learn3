@@ -1,0 +1,19 @@
+{{define "title"}}{{t "step"}}{{end}}
+{{define "main"}}{{$x := .Data}}
+<p class="quiet"><a href="{{$x.URL}}/edit#step-{{$x.ID}}">{{$x.Path.Title}}</a></p>
+<h1>{{if $x.Named}}<a href="{{$x.Card.URL}}">{{$x.Card.Heading}}</a>{{else if $x.Ref.IsZero}}{{t "step"}}{{else}}{{t "gone"}}{{end}}</h1>
+{{template "problem" .}}
+<form class="stack" method="post" action="{{$x.URL}}/steps/{{$x.ID}}" autocomplete="off">
+<input type="hidden" name="version" value="{{$x.Path.Version}}">
+<label for="note">{{if $x.Ref.IsZero}}{{t "words"}}{{else}}{{t "note"}}{{end}}</label>
+<textarea id="note" name="note" maxlength="500" rows="2" {{wrong . "steps"}}>
+{{$x.Note}}</textarea>
+<label for="due">{{t "due_day"}}</label>
+<input id="due" name="due" type="date" value="{{$x.Due}}" {{wrong . "due"}}>
+{{with $x.Rules}}<label for="rule">{{t "rule"}}</label>
+<select id="rule" name="rule">{{range .}}<option value="{{.}}"{{if eq . $x.Rule}} selected{{end}}>{{t (print "rule_" .)}}</option>{{end}}</select>{{end}}
+<label for="place">{{t "place"}}</label>
+<input id="place" name="place" type="number" min="1" max="{{$x.Path.Size}}" value="{{$x.Place}}">
+<div class="actions"><button class="main">{{t "save"}}</button></div>
+</form>
+{{end}}

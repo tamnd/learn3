@@ -1,0 +1,17 @@
+{{define "sheets"}}<link rel="stylesheet" href="{{asset "paths.css"}}">{{end}}
+
+{{define "name"}}{{if .Named}}<a href="{{.URL}}">{{with .Number}}<span class="number">{{.}}</span> {{end}}{{.Card.Heading}}</a>{{else if .Ref.IsZero}}<span class="said">{{.Note}}</span>{{else}}<span class="quiet">{{t "gone"}}</span>{{end}}{{end}}
+
+{{define "about"}}{{if and .Note (not .Ref.IsZero)}}<p class="said">{{.Note}}</p>{{end}}{{if .Due}}<p class="quiet">{{t "due" (day .Due.Time)}}</p>{{end}}{{end}}
+
+{{define "tick"}}{{if and .Done (not .Ticked)}}<span class="tick on" title="{{t "done_by_itself"}}">{{icon "check"}}<span class="hide">{{t "done"}}</span></span>
+{{else if .Done}}<button class="tick on" name="do" value="untick:{{.ID}}" aria-label="{{t "untick"}}" title="{{t "untick"}}">{{icon "check"}}</button>
+{{else}}<button class="tick" name="do" value="tick:{{.ID}}" aria-label="{{t "tick"}}" title="{{t "tick"}}">{{icon "check"}}</button>{{end}}{{end}}
+
+{{define "seen"}}{{if .Done}}<span class="tick on">{{icon "check"}}<span class="hide">{{t "done"}}</span></span>{{else}}<span class="tick"></span>{{end}}{{end}}
+
+{{define "bar"}}<progress value="{{.Done}}" max="{{.Size}}" aria-label="{{t "how_far"}}"></progress>{{end}}
+
+{{define "words"}}<h2>{{.Title}}</h2>
+{{with .Why}}<p class="said">{{.}}</p>{{end}}
+<ul>{{range .Steps}}{{with .Note}}<li class="said">{{.}}</li>{{end}}{{end}}</ul>{{end}}

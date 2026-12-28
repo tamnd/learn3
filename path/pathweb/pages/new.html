@@ -1,0 +1,44 @@
+{{define "head"}}{{template "sheets"}}{{end}}
+{{define "title"}}{{t "new"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "new"}}</h1>
+{{template "problem" .}}
+{{if $d.Goals}}<h2>{{t "goals"}}</h2>
+<ul class="rows goals">
+{{range $d.Goals}}<li class="row"><a class="thing" href="{{.URL}}"><b>{{.Heading}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a><span class="moves"><a href="{{.Out}}" aria-label="{{t "goal_out" .Heading}}" title="{{t "out"}}">{{icon "close"}}</a></span></li>
+{{end}}</ul>
+{{template "numbers" $d.Way}}
+{{if and $d.Check $d.Way.Steps}}<div class="state next"><div class="row"><p>{{t "check_why"}}</p><a class="button" href="{{$d.Check}}">{{t "check"}}</a></div></div>{{end}}
+{{if $d.Book}}<form method="get" class="actions">{{range $d.Goals}}<input type="hidden" name="goal" value="{{.Ref}}">{{end}}
+<label><input type="checkbox" name="before" value="true"{{if $d.Before}} checked{{end}}> {{t "before"}}</label> <button>{{t "use_it"}}</button></form>{{end}}
+{{if $d.Way.Steps}}{{template "naming" .}}
+<h2>{{t "the_steps"}}</h2>
+{{range $d.Groups}}{{if .Open}}{{if .Book.URL}}<h3>{{.Book.Heading}} <span class="quiet">{{len .Lines}}</span></h3>{{end}}
+{{template "list" .Lines}}{{else}}<details class="told book"><summary>{{if .Book.URL}}{{.Book.Heading}}{{else}}{{t "other_steps"}}{{end}} <span class="quiet">{{len .Lines}}</span></summary>
+{{template "list" .Lines}}</details>{{end}}{{end}}
+{{else}}<p class="empty">{{t "know_all"}}</p>{{end}}
+{{end}}
+{{if $d.Search}}{{if $d.Goals}}<h2>{{t "another_goal"}}</h2>{{else}}<p>{{t "goal_text"}}</p>{{end}}
+<form class="line" method="get" role="search">{{range $d.Goals}}<input type="hidden" name="goal" value="{{.Ref}}">{{end}}{{if $d.Before}}<input type="hidden" name="before" value="true">{{end}}
+<input type="search" name="q" value="{{$d.Q}}" aria-label="{{t "goal"}}" placeholder="{{t "goal_example"}}" maxlength="200"> <button>{{t "find"}}</button></form>
+{{if $d.Found}}<ul class="rows">
+{{range $d.Found}}<li><a class="thing" href="{{.Goal}}"><b>{{.Heading}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a></li>
+{{end}}</ul>{{else if $d.Q}}<p class="empty">{{t "not_found"}}</p>{{end}}{{end}}
+{{if not $d.Goals}}<h2>{{t "by_hand"}}</h2>
+<p class="quiet">{{t "by_hand_text"}}</p>
+{{template "naming" .}}{{end}}
+{{end}}
+{{define "naming"}}{{$d := .Data}}<form class="stack" method="post" action="/paths" autocomplete="off">
+{{range $d.Goals}}<input type="hidden" name="goal" value="{{.Ref}}">{{end}}{{if $d.Before}}<input type="hidden" name="before" value="true">{{end}}
+<label for="title">{{t "title"}}</label>
+<input id="title" name="title" value="{{$d.Title}}" maxlength="120" required {{wrong . "title"}}>
+<label for="why">{{t "why"}}</label>
+<textarea id="why" name="why" maxlength="500" rows="2" {{wrong . "why"}}>
+{{$d.Why}}</textarea>
+<p class="hint">{{t "why_hint"}}</p>
+<div class="actions"><button class="main">{{t "make"}}</button></div>
+</form>{{end}}
+{{define "numbers"}}<dl class="sums"><dt>{{t "n_concepts"}}</dt><dd>{{number .Concepts}}</dd><dt>{{t "n_known"}}</dt><dd>{{number .Known}}</dd><dt>{{t "n_steps"}}</dt><dd>{{number (len .Steps)}}</dd><dt>{{t "n_books"}}</dt><dd>{{number .Books}}</dd></dl>{{end}}
+{{define "list"}}<ol class="ticks">
+{{range .}}<li{{if .Done}} class="did"{{end}}>{{template "seen" .}}<div>{{template "name" .}}</div></li>
+{{end}}</ol>{{end}}

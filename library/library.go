@@ -105,6 +105,9 @@ type Edition struct {
 	labels   map[string]string   // the path of a section by its label
 	order    []string            // the paths of all sections
 	defines  map[string][]string // the concepts of a section by its path
+
+	once  sync.Once
+	names []goal // for Search, made at the first call
 }
 
 // Place is a section with the parts of the book around it.
