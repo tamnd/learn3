@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.3.1 (2026-12-28)
+
+Notes. Each person has notes in Markdown with formulas, with links between notes and to the concepts of the books, and with a page for each day. The notes are private. You can share one note with a link, and you can write notes beside the text of a book.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - Notes. The package `note` holds Markdown texts for one person, with links between them, links back, tags, a log for each day and a bin. It keeps the versions of each note. When two devices change one note, it joins the changes, and it says so when both changed the same lines. The API has the routes under `/api/v1/notes`.
