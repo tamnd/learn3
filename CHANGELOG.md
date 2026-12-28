@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.6.5 (2026-12-29)
+
+A plan with days and meetings for a group. A group can have one path for all of its members, with a day for each step, and meetings beside it that also show in the calendar program of each member. The page about groups in the folder `docs` tells you who can change them.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - Channels with a plan. A plan is a path for the whole group with a day for each step, and each member has their own ticks, which only they can see. The page of the plan shows the steps for this week, and the page Today shows the next step in the plans of your groups. A new study circle and a new class have the channel "Plan". A program uses `/api/v1/plans`, and the field `channel` of `/api/v1/paths`. Run `learn3 migrate` after the update.
