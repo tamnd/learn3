@@ -95,6 +95,9 @@ type Link struct {
 
 	// Also has other addresses that belong to the entry, as "/math". The entry is marked on all pages below them.
 	Also []string
+
+	// Group joins entries that belong together, as "study". Only the first one that the person can see is in the main bar. On the pages of a group, all its entries are at the top as tabs.
+	Group string
 }
 
 // UI is the feature with the shell. Make it first, and give it to learn3.New with the others.
@@ -414,6 +417,7 @@ type View struct {
 	SignOut string
 	Single  bool // the site has one person and no sign-in
 	Nav     []NavItem
+	Tabs    []NavItem // the entries of the group that this page belongs to
 	Menu    []NavItem
 	Foot    []NavItem
 	Notice  template.HTML
@@ -529,6 +533,7 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 	for _, l := range u.langs {
 		v.Langs = append(v.Langs, Choice{l, u.words[l].must("this_language")})
 	}
+	groups := map[string][]NavItem{}
 	for _, n := range u.nav {
 		item := NavItem{n.URL, n.words[lang].must(n.Word), n.Icon, here(r.URL.Path, n.URL) || slices.ContainsFunc(n.Also, func(also string) bool { return here(r.URL.Path, also) })}
 		switch {
@@ -538,7 +543,22 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 		case n.Foot:
 			v.Foot = append(v.Foot, item)
 		default:
+			if n.Group != "" {
+				groups[n.Group] = append(groups[n.Group], item)
+				if len(groups[n.Group]) > 1 {
+					continue
+				}
+			}
 			v.Nav = append(v.Nav, item)
+		}
+	}
+	for _, tabs := range groups {
+		if slices.ContainsFunc(tabs, func(t NavItem) bool { return t.Here }) {
+			first := slices.IndexFunc(v.Nav, func(n NavItem) bool { return n.URL == tabs[0].URL })
+			v.Nav[first].Here = true
+			if len(tabs) > 1 {
+				v.Tabs = tabs
+			}
 		}
 	}
 	if v.Viewer.SignedIn() && u.opt.People != nil {

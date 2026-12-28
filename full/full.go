@@ -29,12 +29,10 @@ import (
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/doc/docapi"
 	"github.com/tamnd/learn3/doc/mathml"
-	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/library"
 	"github.com/tamnd/learn3/library/libraryweb"
-	"github.com/tamnd/learn3/library/pack"
 	"github.com/tamnd/learn3/list"
 	"github.com/tamnd/learn3/list/listapi"
 	"github.com/tamnd/learn3/list/listweb"
@@ -52,6 +50,9 @@ import (
 	"github.com/tamnd/learn3/practice"
 	"github.com/tamnd/learn3/practice/practiceapi"
 	"github.com/tamnd/learn3/practice/practiceweb"
+	"github.com/tamnd/learn3/progress"
+	"github.com/tamnd/learn3/progress/progressapi"
+	"github.com/tamnd/learn3/progress/progressweb"
 	"github.com/tamnd/learn3/react"
 	"github.com/tamnd/learn3/react/reactapi"
 	"github.com/tamnd/learn3/react/reactweb"
@@ -95,7 +96,7 @@ type Options struct {
 	// NoLimits switches off all limits of speed, and the limits for new accounts. It is for tests.
 	NoLimits bool
 
-	// Features has the names of the features that the site has, as in Parts. When it is empty, the site has all of them, and with Single the accounts, the library, the practice and the notes. A feature that is not in the list has no tables, no pages and no routes.
+	// Features has the names of the features that the site has, as in Parts. When it is empty, the site has all of them, and with Single the accounts, the library, the practice, the progress and the notes. A feature that is not in the list has no tables, no pages and no routes.
 	Features []string
 
 	// Single is for one person on their own computer. There is no sign-in: each request has the rights of the only account, and account.Service.Sole says who that is. The server answers only programs on the same computer. See accountapi.Options.Single.
@@ -117,11 +118,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "note", "blog", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "note", "blog", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"react": {"post", "blog"}, "tag": {"post", "blog"}, "list": {"post"}, "practice": {"library"}}
+var needs = map[string][]string{"react": {"post", "blog"}, "tag": {"post", "blog"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -149,7 +150,7 @@ func New(opt Options) (*Site, error) {
 	}
 	if opt.Single && len(opt.Features) == 0 {
 		// One person has nobody to write to.
-		opt.Features = []string{"account", "library", "practice", "note"}
+		opt.Features = []string{"account", "library", "practice", "progress", "note"}
 	}
 	has := func(name string) bool { return len(opt.Features) == 0 || slices.Contains(opt.Features, name) }
 	if opt.Log == nil {
@@ -235,6 +236,13 @@ func New(opt Options) (*Site, error) {
 	var exercises *practice.Service
 	if has("practice") {
 		exercises, err = practice.New(opt.DB, practice.Options{Find: exercise(content), Names: olds, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed})
+		if err != nil {
+			return nil, err
+		}
+	}
+	var known *progress.Service
+	if has("progress") {
+		known, err = progress.New(opt.DB, progress.Options{Section: section(content), Ties: ties(content), Current: concepts(content), Names: olds, IDs: ids, Pace: speed})
 		if err != nil {
 			return nil, err
 		}
@@ -477,6 +485,14 @@ func New(opt Options) (*Site, error) {
 			on.Practice, on.Tries = practiceWeb.Work, practiceWeb.Tries
 			features = append(features, exercises, practiceapi.New(exercises), practiceWeb)
 		}
+		if has("progress") {
+			progressWeb, err := progressweb.New(known, shell, progressweb.Options{Cards: cards, Volumes: volumes(content)})
+			if err != nil {
+				return nil, err
+			}
+			on.Finish, on.Finished, on.State = progressWeb.Finish, progressWeb.Finished, progressWeb.State
+			features = append(features, known, progressapi.New(known), progressWeb)
+		}
 		contentWeb, err := libraryweb.New(content, shell, on)
 		if err != nil {
 			return nil, err
@@ -504,34 +520,6 @@ func New(opt Options) (*Site, error) {
 		return nil, err
 	}
 	return &Site{app, accounts, content}, nil
-}
-
-// exercise finds an exercise in the content for the practice.
-func exercise(content *library.Service) func(ctx context.Context, x ref.Ref) (practice.Exercise, error) {
-	none := errs.New(errs.NotFound, "there is no such exercise")
-	return func(ctx context.Context, x ref.Ref) (practice.Exercise, error) {
-		if x.Kind != ref.Exercise {
-			return practice.Exercise{}, none
-		}
-		found, err := content.Find(ctx, []ref.Ref{x}, "")
-		if err != nil {
-			return practice.Exercise{}, err
-		}
-		f, ok := found[x]
-		if !ok || f.Gone != "" {
-			return practice.Exercise{}, none
-		}
-		subject, label, _ := strings.Cut(f.Ref.Key, "/")
-		e, err := content.Current(ctx, subject)
-		if err != nil {
-			return practice.Exercise{}, err
-		}
-		i, err := content.Item(ctx, e, label)
-		if err != nil {
-			return practice.Exercise{}, err
-		}
-		return practice.Exercise{Ref: f.Ref, Hint: slices.Contains(i.Answers, pack.Hint), Solution: slices.ContainsFunc(i.Answers, func(kind string) bool { return kind != pack.Hint })}, nil
-	}
 }
 
 // tabs joins the posts and the articles of a person or a tag. Both lists have pages, so a page shows only one of them. When there are no articles, there are only the posts.

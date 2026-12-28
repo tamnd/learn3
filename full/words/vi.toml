@@ -8,3 +8,4 @@ nothing_here = "Ở đây chưa có gì."
 
 [errors]
 "there is no such exercise" = "không có bài tập này"
+"there is no such section" = "không có mục này"

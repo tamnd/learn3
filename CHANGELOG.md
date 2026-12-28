@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - Work on the exercises of a book. You write a solution or work on paper, compare it with the solution of the book, and say how it went. A hint comes before the solution. The page `/practice` has the exercises that you began and the ones to look at again. Only you see what you write.
+- You can mark a section as read, and a book shows how many of its sections you read. Each concept has one of five states, from new to solid, with the reasons for it. You can remove a reason that is not right. The page `/progress` shows your books and your concepts.
 
 ## 0.4.0 (2026-12-28)
 

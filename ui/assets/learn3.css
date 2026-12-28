@@ -285,6 +285,26 @@ button.count-of:hover { background: var(--fill-2); }
 .told { scroll-margin-top: 1rem; }
 .told + .told { margin-top: .75rem; }
 .told summary { width: fit-content; color: var(--ink-3); cursor: pointer; }
+.told + .rows, .told > .rows { margin-top: .5rem; }
+/* How far a person is. The browser draws the bar, and each one has its own names for the parts. */
+progress { display: block; width: 100%; height: .375rem; margin: .5rem 0 .35rem; appearance: none; border: 0; border-radius: 999px; background: var(--fill-2); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--fill-2); }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+progress + p { margin: 0; font-size: .875rem; }
+.pills { display: flex; flex-wrap: wrap; gap: .4rem; }
+.pills a { padding: .35rem .85rem; border-radius: 999px; background: var(--fill); color: var(--ink); font-size: .9375rem; line-height: 1.35; }
+.pills a:hover { background: var(--fill-2); text-decoration: none; }
+.told[open] > .pills { margin-top: .75rem; }
+.finish { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 2.5rem 0 0; scroll-margin-top: 5rem; }
+.finish p { display: flex; align-items: center; gap: .4rem; margin: 0; }
+.state { margin: 1.5rem 0; padding: 1rem 1.2rem; border-radius: var(--round); background: var(--fill); scroll-margin-top: 5rem; }
+.state > .row { flex-wrap: wrap; }
+.state p { margin: 0; }
+.state button { background: var(--fill-2); }
+.state .told { margin-top: .5rem; }
+.state .hint { margin-top: .5rem; }
+.state .rows { margin-bottom: 0; }
 .sums { display: grid; grid-template-columns: 1fr auto; gap: .4rem 1rem; max-width: 24rem; margin: 0 0 1.5rem; }
 .sums dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .end { margin: 2.5rem 0; color: var(--ink-3); text-align: center; text-wrap: balance; }

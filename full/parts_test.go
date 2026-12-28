@@ -25,6 +25,7 @@ func TestCheckParts(t *testing.T) {
 		"account,blog,react,tag": "",
 		"account,blog,list":      "list needs post",
 		"account,practice":       "practice needs library",
+		"account,progress":       "progress needs library",
 		"account,wiki":           `no feature "wiki"`,
 	} {
 		var list []string

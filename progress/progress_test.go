@@ -1,0 +1,316 @@
+package progress
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"io"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/archive"
+	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/db/dbtest"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/event"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/pace"
+	"github.com/tamnd/learn3/ref"
+)
+
+var (
+	kim = access.Viewer{User: 1}
+	lan = access.Viewer{User: 2}
+
+	lines = ref.Ref{Kind: ref.Section, Key: "math/A1/01-lines"}
+	// ways is the name that the section lines gets in a new edition.
+	ways  = ref.Ref{Kind: ref.Section, Key: "math/A1/01-ways"}
+	other = ref.Ref{Kind: ref.Section, Key: "math/A1/02-other"} // it defines nothing
+
+	line = ref.Ref{Kind: ref.Concept, Key: "math/line"}
+	rank = ref.Ref{Kind: ref.Concept, Key: "math/rank"}
+	// height is the name that the concept rank gets in a new edition.
+	height = ref.Ref{Kind: ref.Concept, Key: "math/height"}
+)
+
+type world struct {
+	*Service
+	t       *testing.T
+	ctx     context.Context
+	d       *db.DB
+	bus     *event.Bus
+	now     time.Time
+	renamed bool
+}
+
+// moved returns the current name.
+func (w *world) moved(r ref.Ref) ref.Ref {
+	if w.renamed {
+		switch r {
+		case lines:
+			return ways
+		case rank:
+			return height
+		}
+	}
+	return r
+}
+
+func each(t *testing.T, fn func(w *world)) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := &world{t: t, d: d, ctx: t.Context(), now: time.Date(2027, 3, 1, 9, 0, 0, 0, time.UTC)}
+		opt := Options{
+			Section: func(_ context.Context, r ref.Ref) (Section, error) {
+				switch r = w.moved(r); {
+				case r == other:
+					return Section{Ref: r}, nil
+				case r == w.moved(lines):
+					return Section{r, []ref.Ref{line, w.moved(rank)}}, nil
+				}
+				return Section{}, errs.New(errs.NotFound, "there is no such section")
+			},
+			Ties: func(_ context.Context, x ref.Ref) ([]Tie, error) {
+				switch {
+				case strings.HasPrefix(x.Key, "math/exr:rank"):
+					return []Tie{{w.moved(rank), Direct}}, nil
+				case x.Key == "math/exr:both":
+					return []Tie{{line, Near}, {w.moved(rank), Near}}, nil
+				}
+				return nil, errs.New(errs.NotFound, "there is no such exercise")
+			},
+			Current: func(_ context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error) {
+				out := map[ref.Ref]ref.Ref{}
+				for _, r := range refs {
+					if to := w.moved(r); to == line || to == w.moved(rank) {
+						out[r] = to
+					}
+				}
+				return out, nil
+			},
+			Names: func(_ context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error) {
+				out := map[ref.Ref]ref.Ref{}
+				for _, r := range refs {
+					out[r] = r
+					switch {
+					case w.renamed && r == ways:
+						out[lines] = r
+					case w.renamed && r == height:
+						out[rank] = r
+					}
+				}
+				return out, nil
+			},
+			Now: func() time.Time { return w.now }, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6},
+		}
+		var err error
+		if w.Service, err = New(d, opt); err != nil {
+			t.Fatal(err)
+		}
+		w.bus = event.NewBus(d, nil)
+		w.Subscribe(w.bus)
+		fn(w)
+	}, db.Set{Feature: "progress", FS: files}, event.Migrations)
+}
+
+func (w *world) ok(err error) {
+	w.t.Helper()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *world) bad(err error, kind errs.Kind) {
+	w.t.Helper()
+	if errs.KindOf(err) != kind {
+		w.t.Fatalf("the error is %v, want the kind %v", err, kind)
+	}
+}
+
+// done sends the event of an attempt.
+func (w *world) done(v access.Viewer, attempt int, exercise, verdict string, hint, looked bool) {
+	w.t.Helper()
+	w.send(event.Event{Kind: "practice.done", Actor: v.User, Object: ref.Of(ref.Attempt, id.ID(attempt)), About: []ref.Ref{{Kind: ref.Exercise, Key: "math/exr:" + exercise}}, Author: v.User, At: w.now},
+		map[string]any{"verdict": verdict, "hint": hint, "looked": looked})
+}
+
+func (w *world) send(e event.Event, details any) {
+	w.t.Helper()
+	w.ok(w.d.Write(w.ctx, func(tx *db.Tx) error { return event.Append(tx, e, details) }))
+	w.ok(w.bus.Drain(w.ctx))
+}
+
+func (w *world) state(v access.Viewer, concept ref.Ref, want State, evidence int) Concept {
+	w.t.Helper()
+	c, err := w.Get(w.ctx, v, concept)
+	w.ok(err)
+	if c.State != want || len(c.Evidence) != evidence {
+		w.t.Fatalf("%s is %s with %d reasons, want %s with %d", concept, c.State, len(c.Evidence), want, evidence)
+	}
+	return c
+}
+
+func TestRead(t *testing.T) {
+	each(t, func(w *world) {
+		w.state(kim, rank, Fresh, 0)
+		w.ok(w.Finish(w.ctx, kim, lines))
+		first := w.now
+		w.now = w.now.Add(time.Hour)
+		w.ok(w.Finish(w.ctx, kim, lines)) // nothing changes
+		w.ok(w.Finish(w.ctx, kim, other))
+		c := w.state(kim, rank, Met, 1)
+		if e := c.Evidence[0]; e.Kind != Read || e.About != lines || !e.At.Equal(first) || !c.Since.Equal(first) {
+			t.Errorf("the reason is %+v", e)
+		}
+		w.state(kim, line, Met, 1)
+		w.state(lan, rank, Fresh, 0)
+
+		read, err := w.Sections(w.ctx, kim)
+		w.ok(err)
+		if want := []Done{{other, w.now}, {lines, first}}; !slices.EqualFunc(read, want, func(a, b Done) bool { return a.Section == b.Section && a.At.Equal(b.At) }) {
+			t.Errorf("the sections are %v", read)
+		}
+		times, err := w.WhenRead(w.ctx, kim, lines, ways)
+		w.ok(err)
+		if len(times) != 1 || !times[lines].Equal(first) {
+			t.Errorf("the times are %v", times)
+		}
+
+		// A new edition gives new names. What the person did stays.
+		w.renamed = true
+		if times, err = w.WhenRead(w.ctx, kim, ways); err != nil || !times[ways].Equal(first) {
+			t.Errorf("after the new name the times are %v, %v", times, err)
+		}
+		w.state(kim, height, Met, 1)
+		w.state(kim, rank, Met, 1)
+		w.ok(w.Finish(w.ctx, kim, ways))
+		w.state(kim, height, Met, 1)
+		w.ok(w.Undo(w.ctx, kim, ways))
+		w.state(kim, height, Fresh, 0)
+		if times, err = w.WhenRead(w.ctx, kim, ways); err != nil || len(times) != 0 {
+			t.Errorf("after the undo the times are %v, %v", times, err)
+		}
+
+		w.bad(w.Finish(w.ctx, access.Viewer{}, lines), errs.SignIn)
+		w.bad(w.Finish(w.ctx, kim, ref.Ref{Kind: ref.Section, Key: "math/A9"}), errs.NotFound)
+		_, err = w.Get(w.ctx, kim, ref.Ref{Kind: ref.Concept, Key: "math/nothing"})
+		w.bad(err, errs.NotFound)
+	})
+}
+
+func TestSay(t *testing.T) {
+	each(t, func(w *world) {
+		w.ok(w.Say(w.ctx, kim, rank, Can))
+		w.state(kim, rank, Practised, 1)
+		w.ok(w.Say(w.ctx, kim, rank, Seen))
+		w.state(kim, rank, Met, 1)
+		w.renamed = true
+		w.ok(w.Say(w.ctx, kim, height, Can))
+		w.state(kim, height, Practised, 1)
+		w.ok(w.Say(w.ctx, kim, rank, Nothing)) // the old name leads to the new one
+		w.state(kim, height, Fresh, 0)
+		w.bad(w.Say(w.ctx, kim, height, "perhaps"), errs.Invalid)
+		w.bad(w.Say(w.ctx, access.Viewer{}, height, Can), errs.SignIn)
+		w.bad(w.Say(w.ctx, kim, ways, Can), errs.NotFound)
+	})
+}
+
+func TestExercises(t *testing.T) {
+	each(t, func(w *world) {
+		w.done(kim, 1, "rank-one", "right", false, false)
+		w.state(kim, rank, Practised, 1)
+		w.now = w.now.Add(24 * time.Hour)
+		w.done(kim, 2, "both", "right", false, false)
+		w.state(kim, line, Practised, 1)
+		c := w.state(kim, rank, Known, 2)
+		if e := c.Evidence[0]; e.Kind != Exercise || e.About.Key != "math/exr:both" || e.Source != ref.Of(ref.Attempt, 2) || e.Score != Right || e.Weight != Near {
+			t.Errorf("the newest reason is %+v", e)
+		}
+
+		// The person changes the result of the same attempt.
+		w.done(kim, 2, "both", "wrong", false, false)
+		w.state(kim, rank, Practised, 2)
+		w.state(kim, line, Met, 1)
+		w.done(kim, 2, "both", "right", true, false)
+		if c = w.state(kim, rank, Practised, 2); c.Evidence[0].Score != WithHint {
+			t.Errorf("the score with a hint is %v", c.Evidence[0].Score)
+		}
+		// The solution before a try shows nothing, and an exercise that is gone has no concept.
+		w.done(kim, 3, "rank-two", "", false, true)
+		w.done(kim, 4, "gone", "right", false, false)
+		w.state(kim, rank, Practised, 2)
+		w.send(event.Event{Kind: "practice.deleted", Actor: kim.User, Object: ref.Of(ref.Attempt, 2), Author: kim.User}, nil)
+		w.state(kim, rank, Practised, 1)
+		w.state(kim, line, Fresh, 0)
+
+		// The person takes a reason away.
+		c = w.state(kim, rank, Practised, 1)
+		w.bad(w.Remove(w.ctx, lan, c.Evidence[0].ID), errs.NotFound)
+		w.ok(w.Remove(w.ctx, kim, c.Evidence[0].ID))
+		w.bad(w.Remove(w.ctx, kim, c.Evidence[0].ID), errs.NotFound)
+		w.state(kim, rank, Fresh, 0)
+	})
+}
+
+func TestAll(t *testing.T) {
+	each(t, func(w *world) {
+		w.ok(w.Finish(w.ctx, kim, lines))
+		w.now = w.now.Add(time.Hour)
+		w.done(kim, 1, "rank-one", "right", false, false)
+		w.ok(w.Say(w.ctx, lan, rank, Can))
+		check := func(concept ref.Ref) {
+			t.Helper()
+			all, err := w.All(w.ctx, kim)
+			w.ok(err)
+			if len(all) != 2 || all[0].Ref != concept || all[0].State != Practised || all[1].Ref != line || all[1].State != Met || all[0].Evidence != nil {
+				t.Errorf("the concepts are %+v", all)
+			}
+			states, err := w.States(w.ctx, kim, line, concept, ways)
+			w.ok(err)
+			if want := map[ref.Ref]State{line: Met, concept: Practised}; !maps.Equal(states, want) {
+				t.Errorf("the states are %v", states)
+			}
+		}
+		check(rank)
+		w.renamed = true
+		check(height)
+		if states, err := w.States(w.ctx, access.Viewer{}, line); err != nil || len(states) != 0 {
+			t.Errorf("a visitor has %v, %v", states, err)
+		}
+		_, err := w.All(w.ctx, access.Viewer{})
+		w.bad(err, errs.SignIn)
+
+		var b bytes.Buffer
+		a := archive.New(&b)
+		w.ok(w.Export(w.ctx, kim.User, a.Folder("progress")))
+		w.ok(a.Close("learn3"))
+		z, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
+		w.ok(err)
+		text := ""
+		for _, f := range z.File {
+			r, err := f.Open()
+			w.ok(err)
+			part, err := io.ReadAll(r)
+			w.ok(err)
+			w.ok(r.Close())
+			text += f.Name + "\n" + string(part)
+		}
+		for _, want := range []string{"progress/sections.json", "progress/evidence.json", lines.String(), "math/exr:rank-one", rank.String()} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the export has no %s:\n%s", want, text)
+			}
+		}
+
+		w.ok(w.d.Write(w.ctx, func(tx *db.Tx) error { return w.Erase(tx, kim.User) }))
+		w.state(kim, height, Fresh, 0)
+		w.state(lan, height, Practised, 1)
+		// A result that was on its way does not stay.
+		w.done(kim, 5, "rank-one", "right", false, false)
+		w.send(event.Event{Kind: "account.erased", Actor: kim.User, Object: ref.Of(ref.User, kim.User), Author: kim.User}, nil)
+		w.state(kim, height, Fresh, 0)
+		w.state(lan, height, Practised, 1)
+	})
+}

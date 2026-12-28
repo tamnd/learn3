@@ -1,0 +1,19 @@
+{{define "title"}}{{t "progress"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "progress"}}</h1>
+{{with $d.Books}}<h2>{{t "books"}}</h2>
+<ul class="rows">
+{{range .}}<li><a class="thing" href="{{.Card.URL}}"><b>{{.Card.Heading}}</b></a>
+<progress value="{{.Read}}" max="{{.All}}" aria-label="{{t "how_far"}}"></progress>
+<p class="quiet">{{t "count" .Read .All}}{{if .Go.URL}} · <a href="{{.Go.URL}}">{{t "go_on" .Go.Heading}}</a>{{end}}</p></li>
+{{end}}</ul>{{end}}
+{{with $d.States}}<h2>{{t "concepts"}}</h2>
+<p class="quiet">{{t "how"}}</p>
+{{range .}}<h3>{{template "many" .State}} <span class="quiet">{{.Count}}</span></h3>
+{{template "pills" .First}}
+{{with .Rest}}<details class="told"><summary>{{t "the_rest" (len .)}}</summary>
+{{template "pills" .}}</details>{{end}}
+{{end}}{{end}}
+{{if not (or $d.Books $d.States)}}<p class="empty">{{t "nothing"}}</p>
+<p><a class="button" href="/library">{{t "to_books"}}</a></p>{{end}}
+{{end}}
