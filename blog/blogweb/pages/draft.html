@@ -14,6 +14,7 @@
 {{if ne $a.State "draft"}}<li><form method="post" action="/articles/{{$a.ID}}/unpublish"><button>{{icon "close"}}{{if eq $a.State "scheduled"}}{{t "not_at_all"}}{{else}}{{t "unpublish"}}{{end}}</button></form></li>{{end}}
 <li><a class="bad" href="/articles/{{$a.ID}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>
 </ul></details></div>
+{{if $a.SeriesID}}<p class="quiet above">{{t "part_of"}} <a href="/series/{{$a.SeriesID}}">{{$a.Series}}</a></p>{{end}}
 <h1 class="headline" lang="{{$a.Lang}}">{{if $a.Heading}}{{doc $a.Heading}}{{else}}{{t "no_title"}}{{end}}</h1>
 {{if $a.HTML}}<div class="text paper" lang="{{$a.Lang}}">{{doc $a.HTML}}</div>{{else}}<p class="quiet">{{t "no_text"}}</p>{{end}}
 </article>

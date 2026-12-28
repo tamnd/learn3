@@ -31,6 +31,15 @@ type answer struct {
 	Field   string   `json:"field"`
 	Version int      `json:"version"`
 	Items   []answer `json:"items"`
+
+	Articles    []answer `json:"articles"`
+	Series      string   `json:"series"`
+	SeriesID    string   `json:"series_id"`
+	Corrections []answer `json:"corrections"`
+	Part        struct {
+		N    int     `json:"n"`
+		Next *answer `json:"next"`
+	} `json:"part"`
 }
 
 func TestRoutes(t *testing.T) {
@@ -126,6 +135,33 @@ func TestRoutes(t *testing.T) {
 		if a := do(kim, "GET /drafts", "", 200); len(a.Items) != 1 || a.Items[0].Text != "" {
 			t.Errorf("the articles of kim are %+v", a.Items)
 		}
+
+		// A series, a correction and a translation.
+		b := do(kim, "POST /drafts", `{"title":"Hạng","text":"Hai.","lang":"vi","series":"Ten days","translation_of":"`+a.ID+`"}`, 201)
+		do(kim, "POST /drafts/"+b.ID+"/publish", `{"version":1}`, 200)
+		if a := do(kim, "PATCH "+at, `{"version":2,"series":"Ten days","text":"Three pivots."}`, 200); a.Series != "Ten days" || a.SeriesID != do(kim, "GET /drafts/"+b.ID, "", 200).SeriesID {
+			t.Errorf("the draft is %+v", a)
+		} else {
+			b.SeriesID = a.SeriesID
+		}
+		do(kim, "POST "+at+"/publish", `{"version":3,"correction":"It is three."}`, 200)
+		set := "/series/" + b.SeriesID
+		if x := do("", "GET "+set, "", 200); len(x.Articles) != 2 || x.Articles[0].ID != b.ID || x.URL != "/@kim/ten-days" {
+			t.Errorf("the series is %+v", x)
+		}
+		do(lan, "PATCH "+set, `{"title":"Mine"}`, 404)
+		do("", "PATCH "+set, `{"title":"Mine"}`, 401)
+		if x := do(kim, "PATCH "+set, `{"title":"Two days","articles":["`+a.ID+`","`+b.ID+`"]}`, 200); len(x.Articles) != 2 || x.Articles[0].ID != a.ID || x.URL != "/@kim/two-days" {
+			t.Errorf("the new order is %+v", x)
+		}
+		if a := do("", "GET /articles/"+a.ID, "", 200); len(a.Corrections) != 1 || a.Part.N != 1 || a.Part.Next == nil || a.Part.Next.URL != "/@kim/h%E1%BA%A1ng" {
+			t.Errorf("the article is %+v", a)
+		}
+		if l := do(kim, "GET /series", "", 200); len(l.Items) != 1 || l.Items[0].Title != "Two days" {
+			t.Errorf("the series are %+v", l)
+		}
+		do("", "GET /series", "", 401)
+		do(kim, "DELETE /drafts/"+b.ID, "", 204)
 		if a := do(kim, "POST "+at+"/unpublish", `{}`, 200); a.State != "draft" {
 			t.Errorf("the article is %+v", a)
 		}

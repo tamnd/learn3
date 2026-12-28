@@ -1,0 +1,17 @@
+{{define "head"}}{{$x := .Data}}{{template "sheets"}}
+<link rel="canonical" href="{{$x.Address}}">
+{{with $x.Summary}}<meta name="description" content="{{.}}">{{end}}
+<meta property="og:title" content="{{$x.Title}}">
+<meta property="og:url" content="{{$x.Address}}">
+<meta property="og:site_name" content="{{.Site}}">{{end}}
+{{define "title"}}{{.Data.Title}}{{end}}
+{{define "main"}}{{$x := .Data}}
+<h1 class="headline">{{doc $x.Heading}}</h1>
+<header class="writer">{{template "person" $x.Author}}
+<span class="quiet">{{t "count" (len $x.Articles)}}</span>
+{{if $x.Mine}}<a class="button" href="/series/{{$x.ID}}">{{t "edit"}}</a>{{end}}</header>
+{{with $x.Summary}}<p class="lead">{{.}}</p>{{end}}
+<ol class="rows steps">
+{{range $x.Articles}}<li><a class="thing story" href="{{.URL}}" lang="{{.Lang}}"><b>{{doc .Heading}}</b>{{template "words" .}}</a></li>
+{{end}}</ol>
+{{end}}

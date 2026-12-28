@@ -157,6 +157,9 @@ type Draft struct {
 	Licence   Licence   `json:"licence,omitzero"`
 	Canonical string    `json:"canonical,omitzero"`
 	About     []ref.Ref `json:"about,omitzero"`
+	Origin    id.ID     `json:"translation_of,omitzero"`
+	Series    string    `json:"series,omitzero"` // the title of the series
+	SeriesID  id.ID     `json:"series_id,omitzero"`
 	Slug      string    `json:"slug,omitzero"` // the name in the address. Without it, the first publishing makes one from the title
 	Version   int       `json:"version"`       // from 1. Send it back with a save
 	Saved     time.Time `json:"saved"`
@@ -186,6 +189,36 @@ type Article struct {
 	Published time.Time     `json:"published"`
 	Edited    time.Time     `json:"edited,omitzero"` // the last change, when there is one
 	Hidden    bool          `json:"hidden,omitzero"` // a moderator hid it, and only the author sees it
+
+	// Only one article has these, and not a list.
+	Corrections  []Correction `json:"corrections,omitzero"`
+	Translations []Link       `json:"translations,omitzero"`
+	Part         *Part        `json:"part,omitzero"`
+}
+
+// Correction says what was wrong in a text that readers saw.
+type Correction struct {
+	Text string    `json:"text"`
+	HTML string    `json:"html"` // with the formulas
+	At   time.Time `json:"at"`
+}
+
+// Link leads to another article of the same author.
+type Link struct {
+	Title   string `json:"title"`
+	Heading string `json:"heading"` // the title as HTML, with its formulas
+	URL     string `json:"url"`
+	Lang    string `json:"lang"`
+}
+
+// Part is the place of an article in its series. It counts only the articles that the viewer can see.
+type Part struct {
+	Series string `json:"series"` // the title as HTML
+	URL    string `json:"url"`    // the page of the series
+	N      int    `json:"n"`      // from 1
+	Of     int    `json:"of"`
+	Before *Link  `json:"before,omitzero"`
+	Next   *Link  `json:"next,omitzero"`
 }
 
 // List is a part of a list of articles, the newest first.
@@ -236,11 +269,17 @@ type row struct {
 	Hidden    bool
 	Changed   bool
 	Revision  int
+	Origin    id.ID
+	Series    id.ID
+	Part      int
+
+	SeriesTitle string
 }
 
 const (
 	written = "t.title, t.summary, t.body, t.lang, t.licence, t.canonical, t.about"
-	columns = "t.id, t.author, t.aud, t.aud_id, " + written + ", t.slug, t.name, t.start, t.version, t.saved, t.published, t.due, t.live, t.hidden, t.changed, t.revision"
+	others  = ", t.slug, t.name, t.start, t.version, t.saved, t.published, t.due, t.live, t.hidden, t.changed, t.revision, t.origin, t.series, t.part, COALESCE((SELECT s.title FROM blog_series s WHERE s.id = t.series), '') AS series_title"
+	columns = "t.id, t.author, t.aud, t.aud_id, " + written + others
 )
 
 func (a row) state() State {
@@ -254,7 +293,7 @@ func (a row) state() State {
 }
 
 func (s *Service) show(a row, handle string) Draft {
-	d := Draft{ID: a.ID, State: a.state(), Title: a.Title, Heading: s.heading(a.Title), Summary: a.Summary, Text: a.Body, Start: a.Start, Lang: a.Lang, Licence: Licence(a.Licence), Canonical: a.Canonical, About: a.about(), Slug: a.Slug, Version: a.Version, Saved: a.Saved.Time(), Due: a.Due, Changed: a.Live && a.Changed, Hidden: a.Hidden}
+	d := Draft{ID: a.ID, State: a.state(), Title: a.Title, Heading: s.heading(a.Title), Summary: a.Summary, Text: a.Body, Start: a.Start, Lang: a.Lang, Licence: Licence(a.Licence), Canonical: a.Canonical, About: a.about(), Origin: a.Origin, Series: a.SeriesTitle, SeriesID: a.Series, Slug: a.Slug, Version: a.Version, Saved: a.Saved.Time(), Due: a.Due, Changed: a.Live && a.Changed, Hidden: a.Hidden}
 	if a.Published != 0 {
 		d.Published = a.Published.Time()
 	}
@@ -302,8 +341,10 @@ func (a public) article(author access.Person) Article {
 }
 
 var (
-	errGone = errs.New(errs.NotFound, "this article does not exist, or you cannot see it")
-	errBoth = errs.New(errs.Conflict, "this article changed on another device. Look at both texts and choose")
+	errGone   = errs.New(errs.NotFound, "this article does not exist, or you cannot see it")
+	errTaken  = errs.Field("slug", "another article or series of yours has this address")
+	errSeries = errs.Field("series", "a series has a name with a letter or a number in it")
+	errBoth   = errs.New(errs.Conflict, "this article changed on another device. Look at both texts and choose")
 )
 
 // The limits of an article, in characters. MaxAbout is a number of concepts.
@@ -353,8 +394,10 @@ type Change struct {
 	Slug      *string    `json:"slug"` // the name in the address. It changes at the next publishing, and the old address leads to the new one
 	Lang      *string    `json:"lang"` // as "en"
 	Licence   *Licence   `json:"licence"`
-	Canonical *string    `json:"canonical"` // the address where the text was first, on another site
-	About     *[]ref.Ref `json:"about"`     // the concepts that the article explains
+	Canonical *string    `json:"canonical"`      // the address where the text was first, on another site
+	About     *[]ref.Ref `json:"about"`          // the concepts that the article explains
+	Origin    *id.ID     `json:"translation_of"` // another article of the same author, or zero
+	Series    *string    `json:"series"`         // the title of a series of the author. A new title makes a new series, and the article is the last one in it. Readers see this change at once
 }
 
 var aLang = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
@@ -400,6 +443,22 @@ func (s *Service) apply(ctx context.Context, a *row, c Change) error {
 		a.Canonical = strings.TrimSpace(*c.Canonical)
 		if u, err := url.Parse(a.Canonical); a.Canonical != "" && (err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" || len(a.Canonical) > maxURL) {
 			return errs.Field("canonical", "this is not an address, as https://example.org/my-text")
+		}
+	}
+	if c.Series != nil {
+		if a.SeriesTitle = oneLine(*c.Series); a.SeriesTitle != "" && doc.Slug(a.SeriesTitle) == "" {
+			return errSeries
+		}
+		if err := limit("series", a.SeriesTitle, MaxTitle); err != nil {
+			return err
+		}
+	}
+	if c.Origin != nil && *c.Origin != a.Origin || c.Lang != nil && a.Origin != 0 {
+		if c.Origin != nil {
+			a.Origin = *c.Origin
+		}
+		if err := s.translate(ctx, a); err != nil {
+			return err
 		}
 	}
 	if c.About != nil {

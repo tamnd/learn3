@@ -80,11 +80,8 @@ func (b *Browser) Press(button string, fields ...string) *Browser {
 func (b *Browser) PressIn(item, button string, fields ...string) *Browser {
 	b.t.Helper()
 	for form := range b.all(atom.Form) {
-		if !within(form, item) {
-			continue
-		}
 		for n := range form.Descendants() {
-			if n.DataAtom != atom.Button || words(n) != button && attr(n, "aria-label") != button {
+			if n.DataAtom != atom.Button || words(n) != button && attr(n, "aria-label") != button || !within(n, item) {
 				continue
 			}
 			values := b.fill(form, fields)
@@ -345,10 +342,11 @@ func (b *Browser) fill(form *html.Node, fields []string) url.Values {
 		case n.DataAtom == atom.Textarea:
 			value = raw(n)
 		case n.DataAtom == atom.Select:
+			first := true
 			value = ""
 			for o := range n.Descendants() {
-				if o.DataAtom == atom.Option && (value == "" || has(o, "selected")) {
-					value = attr(o, "value")
+				if o.DataAtom == atom.Option && (first || has(o, "selected")) {
+					value, first = attr(o, "value"), false
 				}
 			}
 		}

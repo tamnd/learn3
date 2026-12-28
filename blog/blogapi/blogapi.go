@@ -42,8 +42,45 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[articleReq, blog.Draft]("GET /api/v1/drafts/{id}", a.get, member, read, httpx.Summary("One article of yours with the text that you work on"))
 	m.JSON[saveReq, blog.Draft]("PATCH /api/v1/drafts/{id}", a.save, member, write, httpx.MaxBody(maxBody), httpx.Summary("Change the text that you work on. Send the version that you started from. Readers do not see it before you publish again"))
 	m.JSON[articleReq, httpx.None]("DELETE /api/v1/drafts/{id}", a.delete, member, write, httpx.Summary("Delete an article of yours, also when it is public"))
-	m.JSON[publishReq, blog.Draft]("POST /api/v1/drafts/{id}/publish", a.publish, member, write, httpx.Summary("Show an article to everybody, or the changes in it. With at, it goes out at that time"))
+	m.JSON[publishReq, blog.Draft]("POST /api/v1/drafts/{id}/publish", a.publish, member, write, httpx.Summary("Show an article to everybody, or the changes in it. With at, it goes out at that time. A correction says what was wrong in the text before, and the article shows it"))
 	m.JSON[articleReq, blog.Draft]("POST /api/v1/drafts/{id}/unpublish", a.unpublish, member, write, httpx.Summary("Take an article back, so that only you can read it. A planned one does not go out"))
+	m.JSON[httpx.None, httpx.List[blog.Arrangement]]("GET /api/v1/series", a.mySeries, member, read, httpx.Summary("Your series without their articles, the newest first. To make one, write its title into an article"))
+	m.JSON[articleReq, blog.Series]("GET /api/v1/series/{id}", a.series, read, httpx.Summary("A series and its public articles in their order"))
+	m.JSON[seriesReq, blog.Arrangement]("PATCH /api/v1/series/{id}", a.arrange, member, write, httpx.Summary("Change the title, the summary or the order of a series of yours. An article that is not in the new order leaves the series, and a series without articles is gone"))
+}
+
+type seriesReq struct {
+	articleReq
+	blog.SeriesChange
+}
+
+func (a *API) mySeries(ctx context.Context, _ httpx.None) (httpx.List[blog.Arrangement], error) {
+	l, err := a.s.MySeries(ctx, access.From(ctx))
+	return httpx.List[blog.Arrangement]{Items: l}, err
+}
+
+func (a *API) series(ctx context.Context, r articleReq) (blog.Series, error) {
+	x, err := a.s.Series(ctx, access.From(ctx), r.ID)
+	if err != nil {
+		return x, err
+	}
+	all := make([]*blog.Article, len(x.Articles))
+	for i := range x.Articles {
+		all[i] = &x.Articles[i]
+	}
+	return x, a.s.Finish(ctx, access.From(ctx), doc.View{}, all...)
+}
+
+func (a *API) arrange(ctx context.Context, r seriesReq) (blog.Arrangement, error) {
+	x, err := a.s.Arrange(ctx, access.From(ctx), r.ID, r.SeriesChange)
+	if err != nil {
+		return x, err
+	}
+	all := make([]*blog.Draft, len(x.Articles))
+	for i := range x.Articles {
+		all[i] = &x.Articles[i]
+	}
+	return x, a.s.FinishDrafts(ctx, access.From(ctx), doc.View{}, all...)
 }
 
 type pageReq struct {
@@ -70,6 +107,8 @@ type publishReq struct {
 	articleReq
 	Version int       `json:"version"` // the version that you looked at
 	At      time.Time `json:"at,omitzero"`
+
+	Correction string `json:"correction,omitzero"` // what was wrong in the text that readers saw
 }
 
 func (a *API) list(ctx context.Context, r listReq) (httpx.List[blog.Article], error) {
@@ -156,7 +195,7 @@ func (a *API) delete(ctx context.Context, r articleReq) (httpx.None, error) {
 
 func (a *API) publish(ctx context.Context, r publishReq) (d blog.Draft, err error) {
 	if r.At.IsZero() {
-		d, err = a.s.Publish(ctx, access.From(ctx), r.ID, r.Version)
+		d, err = a.s.Publish(ctx, access.From(ctx), r.ID, r.Version, r.Correction)
 	} else {
 		d, err = a.s.Schedule(ctx, access.From(ctx), r.ID, r.Version, r.At)
 	}

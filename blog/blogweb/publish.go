@@ -31,8 +31,11 @@ type details struct {
 	Auto     string // the name when the field is empty
 	Langs    []ui.Choice
 	Concepts []concept
-	When     string // for the field with the time
-	At       string // the exact time, which a script writes into the field with the clock of the reader
+	Series   []blog.Arrangement // all series of the author
+	Origins  []blog.Draft       // what the article can be a translation of
+	Wrong    string             // the correction
+	When     string             // for the field with the time
+	At       string             // the exact time, which a script writes into the field with the clock of the reader
 }
 
 type concept struct {
@@ -42,6 +45,18 @@ type concept struct {
 
 // Live says that readers see the article now.
 func (d details) Live() bool { return d.State == blog.Published }
+
+// Named is the name of a language in that language.
+func (details) Named(lang string) string { return named(lang) }
+
+func named(lang string) string {
+	for _, c := range langs {
+		if c.Value == lang {
+			return c.Text
+		}
+	}
+	return lang
+}
 
 // details adds to an article what the form needs. The article can have the values that the author just sent.
 func (a *Web) details(r *http.Request, x blog.Draft) (details, error) {
@@ -56,6 +71,13 @@ func (a *Web) details(r *http.Request, x blog.Draft) (details, error) {
 	for _, c := range cards {
 		d.Concepts = append(d.Concepts, concept{c, slices.Contains(x.About, c.Ref)})
 	}
+	if err != nil {
+		return d, err
+	}
+	if d.Series, err = a.s.MySeries(r.Context(), viewer(r)); err != nil {
+		return d, err
+	}
+	d.Origins, err = a.s.Originals(r.Context(), viewer(r), x.ID)
 	return d, err
 }
 
@@ -81,7 +103,12 @@ func (a *Web) publish(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	c := blog.Change{Slug: new(f.Get("slug")), Summary: new(lines(f, "summary")), Lang: new(f.Get("lang")), Licence: new(blog.Licence(f.Get("licence"))), Canonical: new(f.Get("canonical"))}
+	c := blog.Change{Slug: new(f.Get("slug")), Summary: new(lines(f, "summary")), Lang: new(f.Get("lang")), Licence: new(blog.Licence(f.Get("licence"))), Canonical: new(f.Get("canonical")), Series: new(f.Get("series"))}
+	origin, err := number(f.Get("translation_of"))
+	if err != nil {
+		return err
+	}
+	c.Origin = &origin
 	c.Version, _ = strconv.Atoi(f.Get("version")) // zero is no version, and the service says so
 	about := []ref.Ref{}
 	for _, s := range f["about"] {
@@ -97,7 +124,7 @@ func (a *Web) publish(w http.ResponseWriter, r *http.Request) error {
 		x = done
 		switch do {
 		case "publish":
-			done, wrong = a.s.Publish(ctx, v, x.ID, x.Version)
+			done, wrong = a.s.Publish(ctx, v, x.ID, x.Version, f.Get("correction"))
 		case "schedule":
 			at, err := moment(f.Get("at"), f.Get("when"))
 			if wrong = err; err == nil {
@@ -112,11 +139,12 @@ func (a *Web) publish(w http.ResponseWriter, r *http.Request) error {
 		return to(w, r, address(done.ID))
 	}
 	// The page keeps what the author wrote. After a conflict it is about the text of now, and the next press of the button is good.
-	x.Slug, x.Summary, x.Lang, x.Licence, x.Canonical, x.About = *c.Slug, *c.Summary, *c.Lang, *c.Licence, *c.Canonical, about
+	x.Slug, x.Summary, x.Lang, x.Licence, x.Canonical, x.About, x.Series, x.Origin = *c.Slug, *c.Summary, *c.Lang, *c.Licence, *c.Canonical, about, *c.Series, origin
 	d, err := a.details(r, x)
 	if err != nil {
 		return err
 	}
+	d.Wrong = lines(f, "correction")
 	if do == "schedule" {
 		d.When, d.At = f.Get("when"), f.Get("at")
 	}

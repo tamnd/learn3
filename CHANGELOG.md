@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - Articles. The package `blog` has drafts, publishing now or at a time that you choose, and an address with your name and the title for each article. An old address leads to the new one. Readers see a change only after you publish it. The page `/articles` shows the articles of all people, and the page of a tag, a concept or a theorem shows the articles about it.
+- Series put articles in an order, with links to the one before and the one after. An article can have corrections with their date, translations into other languages, and the address of the first copy on another site.
 
 ## 0.3.2 (2026-12-28)
 

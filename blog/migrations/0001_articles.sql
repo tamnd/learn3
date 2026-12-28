@@ -23,12 +23,18 @@ CREATE TABLE blog_article (
   live      {{int}} NOT NULL,
   hidden    {{int}} NOT NULL,
   changed   {{int}} NOT NULL,
-  revision  {{int}} NOT NULL
+  revision  {{int}} NOT NULL,
+  -- The article that this one is a translation of, or zero.
+  origin    {{int}} NOT NULL,
+  -- The series, or zero, and the place in it. Readers see a change of these at once.
+  series    {{int}} NOT NULL,
+  part      {{int}} NOT NULL
 ) {{strict}};
 CREATE INDEX blog_article_saved ON blog_article (author, saved);
 CREATE INDEX blog_article_author ON blog_article (author, published) WHERE live = 1;
 CREATE INDEX blog_article_published ON blog_article (published) WHERE live = 1 AND aud = 2;
 CREATE INDEX blog_article_due ON blog_article (due) WHERE due > 0;
+CREATE INDEX blog_article_series ON blog_article (series, part) WHERE series > 0;
 
 CREATE TABLE blog_revision (
   article   {{int}} NOT NULL,
@@ -44,11 +50,23 @@ CREATE TABLE blog_revision (
   html      TEXT NOT NULL,
   html_v    {{int}} NOT NULL,
   start     TEXT NOT NULL,
+  -- What was wrong in the text before, in the words of the author.
+  correction TEXT NOT NULL,
   at        {{int}} NOT NULL,
   PRIMARY KEY (article, n)
 ) {{strict}};
 
--- All names that the articles of a person had, so an old address still works.
+-- A series without articles does not stay.
+CREATE TABLE blog_series (
+  id      {{id}},
+  author  {{int}} NOT NULL,
+  name    TEXT NOT NULL,
+  title   TEXT NOT NULL,
+  summary TEXT NOT NULL
+) {{strict}};
+CREATE UNIQUE INDEX blog_series_title ON blog_series (author, title);
+
+-- All names that the articles and the series of a person had, so an old address still works. The column article has the id of either.
 CREATE TABLE blog_name (
   author  {{int}} NOT NULL,
   name    TEXT NOT NULL,
@@ -57,7 +75,7 @@ CREATE TABLE blog_name (
 ) {{strict}};
 CREATE INDEX blog_name_article ON blog_name (article);
 
--- The tags in the public text, and the concepts that the author says the article explains.
+-- The tags in the public text, the concepts that the author says the article explains, and the article that it is a translation of.
 CREATE TABLE blog_about (
   kind    TEXT NOT NULL,
   name    TEXT NOT NULL,

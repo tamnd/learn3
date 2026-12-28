@@ -45,22 +45,9 @@ func (s *Service) read(ctx context.Context, v access.Viewer, where string, args 
 		return Article{}, errGone
 	}
 	a := list[0]
-	if v.SignedIn() && v.User != a.Author {
-		blocks, err := s.opt.People.Blocks(ctx, v.User, a.Author)
-		if err != nil {
-			return Article{}, err
-		}
-		if blocks {
-			return Article{}, errGone
-		}
-	}
-	people, err := s.opt.People.People(ctx, []id.ID{a.Author})
+	author, err := s.author(ctx, v, a.Author)
 	if err != nil {
 		return Article{}, err
-	}
-	author, ok := people[a.Author]
-	if !ok {
-		return Article{}, errGone
 	}
 	if a.HTMLVersion != doc.Version {
 		// It is from an old version of the program.
@@ -68,7 +55,8 @@ func (s *Service) read(ctx context.Context, v access.Viewer, where string, args 
 		a.HTML, _ = s.html.Render(d)
 		a.Heading, a.Start = s.heading(a.Title), s.html.Start(d, startLength)
 	}
-	return a.article(author), nil
+	out := a.article(author)
+	return out, s.around(ctx, v, a, &out)
 }
 
 // All returns the articles that everybody can see. Before is zero for the first part, and then it is Next of the part before.

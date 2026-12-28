@@ -1,0 +1,24 @@
+{{define "head"}}{{template "sheets"}}{{end}}
+{{define "title"}}{{t "series_title"}}{{end}}
+{{define "main"}}{{$x := .Data}}
+<p class="quiet"><a href="/articles/mine">{{t "to_mine"}}</a></p>
+<h1>{{t "series_title"}}</h1>
+{{template "problem" .}}
+<form class="stack publish" method="post" action="/series/{{$x.ID}}" autocomplete="off">
+<button class="hide" tabindex="-1" aria-hidden="true">{{t "save_only"}}</button>
+<label for="title">{{t "title"}}</label>
+<input id="title" name="title" value="{{$x.Title}}" maxlength="200" {{wrong . "title"}}>
+<label for="summary">{{t "summary"}}</label>
+<textarea id="summary" name="summary" maxlength="500" rows="2" {{wrong . "summary"}}>
+{{$x.Summary}}</textarea>
+<h2>{{t "order"}}</h2>
+<ol class="steps order">
+{{range $i, $a := $x.Articles}}<li><a href="/articles/{{.ID}}" lang="{{.Lang}}">{{if .Heading}}{{doc .Heading}}{{else}}{{t "no_title"}}{{end}}</a> {{template "state" .}}
+<span class="moves">{{if $i}}<button name="do" value="up:{{.ID}}" aria-label="{{t "up"}}" title="{{t "up"}}">{{icon "up"}}</button>{{end}}
+{{if lt $i $x.Last}}<button name="do" value="down:{{.ID}}" aria-label="{{t "down"}}" title="{{t "down"}}">{{icon "down"}}</button>{{end}}
+<button name="do" value="out:{{.ID}}" aria-label="{{t "out"}}" title="{{t "out"}}">{{icon "close"}}</button></span></li>
+{{end}}</ol>
+<p class="hint">{{t "order_hint"}}</p>
+<div class="actions last">{{if $x.Public}}<a class="button" href="{{$x.URL}}">{{t "public_page"}}</a> {{end}}<button class="main">{{t "save_only"}}</button></div>
+</form>
+{{end}}
