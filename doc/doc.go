@@ -113,7 +113,7 @@ func newParser(structure bool) parser.Parser {
 	opts := []parser.Option{}
 	if structure {
 		blocks = append(blocks,
-			util.Prioritized(parser.NewSetextHeadingParser(), 100),
+			util.Prioritized(underlined{parser.NewSetextHeadingParser()}, 100),
 			util.Prioritized(parser.NewThematicBreakParser(), 200),
 			util.Prioritized(parser.NewATXHeadingParser(), 600))
 		paragraphs = append(paragraphs, util.Prioritized(extension.NewTableParagraphTransformer(), 200))
@@ -253,6 +253,35 @@ func (d *Doc) Blocks(kind string) iter.Seq[Block] {
 			return more
 		})
 	}
+}
+
+// Copy returns the source for a text of another kind. It leaves out the closed blocks of the kind without, and a link as [[rank]] becomes its words when plain says so.
+func (d *Doc) Copy(without string, plain func(ref.Ref) bool) string {
+	var b strings.Builder
+	from := 0
+	put := func(start, end int, words string) {
+		if start >= from {
+			b.Write(d.source[from:start])
+			b.WriteString(words)
+			from = end
+		}
+	}
+	d.walk(func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *div:
+			if n.kind == without && n.closed {
+				put(n.start, n.end, "")
+				return false
+			}
+		case *refNode:
+			if end := n.at + len(n.written); strings.HasPrefix(n.written, "[[") && string(d.source[n.at:min(end, len(d.source))]) == n.written && plain(n.ref) {
+				put(n.at, end, n.text)
+			}
+		}
+		return true
+	})
+	put(len(d.source), len(d.source), "")
+	return b.String()
 }
 
 // Pictures returns the ids of the uploaded pictures in the text.

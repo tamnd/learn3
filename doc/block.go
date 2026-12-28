@@ -22,6 +22,7 @@ type div struct {
 	allowed     bool // false when the profile does not have the kind, and then only the content is shown
 	start       int  // where the first line starts
 	from, to    int  // the content
+	end         int  // where the last line ends, for a closed block
 	closed      bool
 }
 
@@ -90,7 +91,7 @@ func (divs) Continue(node ast.Node, r text.Reader, pc parser.Context) parser.Sta
 		}
 	}
 	n.closed = true
-	n.to = seg.Start
+	n.to, n.end = seg.Start, seg.Stop
 	r.AdvanceToEOL()
 	return parser.Close
 }
@@ -105,3 +106,13 @@ func (divs) Close(node ast.Node, r text.Reader, pc parser.Context) {
 
 func (divs) CanInterruptParagraph() bool { return true }
 func (divs) CanAcceptIndentedLine() bool { return false }
+
+// underlined reads a heading that has a line of "-" or "=" under it. In a card, that line is between the question and the answer.
+type underlined struct{ parser.BlockParser }
+
+func (u underlined) Open(parent ast.Node, r text.Reader, pc parser.Context) (ast.Node, parser.State) {
+	if d, ok := parent.(*div); ok && d.kind == "card" {
+		return nil, parser.NoChildren
+	}
+	return u.BlockParser.Open(parent, r, pc)
+}
