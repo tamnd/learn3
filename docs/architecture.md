@@ -72,6 +72,8 @@ notes, err := tx.All[Note]("SELECT id, title FROM note_note WHERE author = ? ORD
 
 `Read` gives a transaction that sees one state. `Write` gives a serializable transaction, so it can read, decide and write. The database can ask for a second try, and then the function runs again. An effect outside the database goes into `tx.After`.
 
+A function in `Read` or `Write` never starts another transaction, also not through the service of another feature. Each transaction holds a connection, and there are only some of them. When all connections are with callers that wait for a second one, the program stands still. So a service first finishes its transaction, and then asks the others. The databases of `dbtest` give an error when a function does not follow this rule, so the tests find it.
+
 The migrations of a feature are SQL files in its package. A file that ran must not change later, and `Migrate` checks its hash.
 
 ## Events and jobs
