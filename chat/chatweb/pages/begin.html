@@ -1,0 +1,9 @@
+{{define "head"}}{{template "files"}}{{end}}
+{{define "title"}}{{or .Data.Place.Name (t "alone")}}{{end}}
+{{define "main"}}{{$d := .Data}}
+{{template "said" .}}<header class="who"><div class="names"><h1>{{or $d.Place.Name (t "alone")}}</h1>
+<p class="quiet facts"><a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a></p></div>
+{{with $d.About}}<a class="button round" href="{{.}}" aria-label="{{t "about_talk"}}" title="{{t "about_talk"}}">{{icon "settings"}}</a>{{end}}</header>
+<p class="empty">{{t "no_messages"}}</p>
+<div class="stuck" data-empty="{{$d.Place.ID}}">{{template "write" .}}</div>
+{{end}}

@@ -77,7 +77,7 @@ img.avatar { object-fit: cover; }
 a.up { position: relative; display: flex; margin-left: auto; padding: .5rem; border-radius: 50%; color: var(--ink-2); }
 a.up:hover { background: var(--fill); color: var(--ink); }
 a.up[aria-current] { color: var(--ink); }
-.up ~ .menu.me { margin-left: 0; }
+.up ~ .up, .up ~ .menu.me { margin-left: 0; }
 .badge { min-width: 1.25rem; padding: 0 .35rem; border-radius: 999px; background: var(--accent); color: var(--on-strong); font-size: .75rem; font-weight: 600; line-height: 1.25rem; text-align: center; font-variant-numeric: tabular-nums; }
 .badge i { font-style: normal; }
 a.up .badge { position: absolute; top: 0; right: -.15rem; }
@@ -212,6 +212,7 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 .news .says > * { display: block; }
 .news .avatar .icon { width: 1.25rem; height: 1.25rem; }
 .news .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.news .aside { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; font-size: .8125rem; }
 .fresh { flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: var(--accent); }
 .wish { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
 .wish .check { font-size: .9375rem; }
@@ -339,6 +340,7 @@ main > :is(.card, .quoted) + p:not([class]) { margin-top: 1rem; }
 .seen { padding: .1rem 0; color: var(--ink-3); font-size: .8125rem; text-align: center; }
 .said { white-space: pre-line; overflow-wrap: anywhere; }
 .rows .said, .told p { margin: .25rem 0; }
+.said + .actions { margin-top: .75rem; }
 .found p { margin: .15rem 0 0; color: var(--ink-2); overflow-wrap: anywhere; }
 /* The work on an exercise. */
 .work { margin-top: 2rem; scroll-margin-top: 4rem; }

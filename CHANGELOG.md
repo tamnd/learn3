@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 - Edit, delete and move a message in a channel, with a history of its texts. A topic can get another name, and it can have the mark "Done". Open pages show each change at once.
 - Notifications about the chat and about groups. The bell tells you when somebody answers your message or writes your name in a channel, and the line is not new any more when you read the message there. The people who look after a group hear of requests to join, and a member hears of a new role. The settings have the topic "Your groups".
+- Messages between two or more people, outside of a group. The page of a person has the button "Message", and the page `/direct` has all your conversations. A first message from a person whom you do not follow waits as a request until you accept it, and you can choose who needs no request. [Messages](https://github.com/tamnd/learn3/blob/main/docs/messages.md) has the rules. A program uses `/api/v1/direct`, with the new scopes `direct:read` and `direct:write`.
 
 ## 0.6.2 (2026-12-28)
 
@@ -19,7 +20,6 @@ Run `learn3 migrate` after the update, because this version has new tables.
 
 - Chat in groups. The page of a group shows its channels, and each channel has topics with messages. New messages come to an open page without a new load, and a number shows how many messages you did not read. A message can have formulas and links to the library. [Groups](https://github.com/tamnd/learn3/blob/main/docs/groups.md) tells how it works. A program uses `/api/v1/chat`.
 - Pages for the channels of a group. The people who run a group make, change, move and delete channels, and choose who can see a channel and what a role or a person can do in it. Each member can see what they can do in a channel and why.
-- Edit, delete and move a message in a channel, with a history of its texts. A topic can get another name, and it can have the mark "Done". Open pages show each change at once.
 
 ### Fixed
 

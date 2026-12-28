@@ -1,7 +1,7 @@
 {{define "files"}}<link rel="stylesheet" href="{{asset "chat.css"}}">
 <script type="module" src="{{asset "chat.js"}}"></script>{{end}}
 
-{{define "heading"}}{{if .Card}}{{.Card.Heading}}{{else if .Name}}{{.Name}}{{else if not .About.IsZero}}{{t "unseen"}}{{else}}{{day .Date}}{{end}}{{end}}
+{{define "heading"}}{{if .Card}}{{.Card.Heading}}{{else if .Name}}{{.Name}}{{else if not .About.IsZero}}{{t "unseen"}}{{else if .Day}}{{day .Date}}{{else}}{{t "alone"}}{{end}}{{end}}
 
 {{define "said"}}{{if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "delete"}}<p class="hide" role="status">{{t "done_delete"}}</p>{{else if eq .Done "move"}}<p class="hide" role="status">{{t "done_move"}}</p>{{else if eq .Done "name"}}<p class="hide" role="status">{{t "done_name"}}</p>{{else if eq .Done "done"}}<p class="hide" role="status">{{t "done_done"}}</p>{{else if eq .Done "open"}}<p class="hide" role="status">{{t "done_open"}}</p>{{end}}{{end}}
 
@@ -50,5 +50,7 @@
 </div>
 </form>
 {{else}}{{template "problem" .}}
-{{if $d.Joined}}<p class="hint">{{t "cannot_write"}}</p>
+{{if $d.Place.Waiting}}<p class="hint" data-waits="{{$d.Place.ID}}">{{t "waits"}}</p>
+{{else if $d.Place.Direct}}<p class="hint">{{t "cannot_talk"}}</p>
+{{else if $d.Joined}}<p class="hint">{{t "cannot_write"}}</p>
 {{else}}<p class="hint"><a href="{{$d.Above.URL}}">{{t "join_first" $d.Above.Title}}</a></p>{{end}}{{end}}{{end}}

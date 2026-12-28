@@ -584,6 +584,24 @@ func TestEvents(t *testing.T) {
 	})
 }
 
+// TestTogether checks who are in one group.
+func TestTogether(t *testing.T) {
+	each(t, func(w *world) {
+		w.make(Community, lan)
+		w.make(Community, minh)
+		for _, x := range []struct {
+			a, b id.ID
+			want bool
+		}{{kim, lan, true}, {lan, kim, true}, {minh, kim, true}, {lan, minh, false}, {lan, thu, false}} {
+			yes, err := w.Together(w.ctx, x.a, x.b)
+			w.ok(err)
+			if yes != x.want {
+				t.Errorf("%d and %d are together: %v", x.a, x.b, yes)
+			}
+		}
+	})
+}
+
 func TestRights(t *testing.T) {
 	if len(rightNames) != 20 || All.Names()[19] != "manage-roles" || len(All.Names()) != 20 {
 		t.Errorf("the names are %v", All.Names())

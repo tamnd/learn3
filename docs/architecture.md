@@ -6,7 +6,7 @@
 cmd/learn3     the binary
 full           all features joined
 features       account  post  tag  moderate  library  note  blog  path  practice
-               progress  review  discuss  search  notify  group  chat
+               progress  review  discuss  search  notify  group  chat  direct
 learn3         App and the contract of a feature
 kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx
                ui  mail  webpush
@@ -242,6 +242,16 @@ An edit, a delete, a move and a new state of a topic send the signal `chat.chang
 A move changes the topic of the messages, and their ids stay. The place of a person in a topic is one number, so before a move the service sets it before the first message that the person did not read in the two topics. Some messages that the person did read can be new again, but no message is lost. A topic without messages keeps the id of the topic that got them, and its address leads there.
 
 When a group or a channel is deleted, nobody can read its texts from this moment. A reader of the event `chat.gone` then deletes them in steps of 1000 messages. When a person deletes their account, their messages go away. A message that somebody else answered leaves an empty place, so the answer still makes sense.
+
+## Conversations between people
+
+`direct` says who is in a conversation, who can write first, and which first message waits as a request. [messages.md](messages.md) has the rules that a person sees. The package has no messages. A conversation is a space with its own id, and `full` shows this space to the chat as a place with one topic. So a message in a conversation has the same code as a message in a channel.
+
+The two packages do not know each other. The chat calls its options `Sent`, `Read` and `Deleted` in the transaction of the change, and `full` gives them to `direct`. A row of `direct_space` has the newest message of the conversation, so the list of a person and its number need no look into the table of the messages. `Sent` can also stop a message: it looks again if somebody accepted the conversation, in the transaction that writes the message. So two messages at the same moment cannot both go through before the answer.
+
+The sorted ids of the people are a unique text in the database, so two people who write to each other at the same moment get one conversation. Each person has their own state in it: in, asked or refused. A sender sees that a person is not in, and the state `refused` never leaves the service for them.
+
+Each person also has the id of the moment from which on they see messages. "Delete for me" only moves this id. When nobody can see a message any more, the event `chat.gone` deletes all of them, as for a channel.
 
 ## Library
 

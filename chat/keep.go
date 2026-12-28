@@ -146,7 +146,9 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	for _, t := range topics {
 		p := places[t.Space]
 		title := cmp.Or(t.Name, p.Name+", "+t.Day)
-		if !t.About.IsZero() {
+		if p.Direct() {
+			title = p.Name
+		} else if !t.About.IsZero() {
 			title = t.About.Key
 			if c, ok := things[t.About]; ok {
 				title = c.Heading()
@@ -165,7 +167,7 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	if err != nil {
 		return nil, err
 	}
-	shorts, err := s.shorts(ctx, list, 0, hidden)
+	shorts, err := s.shorts(ctx, list, fewWords, 0, hidden)
 	if err != nil {
 		return nil, err
 	}
@@ -256,6 +258,23 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		{recount, []any{db.List(topics)}},
 	} {
 		if _, err := tx.Exec(q.sql, q.args...); err != nil {
+			return err
+		}
+	}
+	return s.fewer(tx, topics)
+}
+
+// fewer tells the program about the conversations among some topics that lost messages.
+func (s *Service) fewer(tx *db.Tx, topics []id.ID) error {
+	if s.opt.Deleted == nil {
+		return nil
+	}
+	rows, err := tx.All[topicRow]("SELECT "+topicColumns+" FROM chat_topic t WHERE t.id {{in ids}} AND t.mark = ?", db.List(topics), single)
+	if err != nil {
+		return err
+	}
+	for _, t := range rows {
+		if err := s.opt.Deleted(tx, t.Space, t.Last); err != nil {
 			return err
 		}
 	}

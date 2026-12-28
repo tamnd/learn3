@@ -74,6 +74,9 @@ const (
 	Owns     What = "owns"     // a group that the person owns now
 	Removed  What = "removed"  // a message of the person that somebody else deleted. It is about the topic of the message
 
+	Wrote     What = "wrote"     // a message, in a conversation of the person
+	Requested What = "requested" // a conversation that somebody began with the person, who did not accept it until now. It has no object
+
 	Acted What = "acted" // a moderator decided something about the person or a text of theirs
 )
 
@@ -83,6 +86,7 @@ type Topic string
 // The topics, in the order of the settings.
 const (
 	Replies    Topic = "replies"
+	Messages   Topic = "messages" // of the conversations between people
 	Checks     Topic = "checks"
 	Thanks     Topic = "thanks"
 	Followers  Topic = "followers"
@@ -94,7 +98,7 @@ const (
 
 // Topics returns all topics, in the order of the settings. A site does not always have all of them, see Service.Topics.
 func Topics() []Topic {
-	return []Topic{Replies, Checks, Thanks, Followers, Groups, Tags, Questions, Moderation}
+	return []Topic{Replies, Messages, Checks, Thanks, Followers, Groups, Tags, Questions, Moderation}
 }
 
 var topics = map[What]Topic{
@@ -103,6 +107,7 @@ var topics = map[What]Topic{
 	Helped: Thanks, Solved: Thanks,
 	Followed: Followers, Asked: Followers, Accepted: Followers,
 	Applied: Groups, Admitted: Groups, Ranked: Groups, Owns: Groups, Removed: Groups,
+	Wrote: Messages, Requested: Messages,
 	Tagged:  Tags,
 	Offered: Questions,
 	Acted:   Moderation,

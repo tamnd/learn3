@@ -56,8 +56,11 @@ type target struct {
 	mark  string
 }
 
+// single is the mark of the only topic of a conversation.
+const single = "all"
+
 // target reads the topic of a draft.
-func (s *Service) target(ctx context.Context, v access.Viewer, d Draft) (t target, err error) {
+func (s *Service) target(ctx context.Context, v access.Viewer, p Place, d Draft) (t target, err error) {
 	name := strings.Join(strings.Fields(strings.ToValidUTF8(d.Name, "")), " ")
 	given := 0
 	for _, is := range []bool{d.Topic != 0, name != "", !d.About.IsZero()} {
@@ -71,6 +74,10 @@ func (s *Service) target(ctx context.Context, v access.Viewer, d Draft) (t targe
 	switch {
 	case d.Topic != 0:
 		return target{id: d.Topic}, nil
+	case p.Direct() && given > 0:
+		return t, errs.Field("topic", "a conversation has no topics")
+	case p.Direct():
+		return target{mark: single}, nil
 	case name != "":
 		if utf8.RuneCountInString(name) > MaxName {
 			return t, errs.Field("name", "the name of a topic has at most %d characters", MaxName)
@@ -107,9 +114,6 @@ func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draf
 	if err != nil {
 		return Message{}, err
 	}
-	if !p.Rights.Write {
-		return Message{}, errWrite
-	}
 	text, html, parsed, err := s.clean(d.Text)
 	if err != nil {
 		return Message{}, err
@@ -131,7 +135,10 @@ func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draf
 	if len(old) > 0 {
 		return s.show(ctx, v, p, old[0])
 	}
-	to, err := s.target(ctx, v, d)
+	if !p.Rights.Write {
+		return Message{}, p.silent() // after the look at the nonce: the first message of a conversation takes the right away until somebody accepts, and a program can send that message again
+	}
+	to, err := s.target(ctx, v, p, d)
 	if err != nil {
 		return Message{}, err
 	}
@@ -176,7 +183,12 @@ func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draf
 		if err := event.Append(tx, e, det); err != nil {
 			return err
 		}
-		return live.Send(tx, live.Signal{Space: p.Audience.Space, Kind: SignalKind, Data: Signal{space, t.ID, m.ID}})
+		if s.opt.Sent != nil && p.Direct() {
+			if err := s.opt.Sent(tx, space, v.User, m.ID); err != nil {
+				return err
+			}
+		}
+		return signal(tx, p, SignalKind, Signal{space, t.ID, m.ID})
 	})
 	if err != nil {
 		return Message{}, err
@@ -185,6 +197,19 @@ func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draf
 		m = old[0]
 	}
 	return s.show(ctx, v, p, m)
+}
+
+// signal tells the open pages of everybody in a space.
+func signal(tx *db.Tx, p Place, kind string, data Signal) error {
+	if !p.Direct() {
+		return live.Send(tx, live.Signal{Space: p.Audience.Space, Kind: kind, Data: data})
+	}
+	for _, x := range p.People {
+		if err := live.Send(tx, live.Signal{Person: x.ID, Kind: kind, Data: data}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // about returns the references and the tags in a text, with the thing of the topic.
@@ -238,7 +263,7 @@ func (s *Service) enter(tx *db.Tx, person id.ID, p Place, to target) (topicRow, 
 	if errs.KindOf(err) != errs.NotFound {
 		return t, err
 	}
-	if to.day == "" && !p.Rights.Start {
+	if to.day == "" && !p.Rights.Start && !p.Direct() {
 		return t, errs.New(errs.Denied, "you cannot start a topic in this channel")
 	}
 	t = topicRow{ID: s.opt.IDs.Next(), Space: p.ID, Author: person, Name: to.name, About: to.about, Day: to.day}

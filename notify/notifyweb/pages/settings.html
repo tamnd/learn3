@@ -42,6 +42,6 @@
 </form>
 {{end}}
 
-{{define "topic"}}{{if eq . "replies"}}{{t "replies"}}{{else if eq . "checks"}}{{t "checks"}}{{else if eq . "thanks"}}{{t "thanks"}}{{else if eq . "followers"}}{{t "followers"}}{{else if eq . "groups"}}{{t "groups"}}{{else if eq . "questions"}}{{t "questions"}}{{else}}{{t "tags"}}{{end}}{{end}}
+{{define "topic"}}{{if eq . "replies"}}{{t "replies"}}{{else if eq . "messages"}}{{t "messages"}}{{else if eq . "checks"}}{{t "checks"}}{{else if eq . "thanks"}}{{t "thanks"}}{{else if eq . "followers"}}{{t "followers"}}{{else if eq . "groups"}}{{t "groups"}}{{else if eq . "questions"}}{{t "questions"}}{{else}}{{t "tags"}}{{end}}{{end}}
 
-{{define "hint"}}{{if eq . "replies"}}{{t "replies_hint"}}{{else if eq . "checks"}}{{t "checks_hint"}}{{else if eq . "thanks"}}{{t "thanks_hint"}}{{else if eq . "followers"}}{{t "followers_hint"}}{{else if eq . "groups"}}{{t "groups_hint"}}{{else if eq . "questions"}}{{t "questions_hint"}}{{else}}{{t "tags_hint"}}{{end}}{{end}}
+{{define "hint"}}{{if eq . "replies"}}{{t "replies_hint"}}{{else if eq . "messages"}}{{t "messages_hint"}}{{else if eq . "checks"}}{{t "checks_hint"}}{{else if eq . "thanks"}}{{t "thanks_hint"}}{{else if eq . "followers"}}{{t "followers_hint"}}{{else if eq . "groups"}}{{t "groups_hint"}}{{else if eq . "questions"}}{{t "questions_hint"}}{{else}}{{t "tags_hint"}}{{end}}{{end}}

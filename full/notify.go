@@ -9,6 +9,7 @@ import (
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/chat"
 	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/direct"
 	"github.com/tamnd/learn3/discuss"
 	"github.com/tamnd/learn3/event"
 	"github.com/tamnd/learn3/group"
@@ -29,6 +30,7 @@ type news struct {
 	content   *library.Service // the same
 	groups    *group.Service   // the same
 	talk      *chat.Service    // the same
+	letters   *direct.Service  // the same
 }
 
 // told has the events that somebody can hear of, and gone the ones that take a line away.
@@ -155,6 +157,16 @@ func (n news) message(ctx context.Context, l *lines) error {
 	if err != nil {
 		return err
 	}
+	x, _ := e.Object.ID()
+	if n.letters != nil {
+		people, err := n.letters.Members(ctx, d.Space)
+		if err != nil {
+			return err
+		}
+		if len(people) > 0 {
+			return n.letter(ctx, l, d, x, people)
+		}
+	}
 	in := ref.Of(ref.Topic, d.Topic)
 	if e.Kind == "message.deleted" {
 		if e.Actor != e.Author {
@@ -169,11 +181,38 @@ func (n news) message(ctx context.Context, l *lines) error {
 	for _, p := range d.Mentions {
 		l.add(p, notify.Named, in, "", "")
 	}
-	x, _ := e.Object.ID()
+	return n.reads(ctx, l, d.Topic, x)
+}
+
+// letter is for a message in a conversation. All people there hear of each one, so an answer and a name say nothing more. A person who did not accept the conversation hears one time that it is there.
+func (n news) letter(ctx context.Context, l *lines, d chat.Details, x id.ID, people []direct.Member) error {
+	if l.e.Kind != "message.created" {
+		return nil
+	}
+	in := ref.Of(ref.Conversation, d.Space)
+	for _, p := range people {
+		if p.State == direct.In {
+			l.add(p.Person, notify.Wrote, in, "", "")
+		}
+	}
+	if err := n.reads(ctx, l, d.Topic, x); err != nil {
+		return err
+	}
+	l.e.Object = ref.Ref{} // the person cannot open the message
+	for _, p := range people {
+		if p.State == direct.Asked {
+			l.add(p.Person, notify.Requested, in, "", fmt.Sprintf("request:%v", d.Space))
+		}
+	}
+	return nil
+}
+
+// reads says of each line about a message whether its person read the message already.
+func (n news) reads(ctx context.Context, l *lines, topic, x id.ID) (err error) {
 	for i := range l.list {
 		m := &l.list[i]
 		m.Wait = true
-		if m.Seen, err = n.talk.HasRead(ctx, m.Person, d.Topic, x); err != nil {
+		if m.Seen, err = n.talk.HasRead(ctx, m.Person, topic, x); err != nil {
 			return err
 		}
 	}
@@ -188,6 +227,7 @@ func passed(bell *notify.Service, tx *db.Tx, person id.ID, marks []chat.Mark) er
 	upto := make(map[ref.Ref]id.ID, len(marks))
 	for _, m := range marks {
 		upto[ref.Of(ref.Topic, m.Topic)] = m.Message
+		upto[ref.Of(ref.Conversation, m.Space)] = m.Message // a channel is no conversation, and has no lines with this name
 	}
 	return bell.Passed(tx, person, upto)
 }

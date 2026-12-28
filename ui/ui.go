@@ -653,9 +653,12 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 	for _, l := range u.langs {
 		v.Langs = append(v.Langs, Choice{l, u.words[l].must("this_language")})
 	}
-	groups, inBar := map[string][]NavItem{}, 0
+	groups, inBar, path := map[string][]NavItem{}, 0, r.URL.Path
+	if d, ok := data.(Part); ok {
+		path = d.PartOf()
+	}
 	for _, n := range u.nav {
-		item := NavItem{URL: n.URL, Text: n.words[lang].must(n.Word), Icon: n.Icon, Top: n.Top, Here: here(r.URL.Path, n.URL) || slices.ContainsFunc(n.Also, func(also string) bool { return here(r.URL.Path, also) })}
+		item := NavItem{URL: n.URL, Text: n.words[lang].must(n.Word), Icon: n.Icon, Top: n.Top, Here: here(path, n.URL) || slices.ContainsFunc(n.Also, func(also string) bool { return here(path, also) })}
 		switch {
 		case (n.Member || n.Menu) && !v.Viewer.SignedIn() || n.Staff && !v.Viewer.Staff:
 		case n.Menu:
@@ -730,6 +733,11 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 
 // phoneBar is the number of entries that the main bar has on a phone. The others are in the menu of the person.
 const phoneBar = 5
+
+// Part is the data of a page that belongs to a page with another address. The entry of the other page in the main bar is then the current one.
+type Part interface {
+	PartOf() string // the address of the other page
+}
 
 // here says whether a page belongs to an entry of the main bar.
 func here(path, link string) bool {

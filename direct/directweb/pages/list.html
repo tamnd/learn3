@@ -1,0 +1,10 @@
+{{define "head"}}<script type="module" src="{{asset "direct.js"}}"></script>{{end}}
+{{define "title"}}{{if .Data.Asked}}{{t "requests"}}{{else}}{{t "messages"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+{{if eq .Done "left"}}<p class="done" role="status">{{t "done_left"}}</p>
+{{else if eq .Done "deleted"}}<p class="done" role="status">{{t "done_deleted"}}</p>
+{{else if eq .Done "refused"}}<p class="done" role="status">{{t "done_refused"}}</p>{{end}}
+<div class="row title"><h1>{{if $d.Asked}}{{t "requests"}}{{else}}{{t "messages"}}{{end}}</h1><span class="actions tight"><a class="button" href="/direct/new">{{t "new_message"}}</a> <a class="button round" href="/direct/settings" aria-label="{{t "settings"}}" title="{{t "settings"}}">{{icon "settings"}}</a></span></div>
+<div{{if $d.First}} data-conversations="/direct/part?list={{if $d.Asked}}requests{{else}}list{{end}}"{{end}}>{{template "conversations" $d}}</div>
+<p class="hint">{{t "not_secret"}}</p>
+{{end}}

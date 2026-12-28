@@ -7,6 +7,7 @@ The page `/notifications` tells you what other people did that has to do with yo
 | Topic | You hear of it when | On the page | By mail | Push |
 | --- | --- | --- | --- | --- |
 | Replies and mentions | Somebody answers your question, replies to you, comments on your text, quotes your post, or writes your name as `@kim`, also in a chat | Yes | In the digest | Yes |
+| Messages | Somebody writes to you, or wants to write to you, outside of a group | Yes | In the digest | Yes |
 | Proofs and reports | Somebody checks your proof, your readers agree or disagree about it, somebody agrees or disagrees with your check, or an editor sorts your report of an error | Yes | In the digest | Yes |
 | Thanks | Somebody says that your text helped, or marks your answer as the solution | Yes | No | No |
 | Followers | Somebody follows you, asks to follow you, or accepts you as a follower | Yes | No | No |
@@ -23,7 +24,9 @@ Things that belong together are one line: "Lan, Minh and 2 others answered your 
 
 When you open the list, all lines in it are seen. When you open the question or the post itself, the lines about it are seen too.
 
-A message in a chat gives you a line only when it answers a message of yours or has your name in it. When you read it in the chat, the line is not new any more. A line about a deleted message of yours says the topic, and it does not say who deleted it. The owner of a group, the co-owners and the people with a role that can accept others hear of a request to join.
+A message in a channel of a group gives you a line only when it answers a message of yours or has your name in it. When you read it in the chat, the line is not new any more. A line about a deleted message of yours says the topic, and it does not say who deleted it. The owner of a group, the co-owners and the people with a role that can accept others hear of a request to join.
+
+All new messages in one [conversation](messages.md) are one line, and it is not new any more when you read them. A person who wants to write to you gives you one line for the request, and it is not new any more when you accept or refuse. A line, a letter and a push notification about a conversation say only who wrote.
 
 The number at the bell of an open page changes a moment after something is new, and also when you see the news in another window.
 
@@ -55,7 +58,7 @@ A push notification comes to your phone or computer, also when no page of the si
 On an iPhone or iPad, add the site to the home screen first, and open it from there. Safari gives push notifications only to such a site.
 
 - A message says what happened, as "@lan answered your question", with the title of the question, the exercise or the topic. It has no text of a post, a message, an answer or a comment, because other people can see a locked phone. When you press it, the page opens.
-- For a message in a chat, it comes up to two minutes later, and only when you did not read the message until then.
+- For a message in a channel or a conversation, it comes up to two minutes later, and only when you did not read the message until then.
 - In your quiet hours no message comes. When they end, you get what you did not see on the site. When there are more than three things, one message has their number.
 - A new message about the same question takes the place of the old one.
 - A message waits at most one day for a device that is off.

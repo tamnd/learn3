@@ -106,13 +106,13 @@ func TestOnlyBlog(t *testing.T) {
 
 // Each feature works with only the features that it needs: the pages in the bar open, and so does the page of a person.
 func TestSomeParts(t *testing.T) {
-	for _, features := range []string{"account", "account,library", "account,note", "account,note,blog", "account,post", "account,post,list,moderate", "account,blog,tag,react", "account,post,library,tag", "account,library,note,moderate", "account,group", "account,group,chat"} {
+	for _, features := range []string{"account", "account,library", "account,note", "account,note,blog", "account,post", "account,post,list,moderate", "account,blog,tag,react", "account,post,library,tag", "account,library,note,moderate", "account,group", "account,group,chat", "account,direct,chat", "account,direct,chat,notify"} {
 		t.Run(features, func(t *testing.T) {
 			site, url, _ := some(t, dbtest.SQLite(t), strings.Split(features, ",")...)
 			kim := enter(t, site, url, "kim", "Kim")
 			kim.Open("/").Is(200)
 			kim.Open("/@kim").Is(200)
-			for page, needs := range map[string]string{"/feed": "post", "/articles": "blog", "/notes": "note", "/library": "library", "/tags": "tag", "/lists": "list", "/groups": "group", "/moderation": "moderate"} {
+			for page, needs := range map[string]string{"/feed": "post", "/articles": "blog", "/notes": "note", "/library": "library", "/tags": "tag", "/lists": "list", "/groups": "group", "/direct": "direct", "/moderation": "moderate"} {
 				want := http.StatusNotFound
 				if strings.Contains(features, needs) {
 					want = http.StatusOK
