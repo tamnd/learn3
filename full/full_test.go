@@ -51,7 +51,10 @@ func with(t *testing.T, opt full.Options, fn func(t *testing.T, site *full.Site,
 			t.Fatal(err)
 		}
 		srv := httptest.NewServer(site.App.Handler())
-		t.Cleanup(srv.Close)
+		t.Cleanup(func() {
+			srv.Close()
+			srv = nil // The package testing keeps this function until all tests end, and a site has many templates in memory.
+		})
 		fn(t, site, srv.URL)
 	})
 }
