@@ -54,11 +54,14 @@ type item struct {
 	Co      bool   `json:"co"`
 	Roles   []item `json:"roles"`
 	Items   []item `json:"items"`
+	Closed  bool   `json:"closed"`
+	Right   string `json:"right"`
+	Has     bool   `json:"has"`
 }
 
 func TestAPI(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
-		s, err := group.New(d, group.Options{People: crowd{}})
+		s, err := group.New(d, group.Options{People: crowd{}, Kinds: []group.Kind{{Name: "test", Rights: group.View | group.Write}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -156,6 +159,33 @@ func TestAPI(t *testing.T) {
 			t.Errorf("the member has the roles %v", got)
 		}
 		do(1, "DELETE "+at+"/members/p2"+role, "", 204)
+
+		// A channel is closed from the start when a rule hides it.
+		do(1, "POST "+at+"/channels", `{"name":"Files","kind":"shelf"}`, 422)
+		do(1, "POST "+at+"/channels", `{"name":"Talk","kind":"test"}`, 201)
+		exam := do(1, "POST "+at+"/channels", `{"name":"Exam","kind":"test","rules":[{"deny":["view"]},{"person":"0000000000002","allow":["view"]}]}`, 201)
+		if !exam.Closed {
+			t.Error("the channel is open")
+		}
+		ch := "/channels/" + exam.ID
+		has(1, "GET "+at+"/channels", "Talk Exam")
+		has(2, "GET "+at+"/channels", "Talk Exam")
+		do(3, "GET "+ch, "", 404)
+		do(0, "GET "+ch, "", 404)
+		if n := len(do(1, "GET "+ch+"/rules", "", 200).Items); n != 2 {
+			t.Errorf("there are %d rules", n)
+		}
+		do(1, "PUT "+ch+"/rules", `{"rules":[{"allow":["fly"]}]}`, 422)
+		do(1, "PUT "+ch+"/rules", `{"rules":[{"person":"0000000000002","allow":["view"],"deny":["write"]}]}`, 204)
+		for _, r := range do(1, "GET "+ch+"/members/p2/rights", "", 200).Items {
+			if r.Has != (r.Right == "view") {
+				t.Errorf("the right %s is %v", r.Right, r.Has)
+			}
+		}
+		do(1, "PATCH "+ch, `{"move":"up","about":"In June"}`, 200)
+		has(1, "GET "+at+"/channels", "Exam Talk")
+		do(1, "DELETE "+ch, "", 204)
+		do(1, "GET "+ch, "", 404)
 
 		do(1, "PUT "+at+"/co-owners/p2", "", 204)
 		do(1, "DELETE "+at+"/members/p3", "", 204)

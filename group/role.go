@@ -5,6 +5,7 @@ import (
 	"math/bits"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/tamnd/learn3/access"
@@ -20,7 +21,13 @@ const (
 )
 
 // Used returns the rights that have an effect in this program. A page shows only these.
-func (s *Service) Used() Rights { return Invite | Accept | Remove | ManageRoles }
+func (s *Service) Used() Rights {
+	r := Invite | Accept | Remove | ManageRoles
+	for _, k := range s.opt.Kinds {
+		r |= k.Rights&inside&^View | ManageChannels
+	}
+	return r
+}
 
 // Each returns the rights of the set one by one.
 func (r Rights) Each() []Rights {
@@ -223,6 +230,9 @@ func (s *Service) DeleteRole(ctx context.Context, v access.Viewer, group, role i
 				return err
 			}
 		}
+		if err := s.unrule(tx, group, role, 0); err != nil {
+			return err
+		}
 		return s.altered(tx, v, group, "role_deleted", list[i].Name)
 	})
 }
@@ -264,6 +274,11 @@ const (
 	FromAll   Source = "members" // each member has it
 	FromRoles Source = "roles"
 	Nothing   Source = "nothing" // the person does not have it
+
+	ChannelAll    Source = "channel"        // the rule of the channel for everybody decides
+	ChannelRoles  Source = "channel-roles"  // the rules of the channel for the roles of the person decide
+	ChannelPerson Source = "channel-person" // the rule of the channel for this person decides
+	Unseen        Source = "unseen"         // the person cannot see the channel
 )
 
 // Reason is one right of a person, with the reason for it.
@@ -271,7 +286,7 @@ type Reason struct {
 	Right string   `json:"right"` // its name, as in Rights.Names
 	Has   bool     `json:"has"`
 	From  Source   `json:"from"`
-	Roles []string `json:"roles,omitzero"` // the names of the roles that give it
+	Roles []string `json:"roles,omitzero"` // the names of the roles that decide
 }
 
 // Explain tells what a member may do in the group and why. Each member can ask this about themselves, and a member with the right ManageRoles about everybody.
@@ -282,47 +297,71 @@ func (s *Service) Explain(ctx context.Context, v access.Viewer, group, person id
 	}
 	var g row
 	var it standing
-	var has []Role
 	if err := s.db.Read(ctx, func(tx *db.Tx) error {
 		if g, _, err = may(tx, v, group, need); err != nil {
 			return err
 		}
-		if it, err = stand(tx, g, person); err != nil {
-			return err
+		if it, err = stand(tx, g, person); err == nil && !it.in {
+			err = errMember
 		}
-		if !it.in {
-			return errMember
-		}
-		has, err = tx.All[Role]("SELECT r.id, r.name, r.place, r.rights FROM group_role r JOIN group_member_role m ON m.role = r.id WHERE m.grp = ? AND m.person = ? ORDER BY r.place DESC, r.id", group, person)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	for _, r := range s.Used().Each() {
-		x := Reason{Right: r.Names()[0], Has: it.rights.Has(r), From: Nothing}
+	return g.explain(it, person, s.Used(), nil), nil
+}
+
+// ExplainIn is Explain for one channel. The person must be a member.
+func (s *Service) ExplainIn(ctx context.Context, v access.Viewer, ch, person id.ID) (out []Reason, err error) {
+	need := ManageRoles
+	if person == v.User {
+		need = 0
+	}
+	var x seen
+	var it standing
+	if err := s.db.Read(ctx, func(tx *db.Tx) error {
+		if x, err = manages(tx, v, ch, need); err != nil {
+			return err
+		}
+		if it, err = stand(tx, x.g, person); err == nil && !it.in {
+			err = errMember
+		}
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	used := View
+	for _, k := range s.opt.Kinds {
+		if k.Name == x.c.Kind {
+			used |= k.Rights & inside
+		}
+	}
+	return x.g.explain(it, person, used, x.rules), nil
+}
+
+// explain gives a reason for each right of a member. With rules it is about the channel that has them.
+func (g row) explain(it standing, person id.ID, used Rights, rules []Rule) (out []Reason) {
+	unseen := false
+	for _, r := range used.Each() {
+		x := trace(r, g.Rights, it.roles, person, rules)
 		switch {
 		case g.Owner == person:
-			x.From = FromOwner
+			x = Reason{Right: x.Right, Has: true, From: FromOwner}
 		case it.runs:
-			x.From = FromCo
-		case g.Rights.Has(r):
-			x.From = FromAll
-		case x.Has:
-			x.From = FromRoles
-			for _, o := range has {
-				if o.Rights.Has(r) {
-					x.Roles = append(x.Roles, o.Name)
-				}
-			}
+			x = Reason{Right: x.Right, Has: true, From: FromCo}
+		case unseen:
+			x = Reason{Right: x.Right, From: Unseen}
 		}
+		// View is the first right.
+		unseen = unseen || r == View && !x.Has
 		out = append(out, x)
 	}
-	return out, nil
+	return out
 }
 
 // Acts returns the values that Act.What can have.
 func Acts() []string {
-	return []string{"changed", "refused", "accepted", "removed", "returned", "gave", "took", "co", "not_co", "owner", "invited", "role_made", "role_changed", "role_deleted", "rights"}
+	return []string{"changed", "refused", "accepted", "removed", "returned", "gave", "took", "co", "not_co", "owner", "invited", "role_made", "role_changed", "role_deleted", "rights", "channel_made", "channel_changed", "channel_deleted", "channel_rules"}
 }
 
 // Act is something that a person did who runs a group.
@@ -332,7 +371,8 @@ type Act struct {
 	Actor  *access.Person `json:"actor,omitzero"` // nil when the account does not exist any more
 	What   string         `json:"what"`
 	Person *access.Person `json:"person,omitzero"` // whom it is about
-	Name   string         `json:"name,omitzero"`   // of a role
+	Name   string         `json:"name,omitzero"`   // of a role or a channel
+	Closed bool           `json:"closed,omitzero"` // the channel was closed, so its name is not in the record
 }
 
 type act struct {
@@ -376,7 +416,7 @@ func (s *Service) Record(ctx context.Context, v access.Viewer, group, before id.
 	}
 	out = []Act{}
 	for _, a := range rows {
-		out = append(out, Act{a.ID, a.ID.Time(), one(a.Actor), a.What, one(a.Person), a.Name})
+		out = append(out, Act{a.ID, a.ID.Time(), one(a.Actor), a.What, one(a.Person), a.Name, a.Name == "" && strings.HasPrefix(a.What, "channel_")})
 	}
 	return out, next, err
 }

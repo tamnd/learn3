@@ -78,6 +78,12 @@ func (s *Service) take(tx *db.Tx, group, person id.ID) error {
 			return err
 		}
 	}
+	// What a channel denies to the person stays, so that nobody gets around it with a new start.
+	for _, q := range []string{"UPDATE group_rule SET allow = 0 WHERE grp = ? AND person = ?", "DELETE FROM group_rule WHERE grp = ? AND person = ? AND deny = 0"} {
+		if _, err := tx.Exec(q, group, person); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.Exec("UPDATE group_group SET members = members - 1 WHERE id = ?", group); err != nil {
 		return err
 	}

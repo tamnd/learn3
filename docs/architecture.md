@@ -215,6 +215,12 @@ The script that shows a message, the service worker, has the address `/notificat
 
 The rights are bits in one number. A member has the rights of all members and the rights of each of their roles. `Explain` returns each right with the place where it comes from, and the pages show only the rights that already do something, see `Used`. `group` writes the events `group.made`, `group.joined`, `group.left`, `group.role`, `group.deleted` and some more, so that other features can follow. A feature with texts in a group deletes them after `group.deleted`.
 
+A group can have channels. `group` keeps their names, their order and who can do what in them, and no texts. A feature with texts in channels gives its kinds of channel to `Options.Kinds`, each with the rights that have an effect there. A program without a kind has no channels, and the API has no routes for them.
+
+A rule of a channel allows or denies some rights for everybody, for one role or for one person. `Effective` works out the rights of a person from the rights in the group and the rules. It goes from the general to the special: everybody, then the roles, then the person. When two roles of a person disagree, the one that allows wins. A person who cannot see the channel has no other right in it. `ExplainIn` returns the same result with the reason for each right, and a fuzz test compares the two.
+
+A channel is closed when a rule denies the right to see it. It then has its own space with the id of the channel, and each viewer has the spaces of the closed channels that they can see. All other channels use the space of the group. When a channel becomes closed or open, `Options.Shift` gets the new audience in the same transaction, and the feature moves its texts there. `Can` answers for a group and for a channel, so a feature needs only the interface `access.Rules`.
+
 [groups.md](groups.md) has the rules that a person sees.
 
 ## Library

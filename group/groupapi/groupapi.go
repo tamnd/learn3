@@ -64,6 +64,32 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[groupReq, httpx.List[group.Link]]("GET /api/v1/groups/{id}/invites", a.invites, httpx.Member(), read, httpx.Summary("The invites that still work"))
 	m.JSON[inviteReq, group.Link]("POST /api/v1/groups/{id}/invites", a.invite, write, httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Make an invite. A person uses its code to join"))
 	m.JSON[codeReq, httpx.None]("DELETE /api/v1/groups/{id}/invites/{code}", a.endInvite, write, httpx.Summary("End an invite"))
+	if !a.s.HasChannels() {
+		return
+	}
+	m.JSON[groupReq, httpx.List[group.Channel]]("GET /api/v1/groups/{id}/channels", a.channels, read, httpx.Summary("The channels of a group that you can see, with your rights in each one"))
+	m.JSON[newChannelReq, group.Channel]("POST /api/v1/groups/{id}/channels", a.makeChannel, write, httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Make a channel. With rules from the start, nobody sees it before they apply"))
+	m.JSON[groupReq, group.Channel]("GET /api/v1/channels/{id}", a.channel, read, httpx.Summary("One channel"))
+	m.JSON[channelChangeReq, group.Channel]("PATCH /api/v1/channels/{id}", a.changeChannel, write, httpx.Summary("Change the words of a channel, or move it one step with move: up or down"))
+	m.JSON[groupReq, httpx.None]("DELETE /api/v1/channels/{id}", a.deleteChannel, write, httpx.Summary("Delete a channel with all that is in it"))
+	m.JSON[groupReq, httpx.List[group.Rule]]("GET /api/v1/channels/{id}/rules", a.rules, httpx.Member(), read, httpx.Summary("What is different in this channel for everybody, for a role or for a person"))
+	m.JSON[rulesReq, httpx.None]("PUT /api/v1/channels/{id}/rules", a.setRules, write, httpx.Summary("Set some rules of a channel together. A rule has role, person or none of them, and the names of the rights in allow and deny. A rule with no rights goes away"))
+	m.JSON[personReq, httpx.List[group.Reason]]("GET /api/v1/channels/{id}/members/{handle}/rights", a.explainIn, httpx.Member(), read, httpx.Summary("What a member may do in this channel, and why"))
+}
+
+type newChannelReq struct {
+	groupReq
+	group.NewChannel
+}
+
+type channelChangeReq struct {
+	groupReq
+	group.ChannelChange
+}
+
+type rulesReq struct {
+	groupReq
+	Rules []group.Rule `json:"rules"`
 }
 
 type whichReq struct {
@@ -299,4 +325,42 @@ func (a *API) invite(ctx context.Context, r inviteReq) (group.Link, error) {
 
 func (a *API) endInvite(ctx context.Context, r codeReq) (httpx.None, error) {
 	return httpx.None{}, a.s.EndInvite(ctx, access.From(ctx), r.ID, r.Code)
+}
+
+func (a *API) channels(ctx context.Context, r groupReq) (out httpx.List[group.Channel], err error) {
+	out.Items, err = a.s.Channels(ctx, access.From(ctx), r.ID)
+	return out, err
+}
+
+func (a *API) makeChannel(ctx context.Context, r newChannelReq) (group.Channel, error) {
+	return a.s.MakeChannel(ctx, access.From(ctx), r.ID, r.NewChannel)
+}
+
+func (a *API) channel(ctx context.Context, r groupReq) (group.Channel, error) {
+	return a.s.Channel(ctx, access.From(ctx), r.ID)
+}
+
+func (a *API) changeChannel(ctx context.Context, r channelChangeReq) (group.Channel, error) {
+	return a.s.ChangeChannel(ctx, access.From(ctx), r.ID, r.ChannelChange)
+}
+
+func (a *API) deleteChannel(ctx context.Context, r groupReq) (httpx.None, error) {
+	return httpx.None{}, a.s.DeleteChannel(ctx, access.From(ctx), r.ID)
+}
+
+func (a *API) rules(ctx context.Context, r groupReq) (out httpx.List[group.Rule], err error) {
+	out.Items, err = a.s.Rules(ctx, access.From(ctx), r.ID)
+	return out, err
+}
+
+func (a *API) setRules(ctx context.Context, r rulesReq) (httpx.None, error) {
+	return httpx.None{}, a.s.SetRules(ctx, access.From(ctx), r.ID, r.Rules)
+}
+
+func (a *API) explainIn(ctx context.Context, r personReq) (out httpx.List[group.Reason], err error) {
+	_, err = a.on(ctx, r.Handle, func(v access.Viewer, person id.ID) error {
+		out.Items, err = a.s.ExplainIn(ctx, v, r.ID, person)
+		return err
+	})
+	return out, err
 }

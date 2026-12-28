@@ -6,6 +6,7 @@
 package group
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"io/fs"
@@ -65,6 +66,12 @@ type Options struct {
 	// MayWrite returns an error for a person whom a moderator of the site stopped. Without it, everybody may write.
 	MayWrite func(ctx context.Context, v access.Viewer) error
 
+	// Kinds has the kinds of channels that the program can fill. Without one, a group has no channels.
+	Kinds []Kind
+
+	// Shift gives all texts of a channel another audience. The service calls it in the transaction that opens, closes or deletes the channel. After a deletion the audience is empty, and only the author of a text can still read it.
+	Shift func(tx *db.Tx, channel id.ID, to access.Audience) error
+
 	// Pace is the speed of a person. Each change uses 1. The default is 30 in a minute, and 60 at once.
 	Pace *pace.Limiter
 
@@ -110,12 +117,13 @@ func (s *Service) Migrations() fs.FS { return files }
 func (s *Service) now() time.Time { return s.opt.Now().UTC().Truncate(time.Millisecond) }
 
 var (
-	errSignIn = errs.New(errs.SignIn, "sign in to use groups")
-	errGone   = errs.New(errs.NotFound, "this group does not exist, or you cannot see it")
-	errMember = errs.New(errs.NotFound, "this person is not in the group")
-	errRight  = errs.New(errs.Denied, "you do not have the right to do this in the group")
-	errRole   = errs.New(errs.NotFound, "this role does not exist")
-	errOwner  = errs.New(errs.Denied, "only the owner of the group can do this")
+	errSignIn  = errs.New(errs.SignIn, "sign in to use groups")
+	errGone    = errs.New(errs.NotFound, "this group does not exist, or you cannot see it")
+	errMember  = errs.New(errs.NotFound, "this person is not in the group")
+	errRight   = errs.New(errs.Denied, "you do not have the right to do this in the group")
+	errRole    = errs.New(errs.NotFound, "this role does not exist")
+	errChannel = errs.New(errs.NotFound, "this channel does not exist, or you cannot see it")
+	errOwner   = errs.New(errs.Denied, "only the owner of the group can do this")
 )
 
 // Group is a group as a viewer sees it.
@@ -171,7 +179,8 @@ type standing struct {
 	in     bool
 	runs   bool // the owner or a co-owner
 	rights Rights
-	top    int // the highest place of the roles. A person who runs the group is above all places
+	top    int    // the highest place of the roles. A person who runs the group is above all places
+	roles  []Role // the highest one first. Not for a person who runs the group
 }
 
 const above = 1 << 30
@@ -193,10 +202,10 @@ func stand(tx *db.Tx, g row, person id.ID) (standing, error) {
 		return standing{}, err
 	}
 	if g.Owner == person || in[0].Co {
-		return standing{true, true, All, above}, nil
+		return standing{in: true, runs: true, rights: All, top: above}, nil
 	}
-	roles, err := tx.All[Role]("SELECT r.id, r.name, r.place, r.rights FROM group_role r JOIN group_member_role m ON m.role = r.id WHERE m.grp = ? AND m.person = ?", g.ID, person)
-	out := standing{in: true, rights: g.Rights}
+	roles, err := tx.All[Role]("SELECT r.id, r.name, r.place, r.rights FROM group_role r JOIN group_member_role m ON m.role = r.id WHERE m.grp = ? AND m.person = ? ORDER BY r.place DESC, r.id", g.ID, person)
+	out := standing{in: true, rights: g.Rights, roles: roles}
 	for _, r := range roles {
 		out.rights |= r.Rights
 		out.top = max(out.top, r.Place)
@@ -347,10 +356,15 @@ func (s *Service) Public(ctx context.Context, v access.Viewer, before id.ID) (p 
 	return p, err
 }
 
-// Spaces returns the spaces of a person: the groups that they are in. Give it to account.Options.Spaces.
+// Spaces returns the spaces of a person: the groups that they are in, and the closed channels that they can see. Give it to account.Options.Spaces.
 func (s *Service) Spaces(ctx context.Context, person id.ID) (out []id.ID, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
 		out, err = tx.All[id.ID]("SELECT grp FROM group_member WHERE person = ? ORDER BY grp", person)
+		if err != nil || len(out) == 0 {
+			return err
+		}
+		more, err := closed(tx, person)
+		out = append(out, more...)
 		return err
 	})
 	return out, err
@@ -362,7 +376,7 @@ type Draft struct {
 	About    string   `json:"about,omitzero"`
 	Template Template `json:"template,omitzero"` // Circle when it is empty
 
-	// Names has other names for the roles of the templates, by the English ones. The pages use it for the language of the person.
+	// Names has other names for the roles and the channels of the templates, by the English ones. The pages use it for the language of the person.
 	Names map[string]string `json:"-"`
 }
 
@@ -399,13 +413,16 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (Group, 
 		if _, err := tx.Exec("INSERT INTO group_group (id, owner, name, about, rules, door, template, rights, members, shut) VALUES (?, ?, ?, ?, '', ?, ?, ?, 0, 0)", g, v.User, name, about, t.door, d.Template, t.rights); err != nil {
 			return err
 		}
+		var roles []id.ID
 		for _, r := range t.roles {
-			if other := d.Names[r.Name]; other != "" {
-				r.Name = other
-			}
-			if _, err := tx.Exec("INSERT INTO group_role (id, grp, name, place, rights) VALUES (?, ?, ?, ?, ?)", s.opt.IDs.Next(), g, r.Name, r.Place, r.Rights); err != nil {
+			r.ID = s.opt.IDs.Next()
+			roles = append(roles, r.ID)
+			if _, err := tx.Exec("INSERT INTO group_role (id, grp, name, place, rights) VALUES (?, ?, ?, ?, ?)", r.ID, g, cmp.Or(d.Names[r.Name], r.Name), r.Place, r.Rights); err != nil {
 				return err
 			}
+		}
+		if err := s.open(tx, g, t.first, roles, d.Names); err != nil {
+			return err
 		}
 		if err := s.put(tx, g, v.User, 0); err != nil {
 			return err
@@ -539,6 +556,18 @@ func (s *Service) Delete(ctx context.Context, v access.Viewer, group id.ID) erro
 func (s *Service) drop(tx *db.Tx, group, actor id.ID) error {
 	if err := live.EndSpace(tx, group); err != nil {
 		return err
+	}
+	all, err := channels(tx, group)
+	if err != nil {
+		return err
+	}
+	for _, c := range all {
+		if err := s.dropChannel(tx, c); err != nil {
+			return err
+		}
+		if err := s.channelEvent(tx, c, actor, "deleted"); err != nil {
+			return err
+		}
 	}
 	for _, t := range []string{"group_member", "group_role", "group_member_role", "group_ask", "group_out", "group_invite", "group_audit"} {
 		if _, err := tx.Exec("DELETE FROM "+t+" WHERE grp = ?", group); err != nil {

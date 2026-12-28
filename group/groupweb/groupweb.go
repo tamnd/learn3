@@ -55,6 +55,9 @@ func New(s *group.Service, u *ui.UI, opt Options) (*Web, error) {
 	}
 	for _, what := range group.Acts() {
 		need = append(need, "did_"+what)
+		if strings.HasPrefix(what, "channel_") {
+			need = append(need, "did_"+what+"_closed")
+		}
 	}
 	if err := web.Need(need...); err != nil {
 		return nil, err
@@ -167,7 +170,11 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 	d := read(f)
 	g, err := a.s.Create(r.Context(), viewer(r), group.Draft{
 		Name: d.Name, About: d.About, Template: d.Template,
-		Names: map[string]string{"Teacher": a.web.Word(r, "role_teacher"), "Assistant": a.web.Word(r, "role_assistant"), "Moderator": a.web.Word(r, "role_moderator")},
+		Names: map[string]string{
+			"Teacher": a.web.Word(r, "role_teacher"), "Assistant": a.web.Word(r, "role_assistant"), "Moderator": a.web.Word(r, "role_moderator"),
+			"Plan": a.web.Word(r, "first_plan"), "Talk": a.web.Word(r, "first_talk"), "Notes": a.web.Word(r, "first_notes"),
+			"Announcements": a.web.Word(r, "first_announcements"), "Questions": a.web.Word(r, "first_questions"), "Off topic": a.web.Word(r, "first_off_topic"),
+		},
 	})
 	if err != nil {
 		return a.web.Fail(w, r, "form", d, err)

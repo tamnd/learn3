@@ -151,6 +151,15 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 			return err
 		}
 	}
+	ruled, err := tx.All[id.ID]("SELECT DISTINCT grp FROM group_rule WHERE person = ?", person)
+	if err != nil {
+		return err
+	}
+	for _, g := range ruled {
+		if err := s.unrule(tx, g, 0, person); err != nil {
+			return err
+		}
+	}
 	for _, q := range []string{
 		"DELETE FROM group_ask WHERE person = ?",
 		"DELETE FROM group_out WHERE person = ?",

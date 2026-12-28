@@ -448,7 +448,7 @@ func TestOwners(t *testing.T) {
 func (w *world) empty() {
 	w.t.Helper()
 	w.ok(w.d.Read(w.ctx, func(tx *db.Tx) error {
-		for _, t := range []string{"group_group", "group_member", "group_role", "group_member_role", "group_ask", "group_out", "group_invite", "group_audit"} {
+		for _, t := range []string{"group_group", "group_member", "group_role", "group_member_role", "group_ask", "group_out", "group_invite", "group_audit", "group_channel", "group_rule"} {
 			if n, err := tx.One[int]("SELECT COUNT(*) FROM " + t); err != nil || n != 0 {
 				w.t.Errorf("%d rows are left in %s, %v", n, t, err)
 			}
