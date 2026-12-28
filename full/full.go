@@ -336,7 +336,12 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	pages, err := shell.Web("full", files)
+	study := has("library") && (has("path") || has("progress") || has("review") || has("practice"))
+	var links []ui.Link
+	if study {
+		links = []ui.Link{{URL: "/today", Word: "today", Icon: "today", Order: 5, Member: true, Group: "study"}}
+	}
+	pages, err := shell.Web("full", files, links...)
 	if err != nil {
 		return nil, err
 	}
@@ -441,6 +446,8 @@ func New(opt Options) (*Site, error) {
 
 	start := "/settings" // the first page of a member
 	switch {
+	case study:
+		start = "/today"
 	case has("post"):
 		start = "/feed"
 	case has("blog"):
@@ -494,6 +501,7 @@ func New(opt Options) (*Site, error) {
 		}
 		features = append(features, tags, tagapi.New(tags), tagWeb)
 	}
+	day := today{web: pages}
 	var deckWeb *reviewweb.Web
 	if has("review") {
 		o := reviewweb.Options{}
@@ -503,6 +511,7 @@ func New(opt Options) (*Site, error) {
 		if deckWeb, err = reviewweb.New(deck, shell, o); err != nil {
 			return nil, err
 		}
+		day.cards = deckWeb.Today
 		features = append(features, deck, reviewapi.New(deck), deckWeb)
 	}
 	var newPath string
@@ -516,7 +525,7 @@ func New(opt Options) (*Site, error) {
 		if err != nil {
 			return nil, err
 		}
-		newPath, show[ref.Path] = "/paths/new", pathWeb.Inspect
+		newPath, show[ref.Path], day.paths = "/paths/new", pathWeb.Inspect, pathWeb.Today
 		features = append(features, paths, pathapi.New(paths), pathWeb)
 	}
 	if has("library") {
@@ -538,7 +547,7 @@ func New(opt Options) (*Site, error) {
 			if err != nil {
 				return nil, err
 			}
-			on.Practice, on.Tries = practiceWeb.Work, practiceWeb.Tries
+			on.Practice, on.Tries, day.exercises = practiceWeb.Work, practiceWeb.Tries, practiceWeb.Today
 			features = append(features, exercises, practiceapi.New(exercises), practiceWeb)
 		}
 		if has("progress") {
@@ -546,7 +555,7 @@ func New(opt Options) (*Site, error) {
 			if err != nil {
 				return nil, err
 			}
-			on.Finish, on.Finished, on.State = progressWeb.Finish, progressWeb.Finished, progressWeb.State
+			on.Finish, on.Finished, on.State, day.reading = progressWeb.Finish, progressWeb.Finished, progressWeb.State, progressWeb.Today
 			if deckWeb != nil {
 				on.Finish = finish(progressWeb, deckWeb)
 			}
@@ -557,6 +566,9 @@ func New(opt Options) (*Site, error) {
 			return nil, err
 		}
 		features = append(features, content, contentWeb)
+	}
+	if study {
+		features = append(features, day)
 	}
 	if has("moderate") {
 		moderateWeb, err = moderateweb.New(moderators, shell, moderateweb.Options{
@@ -623,7 +635,7 @@ const subject = "math"
 // subjects has the subjects that a site can have.
 var subjects = []string{subject, "physics", "chemistry", "biology"}
 
-// home is the first page. A member goes to the timeline. A site that is only a blog shows its articles to everybody.
+// home is the first page. A member goes to the page of the day, or to the timeline on a site without books. A site that is only a blog shows its articles to everybody.
 type home struct {
 	web      *ui.Web
 	accounts *account.Service

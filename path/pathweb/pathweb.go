@@ -272,6 +272,28 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 	return a.web.Show(w, r, "paths", d)
 }
 
+// Today returns the next step of each path of the viewer, and whether they have any path. The HTML is empty when no step waits.
+func (a *Web) Today(r *http.Request) (template.HTML, bool, error) {
+	ctx, v := r.Context(), viewer(r)
+	list, err := a.s.Active(ctx, v)
+	if err != nil {
+		return "", false, err
+	}
+	if len(list) == 0 {
+		all, err := a.s.Mine(ctx, v)
+		return "", len(all) > 0, err
+	}
+	rows, err := a.rows(ctx, list)
+	if err != nil {
+		return "", false, err
+	}
+	h, err := a.web.Part(r, "today", struct {
+		Rows []row
+		Back string
+	}{rows, r.URL.Path})
+	return h, true, err
+}
+
 type shown struct {
 	path.Path
 	Mine   bool

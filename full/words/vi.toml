@@ -5,6 +5,12 @@ texts = "Bài đăng và bài viết"
 posts = "Bài đăng"
 articles = "Bài viết"
 nothing_here = "Ở đây chưa có gì."
+today = "Hôm nay"
+today_end = "Hôm nay chỉ có vậy."
+today_done = "Không còn gì đợi bạn. Hôm nay bạn đã xong."
+today_new = "Bạn muốn học gì? Hãy tạo một lộ trình đến mục tiêu, hoặc mở một cuốn sách. Sau đó trang này sẽ cho bạn thấy bước tiếp theo và các thẻ nhớ quay lại."
+today_path = "Lộ trình mới"
+today_library = "Đến thư viện"
 
 [errors]
 "there is no such exercise" = "không có bài tập này"

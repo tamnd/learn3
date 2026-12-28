@@ -1,0 +1,8 @@
+{{define "title"}}{{t "today"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "today"}}</h1>
+{{range $d.Parts}}{{.}}
+{{end}}{{if $d.Parts}}<p class="end">{{t "today_end"}}</p>
+{{else}}<p class="empty">{{if $d.Used}}{{t "today_done"}}{{else}}{{t "today_new"}}{{end}}</p>
+<p class="actions">{{if $d.Path}}<a class="button{{if not $d.Used}} main{{end}}" href="/paths/new">{{t "today_path"}}</a> {{end}}<a class="button" href="/library">{{t "today_library"}}</a></p>{{end}}
+{{end}}

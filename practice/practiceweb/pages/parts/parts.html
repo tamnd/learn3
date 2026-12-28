@@ -50,3 +50,6 @@
 {{define "lines"}}<ul class="rows">
 {{range .}}<li>{{if .Card.URL}}<a class="thing" href="{{.Card.URL}}#work"><b>{{.Card.Heading}}</b>{{else}}<div class="thing"><b>{{t "gone"}}</b>{{end}} <span class="quiet">{{with .Card.Subtitle}}{{.}} · {{end}}{{template "result" .}} · {{short .At}}</span>{{if .Card.URL}}</a>{{else}}</div>{{end}}</li>
 {{end}}</ul>{{end}}
+
+{{define "today"}}<section aria-labelledby="open-today"><h2 id="open-today">{{t "open_today"}}</h2>
+{{template "lines" .}}</section>{{end}}

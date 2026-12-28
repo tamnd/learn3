@@ -15,3 +15,6 @@
 {{end}}</ul>
 <div class="actions"><button class="main">{{t "make"}}</button></div>
 </form>{{else}}<div class="offer has" id="cards"><p>{{t "has" .Has}} <a href="/review">{{t "to_cards"}}</a></p></div>{{end}}{{end}}
+
+{{define "today"}}<section aria-labelledby="cards-today"><h2 id="cards-today">{{t "cards"}}</h2>
+<div class="row"><p>{{t "count" (len .Cards)}}{{if .Minutes}}, {{t "takes" .Minutes}}{{end}}</p> <a class="button" href="/review">{{t "begin"}}</a></div></section>{{end}}
