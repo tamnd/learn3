@@ -541,7 +541,9 @@ func (v View) link(b *strings.Builder, key, written, words string) {
 	default:
 		words = html.EscapeString(c.Title)
 	}
-	b.WriteString(`<a class="ref ` + string(r.Kind) + `" href="` + html.EscapeString(c.URL) + `"`)
+	// [[rank]] can go to a note, and the card says so.
+	kind := cmp.Or(c.Ref.Kind, r.Kind)
+	b.WriteString(`<a class="ref ` + html.EscapeString(string(kind)) + `" href="` + html.EscapeString(c.URL) + `"`)
 	if hint := c.Subtitle; hint != "" {
 		b.WriteString(` title="` + html.EscapeString(hint) + `"`)
 	}
