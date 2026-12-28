@@ -97,17 +97,24 @@ type start struct {
 	door   Door
 	rights Rights // of each member
 	roles  []Role // the highest one first
+	first  []first
+}
+
+// first is a channel of a new group. A group gets only the ones of the kinds that the program has.
+type first struct {
+	name, kind string
+	quiet      bool // only people with a role write in it
 }
 
 const writer = View | History | Write | StartTopic | React | AddFiles
 
 var starts = map[Template]start{
-	Circle: {door: Hidden, rights: writer | MentionAll | MoveTopics | Resolve | Pin | EditPlan | Invite},
+	Circle: {door: Hidden, rights: writer | MentionAll | MoveTopics | Resolve | Pin | EditPlan | Invite, first: []first{{"Plan", "plan", false}, {"Talk", "chat", false}, {"Notes", "shelf", false}}},
 	Class: {door: Listed, rights: writer, roles: []Role{
 		{Name: "Teacher", Place: 20, Rights: All},
 		{Name: "Assistant", Place: 10, Rights: writer | MentionAll | MoveTopics | Resolve | Pin | DeleteOthers | CloseThreads | EditPlan | SeeProgress | Accept | Mute},
-	}},
+	}, first: []first{{"Announcements", "news", true}, {"Plan", "plan", false}, {"Questions", "forum", false}, {"Talk", "chat", false}}},
 	Community: {door: Open, rights: writer, roles: []Role{
 		{Name: "Moderator", Place: 10, Rights: writer | MentionAll | MoveTopics | Resolve | Pin | DeleteOthers | CloseThreads | Invite | Accept | Mute | Remove},
-	}},
+	}, first: []first{{"Announcements", "news", true}, {"Questions", "forum", false}, {"Talk", "chat", false}, {"Off topic", "chat", false}}},
 }
