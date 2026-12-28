@@ -1,0 +1,42 @@
+{{define "files"}}<link rel="stylesheet" href="{{asset "chat.css"}}">
+<script type="module" src="{{asset "chat.js"}}"></script>{{end}}
+
+{{define "heading"}}{{if .Card}}{{.Card.Heading}}{{else if .Name}}{{.Name}}{{else if not .About.IsZero}}{{t "unseen"}}{{else}}{{day .Date}}{{end}}{{end}}
+
+{{define "topics"}}{{if .Topics}}<ul class="news">
+{{range .Topics}}<li><a href="{{.URL}}#new">{{with .Last}}{{template "avatar" .Author}}{{end}}
+<span class="says"><b class="title">{{template "heading" .}}</b> {{with .Last}}<span class="quiet title">{{if .Hidden}}{{t "hidden"}}{{else}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}}: {{.Text}}{{end}}</span>{{end}}</span>
+<span class="aside quiet">{{with .Last}}{{short .At}}{{end}}{{template "badge" .Unread}}</span></a></li>
+{{end}}</ul>
+{{else}}<p class="empty">{{t "no_messages"}}</p>{{end}}
+{{template "older" .Next}}{{end}}
+
+{{define "messages"}}{{range .}}{{if .New}}<li class="seen" id="new">{{t "new_messages"}}</li>
+{{end}}{{with .Under}}<li class="under"><h2><a href="{{.URL}}#new">{{template "heading" .}}</a></h2></li>
+{{end}}{{template "message" .}}
+{{end}}{{end}}
+
+{{define "message"}}<li class="msg{{if .Joined}} joined{{end}}" id="m{{.ID}}" data-at="{{.At.UnixMilli}}"{{if .Named}} data-by="{{.Author.ID}}"{{end}}>
+{{if not .There}}<p class="quiet">{{if .Removed}}{{t "removed"}}{{else}}{{t "hidden"}}{{end}}</p>{{else}}
+<p class="head">{{template "by" .Author}} <a class="quiet" href="/topics/{{.Topic}}?at={{.ID}}#m{{.ID}}">{{short .At}}</a></p>
+{{with .Reply}}<p class="replied"><a href="/topics/{{$.Topic}}?at={{.ID}}#m{{.ID}}">{{icon "reply"}} <span class="hide">{{t "answers"}}</span> {{if .Hidden}}{{t "hidden"}}{{else}}<b>{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}}</b> {{.Text}}{{end}}</a></p>{{end}}
+<div class="text">{{doc .HTML}}</div>
+{{if .Answer}}<a class="reply" href="/topics/{{.Topic}}?reply={{.ID}}#text" aria-label="{{t "reply_to" .Author.Name}}" title="{{t "reply"}}">{{icon "reply"}}</a>{{end}}{{end}}</li>{{end}}
+
+{{define "write"}}{{$d := .Data}}{{with $d.Form}}<form class="compose chat" method="post" action="{{.To}}" autocomplete="off" data-failed="{{t "failed"}}">
+<div class="paper">
+{{template "problem" $}}
+<input type="hidden" name="nonce" value="{{.Nonce}}">
+{{if .Topic}}<div class="answering"{{if not .Reply}} hidden{{end}}><input type="hidden" name="reply" value="{{with .Reply}}{{.ID}}{{end}}">
+<p>{{icon "reply"}} <span class="hide">{{t "answers"}}</span> <b>{{with .Reply}}{{.Author.Name}}{{end}}</b> <span class="quiet">{{with .Reply}}{{.Text}}{{end}}</span></p>
+<a class="button round" href="{{.To}}#text" aria-label="{{t "no_reply"}}" title="{{t "no_reply"}}">{{icon "close"}}</a></div>{{end}}
+{{if .Start}}<input class="topic" name="name" value="{{.Name}}" maxlength="80" placeholder="{{t "topic_name"}}" aria-label="{{t "topic_name"}}" {{wrong $ "name"}}>{{end}}
+{{template "editor" (editor $ (t "write") .Editor)}}
+<div class="send"><span class="count quiet" hidden></span>
+<noscript><button name="do" value="preview">{{t "show_preview"}}</button></noscript>
+<button class="main" title="{{t "keys"}}">{{t "send"}}</button></div>
+</div>
+</form>
+{{else}}{{template "problem" .}}
+{{if $d.Joined}}<p class="hint">{{t "cannot_write"}}</p>
+{{else}}<p class="hint"><a href="{{$d.Above.URL}}">{{t "join_first" $d.Above.Title}}</a></p>{{end}}{{end}}{{end}}

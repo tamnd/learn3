@@ -233,6 +233,8 @@ A client can send a nonce with a message. When the answer is lost and the client
 
 Each message writes the event `message.created` and sends a signal to the open pages of the channel. The signal has only the ids. A page asks for the message with the rights of its reader, so a signal shows no text to a person who cannot read it.
 
+The pages are in `chat/chatweb`, and they work without the script. With the script, an open topic asks for the messages after the last one that it has. Two messages can get their ids in one order and arrive in the other, so each answer also has the messages of the last ten seconds, and the script puts each one at its place. The page tells the server that the messages are read only when the reader is at the end of them.
+
 When a group or a channel is deleted, nobody can read its texts from this moment. A reader of the event `chat.gone` then deletes them in steps of 1000 messages. When a person deletes their account, their messages go away. A message that somebody else answered leaves an empty place, so the answer still makes sense.
 
 ## Library

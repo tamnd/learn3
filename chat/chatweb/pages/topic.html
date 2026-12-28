@@ -1,0 +1,14 @@
+{{define "head"}}{{template "files"}}{{end}}
+{{define "title"}}{{template "heading" .Data.Topic}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<header class="who"><div class="names"><h1>{{with $d.Topic.Card}}<a href="{{.URL}}">{{.Heading}}</a>{{else}}{{template "heading" $d.Topic}}{{end}}</h1>
+<p class="quiet facts"><a href="{{$d.URL}}">{{$d.Place.Name}}</a> <a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a></p></div></header>
+{{if $d.Older}}<nav class="older"><a href="?before={{$d.Older}}">{{t "older_messages"}}</a></nav>{{end}}
+<section role="log" aria-label="{{t "messages"}}"><ol class="messages" data-topic="{{$d.Topic.ID}}"{{if not $d.Newer}} data-end{{end}}>
+{{template "messages" $d.Items}}</ol></section>
+{{if not $d.Items}}<p class="empty">{{t "no_messages"}}</p>{{end}}
+{{if $d.Newer}}<nav class="older"><a href="?after={{$d.Newer}}">{{t "newer_messages"}}</a></nav>{{end}}
+<div class="bottom"{{if not $d.New}} id="new"{{end}}></div>
+<div class="stuck"><p class="jump" hidden><a class="button" href="{{$d.Topic.URL}}#new">{{t "new_messages"}}</a></p>
+{{template "write" .}}</div>
+{{end}}

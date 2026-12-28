@@ -28,6 +28,7 @@ import (
 	"github.com/tamnd/learn3/blog/blogweb"
 	"github.com/tamnd/learn3/chat"
 	"github.com/tamnd/learn3/chat/chatapi"
+	"github.com/tamnd/learn3/chat/chatweb"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/discuss"
 	"github.com/tamnd/learn3/discuss/discussapi"
@@ -784,14 +785,22 @@ func New(opt Options) (*Site, error) {
 		features = append(features, day)
 	}
 	if has("group") {
-		groupWeb, err := groupweb.New(groups, shell, groupweb.Options{Find: accounts.Find, URL: opt.URL, Report: report})
+		o := groupweb.Options{Find: accounts.Find, URL: opt.URL, Report: report}
+		if has("chat") {
+			o.Places, o.Also = doors(talk), []string{"/chat", "/topics"}
+		}
+		groupWeb, err := groupweb.New(groups, shell, o)
 		if err != nil {
 			return nil, err
 		}
 		features = append(features, groups, groupapi.New(groups, accounts.Find), groupWeb)
 	}
 	if has("chat") {
-		features = append(features, talk, chatapi.New(talk))
+		chatWeb, err := chatweb.New(talk, shell, chatweb.Options{Above: above(groups), Opened: opened})
+		if err != nil {
+			return nil, err
+		}
+		features = append(features, talk, chatapi.New(talk), chatWeb)
 	}
 	if has("search") {
 		searchWeb, err := searchweb.New(finder, shell)
