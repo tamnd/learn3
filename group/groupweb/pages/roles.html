@@ -1,0 +1,11 @@
+{{define "title"}}{{t "roles"}}, {{.Data.Name}}{{end}}
+{{define "main"}}{{$g := .Data}}
+<div class="row title"><h1>{{t "roles"}}</h1> <a class="button" href="{{$g.URL}}/roles/new">{{t "new_role"}}</a></div>
+<p class="quiet"><a href="{{$g.URL}}">{{$g.Name}}</a></p>
+<p>{{t "roles_text"}}</p>
+{{if eq .Done "saved"}}<p class="done" role="status">{{t "role_saved"}}</p>{{end}}
+<ul class="rows">
+{{range $g.Roles}}<li><a class="thing" href="{{$g.URL}}/roles/{{.ID}}"><b>{{.Name}}</b> <span class="quiet">{{t "people" .Members}}</span></a></li>
+{{end}}<li><a class="thing" href="{{$g.URL}}/roles/members"><b>{{t "all_members"}}</b> <span class="quiet">{{t "people" $g.Members}}</span></a></li>
+</ul>
+{{end}}

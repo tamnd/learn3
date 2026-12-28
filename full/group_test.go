@@ -132,3 +132,36 @@ func TestClass(t *testing.T) {
 		minh.Open(page).Is(200).Sees("A moderator of this site hid this group")
 	})
 }
+
+// The owner makes a role in the pages, and the group shows why a person can do something.
+func TestGroupRoles(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, lan, minh := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan"), enter(t, site, url, "minh", "Minh")
+		kim.Open("/groups/new").Press("Make the group", "name", "Graph theory", "template", "community").Is(200)
+		page := kim.URL
+		for _, b := range []*uitest.Browser{lan, minh} {
+			b.Open(page).Press("Join").Is(200).Misses("Roles", "What happened").Click("What I can do").Is(200).Sees("Invite people no", "Remove members no")
+		}
+		lan.Open(page + "/roles").Is(403)
+		lan.Open(page + "/roles/new").Is(403)
+		lan.Open(page + "/record").Is(403)
+
+		kim.Open(page).Misses("What I can do").Click("Roles").Is(200).Sees("Moderator", "All members 3 members").Click("New role").Is(200).Sees("Remove members")
+		kim.Press("Make the role", "name", " ").Is(422).Sees("The name is empty")
+		kim.Press("Make the role", "name", "Host", "right", "manage-roles", "right", "invite").Is(200).Sees("The change is saved", "Host 0 members")
+		kim.Click("All members 3 members").Is(200).Sees("Each member can").Misses("Give roles and change them").Press("Save", "right", "invite").Is(200)
+		kim.ClickOn("Host").Press("Move up").Is(200)
+		kim.Open(page+"/members/lan").PressIn("Host", "Give").Is(200).Sees("What this person can do", "Give roles and change them with the role Host", "Invite people as each member", "Remove members no")
+
+		// Lan is above the moderators now, but can give only the rights that they have.
+		lan.Open(page).Click("Roles").ClickOn("Host").Is(200).Sees("You can change only roles that are below your own").Misses("Save", "Delete the role")
+		lan.Open(page+"/roles").ClickOn("Moderator").Is(200).Misses("Move up").Press("Save", "name", "Guide", "right", "").Is(200).Sees("Guide")
+		minh.Open(page).Click("What I can do").Sees("Invite people as each member")
+		kim.Open(page+"/members/minh").PressIn("Guide", "Give").Is(200).Sees("Remove members with the role Guide")
+
+		kim.Open(page + "/roles").ClickOn("Guide").Click("Graph theory").Is(200).ClickOn("Guide").Press("Delete the role").Is(200).Misses("Guide")
+		kim.Open(page).Click("What happened").Is(200).Sees("Kim deleted the role Guide", "Kim gave Minh the role Guide", "Lan changed the role Guide", "Kim changed what each member can do", "Kim made the role Host")
+		kim.Press("Use", "lang", "vi")
+		kim.Open(page + "/record").Is(200).Sees("Kim đã giao cho Minh vai trò Guide")
+	})
+}

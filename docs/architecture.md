@@ -213,7 +213,7 @@ The script that shows a message, the service worker, has the address `/notificat
 
 `full` gives `account` a function that returns the groups of a person. `account` calls it for each request and puts the result into the viewer, so a change of the members has an effect on the next request. The open stream of the person ends in the same transaction as the membership, and the browser comes back with the rights of that moment.
 
-The rights are bits in one number. A member has the rights of all members and the rights of each of their roles. `group` writes the events `group.made`, `group.joined`, `group.left`, `group.role`, `group.deleted` and some more, so that other features can follow. A feature with texts in a group deletes them after `group.deleted`.
+The rights are bits in one number. A member has the rights of all members and the rights of each of their roles. `Explain` returns each right with the place where it comes from, and the pages show only the rights that already do something, see `Used`. `group` writes the events `group.made`, `group.joined`, `group.left`, `group.role`, `group.deleted` and some more, so that other features can follow. A feature with texts in a group deletes them after `group.deleted`.
 
 [groups.md](groups.md) has the rules that a person sees.
 

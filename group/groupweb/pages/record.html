@@ -1,0 +1,10 @@
+{{define "title"}}{{t "record"}}, {{.Data.Name}}{{end}}
+{{define "main"}}{{$g := .Data}}
+<h1>{{t "record"}}</h1>
+<p class="quiet"><a href="{{$g.URL}}">{{$g.Name}}</a></p>
+<p>{{t "record_text"}}</p>
+{{if $g.Acts}}<ul class="rows">
+{{range $g.Acts}}<li>{{$who := t "somebody"}}{{with .Actor}}{{$who = .Name}}{{end}}{{$whom := ""}}{{with .Person}}{{$whom = .Name}}{{end}}{{if and (eq .What "invited") .Name}}{{t "did_invited_role" $who $whom .Name}}{{else}}{{t (printf "did_%s" .What) $who $whom .Name}}{{end}} <span class="quiet">{{ago .At}}</span></li>
+{{end}}</ul>{{else}}<p class="end">{{t "record_none"}}</p>{{end}}
+{{with $g.Next}}<nav class="older"><a href="?before={{.}}">{{t "older_acts"}}</a></nav>{{end}}
+{{end}}

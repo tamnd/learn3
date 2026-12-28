@@ -28,7 +28,7 @@ Only members see the list of members. Each person who finds the group sees its n
 
 An invite is an address with a code that nobody can guess. It works for 1 to 1000 people and for 1 to 90 days. Without other values it is for one person and 7 days. It can give a role to the people who use it, but only a role that you could give them yourself.
 
-You see your own invites and can end them before their date. A member who may give roles sees and ends all invites of the group. The invites of a person end when this person leaves the group. Their invites that give a role also end when their own roles change.
+You see your own invites and can end them before their date. A member who may give roles sees and ends all invites of the group. The invites of a person end when this person leaves the group. Their invites that give a role also end when their own roles change, or when somebody changes one of these roles.
 
 An invite to a group does not make an account. On a site where accounts need an invite too, a new person needs both.
 
@@ -45,6 +45,20 @@ A role has a name, a place and a set of rights. A member can have more than one 
 | Moderator | Invite, accept and remove members |
 
 To give a role, open the list of members, press "Change" next to the person, and then "Give".
+
+## Change the roles
+
+The page "Roles" in the menu of the group shows all roles, the highest one first. A member who may give roles can also make a new role, change its name and what it can do, move it up or down, and delete it. A new role is below all others. The two rules above are true here too: you can change only a role that is below your own highest role, and you can give and take only rights that you have.
+
+The last line of the page is "All members". It has what each member can do without a role. For example, you can let each member of a class invite others. Only a role can let a person change roles.
+
+When you delete a role, the people who have it lose its rights at once, and the invites that give this role end.
+
+## See who can do what
+
+Each member can press "What I can do" in the menu of the group. The page has one line for each right and says where it comes from: from a role, or because each member has it. A person who may give roles sees the same lines about every other member, so they can find out why somebody can or cannot do something. The owner and the co-owners can do everything, and the page says this in one sentence.
+
+The page "What happened" shows what the people who run the group did: who accepted, removed or invited people, and who gave or changed a role. Only people who may change roles see it. When somebody deletes their account, their name goes away from it.
 
 ## Leave, and remove a member
 
@@ -66,6 +80,8 @@ Each person who can see a group can report it, except its owner. A moderator of 
 | Words about the group | 500 characters |
 | Rules | 2000 characters |
 | Words of a person who asks to join | 300 characters |
+| Roles of a group | 30 |
+| Name of a role | 40 characters |
 | Members of a group | 10,000 |
 | Requests that wait in one group | 1000 |
 | Invites of one group that still work | 100 |

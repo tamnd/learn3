@@ -604,3 +604,148 @@ func TestRights(t *testing.T) {
 		t.Error("an unknown right is good")
 	}
 }
+
+// roles checks the roles of a group, the highest one first, as "Teacher:invite,accept".
+func (w *world) roles(g id.ID, want string) {
+	w.t.Helper()
+	all, err := w.Roles(w.ctx, as(kim), g)
+	w.ok(err)
+	var got []string
+	for i, r := range all {
+		if i > 0 && r.Place >= all[i-1].Place || r.Place <= 0 {
+			w.t.Errorf("the place of %s is %d", r.Name, r.Place)
+		}
+		got = append(got, r.Name+":"+strings.Join(r.Rights.Names(), ","))
+	}
+	if s := strings.Join(got, " "); s != want {
+		w.t.Fatalf("the roles are %q, want %q", s, want)
+	}
+}
+
+func TestMakeRoles(t *testing.T) {
+	each(t, func(w *world) {
+		g := w.make(Circle, lan, minh, thu)
+		add := func(by id.ID, name string, r Rights) Role {
+			t := w.t
+			t.Helper()
+			x, err := w.MakeRole(w.ctx, as(by), g, NewRole{name, r})
+			w.ok(err)
+			return x
+		}
+		fails := func(kind errs.Kind, by, role id.ID, c RoleChange) {
+			t := w.t
+			t.Helper()
+			_, err := w.ChangeRole(w.ctx, as(by), g, role, c)
+			w.kind(kind, err)
+		}
+		host := add(kim, " Host ", ManageRoles|Accept|Invite)
+		helper := add(kim, "Helper", Accept)
+		w.roles(g, "Host:invite,accept,manage-roles Helper:accept")
+		_, err := w.MakeRole(w.ctx, as(lan), g, NewRole{"x", 0})
+		w.kind(errs.Denied, err)
+		for _, name := range []string{"", "Host", strings.Repeat("x", MaxRoleName+1)} {
+			_, err := w.MakeRole(w.ctx, as(kim), g, NewRole{name, 0})
+			w.kind(errs.Invalid, err)
+		}
+
+		// A person with a role can change what is below it, and only with the rights that they have.
+		w.ok(w.Give(w.ctx, as(kim), g, lan, host.ID, true))
+		w.ok(w.Give(w.ctx, as(kim), g, minh, helper.ID, true))
+		_, err = w.MakeRole(w.ctx, as(lan), g, NewRole{"Guard", Remove})
+		w.kind(errs.Invalid, err)
+		guest := add(lan, "Guest", Invite)
+		more, name, none := Accept|Remove, "Friend", Rights(0)
+		fails(errs.Invalid, lan, guest.ID, RoleChange{Rights: &more})
+		fails(errs.Denied, lan, host.ID, RoleChange{Name: &name})
+		fails(errs.Denied, minh, guest.ID, RoleChange{Name: &name})
+		fails(errs.NotFound, lan, 99, RoleChange{Name: &name})
+		fails(errs.Conflict, lan, helper.ID, RoleChange{Move: Up}) // the place of lan is there
+		fails(errs.Conflict, lan, guest.ID, RoleChange{Move: Down})
+		fails(errs.Invalid, lan, guest.ID, RoleChange{Move: "away"})
+		r, err := w.ChangeRole(w.ctx, as(lan), g, guest.ID, RoleChange{Name: &name, Rights: &none, Move: Up})
+		if err != nil || r.Place != 20 || r.Name != name {
+			t.Errorf("the role is %+v, %v", r, err)
+		}
+		w.roles(g, "Host:invite,accept,manage-roles Friend: Helper:accept")
+		all, err := w.Roles(w.ctx, as(thu), g)
+		if err != nil || all[0].Members != 1 || all[1].Members != 0 {
+			t.Errorf("the roles are %+v, %v", all, err)
+		}
+
+		// An invite with a role ends when the rights of its author change.
+		l, err := w.Invite(w.ctx, as(lan), g, Pass{Role: helper.ID})
+		w.ok(err)
+		plain, err := w.Invite(w.ctx, as(lan), g, Pass{})
+		w.ok(err)
+		_, err = w.ChangeRole(w.ctx, as(lan), g, helper.ID, RoleChange{Rights: &none})
+		w.ok(err)
+		_, _, err = w.Look(w.ctx, as(crowd), l.Code)
+		w.ok(err)
+		_, err = w.ChangeRole(w.ctx, as(kim), g, host.ID, RoleChange{Move: Down})
+		w.ok(err)
+		_, _, err = w.Look(w.ctx, as(crowd), l.Code)
+		w.kind(errs.NotFound, err)
+		_, _, err = w.Look(w.ctx, as(crowd), plain.Code)
+		w.ok(err)
+
+		// The rights of all members.
+		w.kind(errs.Denied, w.SetRights(w.ctx, as(minh), g, 0))
+		w.kind(errs.Invalid, w.SetRights(w.ctx, as(kim), g, All))
+		w.kind(errs.Invalid, w.SetRights(w.ctx, as(lan), g, Invite|Remove))
+		w.ok(w.SetRights(w.ctx, as(kim), g, Accept))
+		x, err := w.Get(w.ctx, as(thu), g)
+		if err != nil || x.Rights != View|Accept || x.Everybody != x.Rights {
+			t.Errorf("thu has %v of %v, %v", x.Rights.Names(), x.Everybody.Names(), err)
+		}
+
+		why := func(by, about id.ID, want string) {
+			t := w.t
+			t.Helper()
+			all, err := w.Explain(w.ctx, as(by), g, about)
+			w.ok(err)
+			var got []string
+			for _, r := range all {
+				if r.Has != (r.From != Nothing) {
+					t.Errorf("%s: %v from %s", r.Right, r.Has, r.From)
+				}
+				got = append(got, strings.TrimSuffix(fmt.Sprint(r.Right, "=", r.From, ":", strings.Join(r.Roles, "+")), ":"))
+			}
+			if s := strings.Join(got, " "); s != want {
+				t.Errorf("the reasons are %q, want %q", s, want)
+			}
+		}
+		why(thu, thu, "invite=nothing accept=members remove=nothing manage-roles=nothing")
+		why(lan, lan, "invite=roles:Host accept=members remove=nothing manage-roles=roles:Host")
+		why(lan, kim, "invite=owner accept=owner remove=owner manage-roles=owner")
+		w.ok(w.Co(w.ctx, as(kim), g, minh, true))
+		why(minh, minh, "invite=co-owner accept=co-owner remove=co-owner manage-roles=co-owner")
+		_, err = w.Explain(w.ctx, as(thu), g, lan)
+		w.kind(errs.Denied, err)
+		_, err = w.Explain(w.ctx, as(kim), g, crowd)
+		w.kind(errs.NotFound, err)
+
+		w.kind(errs.Denied, w.DeleteRole(w.ctx, as(lan), g, host.ID))
+		w.ok(w.DeleteRole(w.ctx, as(kim), g, host.ID))
+		w.people(kim, g, "kim! lan minh+:Helper thu")
+
+		_, _, err = w.Record(w.ctx, as(lan), g, 0)
+		w.kind(errs.Denied, err)
+		acts, next, err := w.Record(w.ctx, as(kim), g, 0)
+		if err != nil || next != 0 {
+			t.Fatal(next, err)
+		}
+		if a := acts[0]; a.What != "role_deleted" || a.Name != "Host" || a.Actor == nil || a.Actor.ID != kim || a.Person != nil {
+			t.Errorf("the last act is %+v", a)
+		}
+		for _, a := range acts {
+			if !slices.Contains(Acts(), a.What) {
+				t.Errorf("the act %q is not in the list", a.What)
+			}
+		}
+		for range MaxRoles - 2 {
+			add(kim, fmt.Sprint("r", w.now.Unix()), 0)
+		}
+		_, err = w.MakeRole(w.ctx, as(kim), g, NewRole{"one more", 0})
+		w.kind(errs.Conflict, err)
+	})
+}

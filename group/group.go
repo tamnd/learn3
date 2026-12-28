@@ -114,6 +114,7 @@ var (
 	errGone   = errs.New(errs.NotFound, "this group does not exist, or you cannot see it")
 	errMember = errs.New(errs.NotFound, "this person is not in the group")
 	errRight  = errs.New(errs.Denied, "you do not have the right to do this in the group")
+	errRole   = errs.New(errs.NotFound, "this role does not exist")
 	errOwner  = errs.New(errs.Denied, "only the owner of the group can do this")
 )
 
@@ -130,12 +131,13 @@ type Group struct {
 	Made     time.Time     `json:"made"`
 	Shut     bool          `json:"shut,omitzero"` // a moderator of the site hid it
 
-	Member  bool   `json:"member,omitzero"`  // the viewer is in it
-	Runs    bool   `json:"runs,omitzero"`    // the viewer is the owner or a co-owner
-	Mine    bool   `json:"mine,omitzero"`    // the viewer is the owner
-	Asked   bool   `json:"asked,omitzero"`   // the viewer waits for an answer
-	Rights  Rights `json:"rights,omitzero"`  // of the viewer
-	Waiting int    `json:"waiting,omitzero"` // the people who wait, for a viewer who may answer them
+	Member    bool   `json:"member,omitzero"`    // the viewer is in it
+	Runs      bool   `json:"runs,omitzero"`      // the viewer is the owner or a co-owner
+	Mine      bool   `json:"mine,omitzero"`      // the viewer is the owner
+	Asked     bool   `json:"asked,omitzero"`     // the viewer waits for an answer
+	Rights    Rights `json:"rights,omitzero"`    // of the viewer
+	Everybody Rights `json:"everybody,omitzero"` // of each member without a role, for a member
+	Waiting   int    `json:"waiting,omitzero"`   // the people who wait, for a viewer who may answer them
 }
 
 // Reads reports whether the viewer can read what is in the group.
@@ -273,6 +275,9 @@ func (s *Service) show(ctx context.Context, tx *db.Tx, v access.Viewer, rows []r
 			if x.Asked, err = tx.One[bool]("SELECT EXISTS (SELECT 1 FROM group_ask WHERE grp = ? AND person = ?)", g.ID, v.User); err != nil {
 				return nil, err
 			}
+		}
+		if me.in {
+			x.Everybody = g.Rights
 		}
 		if me.rights.Has(Accept) {
 			if x.Waiting, err = tx.One[int]("SELECT COUNT(*) FROM group_ask WHERE grp = ?", g.ID); err != nil {

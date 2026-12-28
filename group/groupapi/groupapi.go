@@ -51,6 +51,12 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[personReq, httpx.None]("DELETE /api/v1/groups/{id}/co-owners/{handle}", a.co(false), write, httpx.Summary("Make a co-owner a normal member. Only the owner can do this"))
 	m.JSON[ownerReq, httpx.None]("PUT /api/v1/groups/{id}/owner", a.hand, write, httpx.Summary("Give your group to another member. You are then a co-owner"))
 	m.JSON[groupReq, httpx.List[group.Role]]("GET /api/v1/groups/{id}/roles", a.roles, httpx.Member(), read, httpx.Summary("The roles of a group, the highest one first"))
+	m.JSON[newRoleReq, group.Role]("POST /api/v1/groups/{id}/roles", a.makeRole, write, httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Make a role below all others. The rights are names, as invite or accept"))
+	m.JSON[roleChangeReq, group.Role]("PATCH /api/v1/groups/{id}/roles/{role}", a.changeRole, write, httpx.Summary("Change the name or the rights of a role, or move it one step with move: up or down"))
+	m.JSON[oneRoleReq, httpx.None]("DELETE /api/v1/groups/{id}/roles/{role}", a.deleteRole, write, httpx.Summary("Delete a role and take it from all members"))
+	m.JSON[rightsReq, httpx.None]("PUT /api/v1/groups/{id}/rights", a.setRights, write, httpx.Summary("Set what each member may do without a role"))
+	m.JSON[personReq, httpx.List[group.Reason]]("GET /api/v1/groups/{id}/members/{handle}/rights", a.explain, httpx.Member(), read, httpx.Summary("What a member may do, and why. You can ask this about yourself, and with the right manage-roles about everybody"))
+	m.JSON[pageReq, httpx.List[group.Act]]("GET /api/v1/groups/{id}/record", a.record, httpx.Member(), read, httpx.Summary("What the people who run the group did, the last thing first"))
 	m.JSON[pageReq, httpx.List[group.Ask]]("GET /api/v1/groups/{id}/requests", a.asks, httpx.Member(), read, httpx.Summary("The people who asked to join, the first one comes first"))
 	m.JSON[answerReq, httpx.None]("POST /api/v1/groups/{id}/requests/{handle}", a.answer, write, httpx.Summary("Let a person who asked into the group, or refuse them"))
 	m.JSON[pageReq, httpx.List[group.Out]]("GET /api/v1/groups/{id}/removed", a.outs, httpx.Member(), read, httpx.Summary("The people who were taken out and cannot come back alone"))
@@ -96,6 +102,26 @@ type personReq struct {
 type roleReq struct {
 	personReq
 	Role id.ID `path:"role" json:"-"`
+}
+
+type newRoleReq struct {
+	groupReq
+	group.NewRole
+}
+
+type oneRoleReq struct {
+	groupReq
+	Role id.ID `path:"role" json:"-"`
+}
+
+type roleChangeReq struct {
+	oneRoleReq
+	group.RoleChange
+}
+
+type rightsReq struct {
+	groupReq
+	Rights group.Rights `json:"rights"`
 }
 
 type ownerReq struct {
@@ -213,6 +239,35 @@ func (a *API) hand(ctx context.Context, r ownerReq) (httpx.None, error) {
 func (a *API) roles(ctx context.Context, r groupReq) (out httpx.List[group.Role], err error) {
 	out.Items, err = a.s.Roles(ctx, access.From(ctx), r.ID)
 	return out, err
+}
+
+func (a *API) makeRole(ctx context.Context, r newRoleReq) (group.Role, error) {
+	return a.s.MakeRole(ctx, access.From(ctx), r.ID, r.NewRole)
+}
+
+func (a *API) changeRole(ctx context.Context, r roleChangeReq) (group.Role, error) {
+	return a.s.ChangeRole(ctx, access.From(ctx), r.ID, r.Role, r.RoleChange)
+}
+
+func (a *API) deleteRole(ctx context.Context, r oneRoleReq) (httpx.None, error) {
+	return httpx.None{}, a.s.DeleteRole(ctx, access.From(ctx), r.ID, r.Role)
+}
+
+func (a *API) setRights(ctx context.Context, r rightsReq) (httpx.None, error) {
+	return httpx.None{}, a.s.SetRights(ctx, access.From(ctx), r.ID, r.Rights)
+}
+
+func (a *API) explain(ctx context.Context, r personReq) (out httpx.List[group.Reason], err error) {
+	_, err = a.on(ctx, r.Handle, func(v access.Viewer, person id.ID) error {
+		out.Items, err = a.s.Explain(ctx, v, r.ID, person)
+		return err
+	})
+	return out, err
+}
+
+func (a *API) record(ctx context.Context, r pageReq) (httpx.List[group.Act], error) {
+	list, more, err := a.s.Record(ctx, access.From(ctx), r.ID, r.Page)
+	return httpx.List[group.Act]{Items: list, Next: next(more)}, err
 }
 
 func (a *API) asks(ctx context.Context, r pageReq) (httpx.List[group.Ask], error) {

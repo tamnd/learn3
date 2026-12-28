@@ -20,6 +20,8 @@ type Role struct {
 	Name   string `json:"name"`
 	Place  int    `json:"place"` // a person can change the people and the roles with a lower place
 	Rights Rights `json:"rights"`
+
+	Members int `json:"members,omitzero" db:"-"` // how many have it, only in Roles
 }
 
 // Member is a person in a group.
@@ -448,13 +450,26 @@ func (s *Service) members(ctx context.Context, v access.Viewer, group id.ID, whe
 	return out, next, err
 }
 
+type count struct {
+	Role id.ID
+	N    int
+}
+
 // Roles returns the roles of a group, the highest one first. Only members see them.
 func (s *Service) Roles(ctx context.Context, v access.Viewer, group id.ID) (out []Role, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
 		if _, _, err := may(tx, v, group, 0); err != nil {
 			return err
 		}
-		out, err = tx.All[Role]("SELECT id, name, place, rights FROM group_role WHERE grp = ? ORDER BY place DESC, id", group)
+		if out, err = roles(tx, group); err != nil {
+			return err
+		}
+		counts, err := tx.All[count]("SELECT role, COUNT(*) AS n FROM group_member_role WHERE grp = ? GROUP BY role", group)
+		for _, c := range counts {
+			if i := slices.IndexFunc(out, func(r Role) bool { return r.ID == c.Role }); i >= 0 {
+				out[i].Members = c.N
+			}
+		}
 		return err
 	})
 	return out, err
@@ -465,7 +480,7 @@ func gives(tx *db.Tx, me standing, group, role id.ID) (Role, error) {
 	r, err := tx.One[Role]("SELECT id, name, place, rights FROM group_role WHERE grp = ? AND id = ?", group, role)
 	switch {
 	case errs.KindOf(err) == errs.NotFound:
-		return r, errs.New(errs.NotFound, "this role does not exist")
+		return r, errRole
 	case err != nil:
 		return r, err
 	case r.Place >= me.top || !me.rights.Has(r.Rights):
