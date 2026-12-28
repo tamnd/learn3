@@ -15,17 +15,19 @@ import (
 
 // thing is an answer of the API with the fields that the tests here need.
 type thing struct {
-	ID     string  `json:"id"`
-	Name   string  `json:"name"`
-	Kind   string  `json:"kind"`
-	Text   string  `json:"text"`
-	HTML   string  `json:"html"`
-	Topic  string  `json:"topic"`
-	Code   string  `json:"code"`
-	Unread int     `json:"unread"`
-	Card   *thing  `json:"card"`
-	Title  string  `json:"title"`
-	Items  []thing `json:"items"`
+	ID       string  `json:"id"`
+	Name     string  `json:"name"`
+	Kind     string  `json:"kind"`
+	Text     string  `json:"text"`
+	HTML     string  `json:"html"`
+	Topic    string  `json:"topic"`
+	Code     string  `json:"code"`
+	Unread   int     `json:"unread"`
+	Card     *thing  `json:"card"`
+	Channel  string  `json:"channel"`
+	Audience string  `json:"audience"`
+	Title    string  `json:"title"`
+	Items    []thing `json:"items"`
 }
 
 // program returns a function that asks the API with a token of a person.

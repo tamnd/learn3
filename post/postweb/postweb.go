@@ -45,6 +45,9 @@ type Options struct {
 	// Near finds things about what a member studies now. Then the feed has the timeline Near your study.
 	Near func(r *http.Request, before id.ID) (Near, error)
 
+	// Aside returns the address of the page about a channel. Without it, the page with the news of a channel has no such link.
+	Aside func(channel id.ID) string
+
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool
 }
@@ -90,6 +93,8 @@ func (a *Web) Routes(m *httpx.Mux) {
 		m.Page("GET /feed/near", a.near, httpx.Member())
 	}
 
+	m.Page("GET /news/{channel}", a.news)
+
 	m.Page("GET /posts/new", a.newPage, httpx.Member())
 	if a.s.Pictures() != nil {
 		m.Page("POST /posts", a.create, httpx.Cost(3), httpx.MaxBody(post.MaxPictures*blob.MaxPicture+1<<20))
@@ -128,9 +133,14 @@ func number(s string) (id.ID, error) {
 // item is a post as a list shows it.
 type item struct {
 	post.Post
+	Signed bool // the viewer has an account
 	Member bool // the viewer can answer
 	Mine   bool
+	Edits  bool          // the menu has an entry to change it
+	Drops  bool          // the menu has an entry to delete it
 	Report bool          // the menu has an entry to report it
+	In     *place        // the channel of the post, or nil
+	Inside bool          // the page is the one of the channel, so the post does not name it
 	Long   bool          // the list cuts the text
 	Here   bool          // the post that the address names
 	Only   bool          // there are no links to reply, quote and react
@@ -152,8 +162,16 @@ const (
 
 func (a *Web) item(r *http.Request, p post.Post) item {
 	v := viewer(r)
-	mine := v.SignedIn() && p.Author.ID == v.User
-	return item{Post: p, Member: v.SignedIn(), Mine: mine, Report: a.opt.Report && v.SignedIn() && !mine}
+	in, mine := v.SignedIn(), v.SignedIn() && p.Author.ID == v.User
+	i := item{Post: p, Signed: in, Member: in, Mine: mine, Edits: mine, Drops: mine, Report: a.opt.Report && in && !mine}
+	if p.May != nil {
+		i.Member, i.Edits, i.Drops = p.May.Answer, p.May.Edit, p.May.Delete
+	}
+	if p.Place != nil {
+		i.In = a.place(r, p.Place)
+		i.Report = i.Report && i.In.Joined
+	}
+	return i
 }
 
 func (a *Web) items(r *http.Request, posts []post.Post) ([]item, error) {
@@ -212,6 +230,9 @@ func (a *Web) react(r *http.Request, list []item) error {
 		}
 		back := cmp.Or(page, address(p.ID)) + "#p" + p.ID.String()
 		list[i].Back = back
+		if p.In != nil && !p.In.Joined {
+			continue // a person who only looks at an open group does not react
+		}
 		things = append(things, ui.Thing{Ref: ref.Of(ref.Post, p.ID), Author: p.Author.ID, Helps: p.Root != 0, Back: back})
 	}
 	if a.opt.React == nil {
@@ -463,6 +484,7 @@ type draft struct {
 	Card     *ref.Card
 	Start    template.HTML
 	Preview  string
+	In       *place // the channel for a new post, or nil
 
 	Attach   bool // posts can have pictures here
 	Pictures []attached
@@ -511,6 +533,11 @@ func (a *Web) draft(r *http.Request, f url.Values) (d draft, err error) {
 			if *to, err = a.one(r, x); err != nil {
 				return d, err
 			}
+		}
+	}
+	if d.Reply == nil {
+		if d.In, err = a.channel(r, f.Get("channel")); err != nil {
+			return d, err
 		}
 	}
 	if s := f.Get("about"); s != "" {
@@ -578,6 +605,9 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 	if d.Quote != nil {
 		n.Quote = d.Quote.ID
 	}
+	if d.In != nil {
+		n.Channel = d.In.ID
+	}
 	for _, p := range d.Pictures {
 		n.Pictures = append(n.Pictures, post.Attach{ID: p.ID, Alt: p.Alt})
 	}
@@ -587,6 +617,8 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 		return a.web.Fail(w, r, "write", write{d}, err)
 	case p.Root != 0:
 		return to(w, r, address(p.ID)+"?done=reply#p"+p.ID.String())
+	case d.In != nil:
+		return to(w, r, d.In.URL()+"?done=post")
 	}
 	return to(w, r, "/feed?done=post")
 }
@@ -606,14 +638,33 @@ func to(w http.ResponseWriter, r *http.Request, address string) error {
 	return nil
 }
 
-// mine returns the post of the address when the viewer wrote it.
-func (a *Web) mine(r *http.Request) (*item, error) {
+// named returns the post of the address.
+func (a *Web) named(r *http.Request) (*item, error) {
 	x, err := number(r.PathValue("id"))
 	if err != nil {
 		return nil, err
 	}
-	p, err := a.one(r, x)
-	if err == nil && !p.Mine {
+	return a.one(r, x)
+}
+
+// mine returns the post of the address when the viewer can change it.
+func (a *Web) mine(r *http.Request) (*item, error) {
+	p, err := a.named(r)
+	switch {
+	case err != nil:
+		return nil, err
+	case !p.Mine:
+		return nil, errs.New(errs.Denied, "only the author can change a post")
+	case !p.Edits:
+		return nil, errs.New(errs.Denied, "you cannot post in this channel")
+	}
+	return p, nil
+}
+
+// dropped returns the post of the address when the viewer can delete it. In a channel, this is not only the author.
+func (a *Web) dropped(r *http.Request) (*item, error) {
+	p, err := a.named(r)
+	if err == nil && !p.Drops {
 		return nil, errs.New(errs.Denied, "only the author can change a post")
 	}
 	return p, err
@@ -663,7 +714,7 @@ func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Web) deletePage(w http.ResponseWriter, r *http.Request) error {
-	p, err := a.mine(r)
+	p, err := a.dropped(r)
 	if err != nil {
 		return err
 	}
@@ -671,7 +722,7 @@ func (a *Web) deletePage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Web) delete(w http.ResponseWriter, r *http.Request) error {
-	p, err := a.mine(r)
+	p, err := a.dropped(r)
 	if err != nil {
 		return err
 	}
@@ -683,6 +734,9 @@ func (a *Web) delete(w http.ResponseWriter, r *http.Request) error {
 		if _, err := a.s.Talk(r.Context(), viewer(r), p.Root, 0); err == nil {
 			return to(w, r, address(p.Root)+"?done=delete")
 		}
+	}
+	if p.In != nil {
+		return to(w, r, p.In.URL()+"?done=delete")
 	}
 	return to(w, r, "/feed?done=delete")
 }

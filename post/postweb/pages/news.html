@@ -1,0 +1,11 @@
+{{define "title"}}{{.Data.In.Name}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$c := $d.In}}
+{{template "said" .}}<header class="who"><div class="names"><h1>{{$c.Name}}</h1>
+<p class="quiet facts"><a href="{{$c.Above.URL}}">{{$c.Above.Title}}</a></p></div>
+{{with $c.Aside}}<a class="button round" href="{{.}}" aria-label="{{t "about_channel"}}" title="{{t "about_channel"}}">{{icon "settings"}}</a>{{end}}</header>
+{{with $c.About}}<p>{{.}}</p>{{end}}
+{{if and $c.Rights.Start (not $d.Before)}}{{template "form" .}}{{end}}
+{{template "posts" $d}}
+{{if not $d.Next}}<p class="end">{{if or $d.Posts $d.Before}}{{t "end"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
+{{if not $c.Joined}}{{template "join" $c}}{{end}}
+{{end}}

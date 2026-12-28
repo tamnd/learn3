@@ -94,6 +94,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		ID       id.ID     `json:"id"`
 		At       time.Time `json:"at"`
 		Audience Audience  `json:"audience"`
+		Channel  id.ID     `json:"channel,omitzero"`
 		Text     string    `json:"text"`
 		About    ref.Ref   `json:"about,omitzero"`
 		Quote    id.ID     `json:"quote,omitzero"`
@@ -149,7 +150,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			if p.hidden() {
 				to = was[p.ID]
 			}
-			list = append(list, post{p.ID, p.ID.Time(), audience(to), p.Body, p.About, p.Quote, p.ReplyTo, p.Edited, p.hidden(), texts[p.ID], pictures[p.ID], polls[p.ID]})
+			list = append(list, post{p.ID, p.ID.Time(), p.audience(to), p.Channel, p.Body, p.About, p.Quote, p.ReplyTo, p.Edited, p.hidden(), texts[p.ID], pictures[p.ID], polls[p.ID]})
 		}
 		return nil
 	})

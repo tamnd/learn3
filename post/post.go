@@ -38,6 +38,9 @@ type Options struct {
 	// Cards gives the title and the address of a reference. Without it, a reference shows its own words.
 	Cards ref.Lookup
 
+	// Channels returns a channel for news as a viewer sees it. The channel is empty when there is none for this viewer. Without it, all posts are posts of people.
+	Channels func(ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
+
 	// Subject is the subject of a label in a text that does not name one, as "math".
 	Subject string
 
@@ -111,10 +114,15 @@ type Audience string
 const (
 	Everybody Audience = "everybody"
 	Followers Audience = "followers" // the people who follow the author of the first post of the talk
+	Group     Audience = "group"     // the people who can read the channel
 )
 
-func audience(a access.Audience) Audience {
-	if a.Level == access.Public {
+// audience returns the word for an audience of the post.
+func (p row) audience(a access.Audience) Audience {
+	switch {
+	case p.Channel != 0:
+		return Group
+	case a.Level == access.Public:
 		return Everybody
 	}
 	return Followers
@@ -129,6 +137,10 @@ type Post struct {
 	HTML     string        `json:"html"`
 	Lang     string        `json:"lang,omitzero"`
 	Pictures []Picture     `json:"pictures,omitzero"`
+
+	Channel id.ID    `json:"channel,omitzero"` // the channel of a group that the post is in
+	Place   *Channel `json:"-"`                // this channel
+	May     *May     `json:"may,omitzero"`     // what the viewer can do there
 
 	About ref.Ref   `json:"about,omitzero"` // the thing that the post is about
 	Card  *ref.Card `json:"card,omitzero"`  // the card of About or of the first content that the text names, after Finish
@@ -178,16 +190,25 @@ type row struct {
 	QuoteVersion int
 	ReplyTo      id.ID
 	Root         id.ID
+	Channel      id.ID
 	Lang         string
 	Replies      int
 	Version      int
 	Edited       time.Time
 	Deleted      time.Time
+
+	place *Channel // the channel for the viewer, after readable
 }
 
-const columns = "p.id, p.author, p.aud, p.aud_id, p.body, p.html, p.html_v, p.about, p.quote, p.quote_version, p.reply_to, p.root, p.lang, p.replies, p.version, p.edited, p.deleted"
+const columns = "p.id, p.author, p.aud, p.aud_id, p.body, p.html, p.html_v, p.about, p.quote, p.quote_version, p.reply_to, p.root, p.channel, p.lang, p.replies, p.version, p.edited, p.deleted"
 
-var errGone = errs.New(errs.NotFound, "this post does not exist, or you cannot see it")
+var (
+	errGone  = errs.New(errs.NotFound, "this post does not exist, or you cannot see it")
+	errOther = errs.New(errs.Denied, "only the author can change a post")
+)
+
+// by says that the viewer wrote the post.
+func (p row) by(v access.Viewer) bool { return v.SignedIn() && p.Author == v.User }
 
 // MaxText is the largest number of characters in a post.
 const MaxText = 2000
@@ -216,7 +237,8 @@ func (s *Service) fresh(body, html string, version int) string {
 // Draft is a new post.
 type Draft struct {
 	Text     string   `json:"text"`
-	Audience Audience `json:"audience"` // everybody when it is empty. A reply has the audience of its talk
+	Audience Audience `json:"audience"` // everybody when it is empty. A reply has the audience of its talk, and a post in a channel the one of the channel
+	Channel  id.ID    `json:"channel"`  // a channel for news. A reply is in the channel of its talk
 	ReplyTo  id.ID    `json:"reply_to"`
 	Quote    id.ID    `json:"quote"`
 	About    ref.Ref  `json:"about"`
@@ -282,15 +304,24 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 		if to.hidden() {
 			return Post{}, errs.New(errs.Denied, "a moderator hid this post, so nobody can answer it")
 		}
-		p.ReplyTo, p.Root, p.Audience = to.ID, to.ID, to.Audience
+		p.ReplyTo, p.Root, p.Audience, p.Channel, p.place = to.ID, to.ID, to.Audience, to.Channel, to.place
 		if to.Root != 0 {
 			p.Root = to.Root
 			// The person who started the talk can keep others out of it.
-			if err := s.mayAnswer(ctx, v, to.Root); err != nil {
+			if err := s.mayAnswer(ctx, v, to); err != nil {
 				return Post{}, err
 			}
 		}
 		det.Root, det.ReplyTo, det.ReplyAuthor = p.Root, p.ReplyTo, to.Author
+	} else if n.Channel != 0 {
+		c, err := s.Channel(ctx, v, n.Channel)
+		if err != nil {
+			return Post{}, err
+		}
+		p.Channel, p.place, p.Audience = c.ID, &c, c.Audience
+	}
+	if err := p.silent(); err != nil {
+		return Post{}, err
 	}
 	if n.Quote != 0 {
 		q, err := s.one(ctx, v, n.Quote)
@@ -312,7 +343,10 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 		return Post{}, err
 	}
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
-		if err := s.newcomer(tx, v, p.Root != 0); err != nil {
+		if err := s.newcomer(tx, v, p); err != nil {
+			return err
+		}
+		if err := s.guard(tx, p.place); err != nil {
 			return err
 		}
 		if p.ReplyTo != 0 {
@@ -330,8 +364,8 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 				}
 			}
 		}
-		_, err := tx.Exec("INSERT INTO post_post (id, author, aud, aud_id, body, html, html_v, about, quote, quote_version, reply_to, root, lang, replies, version, edited, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, 0, 0)",
-			p.ID, p.Author, p.Level, p.Space, p.Body, p.HTML, p.HTMLVersion, p.About, p.Quote, p.QuoteVersion, p.ReplyTo, p.Root, p.Lang)
+		_, err := tx.Exec("INSERT INTO post_post (id, author, aud, aud_id, body, html, html_v, about, quote, quote_version, reply_to, root, channel, lang, replies, version, edited, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, 0, 0)",
+			p.ID, p.Author, p.Level, p.Space, p.Body, p.HTML, p.HTMLVersion, p.About, p.Quote, p.QuoteVersion, p.ReplyTo, p.Root, p.Channel, p.Lang)
 		if err != nil {
 			return err
 		}
@@ -377,8 +411,11 @@ func (s *Service) Preview(ctx context.Context, view doc.View, text string) (stri
 }
 
 // mayAnswer checks the first post of a talk. A talk whose first post was deleted goes on.
-func (s *Service) mayAnswer(ctx context.Context, v access.Viewer, root id.ID) error {
-	r, err := s.row(ctx, root)
+func (s *Service) mayAnswer(ctx context.Context, v access.Viewer, to row) error {
+	if to.tends() {
+		return nil
+	}
+	r, err := s.row(ctx, to.Root)
 	if err != nil || r.Author == 0 {
 		return err
 	}
@@ -451,6 +488,9 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit)
 	if err != nil {
 		return Post{}, err
 	}
+	if err := p.silent(); err != nil {
+		return Post{}, err
+	}
 	if err := s.mayWrite(ctx, v); err != nil {
 		return Post{}, err
 	}
@@ -517,9 +557,12 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit)
 	return s.show(ctx, v, p)
 }
 
-// Delete deletes a post, its pictures and its history. When somebody answered it, its place stays in the talk with no text and no name.
+// Delete deletes a post, its pictures and its history. When somebody answered it, its place stays in the talk with no text and no name. A person who looks after a channel can delete the posts of others there.
 func (s *Service) Delete(ctx context.Context, v access.Viewer, post id.ID) error {
-	p, err := s.mine(ctx, v, post)
+	p, err := s.one(ctx, v, post)
+	if err == nil && !p.tends() && !p.by(v) {
+		err = errOther
+	}
 	if err != nil {
 		return err
 	}
@@ -578,10 +621,14 @@ func (s *Service) one(ctx context.Context, v access.Viewer, post id.ID) (row, er
 	if err != nil {
 		return p, err
 	}
-	if !p.Deleted.IsZero() || !v.CanRead(p.Author, p.Audience) {
+	can, err := s.readable(ctx, v, &p, p.Audience)
+	if err != nil {
+		return row{}, err
+	}
+	if !p.Deleted.IsZero() || !can {
 		return row{}, errGone
 	}
-	if v.SignedIn() && v.User != p.Author {
+	if v.SignedIn() && v.User != p.Author && !p.tends() {
 		blocks, err := s.opt.People.Blocks(ctx, v.User, p.Author)
 		if err != nil {
 			return row{}, err
@@ -596,8 +643,8 @@ func (s *Service) one(ctx context.Context, v access.Viewer, post id.ID) (row, er
 // mine returns a post that the viewer wrote.
 func (s *Service) mine(ctx context.Context, v access.Viewer, post id.ID) (row, error) {
 	p, err := s.one(ctx, v, post)
-	if err == nil && (p.Author != v.User || !v.SignedIn()) {
-		return row{}, errs.New(errs.Denied, "only the author can change a post")
+	if err == nil && !p.by(v) {
+		return row{}, errOther
 	}
 	return p, err
 }
@@ -670,7 +717,7 @@ func (s *Service) versions(ctx context.Context, where string, args ...any) (list
 	return list, err
 }
 
-// posts makes rows ready for a viewer: the people, the quotes, and what each reply answers. A row whose author is not here any more becomes an empty place. Hidden has the people whom the viewer does not see. With nil, posts asks for them when it needs them.
+// posts makes rows ready for a viewer: the people, the quotes, and what each reply answers. A row whose author is not here any more becomes an empty place, and so does a post in a channel that the viewer cannot read. Hidden has the people whom the viewer does not see. With nil, posts asks for them when it needs them.
 func (s *Service) posts(ctx context.Context, v access.Viewer, rows []row, hidden []id.ID) ([]Post, error) {
 	var quotes, answers, people, withPictures []id.ID
 	for _, p := range rows {
@@ -738,13 +785,22 @@ func (s *Service) posts(ctx context.Context, v access.Viewer, rows []row, hidden
 	if err != nil {
 		return nil, err
 	}
+	places := map[id.ID]*Channel{}
+	for _, p := range rows {
+		if _, ok := places[p.Channel]; !ok {
+			if places[p.Channel], err = s.channel(ctx, v, p); err != nil {
+				return nil, err
+			}
+		}
+	}
 	out := make([]Post, len(rows))
 	for i, p := range rows {
-		o := Post{ID: p.ID, Audience: audience(was[p.ID]), Hidden: p.hidden(), Root: p.Root, ReplyTo: p.ReplyTo, Replies: p.Replies, At: p.ID.Time()}
+		p.place = places[p.Channel]
+		o := Post{ID: p.ID, Audience: p.audience(was[p.ID]), Channel: p.Channel, Place: p.place, May: p.may(v), Hidden: p.hidden(), Root: p.Root, ReplyTo: p.ReplyTo, Replies: p.Replies, At: p.ID.Time()}
 		if a, ok := persons[author[p.ReplyTo]]; ok {
 			o.Answers = &a
 		}
-		if person, ok := persons[p.Author]; ok && p.Deleted.IsZero() && (!p.hidden() || p.Author == v.User) {
+		if person, ok := persons[p.Author]; ok && p.Deleted.IsZero() && (!p.hidden() || p.Author == v.User) && (p.Channel == 0 || p.place != nil) {
 			o.Author, o.Text, o.HTML, o.Lang, o.About, o.Version, o.Edited = person, p.Body, s.fresh(p.Body, p.HTML, p.HTMLVersion), p.Lang, p.About, p.Version, p.Edited
 			o.Pictures, o.Poll = pictures[p.ID], polls[p.ID]
 			if p.Quote != 0 {

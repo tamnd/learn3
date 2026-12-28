@@ -30,7 +30,7 @@ func (i item) Ballot() *ballot {
 	if i.Poll == nil {
 		return nil
 	}
-	return &ballot{i.Poll, i.ID, i.Member && !i.Poll.Results, !i.Member && !i.Poll.Ended, i.Back}
+	return &ballot{i.Poll, i.ID, i.Signed && !i.Poll.Results, !i.Signed && !i.Poll.Ended, i.Back}
 }
 
 // Part returns the votes of a choice in percent.

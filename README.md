@@ -36,7 +36,7 @@ One box finds all of this: the books, your notes, the posts, the articles and th
 
 The page of notifications tells you who answered you, checked your proof or follows you, and what is new about a tag or a concept that you follow. A letter each morning has what you did not see. [docs/notifications.md](docs/notifications.md) has the rules.
 
-People who study together make a group: a circle of friends, a class or a community. They let others in with an invite, on request, or without a question. A channel of a group has a chat, questions and longer discussions, or a shelf with the notes and articles that the members share. [docs/groups.md](docs/groups.md) has the roles, the channels and the limits.
+People who study together make a group: a circle of friends, a class or a community. They let others in with an invite, on request, or without a question. A channel of a group has a chat, questions and longer discussions, a shelf with the notes and articles that the members share, or news from the people who run the group. [docs/groups.md](docs/groups.md) has the roles, the channels and the limits.
 
 Two or more people can also write to each other outside of a group. A first message from a person whom you do not know waits until you accept it. [docs/messages.md](docs/messages.md) says who can write to you and who can read the messages.
 

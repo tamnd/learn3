@@ -6,7 +6,7 @@
 {{template "problem" .}}
 <form class="stack" method="post" action="{{if $c.ID}}{{$g.At}}/edit{{else}}{{$g.URL}}/channels{{end}}">
 {{if gt (len $g.Kinds) 1}}<fieldset><legend>{{t "channel_kind"}}</legend>
-{{range $g.Kinds}}<label class="check"><input type="radio" name="kind" value="{{.Name}}"{{if eq .Name $g.Kind}} checked{{end}}> <span>{{if eq .Name "chat"}}{{t "kind_chat"}}<br><span class="quiet">{{t "kind_chat_hint"}}</span>{{else if eq .Name "forum"}}{{t "kind_forum"}}<br><span class="quiet">{{t "kind_forum_hint"}}</span>{{else if eq .Name "shelf"}}{{t "kind_shelf"}}<br><span class="quiet">{{t "kind_shelf_hint"}}</span>{{else}}{{.Name}}{{end}}</span></label>
+{{range $g.Kinds}}<label class="check"><input type="radio" name="kind" value="{{.Name}}"{{if eq .Name $g.Kind}} checked{{end}}> <span>{{if eq .Name "chat"}}{{t "kind_chat"}}<br><span class="quiet">{{t "kind_chat_hint"}}</span>{{else if eq .Name "forum"}}{{t "kind_forum"}}<br><span class="quiet">{{t "kind_forum_hint"}}</span>{{else if eq .Name "shelf"}}{{t "kind_shelf"}}<br><span class="quiet">{{t "kind_shelf_hint"}}</span>{{else if eq .Name "news"}}{{t "kind_news"}}<br><span class="quiet">{{t "kind_news_hint"}}</span>{{else}}{{.Name}}{{end}}</span></label>
 {{end}}</fieldset>
 {{end}}<label for="name">{{t "name"}}</label>
 <input id="name" name="name" value="{{$g.Label}}" autocomplete="off" required maxlength="60" {{wrong . "name"}}>

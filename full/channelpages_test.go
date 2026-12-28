@@ -38,7 +38,7 @@ func TestChannelPages(t *testing.T) {
 		visitor.Open(staff).Is(404)
 
 		// A member reads why they can do something, and has no way to change it.
-		minh.Open(staff).Is(200).Click("About this channel").Is(200).Sees("Only some members can see this channel.", "See a channel yes, by the rule for the role Moderator", "Write in topics and threads yes, as each member").Misses("Change", "Rights")
+		minh.Open(staff).Is(200).Click("About this channel").Is(200).Sees("Only some members can see this channel.", "See a channel yes, by the rule for the role Moderator", "Write and reply yes, as each member").Misses("Change", "Rights")
 		minh.Open(staff + "/edit").Is(403)
 		minh.Open(staff + "/rights").Is(403)
 		minh.Open(staff + "/rights/members").Is(403)
@@ -47,15 +47,15 @@ func TestChannelPages(t *testing.T) {
 		// A rule for one person is stronger than the rule for all members.
 		kim.Click("Rights").Is(200).Sees("All members Not allowed: See a channel", "Moderator Allowed: See a channel")
 		kim.Press("Look", "person", "nobody").Is(422).Sees("This person is not in the group.")
-		kim.Press("Look", "person", "@lan").Is(200).Sees("What this person can do here", "See a channel no, by the rule for all members", "Write in topics and threads no, because the channel is closed for this person")
-		kim.Press("Save", "view", "allow", "write", "deny").Is(200).Sees("The change is saved.", "See a channel yes, by a rule for one person", "Write in topics and threads no, by a rule for one person")
+		kim.Press("Look", "person", "@lan").Is(200).Sees("What this person can do here", "See a channel no, by the rule for all members", "Write and reply no, because the channel is closed for this person")
+		kim.Press("Save", "view", "allow", "write", "deny").Is(200).Sees("The change is saved.", "See a channel yes, by a rule for one person", "Write and reply no, by a rule for one person")
 		lan.Open(staff).Is(200).Sees("You can read this channel, but you cannot write in it.")
 		lan.Open(group).Sees("Staff Closed")
 		kim.Open(staff + "/rights/@kim").Is(200).Sees("The owner can do everything in each channel.").Misses("Save")
 
 		// The rule stays when the person leaves, and the owner can remove it.
 		lan.Open(group + "/leave").Press("Leave the group").Is(200)
-		kim.Open(staff + "/rights").Is(200).Sees("Lan @lan Not allowed: Write in topics and threads This person is not in the group now.").Press("Remove the rule").Is(200).Misses("@lan")
+		kim.Open(staff + "/rights").Is(200).Sees("Lan @lan Not allowed: Write and reply This person is not in the group now.").Press("Remove the rule").Is(200).Misses("@lan")
 		lan.Open(group).Press("Join").Is(200)
 		lan.Open(staff).Is(404)
 
@@ -63,8 +63,8 @@ func TestChannelPages(t *testing.T) {
 		kim.Open(staff+"/rights").Press("Save", "sees", "all").Is(200).Sees("The change is saved.", "All members No own rule")
 		lan.Open(staff + "/about").Is(200).Sees("Everybody can read this channel.")
 		visitor.Open(staff+"/about").Is(200).Sees("Staff", "Everybody can read this channel.").Misses("What I can do")
-		kim.Click("All members No own rule").Is(200).Sees("As in the group: allowed").Press("Save", "write", "deny", "start-topic", "deny").Is(200).Sees("All members Not allowed: Write in topics and threads, Start topics and threads")
-		kim.ClickOn("Moderator").Is(200).Press("Save", "write", "allow").Is(200).Sees("Moderator Allowed: See a channel, Write in topics and threads")
+		kim.Click("All members No own rule").Is(200).Sees("As in the group: allowed").Press("Save", "write", "deny", "start-topic", "deny").Is(200).Sees("All members Not allowed: Write and reply, Start topics, threads and posts")
+		kim.ClickOn("Moderator").Is(200).Press("Save", "write", "allow").Is(200).Sees("Moderator Allowed: See a channel, Write and reply")
 		lan.Open(staff).Is(200).Sees("You can read this channel, but you cannot write in it.")
 		minh.Open(staff).Is(200).Sees("Send")
 
@@ -76,7 +76,7 @@ func TestChannelPages(t *testing.T) {
 			t.Errorf("the channel did not move: %s", kim.Text)
 		}
 		kim.Press("Use", "lang", "vi")
-		kim.Open(staff+"/rights").Is(200).Sees("Ai xem được", "Tất cả thành viên Không được: Viết trong một chủ đề, Mở chủ đề mới")
+		kim.Open(staff+"/rights").Is(200).Sees("Ai xem được", "Tất cả thành viên Không được: Viết và trả lời, Mở chủ đề, đăng bài mới")
 
 		kim.Press("Dùng", "lang", "en")
 		kim.Open(staff + "/edit").Click("Delete the channel").Is(200).Sees("Delete this channel?").Press("Delete the channel").Is(200).Misses("News")
