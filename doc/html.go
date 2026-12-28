@@ -104,7 +104,7 @@ func (w *writer) node(n ast.Node) {
 		h := w.headings[0]
 		w.headings = w.headings[1:]
 		// The page has a title of level 1 already.
-		tag := "h" + itoa(min(n.Level+1, 6))
+		tag := "h" + itoa(min(h.Level+1, 6))
 		w.raw("<", tag, ` id="`, html.EscapeString(h.ID), `">`)
 		w.children(n)
 		w.raw("</", tag, ">\n")

@@ -1,4 +1,5 @@
-{{define "head"}}{{template "sheets"}}{{end}}
+{{define "head"}}{{template "sheets"}}
+{{template "feeds" .Data.Feed}}{{end}}
 {{define "title"}}{{with .Data.By}}{{t "articles_of" .Name}}{{else}}{{with .Data.About}}{{t "articles_about" .Title}}{{else}}{{t "articles"}}{{end}}{{end}}{{end}}
 {{define "main"}}{{$d := .Data}}
 {{if $d.By}}<h1>{{t "articles_of" $d.By.Name}}</h1>
@@ -9,4 +10,5 @@
 {{if .Viewer.SignedIn}}{{template "top" $d.Tab}}{{end}}{{end}}
 {{if $d.Articles}}{{template "entries" $d}}{{else}}<p class="end">{{if $d.Before}}{{t "no_more"}}{{else if eq $d.Tab "followed"}}{{t "nothing_followed"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
 {{template "next" $d.More}}
+{{template "feed" $d.Feed}}
 {{end}}

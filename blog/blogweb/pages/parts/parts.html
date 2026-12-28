@@ -1,6 +1,10 @@
 {{define "sheets"}}<link rel="stylesheet" href="{{asset "write.css"}}">
 <link rel="stylesheet" href="{{asset "articles.css"}}">{{end}}
 
+{{define "feeds"}}{{with .}}<link rel="alternate" type="application/atom+xml" href="{{.}}">{{end}}{{end}}
+
+{{define "feed"}}{{with .}}<p class="quiet feed"><a href="{{.}}" type="application/atom+xml">{{t "feed"}}</a></p>{{end}}{{end}}
+
 {{define "places"}}<nav class="tabs" aria-label="{{t "articles"}}"><ul>
 <li><a href="/articles"{{if eq . "all"}} aria-current="page"{{end}}>{{t "all"}}</a></li>
 <li><a href="/articles/followed"{{if eq . "followed"}} aria-current="page"{{end}}>{{t "followed"}}</a></li>
@@ -19,7 +23,7 @@
 {{end}}</ol>{{end}}
 
 {{define "list"}}<link rel="stylesheet" href="{{asset "articles.css"}}">
-{{template "entries" .}}{{template "next" .More}}{{end}}
+{{template "entries" .}}{{template "next" .More}}{{template "feed" .Feed}}{{end}}
 
 {{define "section"}}<link rel="stylesheet" href="{{asset "articles.css"}}">
 <section class="articles"><h2 id="articles">{{t "articles"}}</h2>

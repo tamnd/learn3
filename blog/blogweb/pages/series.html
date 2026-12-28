@@ -1,4 +1,5 @@
 {{define "head"}}{{$x := .Data}}{{template "sheets"}}
+{{template "feeds" $x.Feed}}
 <link rel="canonical" href="{{$x.Address}}">
 {{with $x.Summary}}<meta name="description" content="{{.}}">{{end}}
 <meta property="og:title" content="{{$x.Title}}">
@@ -14,4 +15,5 @@
 <ol class="rows steps">
 {{range $x.Articles}}<li><a class="thing story" href="{{.URL}}" lang="{{.Lang}}"><b>{{doc .Heading}}</b>{{template "words" .}}</a></li>
 {{end}}</ol>
+{{template "feed" $x.Feed}}
 {{end}}

@@ -26,6 +26,7 @@ type list struct {
 	Before   bool   // this is not the first page
 	More     string // the address of the next page
 	All      string // the address of the page with all of them, for a part that has only the first ones
+	Feed     string // the address of the feed
 }
 
 // find is one of the lists of the service.
@@ -64,7 +65,7 @@ func older(r *http.Request, next id.ID) string {
 
 func (a *Web) all(w http.ResponseWriter, r *http.Request) error {
 	ctx, v, q := r.Context(), viewer(r), r.URL.Query()
-	d := list{Tab: "all"}
+	d := list{Tab: "all", Feed: "/articles/" + atomFile}
 	f := func(before id.ID) (blog.List, error) { return a.s.All(ctx, v, before) }
 	switch by, about := q.Get("by"), q.Get("about"); {
 	case by != "":
@@ -72,7 +73,7 @@ func (a *Web) all(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
-		d.By = &p
+		d.By, d.Feed = &p, feedOf(p.Handle)
 		f = func(before id.ID) (blog.List, error) { return a.s.By(ctx, v, p.ID, before) }
 	case about != "":
 		thing, err := ref.Parse(about)
@@ -86,7 +87,7 @@ func (a *Web) all(w http.ResponseWriter, r *http.Request) error {
 		if len(cards) == 0 {
 			return missing()
 		}
-		d.About = &cards[0]
+		d.About, d.Feed = &cards[0], feedAbout(thing)
 		f = func(before id.ID) (blog.List, error) { return a.s.About(ctx, v, thing, before) }
 	}
 	if err := a.fill(r, &d, f); err != nil {
@@ -134,6 +135,7 @@ func (a *Web) Of(r *http.Request, person id.ID) (template.HTML, error) {
 	if err != nil || len(d.Articles) == 0 {
 		return "", err
 	}
+	d.Feed = feedOf(d.Articles[0].Author.Handle)
 	return a.web.Part(r, "list", d)
 }
 
@@ -144,6 +146,7 @@ func (a *Web) Tagged(r *http.Request, tag ref.Ref) (template.HTML, error) {
 	if err != nil || len(d.Articles) == 0 {
 		return "", err
 	}
+	d.Feed = feedAbout(tag)
 	return a.web.Part(r, "list", d)
 }
 
@@ -203,6 +206,9 @@ type page struct {
 // Named is the name of a language in that language.
 func (page) Named(lang string) string { return named(lang) }
 
+// Feed is the address of the feed with all articles of the author.
+func (p page) Feed() string { return feedOf(p.Author.Handle) }
+
 // Host is the address of the site.
 func (p page) Host() string { return strings.TrimSuffix(p.Address, p.URL) }
 
@@ -213,6 +219,9 @@ func (a *Web) article(w http.ResponseWriter, r *http.Request) error {
 	handle := r.PathValue("handle")
 	if len(handle) < 2 || handle[0] != '@' {
 		return missing()
+	}
+	if name := r.PathValue("slug"); name == atomFile || name == jsonFile { // no article has a dot in its address
+		return a.personFeed(w, r, handle[1:])
 	}
 	ctx, v := r.Context(), viewer(r)
 	x, err := a.s.Named(ctx, v, handle[1:], r.PathValue("slug"))

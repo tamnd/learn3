@@ -23,7 +23,7 @@ var files embed.FS
 
 // Options are the parts that a host can give. All can be empty.
 type Options struct {
-	// URL is the address of the site. Search engines and other sites get it with an article.
+	// URL is the address of the site. Search engines, other sites and feed readers get it with an article.
 	URL string
 
 	// React shows the reactions below an article. Without it there are none.
@@ -63,6 +63,8 @@ const maxBody = 9*blog.MaxText + 1<<16
 func (a *Web) Routes(m *httpx.Mux) {
 	member, large := httpx.Member(), httpx.MaxBody(maxBody)
 	m.Page("GET /articles", a.all)
+	m.Page("GET /articles/"+atomFile, a.mainFeed)
+	m.Page("GET /articles/"+jsonFile, a.mainFeed)
 	m.Page("GET /articles/followed", a.followed, member)
 	m.Page("GET /articles/mine", a.mine, member)
 	m.Page("GET /articles/new", a.newPage, member)

@@ -22,7 +22,7 @@ import (
 )
 
 // Version changes when Render gives other HTML for the same text. Store it with the HTML, and render again when it is old.
-const Version = 2
+const Version = 3
 
 // Profile says which forms a text can have.
 type Profile struct {
@@ -283,7 +283,7 @@ func (d *Doc) Links() []string {
 
 // Heading is a heading of a page.
 type Heading struct {
-	Level int
+	Level int // 1 for a main part. When a text begins with "##" or leaves out a level, the levels here have no hole.
 	Text  string
 	ID    string // the id of the element
 }
@@ -291,16 +291,21 @@ type Heading struct {
 // Headings returns the headings, for a table of contents.
 func (d *Doc) Headings() []Heading {
 	var out []Heading
+	var above []int // the levels in the text of the parts around this place
 	used := map[string]int{}
 	d.walk(func(n ast.Node) bool {
 		if h, ok := n.(*ast.Heading); ok {
+			for len(above) > 0 && above[len(above)-1] >= h.Level {
+				above = above[:len(above)-1]
+			}
+			above = append(above, h.Level)
 			t := strings.TrimSpace(d.textOf(h))
 			s := "h-" + Slug(t)
 			used[s]++
 			if k := used[s]; k > 1 {
 				s += "." + itoa(k)
 			}
-			out = append(out, Heading{Level: h.Level, Text: t, ID: s})
+			out = append(out, Heading{Level: len(above), Text: t, ID: s})
 			return false
 		}
 		return true

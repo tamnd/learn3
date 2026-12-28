@@ -90,6 +90,7 @@ order_hint = "Readers see only the articles that are public. A series without ar
 up = "Move up"
 down = "Move down"
 out = "Take out of the series"
+feed = "Feed for a reader (Atom)"
 
 [count]
 one = "{0} article"
