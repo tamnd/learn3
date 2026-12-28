@@ -124,7 +124,7 @@ func (a *Web) previewAsk(w http.ResponseWriter, r *http.Request, d asking) (err 
 
 var errNotMine = errs.New(errs.Denied, "only the author can change a text")
 
-// myThread returns the question or the report of the address when the viewer wrote it.
+// myThread returns the question, the report or the proof of the address when the viewer wrote it.
 func (a *Web) myThread(r *http.Request) (*discuss.Thread, error) {
 	x, err := number(r.PathValue("id"))
 	if err != nil {
@@ -137,7 +137,7 @@ func (a *Web) myThread(r *http.Request) (*discuss.Thread, error) {
 	case t.Removed:
 		return nil, errPage
 	case t.Author.ID != viewer(r).User || !viewer(r).SignedIn():
-		if t.Kind == discuss.Erratum {
+		if t.Kind != discuss.Question {
 			return nil, errNotMine
 		}
 		return nil, errs.New(errs.Denied, "only the person who asked can do this")
@@ -150,8 +150,11 @@ func (a *Web) changePage(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if t.Kind == discuss.Erratum {
+	switch t.Kind {
+	case discuss.Erratum:
 		return a.web.Show(w, r, "fault", telling{Text: t.Text, Card: t.Card, Edit: t, Version: t.Version})
+	case discuss.Proof:
+		return a.web.Show(w, r, "give", giving{Text: t.Text, Tried: t.Tried, Card: t.Card, Edit: t, Version: t.Version})
 	}
 	return a.web.Show(w, r, "ask", asking{Title: t.Title, Text: t.Text, Tried: t.Tried, Card: t.Card, Edit: t, Version: t.Version})
 }
@@ -165,8 +168,11 @@ func (a *Web) change(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if t.Kind == discuss.Erratum {
+	switch t.Kind {
+	case discuss.Erratum:
 		return a.changeFault(w, r, f, t)
+	case discuss.Proof:
+		return a.changeProof(w, r, f, t)
 	}
 	d := asking{Title: f.Get("title"), Text: lines(f.Get("text")), Tried: lines(f.Get("tried")), Card: t.Card, Edit: t}
 	d.Version, _ = strconv.Atoi(f.Get("version")) // zero is an old version, and the service says so
@@ -208,8 +214,11 @@ func (a *Web) deleteThread(w http.ResponseWriter, r *http.Request) error {
 	if err := a.s.Delete(r.Context(), viewer(r), t.ID); err != nil {
 		return err
 	}
-	if t.Kind == discuss.Erratum {
+	switch t.Kind {
+	case discuss.Erratum:
 		return to(w, r, "/questions/errors?done=gone")
+	case discuss.Proof:
+		return to(w, r, "/questions/proofs?done=gone")
 	}
 	return to(w, r, "/questions?done=delete")
 }
@@ -233,7 +242,11 @@ func (a *Web) mark(w http.ResponseWriter, r *http.Request) error {
 	if x == 0 {
 		return to(w, r, t.URL()+"?done=unmark")
 	}
-	return to(w, r, t.URL()+"?done=mark#c"+x.String())
+	done := "mark"
+	if t.Kind == discuss.Proof {
+		done = "agree"
+	}
+	return to(w, r, t.URL()+"?done="+done+"#c"+x.String())
 }
 
 // draft is the form for an answer or a reply.
@@ -391,6 +404,9 @@ func (a *Web) editPage(w http.ResponseWriter, r *http.Request) error {
 	c, t, err := a.mine(r)
 	if err != nil {
 		return err
+	}
+	if c.Check != nil {
+		return to(w, r, t.URL()+"/check") // its text changes together with the verdict
 	}
 	return a.web.Show(w, r, "write", write{&draft{Thread: t, Text: c.Text, Gives: c.Gives, Edit: c, Version: c.Version, Key: key(r)}})
 }

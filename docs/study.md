@@ -24,6 +24,8 @@ Each concept has one of five states. The page of a concept shows the state with 
 
 A wrong exercise moves Known and Solid back to Practised. Time alone never takes a state away. An exercise counts one time, also when you did it more often.
 
+**The verdict of other people.** When other people check your proof of an exercise and find it right, that counts as a right result of this exercise. A proof with a small gap counts as right in part. So does a proof after a hint, and one that you changed after the first version. A proof with an error says nothing here, because your own result of the exercise is there already. When you check the proof of another person, and its author or a second reader agrees with you, that counts for you as a result that is right in part. The time is the time when you wrote the proof or the check. [Checks of a proof](discussion.md#checks-of-a-proof) shows how the verdicts come together.
+
 **The weight of an exercise.** An exercise that names the concept has the weight 1. An exercise that uses a theorem about the concept, has the name of the concept in its text, or is a check in the section of the concept, has the weight 0.5. An exercise with no such tie counts as done, and it says nothing about a concept. [Measurements](measurements.md) shows how many exercises have a tie.
 
 Marks for reading are for sections. The number "Sections that you read: 1 of 6" on the page of a book is exact, and the states of the concepts are an estimate.

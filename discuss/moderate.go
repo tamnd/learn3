@@ -69,15 +69,20 @@ func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text
 			t.Body = "> " + doc.Unquote(q) + "\n\n" + t.Body
 		}
 		t.Title = "" // it is the first line of the text
-		if title == "" {
-			names, err := s.headings(ctx, access.Viewer{}, []ref.Ref{t.About})
-			if err != nil {
-				return card, "", err
-			}
-			title = names[t.About]
+	}
+	if title == "" && (t.Kind == Erratum || t.Kind == Proof) {
+		names, err := s.headings(ctx, access.Viewer{}, []ref.Ref{t.About})
+		if err != nil {
+			return card, "", err
 		}
+		title = names[t.About]
 	}
 	if c != nil {
+		judged, err := s.judged(ctx, t, []comment{*c})
+		if err != nil {
+			return card, "", err
+		}
+		c.Body = whole(c.Body, judged[c.ID].remarks)
 		return ref.Card{Ref: ref.Of(ref.Comment, c.ID), Title: title, URL: commentURL(c.ID), Author: c.Author, Helps: true}, c.Body, nil
 	}
 	return ref.Card{Ref: ref.Of(ref.Thread, t.ID), Title: title, URL: address(t.ID), Author: t.Author}, strings.TrimSpace(t.Title + "\n\n" + strings.TrimSpace(t.Body+"\n\n"+t.Tried)), nil
@@ -134,7 +139,10 @@ func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error {
 	}
 	c.Hidden = hide
 	_, d := s.render(c.Body)
-	return s.said(tx, "comment.edited", 0, t, *c, Details{}, d)
+	if err := s.said(tx, "comment.edited", 0, t, *c, Details{}, d); err != nil {
+		return err
+	}
+	return s.settle(tx, t.ID)
 }
 
 // Remove deletes a question, an answer or a reply for a moderator.

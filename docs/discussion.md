@@ -1,6 +1,6 @@
-# Questions, comments, talks and reports of errors
+# Questions, comments, talks, reports of errors and checks of proofs
 
-A question stays where other people can find it again. An article, a shared note and a prompt in a book have a place for comments. A reader can report an error in a book. This page has the rules for all of them. The numbers are choices, and we want to look at them again when many people use learn3.
+A question stays where other people can find it again. An article, a shared note and a prompt in a book have a place for comments. A reader can report an error in a book. A learner can ask other people to check a proof. This page has the rules for all of them. The numbers are choices, and we want to look at them again when many people use learn3.
 
 ## Where a question is
 
@@ -65,6 +65,38 @@ A report about an exercise can give the solution away. So its text and its comme
 
 A program uses `POST /api/v1/errors` and `GET /api/v1/threads?errors=true`. An API token cannot change the state of a report, also when its person is an editor.
 
+## Checks of a proof
+
+Nobody sees the mistake in their own proof easily, so you can ask other people to read it. Finish an exercise with a text, and press "Ask other people to check it" below your work. You can say what the readers must look at. The proof is a copy of your work, and everybody can read it. Your work on the exercise stays private. There is no link when you did the exercise on paper, or when you looked at the solution first.
+
+Each paragraph of the proof is a step with a number. A reader writes remarks on the steps, a text about the whole proof, or both, and gives one verdict:
+
+| Verdict | What it means |
+| --- | --- |
+| correct | Each step follows |
+| a gap | The idea is right, but a small thing is missing |
+| an error | A step is false, or the end does not follow |
+| cannot tell | The reader could not decide |
+
+A verdict of a gap, of an error or of "cannot tell" needs a text or a remark. Each reader has one check of a proof and can change it. You cannot check your own proof.
+
+The state of the proof comes from the verdicts of its current text:
+
+- With no verdict, or only "cannot tell", the proof waits for a check.
+- When you press "I agree" at a check that found a gap or an error, that verdict decides.
+- In all other cases the larger side decides. "Correct" and "a gap" are on one side, and "an error" is on the other. With the same number on both sides, the readers do not agree, and the proof waits again.
+- When the side with "correct" and "a gap" is larger, the result is "correct" only if more readers say "correct" than "a gap".
+
+A check is confirmed when it is on the side that decides, and another reader has the same side or you agree with it.
+
+You can change the proof. A new text needs new checks. The old checks stay in a closed part of the page, and each reader can check the new version. The page `/questions/proofs` has the proofs that wait, and the page of an exercise shows a link to them after you finished it.
+
+A proof gives the solution of its exercise away. So the page is closed until you open it, but it is open at once when you finished the exercise. The lists show only the name of the exercise.
+
+A verdict also counts for what learn3 says about you. [How learn3 follows your study](study.md#what-you-know-of-a-concept) has the rules. There are no points for checks and no list of the best readers.
+
+A program uses `POST /api/v1/proofs`, `PUT /api/v1/threads/{id}/check` and `GET /api/v1/threads?proofs=true`.
+
 ## Changing and deleting
 
 You can change your question and your answers. Each old text stays in a history that everybody can read. When you changed the text on another device in the meantime, learn3 shows both texts and saves nothing before you decide.
@@ -86,7 +118,11 @@ The export of your data has all your questions, answers and their old texts. Whe
 | Replies to one answer or one comment | 200 |
 | Words that you select for a report | 1000 characters |
 | The text of a report | 10000 characters |
-| Questions and reports of a new person in one day | 5 |
-| Answers, comments and replies of a new person in one day | 20 |
+| A proof | 20000 characters |
+| A remark on a step | 2000 characters |
+| Remarks in one check | 50 |
+| Checks of one version of a proof | 20 |
+| Questions, reports and proofs of a new person in one day | 5 |
+| Answers, checks, comments and replies of a new person in one day | 20 |
 
 A person is new for three days, and until three of their texts stayed up for one day.

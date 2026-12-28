@@ -267,10 +267,10 @@ func (s *Service) Remove(ctx context.Context, v access.Viewer, evidence id.ID) e
 
 // Subscribe learns from the results of exercises.
 func (s *Service) Subscribe(b *event.Bus) {
-	b.On("progress", []string{"practice.done", "practice.deleted", "review.done", "review.deleted", "account.erased"}, s.hear)
+	b.On("progress", []string{"practice.done", "practice.deleted", "review.done", "review.deleted", "proof.checked", "check.confirmed", "account.erased"}, s.hear)
 }
 
-// fact reads the result of an exercise or the answer to a card from an event. The second result is false when there is none.
+// fact reads the result of an exercise, the answer to a card or the check of a proof from an event. The second result is false when there is none.
 func fact(e event.Event) (f Fact, ok bool, err error) {
 	if len(e.About) == 0 {
 		return f, false, nil
@@ -302,8 +302,38 @@ func fact(e event.Event) (f Fact, ok bool, err error) {
 		f.Kind = Card
 		f.Score, ok = map[string]float64{"again": Wrong, "hard": WithHint, "good": Right, "easy": Right}[d.Grade]
 		return f, ok, nil
+	case "proof.checked":
+		d, err := e.Decode[struct {
+			Verdict string `json:"verdict"`
+			Version int    `json:"version"`
+			Hint    bool   `json:"hint"`
+		}]()
+		if err != nil {
+			return f, false, err
+		}
+		// A proof that is not right says nothing here: its author gave their own verdict already.
+		f.Kind, f.At = Peer, made(e)
+		f.Score, ok = map[string]float64{"correct": Right, "gap": WithGap}[d.Verdict]
+		if d.Hint || d.Version > 1 {
+			f.Score = min(f.Score, WithHint)
+		}
+		return f, ok, nil
+	case "check.confirmed":
+		d, err := e.Decode[struct {
+			Confirmed bool `json:"confirmed"`
+		}]()
+		f.Kind, f.At, f.Score = Peer, made(e), InPart
+		return f, d.Confirmed, err
 	}
 	return f, false, nil
+}
+
+// made returns the time when the person wrote the proof or the check. The verdict can come days later, and the person did no work in these days.
+func made(e event.Event) time.Time {
+	if x, ok := e.Object.ID(); ok {
+		return x.Time()
+	}
+	return e.At
 }
 
 // hear gets an event. A second time gives the same rows.

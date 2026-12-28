@@ -38,7 +38,8 @@
 {{with $d.Solution}}<details class="behind"{{if $d.Now.Looked}} open{{end}}><summary>{{t "solution"}}</summary>
 {{.}}</details>{{end}}
 {{if not .Looked}}<details class="told"><summary>{{t "change"}}</summary>
-{{template "verdicts" .}}</details>{{end}}{{end}}
+{{template "verdicts" .}}</details>{{end}}
+{{$d.After}}{{end}}
 {{end}}{{end}}
 {{with $d.Older}}<details class="told older-tries"><summary>{{t "earlier" (len .)}}</summary>
 <ul class="rows">

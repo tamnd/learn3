@@ -61,7 +61,7 @@ func TestReport(t *testing.T) {
 
 		w.is(w.lists(thu, Query{}), "Q")
 		w.is(w.lists(thu, Query{Errors: true, About: []ref.Ref{section}}), r.Title)
-		w.is(w.lists(thu, Query{Both: true, By: kim}), "Q "+r.Title)
+		w.is(w.lists(thu, Query{All: true, By: kim}), "Q "+r.Title)
 		near, err := w.Reports(ctx, as(thu), []ref.Ref{section, exercise}, 5)
 		w.ok(err)
 		if len(near) != 2 || near[0].ID != x.ID {

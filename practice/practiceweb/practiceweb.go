@@ -32,6 +32,9 @@ type Options struct {
 
 	// Page returns the address of the page of an exercise, which shows the part from Work. It is necessary.
 	Page func(exercise ref.Ref) string
+
+	// After returns HTML for the end of a finished work, as a link to ask other people for a check of it. The attempt is zero when the work has no text of the person, or when the person looked at the solution first.
+	After func(r *http.Request, exercise ref.Ref, attempt id.ID) (template.HTML, error)
 }
 
 // Web is the feature with the pages.
@@ -139,6 +142,7 @@ type work struct {
 	Hint     template.HTML
 	Now      *try // the last attempt, when the person cannot write in it
 	Solution template.HTML
+	After    template.HTML
 	Older    []try
 }
 
@@ -180,6 +184,15 @@ func (a *Web) Work(r *http.Request, exercise ref.Ref, hint, solution template.HT
 			continue
 		}
 		d.Older = append(d.Older, t)
+	}
+	if d.Now != nil && !d.Now.Ended.IsZero() && a.opt.After != nil {
+		var mine id.ID
+		if d.Now.HTML != "" && !d.Now.Looked {
+			mine = d.Now.ID
+		}
+		if d.After, err = a.opt.After(r, exercise, mine); err != nil {
+			return "", err
+		}
 	}
 	return a.web.Form(r, "work", d)
 }

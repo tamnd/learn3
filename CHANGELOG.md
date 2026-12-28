@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The card of a page as "Exercises" or "Summary" names its chapter.
 - Reports of errors in the books. Select the words with the error and press "Report an error", or use the link at the end of the page. An editor sorts the reports at `/questions/errors` and can open a prepared issue for the repository of the book. When a new edition changes the text, the report asks if it is right now. A program uses `/api/v1/errors`.
 - The role "editor", for a person who sorts the reports of errors. `learn3 user role` gives it.
+- Checks of proofs. After an exercise, press "Ask other people to check it". Other people write remarks on the steps of the proof and say if it is correct, has a gap or has an error. The page `/questions/proofs` has the proofs that wait for a reader. The verdict counts for what you know of a concept, and a check that others agree with counts for its reader. A program uses `/api/v1/proofs`.
 
 ### Fixed
 

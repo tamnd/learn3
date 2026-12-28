@@ -30,7 +30,7 @@ Then open http://127.0.0.1:4330. People can make an account by invite, write pos
 
 With a pack of content, people read the books, work on the exercises, keep cards of what they want to remember, and follow a path to a goal. [docs/study.md](docs/study.md) has the rules for what learn3 says about your study.
 
-A person who does not understand something asks a question at that place in the book, and other people answer it with a hint or a solution. Articles, shared notes and the prompts at the end of a chapter have comments. A reader reports an error in a book, and an editor sees what is still open. [docs/discussion.md](docs/discussion.md) has the rules.
+A person who does not understand something asks a question at that place in the book, and other people answer it with a hint or a solution. Articles, shared notes and the prompts at the end of a chapter have comments. A reader reports an error in a book, and an editor sees what is still open. A learner gives a proof to other people, and they write remarks on its steps. [docs/discussion.md](docs/discussion.md) has the rules.
 
 For one person on one computer, `learn3 serve --single` is enough. It has the library, the notes and your study, with no account and no settings file.
 

@@ -1,0 +1,29 @@
+{{define "title"}}{{if .Data.Again}}{{t "check_again"}}{{else if .Data.Version}}{{t "edit_check"}}{{else}}{{t "check_it"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$v := $d.Verdict}}
+<h1>{{if $d.Again}}{{t "check_again"}}{{else if $d.Version}}{{t "edit_check"}}{{else}}{{t "check_it"}}{{end}}</h1>
+<p><a href="{{$d.Thread.URL}}">{{template "called" $d.Thread}}</a></p>
+{{with $d.Thread.TriedHTML}}<div class="quoted"><p class="quiet">{{t "author_asks"}}</p><div class="text"{{with $d.Thread.Lang}} lang="{{.}}"{{end}}>{{doc .}}</div></div>{{end}}
+{{with $d.Was}}<details class="told"><summary>{{t "your_old_check"}}</summary>
+{{template "answer" .}}</details>{{end}}
+<p>{{t "check_text"}}</p>
+<form class="stack" method="post" action="{{$d.Thread.URL}}/check">
+{{template "problem" .}}
+<input type="hidden" name="proof" value="{{$d.Proof}}"><input type="hidden" name="version" value="{{$d.Version}}"><input type="hidden" name="steps" value="{{len $d.Steps}}">
+<ol class="steps">
+{{range $d.Steps}}<li id="s{{.N}}"><div class="text"{{with $d.Thread.Lang}} lang="{{.}}"{{end}}>{{doc .HTML}}</div>
+<details class="told"{{if .Text}} open{{end}}><summary>{{t "write_remark"}}</summary>
+<textarea name="r{{.N}}" rows="2" maxlength="{{$d.Most}}" aria-label="{{t "remark_on" .N}}">
+{{.Text}}</textarea></details></li>
+{{end}}</ol>
+<label for="text">{{t "about_whole"}}</label>
+{{template "editor" (editor . (t "whole_place") $d.Editor)}}
+<fieldset><legend>{{t "verdict"}}</legend>
+<label class="check"><input type="radio" name="verdict" value="correct" required{{if eq $v "correct"}} checked{{end}}> <span>{{t "is_correct"}}</span></label>
+<label class="check"><input type="radio" name="verdict" value="gap" required{{if eq $v "gap"}} checked{{end}}> <span>{{t "is_gap"}}</span></label>
+<label class="check"><input type="radio" name="verdict" value="wrong" required{{if eq $v "wrong"}} checked{{end}}> <span>{{t "is_error"}}</span></label>
+<label class="check"><input type="radio" name="verdict" value="unsure" required{{if eq $v "unsure"}} checked{{end}}> <span>{{t "is_unsure"}}</span></label></fieldset>
+<p class="hint">{{t "check_hint"}}</p>
+<div class="actions"><button class="main">{{if and $d.Version (not $d.Again)}}{{t "save"}}{{else}}{{t "send_check"}}{{end}}</button>
+<noscript><button name="do" value="preview" formnovalidate>{{t "show_preview"}}</button></noscript></div>
+</form>
+{{end}}

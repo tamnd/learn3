@@ -308,6 +308,9 @@ func New(opt Options) (*Site, error) {
 		if content != nil {
 			o.Passage = passage(content)
 		}
+		if exercises != nil {
+			o.Attempt = attempt(exercises)
+		}
 		if has("react") {
 			o.Helped = func(ctx context.Context, answers []ref.Ref) (map[ref.Ref]int, error) {
 				return helped(ctx, reactions, answers)
@@ -501,7 +504,7 @@ func New(opt Options) (*Site, error) {
 			o.Source = source(content)
 		}
 		if exercises != nil {
-			o.Work = work(exercises)
+			o.Work, o.Proofs = work(exercises), true
 		}
 		if discussWeb, err = discussweb.New(questions, shell, o); err != nil {
 			return nil, err
@@ -621,7 +624,11 @@ func New(opt Options) (*Site, error) {
 			on.Questions, on.Talks, on.Errors = discussWeb.Box, discussWeb.Prompts, discussWeb.Errors
 		}
 		if has("practice") {
-			practiceWeb, err := practiceweb.New(exercises, shell, practiceweb.Options{Cards: cards, Page: libraryweb.Item})
+			o := practiceweb.Options{Cards: cards, Page: libraryweb.Item}
+			if has("discuss") {
+				o.After = discussWeb.Proofs
+			}
+			practiceWeb, err := practiceweb.New(exercises, shell, o)
 			if err != nil {
 				return nil, err
 			}

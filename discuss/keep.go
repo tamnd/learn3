@@ -40,7 +40,7 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	}
 	const about = ", t.title, t.kind, t.about, t.place FROM discuss_"
 	filter, more := v.Where("t")
-	filter = " AND t.kind IN ('question', 'erratum') AND t.hidden = 0 AND NOT (t.author {{in ids}}) AND " + filter
+	filter = " AND t.kind IN ('question', 'erratum', 'proof') AND t.hidden = 0 AND NOT (t.author {{in ids}}) AND " + filter
 	asked, said := []row{}, []row{}
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		if list := ids[ref.Thread]; list != nil {
@@ -81,7 +81,7 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	}
 	var things []ref.Ref
 	for _, r := range slices.Concat(asked, said) {
-		if r.Kind == Erratum && r.Title == "" {
+		if (r.Kind == Erratum || r.Kind == Proof) && r.Title == "" {
 			things = append(things, r.About)
 		}
 	}
@@ -111,7 +111,7 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	return out, nil
 }
 
-// Export writes the questions, the reports of errors, the answers, the comments and the replies of a person, with their old texts.
+// Export writes the questions, the reports of errors, the proofs, the answers, the checks, the comments and the replies of a person, with their old texts.
 func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error {
 	type old struct {
 		Title string    `json:"title,omitzero"`
@@ -145,6 +145,19 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Hidden  bool      `json:"hidden,omitzero"` // by a moderator
 		Before  []old     `json:"before,omitzero"`
 	}
+	type proof struct {
+		ID      id.ID     `json:"id"`
+		At      time.Time `json:"at"`
+		About   ref.Ref   `json:"about"`
+		Attempt id.ID     `json:"attempt"`
+		Text    string    `json:"text"`
+		Tried   string    `json:"tried,omitzero"`
+		Stage   Stage     `json:"stage"`
+		Verdict Verdict   `json:"verdict,omitzero"`
+		Edited  time.Time `json:"edited,omitzero"`
+		Hidden  bool      `json:"hidden,omitzero"` // by a moderator
+		Before  []old     `json:"before,omitzero"`
+	}
 	type answer struct {
 		ID      id.ID     `json:"id"`
 		At      time.Time `json:"at"`
@@ -155,12 +168,13 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Edited  time.Time `json:"edited,omitzero"`
 		Hidden  bool      `json:"hidden,omitzero"` // by a moderator
 		Before  []old     `json:"before,omitzero"`
+		Check   *Check    `json:"check,omitzero"`
 	}
-	type remark struct {
+	type note struct {
 		answer
 		Spot
 	}
-	questions, reports, answers, remarks := []question{}, []report{}, []answer{}, []remark{}
+	questions, reports, proven, answers, remarks := []question{}, []report{}, []proof{}, []answer{}, []note{}
 	err := s.db.Read(ctx, func(tx *db.Tx) error {
 		texts := map[id.ID][]old{}
 		for v, err := range tx.Rows[version](versions+"WHERE v.thing IN (SELECT id FROM discuss_thread WHERE author = ? UNION ALL SELECT id FROM discuss_comment WHERE author = ?) ORDER BY v.thing, v.n", person, person) {
@@ -176,6 +190,21 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			}
 			faults[e.Thread] = e
 		}
+		given := map[id.ID]standing{}
+		for p, err := range tx.Rows[standing](proofs+"JOIN discuss_thread t ON t.id = p.thread WHERE t.author = ?", person) {
+			if err != nil {
+				return err
+			}
+			given[p.Thread] = p
+		}
+		wrote, err := tx.All[id.ID]("SELECT comment FROM discuss_check WHERE person = ?", person)
+		if err != nil {
+			return err
+		}
+		judged, err := judgements(tx, wrote)
+		if err != nil {
+			return err
+		}
 		for t, err := range tx.Rows[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.author = ? ORDER BY t.id", person) {
 			if err != nil {
 				return err
@@ -183,6 +212,11 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			if t.Kind == Erratum {
 				e := faults[t.ID]
 				reports = append(reports, report{t.ID, t.ID.Time(), t.About, e.Edition, e.Lang, e.Quote, t.Body, e.State, e.Issue, t.Edited, t.Hidden, texts[t.ID]})
+				continue
+			}
+			if t.Kind == Proof {
+				p := given[t.ID]
+				proven = append(proven, proof{t.ID, t.ID.Time(), t.About, p.Attempt, t.Body, t.Tried, p.Stage, p.Verdict, t.Edited, t.Hidden, texts[t.ID]})
 				continue
 			}
 			questions = append(questions, question{t.ID, t.ID.Time(), t.About, t.Title, t.Body, t.Tried, t.Marked, t.Edited, t.Hidden, texts[t.ID]})
@@ -198,10 +232,16 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			if err != nil {
 				return err
 			}
-			a := answer{c.ID, c.ID.Time(), c.Thread, c.ReplyTo, c.Gives, c.Body, c.Edited, c.Hidden, texts[c.ID]}
+			a := answer{c.ID, c.ID.Time(), c.Thread, c.ReplyTo, c.Gives, c.Body, c.Edited, c.Hidden, texts[c.ID], nil}
+			if j, ok := judged[c.ID]; ok {
+				a.Check = s.shown(j, false)
+				for i := range a.Check.Remarks {
+					a.Check.Remarks[i].HTML = ""
+				}
+			}
 			if spot, ok := rooms[c.Thread]; ok {
 				a.Thread = 0
-				remarks = append(remarks, remark{a, spot})
+				remarks = append(remarks, note{a, spot})
 			} else {
 				answers = append(answers, a)
 			}
@@ -215,6 +255,9 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		return err
 	}
 	if err := f.JSON("errors.json", reports); err != nil {
+		return err
+	}
+	if err := f.JSON("proofs.json", proven); err != nil {
 		return err
 	}
 	if err := f.JSON("answers.json", answers); err != nil {
@@ -235,10 +278,27 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 	if _, err := tx.Exec(noErratum+" WHERE thread IN (SELECT id FROM discuss_thread WHERE author = ?)", person); err != nil {
 		return err
 	}
+	for _, q := range []string{
+		noStanding + "IN (SELECT id FROM discuss_thread WHERE author = ?)",
+		"DELETE FROM discuss_remark WHERE comment IN (SELECT comment FROM discuss_check WHERE person = ?)",
+		"DELETE FROM discuss_check WHERE person = ?",
+	} {
+		if _, err := tx.Exec(q, person); err != nil {
+			return err
+		}
+	}
 	for _, q := range []string{noThread, noComment} {
 		if _, err := tx.Exec(q+" WHERE author = ?", s.now(), person); err != nil {
 			return err
 		}
 	}
-	return sweep(tx, list...)
+	if err := sweep(tx, list...); err != nil {
+		return err
+	}
+	for _, x := range list {
+		if err := s.settle(tx, x); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -20,6 +20,11 @@ func TestJudge(t *testing.T) {
 	read := func(at float64) Fact { return Fact{Kind: Read, Score: Right, Weight: Direct, At: day(at)} }
 	said := func(score, at float64) Fact { return Fact{Kind: Said, Score: score, Weight: Direct, At: day(at)} }
 	card := func(score, at float64) Fact { return Fact{Kind: Card, Score: score, Weight: Direct, At: day(at)} }
+	peer := func(name string, score, at float64) Fact {
+		f := x(name, score, Direct, at)
+		f.Kind = Peer
+		return f
+	}
 	known := []Fact{x("a", Right, Direct, 0), x("b", Right, Direct, 1)}
 	with := func(more ...Fact) []Fact { return append(known[:2:2], more...) }
 
@@ -58,6 +63,12 @@ func TestJudge(t *testing.T) {
 		{"a near exercise after 21 days", with(x("d", Right, Near, 22)), Solid, 22},
 		{"wrong after solid", with(card(Right, 30), x("c", Wrong, Near, 31)), Practised, 31},
 		{"solid needs 21 new days", with(card(Right, 30), x("c", Wrong, Near, 31), x("c", Right, Near, 32), card(Right, 40)), Known, 32},
+		{"a proof that others found right", []Fact{x("a", InPart, Direct, 0), peer("a", Right, 0)}, Practised, 0},
+		{"two of them", []Fact{peer("a", Right, 0), peer("b", Right, 1)}, Known, 1},
+		{"a verdict on the same exercise", []Fact{x("a", Right, Direct, 0), peer("a", Right, 1)}, Practised, 0},
+		{"a proof with a gap", []Fact{x("a", Right, Direct, 0), peer("b", WithGap, 1)}, Practised, 0},
+		{"a check of the proof of another person", []Fact{peer("a", InPart, 2)}, Practised, 2},
+		{"a check after known", with(peer("c", InPart, 4)), Known, 1},
 		{"time alone", []Fact{x("a", Right, Direct, 0), x("b", Right, Direct, 900)}, Known, 900},
 	} {
 		for range 5 {

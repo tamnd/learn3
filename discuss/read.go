@@ -6,6 +6,7 @@ import (
 	"html"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/tamnd/learn3/access"
@@ -39,7 +40,8 @@ type Query struct {
 	Before id.ID     // Next of the page before
 	Talks  bool      // the talks about prompts, and no questions. Open and By have no meaning then
 	Errors bool      // the reports of errors, and no questions. Open means the ones that need work
-	Both   bool      // the questions and the reports. Open has no meaning then
+	Proofs bool      // the proofs that other people check, and no questions. Open means the ones that need a reader
+	All    bool      // the questions, the reports and the proofs. Open has no meaning then
 }
 
 // List is a page of questions, the one with the newest text first.
@@ -64,8 +66,13 @@ func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, err
 	switch {
 	case q.Talks:
 		kind, where = "= 'talk'", where+" AND t.answers > 0"
-	case q.Both:
-		kind = "IN ('question', 'erratum')"
+	case q.All:
+		kind = "IN ('question', 'erratum', 'proof')"
+	case q.Proofs:
+		kind = "= 'proof'"
+		if q.Open {
+			where += " AND " + unchecked
+		}
 	case q.Errors:
 		kind = "= 'erratum'"
 		if q.Open {
@@ -162,7 +169,7 @@ func (t *Talk) Comments() (list []*Comment) {
 	return list
 }
 
-// Talk returns a question with a page of its answers. The marked answer is the first one. For an exercise, hints come next, and the answers that give the solution are at the end. In each of these groups, an answer that helped more people comes first, and then the older one.
+// Talk returns a question with a page of its answers. The marked answer is the first one. For an exercise, hints come next, and the answers that give the solution are at the end. In each of these groups, an answer that helped more people comes first, and then the older one. For a proof, the checks of its current version are the first ones, and all of them are on the first page.
 func (s *Service) Talk(ctx context.Context, v access.Viewer, x id.ID, page int) (Talk, error) {
 	t, err := s.place(ctx, v, x)
 	if err != nil {
@@ -224,11 +231,12 @@ func (s *Service) order(ctx context.Context, v access.Viewer, t thread, hidden [
 		Gives      Gives
 		Hidden     bool
 		Replies    int
+		Current    bool // a check of the current version of a proof
 		helped     int
 	}
 	var list []answer
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		list, err = tx.All[answer]("SELECT c.id, c.author, c.gives, c.hidden, (SELECT COUNT(*) FROM discuss_comment r WHERE r.thread = c.thread AND r.reply_to = c.id) AS replies FROM discuss_comment c WHERE c.thread = ? AND c.reply_to = 0 AND NOT (c.author {{in ids}}) ORDER BY c.id", t.ID, db.List(hidden))
+		list, err = tx.All[answer]("SELECT c.id, c.author, c.gives, c.hidden, (SELECT COUNT(*) FROM discuss_comment r WHERE r.thread = c.thread AND r.reply_to = c.id) AS replies, (SELECT COUNT(*) FROM discuss_check k JOIN discuss_proof p ON p.thread = k.thread AND p.version = k.version WHERE k.comment = c.id) AS current FROM discuss_comment c WHERE c.thread = ? AND c.reply_to = 0 AND NOT (c.author {{in ids}}) ORDER BY c.id", t.ID, db.List(hidden))
 		return err
 	})
 	if err != nil {
@@ -251,7 +259,7 @@ func (s *Service) order(ctx context.Context, v access.Viewer, t thread, hidden [
 	}
 	group := func(a answer) int {
 		switch {
-		case a.ID == t.Marked:
+		case a.Current || t.Kind == Question && a.ID == t.Marked:
 			return 0
 		case a.Gives == Hint:
 			return 1
@@ -321,6 +329,10 @@ func (s *Service) threads(ctx context.Context, v access.Viewer, rows []thread) (
 	if err != nil {
 		return nil, err
 	}
+	proofs, err := s.standings(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Thread, len(rows))
 	for i, t := range rows {
 		o := Thread{ID: t.ID, Kind: t.Kind, About: t.About, N: t.Place, Answers: t.Answers, Marked: t.Marked, Active: t.Active, Hidden: t.Hidden}
@@ -330,6 +342,9 @@ func (s *Service) threads(ctx context.Context, v access.Viewer, rows []thread) (
 		if e, ok := errata[t.ID]; ok {
 			o.Error = &Report{State: e.State, Edition: e.Edition, Lang: e.Lang, Issue: e.Issue, Changed: e.Changed}
 		}
+		if p, ok := proofs[t.ID]; ok {
+			o.Proof = &Standing{Stage: p.Stage, Verdict: p.Verdict, Version: p.Version, Hint: p.Hint}
+		}
 		person, ok := persons[t.Author]
 		switch {
 		case t.Kind.Room():
@@ -338,7 +353,7 @@ func (s *Service) threads(ctx context.Context, v access.Viewer, rows []thread) (
 			o.Removed = true
 		case !t.Hidden || t.Author == v.User:
 			if t.HTMLVersion != doc.Version {
-				t.HTML, _ = s.render(t.Body)
+				t.HTML, _ = s.draw(t.Kind, t.Body)
 				t.TriedHTML, _ = s.render(t.Tried)
 			}
 			o.Author, o.Title, o.Heading, o.Text, o.HTML, o.Tried, o.TriedHTML = person, t.Title, s.heading(t.Title), t.Body, t.HTML, t.Tried, t.TriedHTML
@@ -375,6 +390,10 @@ func (s *Service) comments(ctx context.Context, v access.Viewer, t thread, rows 
 	if err != nil {
 		return nil, err
 	}
+	judged, err := s.judged(ctx, t, rows)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Comment, len(rows))
 	for i, c := range rows {
 		o := Comment{ID: c.ID, Thread: c.Thread, ReplyTo: c.ReplyTo, Marked: c.ID == t.Marked, At: c.ID.Time(), Hidden: c.Hidden}
@@ -387,6 +406,9 @@ func (s *Service) comments(ctx context.Context, v access.Viewer, t thread, rows 
 				c.HTML, _ = s.render(c.Body)
 			}
 			o.Author, o.Gives, o.Text, o.HTML, o.Lang, o.Version, o.Edited = person, c.Gives, c.Body, c.HTML, c.Lang, c.Version, c.Edited
+			if j, ok := judged[c.ID]; ok {
+				o.Check = s.shown(j, c.HTMLVersion != doc.Version)
+			}
 		}
 		out[i] = o
 	}
@@ -402,6 +424,7 @@ type Version struct {
 	HTML      string    `json:"html"`
 	Tried     string    `json:"tried,omitzero"`
 	TriedHTML string    `json:"tried_html,omitzero"`
+	Verdict   Verdict   `json:"verdict,omitzero"` // only for a check
 	At        time.Time `json:"at"`
 }
 
@@ -421,10 +444,13 @@ func (s *Service) Versions(ctx context.Context, v access.Viewer, x id.ID) ([]Ver
 	if t.Kind == Erratum {
 		t.Title, t.Heading = "", "" // it comes from the text
 	}
+	if t.Kind == Proof {
+		t.HTML = strings.Join(doc.Steps(t.HTML), "")
+	}
 	return s.versions(ctx, x, Version{N: t.Version, Title: t.Title, Heading: t.Heading, Text: t.Text, HTML: t.HTML, Tried: t.Tried, TriedHTML: t.TriedHTML, At: at})
 }
 
-// CommentVersions returns all texts of an answer or a reply, the first one first and the current one last.
+// CommentVersions returns all texts of an answer or a reply, the first one first and the current one last. The ones of a check have its remarks, below the numbers of the steps.
 func (s *Service) CommentVersions(ctx context.Context, v access.Viewer, x id.ID) ([]Version, error) {
 	c, err := s.Comment(ctx, v, x)
 	if err != nil {
@@ -434,7 +460,22 @@ func (s *Service) CommentVersions(ctx context.Context, v access.Viewer, x id.ID)
 	if at.IsZero() {
 		at = c.At
 	}
-	return s.versions(ctx, x, Version{N: c.Version, Text: c.Text, HTML: c.HTML, At: at})
+	last := Version{N: c.Version, Text: c.Text, HTML: c.HTML, At: at}
+	if k := c.Check; k != nil {
+		list := make([]remark, len(k.Remarks))
+		for i, r := range k.Remarks {
+			list[i] = remark{Step: r.Step, Body: r.Text}
+		}
+		last.Verdict, last.Text = k.Verdict, whole(c.Text, list)
+		last.HTML, _ = s.render(last.Text)
+	}
+	out, err := s.versions(ctx, x, last)
+	if c.Check != nil {
+		for i := range out[:max(0, len(out)-1)] {
+			out[i].Verdict, out[i].Title, out[i].Heading = Verdict(out[i].Title), "", ""
+		}
+	}
+	return out, err
 }
 
 type version struct {
@@ -480,7 +521,7 @@ func (s *Service) Preview(ctx context.Context, view doc.View, body string) (stri
 	return html, doc.Finish(ctx, s.opt.Cards, view, &html)
 }
 
-// Finish fills the references in texts for the viewer of the context, and the cards of the things that the questions are about. The view has the words of the page.
+// Finish fills the references in texts for the viewer of the context, and the cards of the things that the questions are about. It also divides the proofs in their steps. The view has the words of the page.
 func (s *Service) Finish(ctx context.Context, view doc.View, list []*Thread, more ...*Comment) error {
 	var refs []ref.Ref
 	var texts []*string
@@ -492,6 +533,11 @@ func (s *Service) Finish(ctx context.Context, view doc.View, list []*Thread, mor
 	}
 	for _, c := range more {
 		texts = append(texts, &c.HTML)
+		if c.Check != nil {
+			for i := range c.Check.Remarks {
+				texts = append(texts, &c.Check.Remarks[i].HTML)
+			}
+		}
 	}
 	for _, t := range texts {
 		refs = append(refs, doc.Marks(*t)...)
@@ -508,7 +554,16 @@ func (s *Service) Finish(ctx context.Context, view doc.View, list []*Thread, mor
 			t.Card = &c
 		}
 	}
-	return doc.Finish(ctx, nil, view, texts...)
+	if err := doc.Finish(ctx, nil, view, texts...); err != nil {
+		return err
+	}
+	for _, t := range list {
+		if t.Proof != nil && t.Proof.Steps == nil {
+			t.Proof.Steps = doc.Steps(t.HTML)
+			t.HTML = strings.Join(t.Proof.Steps, "")
+		}
+	}
+	return nil
 }
 
 // FinishVersions fills the references in the texts of a history.
