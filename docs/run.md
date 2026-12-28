@@ -139,11 +139,14 @@ learn3 serve
 | `practice` | The work on exercises: a try, a hint, the solution and the result | `library` |
 | `progress` | What a person read, and what they know of each concept | `library` |
 | `review` | Cards from the books and from notes, and the day on which each card comes back | `library`, `note` |
+| `path` | Paths to a goal, step by step | `library` |
 | `note` | Notes and the daily log | `account` |
 | `blog` | Articles, series and feeds | `account` |
 | `moderate` | Reports and the work of the moderators | `account` |
 
 A feature that is not in the list has no tables, no pages and no routes. You can add one later: change the setting and run `learn3 migrate`. All commands must have the same setting, so put it into the settings file.
+
+The page Today is there when a site has `library` and at least one of `practice`, `progress`, `review` and `path`. The timeline "Near your study" needs `post`, `tag`, `library`, and `path` or `progress`. [How learn3 follows your study](study.md) has the rules of these pages.
 
 Do not take a feature away when people have used it. Its tables stay, and then the export and the deletion of an account do not reach the data in them.
 

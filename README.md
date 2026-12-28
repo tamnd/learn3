@@ -28,7 +28,9 @@ learn3 serve
 
 Then open http://127.0.0.1:4330. People can make an account by invite, write posts, reply, quote and react, follow, mute and block each other, make lists of people, and find posts by tag. They can report a post or a person, and the moderators have a queue. [docs/run.md](docs/run.md) shows how to run it as a service or in a container, and has the settings, the backups and how to check that a file is from us.
 
-For one person on one computer, `learn3 serve --single` is enough. It has the library and the notes, with no account and no settings file.
+With a pack of content, people read the books, work on the exercises, keep cards of what they want to remember, and follow a path to a goal. [docs/study.md](docs/study.md) has the rules for what learn3 says about your study.
+
+For one person on one computer, `learn3 serve --single` is enough. It has the library, the notes and your study, with no account and no settings file.
 
 ## Use as a library
 

@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Paths. Choose a concept, a section or a book, and learn3 puts everything that it needs into an order, without the things that you know. A short check with at most 20 questions makes the path shorter. You can also make a path by hand, change it and share it, and other people can make a copy.
 - The page Today is the first page after the sign-in. It has the next step of each path, the cards for now and the exercises that you began. It ends, and it says when nothing waits.
 - The feed has the part "Near your study", with public posts and articles about what you study now. Each one says why it is there, and the page has the whole rule. A spoiler with the solution of an exercise is open after you did the exercise.
+- [How learn3 follows your study](https://github.com/tamnd/learn3/blob/main/docs/study.md) has the rules for the states of a concept, the cards, the paths and the timeline.
 
 ## 0.4.2 (2026-12-28)
 

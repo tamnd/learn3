@@ -80,3 +80,21 @@ The pack had all volumes of Math 3.0 that have text on 2026-12-28, in English an
 One warning is a formula that learn3 cannot show yet. A server with 1 GB of memory is at the limit during the installation, so install the pack on a larger machine or stop other programs first. For reading, the server needs much less. We did not measure the installation with Postgres.
 
 Then we took 200 sections at random and compared their words, numbers and formulas with the same places on [math3.tamnd.com](https://math3.tamnd.com). 199 sections were the same. In the last one, the public site shows the source `p^n` in one place and learn3 shows the formula. The comparison reads the text of a page and not its look, and it does not compare the figures.
+
+## Exercises and concepts
+
+learn3 must know which concepts an exercise is about, because this is how a result says something about a person. We counted the ties in the full pack of Math 3.0, with 22,660 exercises, 8,902 short checks and 9,289 concepts.
+
+| The best tie | Exercises | Checks |
+| --- | --- | --- |
+| The exercise names the concept | 40 | 4 |
+| It uses a statement about the concept | 11,049 | 4,007 |
+| It is in the section that defines the concept | 0 | 1,996 |
+| Only the chapter is known | 11,092 | 2,762 |
+| None | 479 | 133 |
+
+A tie of only the chapter is weak, because a chapter has 7 concepts in the middle and up to 26. So we do not use it. In its place, learn3 looks for the names of the concepts of the chapter in the text of the exercise. That gives a tie to 3,850 more exercises and 462 more checks. We read a sample of these and found no wrong one.
+
+With this rule, about 66 percent of the exercises and 73 percent of the checks say something about a concept. The others count only as done. An exercise can name its concepts with the attribute `concepts=` in the pack, and this is the way to better numbers. No exercise of the pack has it yet.
+
+This count does not show that a tie is right for the learner. Only people who use learn3 can show that.
