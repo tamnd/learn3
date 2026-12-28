@@ -950,6 +950,7 @@ func New(opt Options) (*Site, error) {
 		o := groupweb.Options{Find: accounts.Find, URL: opt.URL, Report: report}
 		if has("chat") {
 			o.Places, o.Settings = doors(talk), map[string]string{talks.Name: chatweb.SettingsPage}
+			o.Hooks = hooks
 		}
 		if questions != nil {
 			o.Places = boards(o.Places)
@@ -990,7 +991,7 @@ func New(opt Options) (*Site, error) {
 		features = append(features, letters, directapi.New(letters, accounts.Find), letterWeb)
 	}
 	if has("chat") {
-		chatWeb, err := chatweb.New(talk, shell, chatweb.Options{Above: above(groups), About: aside, Opened: opened})
+		chatWeb, err := chatweb.New(talk, shell, chatweb.Options{Above: above(groups), About: aside, URL: opt.URL, Opened: opened})
 		if err != nil {
 			return nil, err
 		}

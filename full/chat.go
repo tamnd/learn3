@@ -97,6 +97,7 @@ func channel(ctx context.Context, groups *group.Service, v access.Viewer, space 
 			Move:    c.Rights.Has(group.MoveTopics),
 			Resolve: c.Rights.Has(group.Resolve),
 			Delete:  c.Rights.Has(group.DeleteOthers),
+			Hooks:   c.Rights.Has(group.ManageChannels),
 		},
 		Since: c.Since,
 	}, nil
@@ -118,6 +119,14 @@ func aside(p chat.Place) string {
 		return direct.URL(p.ID) + "/about"
 	}
 	return groupweb.AboutChannel(p.ID)
+}
+
+// hooks returns the page with the webhooks of a channel. Only a chat has them.
+func hooks(c group.Channel) string {
+	if c.Kind != talks.Name {
+		return ""
+	}
+	return chatweb.HooksURL(c.ID)
 }
 
 // words gives the beginnings of messages to the list of the conversations.

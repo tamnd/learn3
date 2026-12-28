@@ -1,0 +1,6 @@
+{{define "title"}}{{t "unhook_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "unhook_title"}}</h1>
+<p>{{t "unhook_text" $d.Hook.Name}}</p>
+<form class="actions" method="post" action="{{$d.URL}}/hooks/{{$d.Hook.ID}}/delete"><button class="bad">{{t "delete"}}</button> <a class="button" href="{{$d.URL}}/hooks">{{t "keep"}}</a></form>
+{{end}}

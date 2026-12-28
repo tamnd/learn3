@@ -25,7 +25,7 @@ func (w *world) may(p id.ID, r Rights) {
 	w.places[[2]id.ID{talk, p}] = x
 }
 
-var staff = Rights{Read: true, History: true, Write: true, Start: true, Move: true, Resolve: true, Delete: true}
+var staff = Rights{Read: true, History: true, Write: true, Start: true, Move: true, Resolve: true, Delete: true, Hooks: true}
 
 func (w *world) edit(p id.ID, m Message, text string) Message {
 	w.t.Helper()

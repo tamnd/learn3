@@ -1,0 +1,26 @@
+{{define "title"}}{{t "hooks"}}, {{.Data.Place.Name}}{{end}}
+{{define "main"}}{{$d := .Data}}
+{{if eq .Done "unhook"}}<p class="done" role="status">{{t "done_unhook"}}</p>{{end}}
+<h1>{{t "hooks"}}</h1>
+<p class="quiet"><a href="{{$d.URL}}">{{$d.Place.Name}}</a></p>
+<p>{{t "hooks_text"}}</p>
+{{with $d.New}}<div class="done" role="status"><p>{{t "hook_made"}}</p>
+<p class="new-link"><code class="copy">{{.}}</code> <button type="button" data-copy="{{.}}" data-done="{{t "copied"}}" hidden>{{t "copy"}}</button></p></div>
+<p>{{t "hook_example"}}</p>
+<div class="text"><pre tabindex="0"><code>curl --json '{"text": "{{t "hook_example_text"}}", "topic": "{{t "hook_example_topic"}}"}' \
+  {{.}}</code></pre></div>{{end}}
+{{if $d.Hooks}}<ul class="rows">
+{{range $d.Hooks}}<li class="row"><div><b>{{.Name}}</b><br>
+<span class="quiet">{{if .By.Handle}}{{t "hook_by" .By.Name}}{{else}}{{t "hook_by_nobody"}}{{end}}<br>{{if .Used.IsZero}}{{t "hook_unused"}}{{else}}{{t "hook_used"}} {{ago .Used}}{{end}}</span></div>
+<a class="button" href="{{$d.URL}}/hooks/{{.ID}}/delete" aria-label="{{t "delete_hook" .Name}}">{{t "delete"}}</a></li>
+{{end}}</ul>{{else}}<p class="empty">{{t "no_hooks"}}</p>{{end}}
+{{if $d.Full}}<p class="hint">{{t "hooks_full"}}</p>{{template "problem" .}}
+{{else}}<h2>{{t "new_hook"}}</h2>
+<form class="stack" method="post" action="{{$d.URL}}/hooks">
+{{template "problem" .}}
+<label for="name">{{t "name"}}</label>
+<input id="name" name="name" value="{{$d.Name}}" maxlength="{{$d.Max}}" required autocomplete="off" {{wrong $ "name"}}>
+<p class="hint">{{t "hook_name_hint"}}</p>
+<div class="actions"><button class="main">{{t "make_hook"}}</button></div>
+</form>{{end}}
+{{end}}

@@ -262,6 +262,8 @@ An open page tells the server every 40 seconds that its reader is there, and at 
 
 A move changes the topic of the messages, and their ids stay. The place of a person in a topic is one number, so before a move the service sets it before the first message that the person did not read in the two topics. Some messages that the person did read can be new again, but no message is lost. A topic without messages keeps the id of the topic that got them, and its address leads there.
 
+A webhook is a row of `chat_hook`, and its messages have the id of this row as their author. When `chat` looks up the authors of messages, an id that is no person can be a webhook, and it gets the name of the webhook and the mark of a bot. The secret is a link of the package `access`, so the database has only its hash. A message of a webhook goes through the same function as the message of a person, and the audience comes from the row of the channel at this moment, because the program has no rights of its own.
+
 When a group or a channel is deleted, nobody can read its texts from this moment. A reader of the event `chat.gone` then deletes them in steps of 1000 messages. When a person deletes their account, their messages go away. A message that somebody else answered leaves an empty place, so the answer still makes sense.
 
 ## Conversations between people

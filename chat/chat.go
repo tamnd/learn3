@@ -34,6 +34,8 @@ const (
 	MaxName   = 80   // characters in the name of a topic
 	MaxNonce  = 64   // bytes in the word that a client makes for a message
 	MaxUnread = 99   // the largest number of unread messages that the service counts
+	MaxHooks  = 10   // webhooks of a channel
+	MaxHook   = 40   // characters in the name of a webhook
 	MaxHere   = 200  // people in a group that shows who is there and who writes
 )
 
@@ -52,6 +54,7 @@ type Rights struct {
 	Move    bool `json:"move"`    // move the messages of others to another topic
 	Resolve bool `json:"resolve"` // mark the topics of others as done
 	Delete  bool `json:"delete"`  // delete the messages of others
+	Hooks   bool `json:"hooks"`   // make and delete webhooks
 }
 
 // Place is a space as one viewer sees it.

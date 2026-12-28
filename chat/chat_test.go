@@ -64,7 +64,7 @@ type world struct {
 func (w *world) People(_ context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
 	out := map[id.ID]access.Person{}
 	for _, i := range ids {
-		if i > 0 && !w.gone[i] {
+		if i > 0 && int(i) < len(handles) && !w.gone[i] {
 			out[i] = access.Person{ID: i, Handle: handles[i]}
 		}
 	}
@@ -116,7 +116,7 @@ func each(t *testing.T, fn func(w *world)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) { fn(start(t, d)) }, sets...)
 }
 
-var sets = []db.Set{event.Migrations, {Feature: "chat", FS: (*Service)(nil).Migrations()}}
+var sets = []db.Set{event.Migrations, access.Migrations, {Feature: "chat", FS: (*Service)(nil).Migrations()}}
 
 func start(t *testing.T, d *db.DB) *world {
 	w := &world{t: t, d: d, ctx: t.Context(), now: time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC), hides: map[id.ID][]id.ID{}, gone: map[id.ID]bool{}, places: map[[2]id.ID]Place{}}

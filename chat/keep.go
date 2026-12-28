@@ -51,6 +51,9 @@ func (s *Service) clear(ctx context.Context, e event.Event) error {
 			if err != nil || n == step {
 				return err
 			}
+			if err := unhook(tx, space); err != nil {
+				return err
+			}
 			for _, q := range []string{
 				"DELETE FROM chat_read WHERE topic IN (SELECT id FROM chat_topic WHERE space = ?)",
 				"DELETE FROM chat_topic WHERE space = ?",
@@ -174,7 +177,7 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	for _, m := range said {
 		if x := shorts[m.ID]; !x.Hidden && !x.Removed {
 			r := ref.Of(ref.Message, m.ID)
-			out[r] = ref.Card{Ref: r, Title: cmp.Or(x.Text, x.Author.Name), Subtitle: "@" + x.Author.Handle, URL: MessageURL(m.ID), Author: m.Author}
+			out[r] = ref.Card{Ref: r, Title: cmp.Or(x.Text, x.Author.Name), Subtitle: called(x.Author), URL: MessageURL(m.ID), Author: m.Author}
 		}
 	}
 	return out, nil
@@ -237,6 +240,9 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	if err := f.JSON("messages.json", list); err != nil {
 		return err
 	}
+	if err := s.exportHooks(ctx, person, f); err != nil {
+		return err
+	}
 	shown, err := s.Shown(ctx, access.Viewer{User: person})
 	if err != nil || shown {
 		return err
@@ -263,6 +269,7 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		{"UPDATE chat_topic SET author = 0 WHERE author = ?", []any{person}},
 		{"DELETE FROM chat_read WHERE person = ?", []any{person}},
 		{"DELETE FROM chat_away WHERE person = ?", []any{person}},
+		{"UPDATE chat_hook SET maker = 0 WHERE maker = ?", []any{person}},
 		{recount, []any{db.List(topics)}},
 	} {
 		if _, err := tx.Exec(q.sql, q.args...); err != nil {
