@@ -6,6 +6,11 @@ a_concept = "The books have a concept with this name. Texts that link to the con
 no_tags = "Nobody used a tag in the last 30 days. Write a word with # in a text, as #topology, to make one."
 write_with_it = "Write a post"
 no_texts = "There is nothing with this tag that you can read."
+follow = "Follow"
+unfollow = "Unfollow"
+follow_hint = "You get a notification when somebody writes a new text for everybody with it."
+you_follow = "You follow"
+in_use = "In use now"
 
 [used_by]
 one = "{0} person"

@@ -21,6 +21,7 @@ type Message struct {
 	To      string // an address from Clean
 	Subject string
 	Text    string
+	Stop    string // the address of the page that ends letters of this kind, or empty. A mail program can show a button for it
 }
 
 // Sender sends a letter.

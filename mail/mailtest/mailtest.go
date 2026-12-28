@@ -25,6 +25,13 @@ func (b *Box) Send(_ context.Context, m mail.Message) error {
 	return nil
 }
 
+// List returns all letters and leaves them in the box.
+func (b *Box) List() []mail.Message {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.list)
+}
+
 // Take returns all letters and empties the box.
 func (b *Box) Take() []mail.Message {
 	b.mu.Lock()

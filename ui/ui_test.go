@@ -2,6 +2,7 @@ package ui_test
 
 import (
 	"context"
+	"fmt"
 	"html/template"
 	"io"
 	"log/slog"
@@ -305,5 +306,49 @@ func TestAsked(t *testing.T) {
 		if asked, lang := u.Asked(r), u.Lang(r); asked != c.asked || lang != c.lang {
 			t.Errorf("%+v: asked %q, lang %q", c, asked, lang)
 		}
+	}
+}
+
+// The number of new things is beside a link of a signed-in person. On a phone, five links are in the bar, one is at the top, and the others are in the menu.
+func TestCountsAndPhoneBar(t *testing.T) {
+	who, count := access.Viewer{}, 3
+	u, err := ui.New(ui.Options{People: people, Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := []ui.Link{{URL: "/news", Word: "notes", Order: 2, Top: true, Count: func(r *http.Request) (int, error) {
+		if !access.From(r.Context()).SignedIn() || r.URL.Path != "/notes" {
+			t.Errorf("the page %s asks for the number", r.URL)
+		}
+		return count, nil
+	}}}
+	for i := range 7 {
+		links = append(links, ui.Link{URL: fmt.Sprintf("/p%d", i), Word: "notes", Order: 10 + i})
+	}
+	web, err := u.Web("note", files(map[string]string{"pages/list.html": `{{define "title"}}{{t "notes"}}{{end}}{{define "main"}}<h1>{{t "notes"}}</h1>{{end}}`}), links...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := httpx.New(httpx.Options{Log: slog.New(slog.DiscardHandler), ErrorPage: u.ErrorPage, Authenticate: func(*http.Request) (access.Viewer, error) { return who, nil }})
+	m.Page("GET /notes", func(w http.ResponseWriter, r *http.Request) error { return web.Show(w, r, "list", nil) })
+	srv := httptest.NewServer(m.Handler())
+	t.Cleanup(srv.Close)
+
+	_, body := ask(t, "GET", srv.URL+"/notes", "")
+	if strings.Contains(body, "new things") {
+		t.Errorf("a visitor sees a number:\n%s", body)
+	}
+	who = access.Viewer{User: 1}
+	_, body = ask(t, "GET", srv.URL+"/notes", "")
+	want(t, body, `<li class="up"><a href="/news">`, `<a class="up" href="/news">`, `<i aria-hidden="true">3</i><span class="hide">3 new things</span>`, `<li><a href="/p4">`, `<li class="spare"><a href="/p5">`)
+	if got := strings.Count(body, `<li class="spare"><a href="/p`); got != 4 {
+		t.Errorf("%d entries for the menu, want two in the bar and two in the menu", got)
+	}
+	count = 120
+	_, body = ask(t, "GET", srv.URL+"/notes", "")
+	want(t, body, `99+</i><span class="hide">120 new things</span>`)
+	count = 0
+	if _, body = ask(t, "GET", srv.URL+"/notes", ""); strings.Contains(body, `class="badge"`) {
+		t.Errorf("there is a number for nothing new:\n%s", body)
 	}
 }

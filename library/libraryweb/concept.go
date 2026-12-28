@@ -28,6 +28,7 @@ type conceptData struct {
 	Write    forms
 	State    template.HTML // what the viewer knows of it
 	Card     template.HTML // where the viewer makes a card
+	Follow   template.HTML // the button to hear of new texts about it
 	Talk     talk
 	Rights   Rights
 }
@@ -131,6 +132,11 @@ func (a *Web) concept(w http.ResponseWriter, r *http.Request, b *book, id string
 	}
 	if a.opt.Card != nil && !d.Talk.Older {
 		if d.Card, err = a.opt.Card(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}); err != nil {
+			return err
+		}
+	}
+	if a.opt.Follow != nil && !d.Talk.Older {
+		if d.Follow, err = a.opt.Follow(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}); err != nil {
 			return err
 		}
 	}

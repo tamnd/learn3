@@ -1,6 +1,6 @@
 {{define "title"}}#{{.Data.Tag}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<div class="row title"><h1>#{{$d.Tag}}</h1>{{if and $d.Write .Viewer.SignedIn}} <a class="button" href="{{$d.Write}}">{{t "write_with_it"}}</a>{{end}}</div>
+<div class="row title"><h1>#{{$d.Tag}}</h1>{{if .Viewer.SignedIn}} <div class="actions tight">{{with $d.Write}}<a class="button" href="{{.}}">{{t "write_with_it"}}</a>{{end}} {{$d.Follow}}</div>{{end}}</div>
 {{with $d.Concepts}}<p class="quiet">{{t "a_concept"}}</p>
 {{range .}}{{template "card" .}}
 {{end}}{{end}}

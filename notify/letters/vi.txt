@@ -1,0 +1,46 @@
+{{define "who"}}{{range $i, $h := .Who}}{{if $i}}{{if and (not $.Others) (eq (len (slice $.Who $i)) 1)}} và {{else}}, {{end}}{{end}}{{$h}}{{end}}{{if .Others}} và {{.Others}} người khác{{end}}{{end -}}
+
+{{define "says" -}}
+{{- if eq .What "replied"}}{{template "who" .}} đã trả lời bạn
+{{- else if eq .What "quoted"}}{{template "who" .}} đã trích bài đăng của bạn
+{{- else if eq .What "named"}}{{template "who" .}} đã nhắc đến bạn
+{{- else if eq .What "answered"}}{{template "who" .}} đã trả lời câu hỏi của bạn
+{{- else if eq .What "commented"}}{{template "who" .}} đã bình luận về bài của bạn
+{{- else if eq .What "reviewed"}}{{template "who" .}} đã kiểm tra bài chứng minh của bạn
+{{- else if eq .What "decided"}}{{if eq .More "correct"}}Người đọc thống nhất rằng bài chứng minh của bạn đúng{{else if eq .More "disputed"}}Người đọc chưa thống nhất về bài chứng minh của bạn{{else}}Người đọc thống nhất rằng bài chứng minh của bạn cần sửa{{end}}
+{{- else if eq .What "solved"}}{{template "who" .}} đã chọn câu trả lời của bạn là lời giải đáp
+{{- else if eq .What "agreed"}}{{template "who" .}} đồng ý với phần kiểm tra của bạn
+{{- else if eq .What "confirmed"}}Một người đọc khác đã xác nhận phần kiểm tra của bạn
+{{- else if eq .What "differs"}}Những người đọc khác có ý kiến khác với phần kiểm tra của bạn
+{{- else if eq .What "sorted"}}{{if eq .More "accepted"}}Biên tập viên đã nhận báo lỗi của bạn{{else if eq .More "fixed"}}Lỗi mà bạn báo đã được sửa{{else if eq .More "declined"}}Biên tập viên đã từ chối báo lỗi của bạn{{else}}Báo lỗi của bạn được mở lại{{end}}
+{{- else if eq .What "revised"}}Bản sách mới có nội dung khác ở chỗ bạn báo lỗi
+{{- else if eq .What "helped"}}Bài của bạn giúp được {{template "who" .}}
+{{- else if eq .What "followed"}}{{template "who" .}} bắt đầu theo dõi bạn
+{{- else if eq .What "asked"}}{{template "who" .}} xin theo dõi bạn
+{{- else if eq .What "accepted"}}{{template "who" .}} đã nhận bạn làm người theo dõi
+{{- else if eq .What "tagged"}}Có bài mới về
+{{- else if eq .What "acted"}}Người kiểm duyệt đã có quyết định về bạn hoặc một bài của bạn
+{{- else}}Có điều mới
+{{- end}}{{if .Title}}{{if eq .What "tagged"}} {{else}}: {{end}}{{.Title}}{{end}}
+{{- end}}
+
+{{define "letter"}}{{if eq (len .Lines) 1}}{{template "says" index .Lines 0}}{{else}}{{.Site}}: {{if .More}}hơn {{end}}{{len .Lines}} thông báo mới{{end}}
+Chào @{{.Handle}},
+
+đây là những điều mới dành cho bạn trên {{.Site}}:
+{{range .Lines}}
+- {{template "says" .}}
+{{- end}}
+{{- if .More}}
+- và nhiều điều khác
+{{- end}}
+
+Đọc ở đây:
+{{.List}}
+
+Chọn điều gì được gửi qua thư:
+{{.Settings}}
+
+Không nhận những thư như thế này nữa:
+{{.End}}
+{{end}}

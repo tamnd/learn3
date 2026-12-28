@@ -62,6 +62,18 @@ func (b *Browser) ClickIn(item, text string) *Browser {
 	return nil
 }
 
+// ClickOn is Click for the first link that has the text somewhere in it, as a line of a list that is one large link.
+func (b *Browser) ClickOn(text string) *Browser {
+	b.t.Helper()
+	for n := range b.all(atom.A) {
+		if strings.Contains(words(n), text) {
+			return b.Open(attr(n, "href"))
+		}
+	}
+	b.t.Fatalf("%s has no link with %q\n%s", b.URL, text, b.Text)
+	return nil
+}
+
 // Link returns the address of the first link with this text, as one that leaves the site.
 func (b *Browser) Link(text string) string {
 	b.t.Helper()
@@ -174,6 +186,9 @@ func (b *Browser) Value(name string) string {
 			if n.DataAtom == atom.Textarea {
 				return raw(n)
 			}
+			if n.DataAtom == atom.Select {
+				return chosen(n)
+			}
 			return attr(n, "value")
 		}
 	}
@@ -191,6 +206,23 @@ func (b *Browser) Copy(class string) string {
 	}
 	b.t.Fatalf("%s has no element with the class %q", b.URL, class)
 	return ""
+}
+
+// chosen returns the value of a list: the entry that is selected, or else the first one.
+func chosen(list *html.Node) string {
+	first, found := "", false
+	for n := range list.Descendants() {
+		if n.DataAtom != atom.Option {
+			continue
+		}
+		if has(n, "selected") {
+			return attr(n, "value")
+		}
+		if !found {
+			first, found = attr(n, "value"), true
+		}
+	}
+	return first
 }
 
 // Data returns the value of the first attribute with this name, as data-make.
@@ -364,13 +396,7 @@ func (b *Browser) fill(form *html.Node, fields []string) url.Values {
 		case n.DataAtom == atom.Textarea:
 			value = raw(n)
 		case n.DataAtom == atom.Select:
-			first := true
-			value = ""
-			for o := range n.Descendants() {
-				if o.DataAtom == atom.Option && (first || has(o, "selected")) {
-					value, first = attr(o, "value"), false
-				}
-			}
+			value = chosen(n)
 		}
 		out.Add(name, value)
 	}

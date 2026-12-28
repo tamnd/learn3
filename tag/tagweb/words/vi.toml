@@ -6,9 +6,18 @@ a_concept = "Sách có một khái niệm mang tên này. Các bài có liên k�
 no_tags = "Không ai dùng thẻ trong 30 ngày qua. Hãy viết một từ có dấu # trong bài, như #topology, để tạo thẻ."
 write_with_it = "Viết bài"
 no_texts = "Không có gì có thẻ này mà bạn đọc được."
+follow = "Theo dõi"
+unfollow = "Bỏ theo dõi"
+follow_hint = "Bạn nhận thông báo khi có người viết bài mới cho mọi người với thẻ này."
+you_follow = "Bạn theo dõi"
+in_use = "Đang được dùng"
 
 [used_by]
 other = "{0} người"
 
 [errors]
+"sign in to follow a tag" = "hãy đăng nhập để theo dõi một thẻ"
+"there is no such tag and no such concept" = "không có thẻ và cũng không có khái niệm này"
+"you follow %d tags, and there is no room for more. Take one away first" = "bạn theo dõi %d thẻ và không còn chỗ cho thẻ khác. Hãy bỏ bớt một thẻ trước"
+"this is not a reference, as tag:knots" = "đây không phải là một tham chiếu như tag:knots"
 "a tag is one word with a letter in it, as #topology" = "thẻ là một từ có ít nhất một chữ cái, như #topology"

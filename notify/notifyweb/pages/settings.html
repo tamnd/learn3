@@ -1,0 +1,28 @@
+{{define "head"}}<script type="module" src="{{asset "notify.js"}}"></script>{{end}}
+{{define "title"}}{{t "settings_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1 data-zone="{{$d.Zone}}">{{t "settings_title"}}</h1>
+{{template "problem" .}}
+{{if eq .Done "saved"}}<p class="done" role="status">{{t "saved"}}</p>{{end}}
+{{if and $d.HasMail (not $d.Address)}}<p class="told">{{t "no_address"}} <a href="{{$d.AddMail}}">{{t "add_address"}}</a></p>{{end}}
+<form method="post" action="/notifications/settings"><input type="hidden" name="topics" value="1">
+<ul class="rows wishes">
+{{range $d.Rows}}<li class="row"><span><b>{{template "topic" .Topic}}</b><br><span class="quiet">{{template "hint" .Topic}}</span></span>
+<span class="wish" role="group" aria-label="{{template "topic" .Topic}}"><label class="check"><input type="checkbox" name="page" value="{{.Topic}}"{{if .Page}} checked{{end}}> <span>{{t "on_page"}}</span></label>
+{{if $d.HasMail}}<select name="mail_{{.Topic}}" aria-label="{{t "by_mail"}}"><option value="off"{{if eq .Mail "off"}} selected{{end}}>{{t "mail_off"}}</option><option value="digest"{{if eq .Mail "digest"}} selected{{end}}>{{t "mail_digest"}}</option><option value="soon"{{if eq .Mail "soon"}} selected{{end}}>{{t "mail_soon"}}</option></select>{{end}}</span></li>
+{{end}}</ul>
+<p class="quiet">{{t "moderation_hint"}}</p>
+{{if $d.HasMail}}<h2>{{t "letters"}}</h2>
+<ul class="rows wishes">
+<li class="row"><label for="letters">{{t "digest"}}</label> <select id="letters" name="letters"><option value="day"{{if eq $d.Letters "day"}} selected{{end}}>{{t "each_day"}}</option><option value="week"{{if eq $d.Letters "week"}} selected{{end}}>{{t "weekly"}}</option><option value="off"{{if eq $d.Letters "off"}} selected{{end}}>{{t "never"}}</option></select></li>
+<li class="row"><label for="quiet_from">{{t "quiet_from"}}</label> <select id="quiet_from" name="quiet_from">{{range $d.Hours}}<option value="{{.N}}"{{if eq .N $d.QuietFrom}} selected{{end}}>{{.Text}}</option>{{end}}</select></li>
+<li class="row"><label for="quiet_to">{{t "quiet_to"}}</label> <select id="quiet_to" name="quiet_to">{{range $d.Hours}}<option value="{{.N}}"{{if eq .N $d.QuietTo}} selected{{end}}>{{.Text}}</option>{{end}}</select></li>
+</ul>
+<p class="quiet">{{t "quiet_hint"}}{{with $d.Zone}} {{t "your_zone" .}}{{end}}</p>{{end}}
+<p class="actions"><button class="main">{{t "save"}}</button> <a class="button" href="/notifications">{{t "back"}}</a></p>
+</form>
+{{end}}
+
+{{define "topic"}}{{if eq . "replies"}}{{t "replies"}}{{else if eq . "checks"}}{{t "checks"}}{{else if eq . "thanks"}}{{t "thanks"}}{{else if eq . "followers"}}{{t "followers"}}{{else}}{{t "tags"}}{{end}}{{end}}
+
+{{define "hint"}}{{if eq . "replies"}}{{t "replies_hint"}}{{else if eq . "checks"}}{{t "checks_hint"}}{{else if eq . "thanks"}}{{t "thanks_hint"}}{{else if eq . "followers"}}{{t "followers_hint"}}{{else}}{{t "tags_hint"}}{{end}}{{end}}

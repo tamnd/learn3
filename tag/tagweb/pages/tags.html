@@ -1,6 +1,9 @@
 {{define "title"}}{{t "tags"}}{{end}}
 {{define "main"}}{{$d := .Data}}
 <h1>{{t "tags"}}</h1>
+{{with $d.Follows}}<h2>{{t "you_follow"}}</h2>
+<p class="pills">{{range .}}<a href="{{.URL}}">{{.Heading}}</a> {{end}}</p>
+<h2>{{t "in_use"}}</h2>{{end}}
 {{if or $d.Tags $d.Concepts}}<p class="quiet">{{t "order"}}</p>{{else}}<p class="end">{{t "no_tags"}}</p>{{end}}
 {{with $d.Concepts}}<h2>{{t "concepts"}}</h2>
 <ul class="rows">

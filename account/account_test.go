@@ -361,6 +361,30 @@ func TestFollow(t *testing.T) {
 	})
 }
 
+// A letter has the rights of the person who gets it.
+func TestViewerOf(t *testing.T) {
+	each(t, Options{Spaces: func(_ context.Context, person id.ID) ([]id.ID, error) { return []id.ID{person + 1000}, nil }}, func(w *world) {
+		ctx := w.t.Context()
+		kim, lan := w.add("kim"), w.add("lan")
+		_, err := w.Follow(ctx, kim, lan)
+		w.ok(err)
+		w.ok(w.SetRole(ctx, kim, Moderator))
+		signed, err := w.Open(ctx, w.signIn("kim"))
+		w.ok(err)
+		got, err := w.ViewerOf(ctx, kim)
+		w.ok(err)
+		if got.User != kim || !got.Staff || got.Session != 0 || !slices.Contains(got.Spaces, lan) || !slices.Equal(got.Spaces, signed.Spaces) {
+			w.t.Fatalf("the viewer is %+v, and after a sign-in it is %+v", got, signed)
+		}
+		_, err = w.Leave(ctx, kim, secret, home)
+		w.ok(err)
+		_, err = w.ViewerOf(ctx, kim)
+		w.kind(errs.NotFound, err)
+		_, err = w.ViewerOf(ctx, 5)
+		w.kind(errs.NotFound, err)
+	})
+}
+
 func TestBlock(t *testing.T) {
 	each(t, Options{}, func(w *world) {
 		ctx := w.t.Context()

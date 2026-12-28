@@ -1,0 +1,275 @@
+package notify
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/id"
+)
+
+// Mail says when the things of a topic go into a letter.
+type Mail string
+
+// The ways to send a topic.
+const (
+	NoMail Mail = "off"
+	Digest Mail = "digest" // in one letter with all others
+	Soon   Mail = "soon"   // in some minutes, but not in the quiet hours
+)
+
+// Letters says how often a person gets a digest.
+type Letters string
+
+// The digests.
+const (
+	Never   Letters = "off" // no letters at all, also none for a topic with Soon
+	EachDay Letters = "day"
+	Weekly  Letters = "week" // on Monday
+)
+
+// Channel says where the things of one topic go.
+type Channel struct {
+	Page bool `json:"page"` // in the list on the site
+	Mail Mail `json:"mail"`
+}
+
+// Settings is what a person chose.
+type Settings struct {
+	Topics    map[Topic]Channel `json:"topics"`
+	Letters   Letters           `json:"letters"`
+	QuietFrom int               `json:"quiet_from"` // the hour from which no letter goes out, in the time of the person
+	QuietTo   int               `json:"quiet_to"`   // the hour at which the digest goes out. When it is the same as QuietFrom, no hour is quiet
+	Zone      string            `json:"zone,omitzero"`
+}
+
+// Change has the settings to change. A nil field, or a topic that is absent, stays as it is.
+type Change struct {
+	Topics    map[Topic]Channel `json:"topics,omitempty"`
+	Letters   *Letters          `json:"letters,omitempty"`
+	QuietFrom *int              `json:"quiet_from,omitempty"`
+	QuietTo   *int              `json:"quiet_to,omitempty"`
+	Zone      *string           `json:"zone,omitempty"`
+	Lang      *string           `json:"lang,omitempty"` // the language of the letters for a person who chose none for the site
+}
+
+func usual() Settings {
+	return Settings{
+		Topics: map[Topic]Channel{
+			Replies:    {true, Digest},
+			Checks:     {true, Digest},
+			Thanks:     {true, NoMail},
+			Followers:  {true, NoMail},
+			Tags:       {true, Digest},
+			Moderation: {true, Soon},
+		},
+		Letters: EachDay, QuietFrom: 22, QuietTo: 7,
+	}
+}
+
+type personRow struct {
+	Person    id.ID
+	Letters   Letters
+	QuietFrom int
+	QuietTo   int
+	Zone      string
+	Lang      string
+	Stop      string
+}
+
+// settings returns the settings of a person, and the row with the parts that the person does not see.
+func settings(tx *db.Tx, person id.ID) (x Settings, r personRow, err error) {
+	x = usual()
+	r = personRow{Person: person, Letters: x.Letters, QuietFrom: x.QuietFrom, QuietTo: x.QuietTo}
+	list, err := tx.All[personRow]("SELECT person, letters, quiet_from, quiet_to, zone, lang, stop FROM notify_person WHERE person = ?", person)
+	if err != nil {
+		return x, r, err
+	}
+	if len(list) > 0 {
+		r = list[0]
+		x.Letters, x.QuietFrom, x.QuietTo, x.Zone = r.Letters, r.QuietFrom, r.QuietTo, r.Zone
+	}
+	type channel struct {
+		Topic Topic
+		Page  bool
+		Mail  Mail
+	}
+	for c, err := range tx.Rows[channel]("SELECT topic, page, mail FROM notify_channel WHERE person = ?", person) {
+		if err != nil {
+			return x, r, err
+		}
+		if _, ok := x.Topics[c.Topic]; ok {
+			x.Topics[c.Topic] = Channel{c.Page, c.Mail}
+		}
+	}
+	return x, r, nil
+}
+
+func save(tx *db.Tx, r personRow) error {
+	_, err := tx.Exec("INSERT INTO notify_person (person, letters, quiet_from, quiet_to, zone, lang, stop) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person) DO UPDATE SET letters = excluded.letters, quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to, zone = excluded.zone, lang = excluded.lang, stop = excluded.stop",
+		r.Person, string(r.Letters), r.QuietFrom, r.QuietTo, r.Zone, r.Lang, r.Stop)
+	return err
+}
+
+// Settings returns the settings of the viewer.
+func (s *Service) Settings(ctx context.Context, v access.Viewer) (x Settings, err error) {
+	if !v.SignedIn() {
+		return x, errSignIn
+	}
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		x, _, err = settings(tx, v.User)
+		return err
+	})
+	return x, err
+}
+
+func (c Change) check() error {
+	for t, x := range c.Topics {
+		if !slices.Contains(Topics(), t) {
+			return errs.Field("topics", "there is no topic %q", t)
+		}
+		if t == Moderation && x != usual().Topics[t] {
+			return errs.Field("topics", "nobody can switch off the decisions of moderators")
+		}
+		if !slices.Contains([]Mail{NoMail, Digest, Soon}, x.Mail) {
+			return errs.Field("topics", "the mail of a topic is off, digest or soon")
+		}
+	}
+	if c.Letters != nil && !slices.Contains([]Letters{Never, EachDay, Weekly}, *c.Letters) {
+		return errs.Field("letters", "the letters are off, day or week")
+	}
+	for _, h := range []struct {
+		field string
+		hour  *int
+	}{{"quiet_from", c.QuietFrom}, {"quiet_to", c.QuietTo}} {
+		if h.hour != nil && (*h.hour < 0 || *h.hour > 23) {
+			return errs.Field(h.field, "an hour is a number from 0 to 23")
+		}
+	}
+	if c.Zone != nil {
+		if _, err := zone(*c.Zone); err != nil {
+			return errs.Field("zone", "there is no time zone with this name")
+		}
+	}
+	if c.Lang != nil && len(*c.Lang) > 200 {
+		return errs.Field("lang", "this is not a language")
+	}
+	return nil
+}
+
+// Set changes the settings of the viewer. What waits for a letter that the person does not want any more is in no letter.
+func (s *Service) Set(ctx context.Context, v access.Viewer, c Change) (x Settings, err error) {
+	if !v.SignedIn() {
+		return x, errSignIn
+	}
+	if err := c.check(); err != nil {
+		return x, err
+	}
+	err = s.db.Write(ctx, func(tx *db.Tx) error {
+		var r personRow
+		if x, r, err = settings(tx, v.User); err != nil {
+			return err
+		}
+		for t, ch := range c.Topics {
+			x.Topics[t] = ch
+			if _, err := tx.Exec("INSERT INTO notify_channel (person, topic, page, mail) VALUES (?, ?, ?, ?) ON CONFLICT (person, topic) DO UPDATE SET page = excluded.page, mail = excluded.mail", v.User, string(t), ch.Page, string(ch.Mail)); err != nil {
+				return err
+			}
+			if ch.Mail == NoMail {
+				var of []string
+				for w, topic := range topics {
+					if topic == t {
+						of = append(of, string(w))
+					}
+				}
+				if _, err := tx.Exec("UPDATE notify_item SET mail = 0 WHERE person = ? AND mail > 0 AND what {{in texts}}", v.User, db.List(of)); err != nil {
+					return err
+				}
+			}
+		}
+		for _, f := range []struct{ to, from *int }{{&x.QuietFrom, c.QuietFrom}, {&x.QuietTo, c.QuietTo}} {
+			if f.from != nil {
+				*f.to = *f.from
+			}
+		}
+		if c.Letters != nil {
+			x.Letters = *c.Letters
+		}
+		if c.Zone != nil {
+			x.Zone = *c.Zone
+		}
+		if c.Lang != nil {
+			r.Lang = *c.Lang
+		}
+		r.Letters, r.QuietFrom, r.QuietTo, r.Zone = x.Letters, x.QuietFrom, x.QuietTo, x.Zone
+		if x.Letters == Never {
+			if err := noLetters(tx, v.User); err != nil {
+				return err
+			}
+		}
+		return save(tx, r)
+	})
+	return x, err
+}
+
+func noLetters(tx *db.Tx, person id.ID) error {
+	_, err := tx.Exec("UPDATE notify_item SET mail = 0 WHERE person = ? AND mail > 0", person)
+	return err
+}
+
+// Stop ends all letters to the person whose letter had this code. The person does not sign in for it.
+func (s *Service) Stop(ctx context.Context, code string) error {
+	return s.db.Write(ctx, func(tx *db.Tx) error {
+		list, err := tx.All[id.ID]("SELECT person FROM notify_person WHERE stop = ? AND stop <> ''", code)
+		if err != nil {
+			return err
+		}
+		if len(list) == 0 {
+			return errs.New(errs.NotFound, "this link is not from a letter of this site")
+		}
+		if _, err := tx.Exec("UPDATE notify_person SET letters = ? WHERE person = ?", string(Never), list[0]); err != nil {
+			return err
+		}
+		return noLetters(tx, list[0])
+	})
+}
+
+// zone finds a time zone. The name Local is the zone of the server, and no person means that.
+func zone(name string) (*time.Location, error) {
+	if name == "Local" || len(name) > 64 {
+		return nil, errs.New(errs.Invalid, "there is no time zone with this name")
+	}
+	return time.LoadLocation(name)
+}
+
+// quiet says whether the person wants no letters at this moment.
+func (x Settings) quiet(now time.Time) bool {
+	h := now.In(x.where()).Hour()
+	if x.QuietFrom <= x.QuietTo {
+		return h >= x.QuietFrom && h < x.QuietTo
+	}
+	return h >= x.QuietFrom || h < x.QuietTo
+}
+
+func (x Settings) where() *time.Location {
+	where, err := zone(x.Zone)
+	if err != nil {
+		return time.UTC
+	}
+	return where
+}
+
+// digest returns the last moment at which a digest was due. All things before it that wait are in the next letter.
+func (x Settings) digest(now time.Time) time.Time {
+	y, m, d := now.In(x.where()).Date()
+	for {
+		t := time.Date(y, m, d, x.QuietTo, 0, 0, 0, x.where())
+		if !t.After(now) && (x.Letters != Weekly || t.Weekday() == time.Monday) {
+			return t
+		}
+		d--
+	}
+}

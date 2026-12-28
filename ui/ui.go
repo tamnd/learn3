@@ -101,6 +101,12 @@ type Link struct {
 
 	// Group joins entries that belong together, as "study". Only the first one that the person can see is in the main bar. On the pages of a group, all its entries are at the top as tabs.
 	Group string
+
+	// Top puts the entry beside the picture of the person on a phone, where the bar at the bottom has no room for it. On a wide window it is in the main bar.
+	Top bool
+
+	// Count returns the number of new things behind the entry. The shell asks for it on each page that a signed-in person opens, and shows it when it is not 0.
+	Count func(r *http.Request) (int, error)
 }
 
 // UI is the feature with the shell. Make it first, and give it to learn3.New with the others.
@@ -447,6 +453,9 @@ type Reactor func(r *http.Request, things []Thing) (map[ref.Ref]template.HTML, e
 type NavItem struct {
 	URL, Text, Icon string
 	Here            bool
+	Top             bool // on a phone, the entry is beside the picture of the person
+	Rest            bool // on a phone, the entry is in the menu of the person
+	Count           int  // the new things behind it
 }
 
 // Choice is a language with its own name.
@@ -564,9 +573,9 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 	for _, l := range u.langs {
 		v.Langs = append(v.Langs, Choice{l, u.words[l].must("this_language")})
 	}
-	groups := map[string][]NavItem{}
+	groups, inBar := map[string][]NavItem{}, 0
 	for _, n := range u.nav {
-		item := NavItem{n.URL, n.words[lang].must(n.Word), n.Icon, here(r.URL.Path, n.URL) || slices.ContainsFunc(n.Also, func(also string) bool { return here(r.URL.Path, also) })}
+		item := NavItem{URL: n.URL, Text: n.words[lang].must(n.Word), Icon: n.Icon, Top: n.Top, Here: here(r.URL.Path, n.URL) || slices.ContainsFunc(n.Also, func(also string) bool { return here(r.URL.Path, also) })}
 		switch {
 		case (n.Member || n.Menu) && !v.Viewer.SignedIn() || n.Staff && !v.Viewer.Staff:
 		case n.Menu:
@@ -579,6 +588,15 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 				if len(groups[n.Group]) > 1 {
 					continue
 				}
+			}
+			if n.Count != nil && v.Viewer.SignedIn() {
+				if item.Count, err = n.Count(r); err != nil {
+					return err
+				}
+			}
+			if !n.Top {
+				inBar++
+				item.Rest = inBar > phoneBar
 			}
 			v.Nav = append(v.Nav, item)
 		}
@@ -628,6 +646,9 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 	_, _ = w.Write(b.Bytes()) // an error here means that the client left
 	return nil
 }
+
+// phoneBar is the number of entries that the main bar has on a phone. The others are in the menu of the person.
+const phoneBar = 5
 
 // here says whether a page belongs to an entry of the main bar.
 func here(path, link string) bool {

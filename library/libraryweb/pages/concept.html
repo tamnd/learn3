@@ -1,7 +1,7 @@
 {{define "head"}}{{template "reader"}}{{end}}
 {{define "title"}}{{.Data.Name.Plain}}{{end}}
 {{define "main"}}{{$d := .Data}}
-{{if $d.Talk.Older}}<h1><a href="?">{{$d.Name.HTML}}</a></h1>{{else}}<h1 class="book">{{$d.Name.HTML}}</h1>
+{{if $d.Talk.Older}}<h1><a href="?">{{$d.Name.HTML}}</a></h1>{{else}}{{if $d.Follow}}<div class="row title"><h1 class="book">{{$d.Name.HTML}}</h1><div class="actions tight">{{$d.Follow}}</div></div>{{else}}<h1 class="book">{{$d.Name.HTML}}</h1>{{end}}
 {{if $d.Text}}<div class="text book" lang="{{$d.In}}">{{$d.Text}}</div>{{end}}
 {{with $d.Home}}<p class="ways"><a href="{{.URL}}">{{t "in_the_text"}} {{with .Number}}{{.}} {{end}}{{.Name.HTML}}</a> <a href="{{$d.Map}}">{{t "on_the_map"}}</a>{{template "write" $d.Write}}</p>
 {{else}}<p class="quiet">{{t "not_defined"}}{{with $d.FirstMet}} {{t "first_met"}} <a href="{{.URL}}">{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</a>.{{end}}</p>

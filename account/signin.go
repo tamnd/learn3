@@ -444,6 +444,30 @@ func (s *Service) Sole(ctx context.Context) (v access.Viewer, err error) {
 	return s.spaces(ctx, v)
 }
 
+// ViewerOf returns what a person may read, for work that no request of the person started, as a letter. It has no session, so it is not for a change in the name of the person. The error has the kind NotFound when the person is not here any more.
+func (s *Service) ViewerOf(ctx context.Context, person id.ID) (v access.Viewer, err error) {
+	type row struct {
+		Lang string
+		Role Role
+	}
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		list, err := tx.All[row]("SELECT lang, role FROM account_user WHERE id = ? AND "+visible, person)
+		if err != nil {
+			return err
+		}
+		if len(list) == 0 {
+			return errs.New(errs.NotFound, "there is no such person")
+		}
+		v = access.Viewer{User: person, Staff: list[0].Role.staff(), Editor: list[0].Role.edits(), Lang: list[0].Lang}
+		v.Spaces, err = circles(tx, person)
+		return err
+	})
+	if err != nil {
+		return access.Viewer{}, err
+	}
+	return s.spaces(ctx, v)
+}
+
 // spaces adds the spaces of other features to a viewer.
 func (s *Service) spaces(ctx context.Context, v access.Viewer) (access.Viewer, error) {
 	if s.opt.Spaces == nil {

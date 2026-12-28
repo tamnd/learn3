@@ -34,6 +34,8 @@ A person who does not understand something asks a question at that place in the 
 
 One box finds all of this: the books, your notes, the posts, the articles and the questions. You can leave out accents, and you can write a formula. [docs/search.md](docs/search.md) says why one result is above another.
 
+The page of notifications tells you who answered you, checked your proof or follows you, and what is new about a tag or a concept that you follow. A letter each morning has what you did not see. [docs/notifications.md](docs/notifications.md) has the rules.
+
 For one person on one computer, `learn3 serve --single` is enough. It has the library, the notes and your study, with no account and no settings file.
 
 ## Use as a library

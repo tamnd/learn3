@@ -1,0 +1,46 @@
+{{define "who"}}{{range $i, $h := .Who}}{{if $i}}{{if and (not $.Others) (eq (len (slice $.Who $i)) 1)}} and {{else}}, {{end}}{{end}}{{$h}}{{end}}{{if .Others}} and {{.Others}} {{if eq .Others 1}}other{{else}}others{{end}}{{end}}{{end -}}
+
+{{define "says" -}}
+{{- if eq .What "replied"}}{{template "who" .}} replied to you
+{{- else if eq .What "quoted"}}{{template "who" .}} quoted your post
+{{- else if eq .What "named"}}{{template "who" .}} mentioned you
+{{- else if eq .What "answered"}}{{template "who" .}} answered your question
+{{- else if eq .What "commented"}}{{template "who" .}} commented on your text
+{{- else if eq .What "reviewed"}}{{template "who" .}} checked your proof
+{{- else if eq .What "decided"}}{{if eq .More "correct"}}Your readers agree that your proof is correct{{else if eq .More "disputed"}}Your readers do not agree about your proof{{else}}Your readers agree that your proof needs work{{end}}
+{{- else if eq .What "solved"}}{{template "who" .}} marked your answer as the solution
+{{- else if eq .What "agreed"}}{{template "who" .}} agrees with your check
+{{- else if eq .What "confirmed"}}Another reader confirmed your check
+{{- else if eq .What "differs"}}Other readers have another opinion than your check
+{{- else if eq .What "sorted"}}{{if eq .More "accepted"}}The editors accepted your report{{else if eq .More "fixed"}}The error that you reported is corrected{{else if eq .More "declined"}}The editors declined your report{{else}}Your report is open again{{end}}
+{{- else if eq .What "revised"}}A new edition has another text at the place of your report
+{{- else if eq .What "helped"}}Your text helped {{template "who" .}}
+{{- else if eq .What "followed"}}{{template "who" .}} started to follow you
+{{- else if eq .What "asked"}}{{template "who" .}} asked to follow you
+{{- else if eq .What "accepted"}}{{template "who" .}} accepted you as a follower
+{{- else if eq .What "tagged"}}There are new texts about
+{{- else if eq .What "acted"}}A moderator made a decision about you or a text of yours
+{{- else}}Something new happened
+{{- end}}{{if .Title}}{{if eq .What "tagged"}} {{else}}: {{end}}{{.Title}}{{end}}
+{{- end}}
+
+{{define "letter"}}{{if eq (len .Lines) 1}}{{template "says" index .Lines 0}}{{else}}{{.Site}}: {{if .More}}more than {{end}}{{len .Lines}} new notifications{{end}}
+Hello @{{.Handle}},
+
+this is new for you on {{.Site}}:
+{{range .Lines}}
+- {{template "says" .}}
+{{- end}}
+{{- if .More}}
+- and more
+{{- end}}
+
+Read it here:
+{{.List}}
+
+Choose what comes by mail:
+{{.Settings}}
+
+Get no more letters like this one:
+{{.End}}
+{{end}}
