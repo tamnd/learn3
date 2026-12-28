@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/errs"
@@ -48,7 +49,14 @@ func New(s *group.Service, u *ui.UI, opt Options) (*Web, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := web.Need("role_teacher", "role_assistant", "role_moderator"); err != nil {
+	need := []string{"role_teacher", "role_assistant", "role_moderator"}
+	for _, r := range s.Used().Names() {
+		need = append(need, "right_"+r)
+	}
+	for _, what := range group.Acts() {
+		need = append(need, "did_"+what)
+	}
+	if err := web.Need(need...); err != nil {
 		return nil, err
 	}
 	return &Web{s, web, opt}, nil
@@ -70,6 +78,12 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("POST /groups/{id}/members", a.act)
 	m.Page("GET /groups/{id}/members/{handle}", a.member, httpx.Member())
 	m.Page("GET /groups/{id}/members/{handle}/owner", a.handPage, httpx.Member())
+	m.Page("GET /groups/{id}/roles", a.roles, httpx.Member())
+	m.Page("POST /groups/{id}/roles", a.role)
+	m.Page("GET /groups/{id}/roles/new", a.rolePage, httpx.Member())
+	m.Page("GET /groups/{id}/roles/{role}", a.rolePage, httpx.Member())
+	m.Page("POST /groups/{id}/roles/{role}", a.role)
+	m.Page("GET /groups/{id}/record", a.record, httpx.Member())
 	m.Page("GET /groups/{id}/invites", a.invites, httpx.Member())
 	m.Page("POST /groups/{id}/invites", a.invite)
 	m.Page("GET /groups/{id}/leave", a.sure("leave"), httpx.Member())
@@ -181,6 +195,9 @@ func (d groupData) MayInvite() bool { return d.Rights.Has(group.Invite) }
 func (d groupData) MayAccept() bool { return d.Rights.Has(group.Accept) }
 
 func (d groupData) MayRemove() bool { return d.Rights.Has(group.Remove) }
+
+// MayRoles reports whether the viewer can change roles.
+func (d groupData) MayRoles() bool { return d.Rights.Has(group.ManageRoles) }
 
 // Sorts reports whether the viewer sees more than one list of people.
 func (d groupData) Sorts() bool { return d.MayAccept() || d.MayRemove() }
@@ -364,6 +381,12 @@ type memberData struct {
 	Person group.Member
 	Places []place
 	Remove bool // the viewer can remove the person
+	Why    []reason
+}
+
+type reason struct {
+	group.Reason
+	By string // the names of the roles
 }
 
 func (a *Web) personIn(r *http.Request) (d memberData, err error) {
@@ -386,7 +409,16 @@ func (a *Web) member(w http.ResponseWriter, r *http.Request) error {
 	}
 	ctx, v := r.Context(), viewer(r)
 	d.Remove = d.Person.Under && d.Rights.Has(group.Remove)
-	if d.Rights.Has(group.ManageRoles) {
+	if d.MayRoles() || d.Person.ID == v.User {
+		all, err := a.s.Explain(ctx, v, d.ID, d.Person.ID)
+		if err != nil {
+			return err
+		}
+		for _, x := range all {
+			d.Why = append(d.Why, reason{x, strings.Join(x.Roles, ", ")})
+		}
+	}
+	if d.MayRoles() {
 		roles, err := a.s.Roles(ctx, v, d.ID)
 		if err != nil {
 			return err
@@ -446,7 +478,7 @@ func (a *Web) invitesOf(r *http.Request) (d invitesData, err error) {
 	}
 	ctx, v := r.Context(), viewer(r)
 	d.Site, d.Uses, d.Days, d.Terms = httpx.Site(r, a.opt.URL), "10", 7, []int{1, 7, 30, group.MaxDays}
-	if d.List, err = a.s.Invites(ctx, v, d.ID); err != nil || !d.Rights.Has(group.ManageRoles) {
+	if d.List, err = a.s.Invites(ctx, v, d.ID); err != nil || !d.MayRoles() {
 		return d, err
 	}
 	me, err := a.s.Member(ctx, v, d.ID, v.User)

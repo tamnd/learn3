@@ -9,6 +9,11 @@
 <form class="actions tight" method="post" action="{{$g.URL}}/members"><input type="hidden" name="handle" value="{{$p.Handle}}"><input type="hidden" name="role" value="{{.ID}}">{{if .Has}}<button name="do" value="take">{{t "take_role"}}</button>{{else}}<button name="do" value="give">{{t "give_role"}}</button>{{end}}</form>
 {{else if .Has}}<span class="quiet">{{t "has_role"}}</span>{{end}}</li>
 {{end}}</ul>{{end}}
+{{with $g.Why}}<h2>{{if eq $p.ID $.Viewer.User}}{{t "my_rights"}}{{else}}{{t "can_title"}}{{end}}</h2>
+{{if $p.Owner}}<p class="quiet">{{t "can_owner"}}</p>{{else if $p.Co}}<p class="quiet">{{t "can_co"}}</p>
+{{else}}<ul class="rows">
+{{range .}}<li class="row"><span>{{t (printf "right_%s" .Right)}}</span> <span class="quiet">{{if eq .From "members"}}{{t "from_members"}}{{else if .Has}}{{t "from_roles" .By}}{{else}}{{t "from_nothing"}}{{end}}</span></li>
+{{end}}</ul>{{end}}{{end}}
 {{if and $g.Mine (not $p.Owner)}}<h2>{{t "co_owner"}}</h2>
 <div class="row"><p class="quiet">{{t "co_hint"}}</p>
 <form class="actions tight" method="post" action="{{$g.URL}}/members"><input type="hidden" name="handle" value="{{$p.Handle}}">{{if $p.Co}}<button name="do" value="not_co">{{t "take_role"}}</button>{{else}}<button name="do" value="co">{{t "make_co"}}</button>{{end}}</form></div>

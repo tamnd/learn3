@@ -1,0 +1,22 @@
+{{define "title"}}{{template "role_title" .Data}}, {{.Data.Name}}{{end}}
+{{define "role_title"}}{{if .All}}{{t "all_members"}}{{else if .Role.ID}}{{.Role.Name}}{{else}}{{t "new_role"}}{{end}}{{end}}
+{{define "main"}}{{$g := .Data}}{{$r := $g.Role}}
+<h1>{{template "role_title" $g}}</h1>
+<p class="quiet"><a href="{{$g.URL}}/roles">{{$g.Name}}</a></p>
+{{template "problem" .}}
+{{if not $g.Can}}<p class="quiet">{{t "higher"}}</p>{{end}}
+<form class="stack" method="post" action="{{$g.At}}">
+{{if not $g.All}}<label for="name">{{t "role_name"}}</label>
+<input id="name" name="name" value="{{$g.Label}}" autocomplete="off" required maxlength="40"{{if not $g.Can}} disabled{{end}} {{wrong . "name"}}>{{end}}
+<fieldset><legend>{{if $g.All}}{{t "member_rights"}}{{else}}{{t "role_rights"}}{{end}}</legend>
+{{range $g.Boxes}}<label class="check"><input type="checkbox" name="right" value="{{.Name}}"{{if .Has}} checked{{end}}{{if not .Can}} disabled{{end}}> <span>{{t (printf "right_%s" .Name)}}</span></label>
+{{end}}</fieldset>
+{{if $g.Can}}<p class="actions"><button class="main" name="do" value="save">{{if or $r.ID $g.All}}{{t "save"}}{{else}}{{t "make_role"}}{{end}}</button></p>{{end}}
+</form>
+{{if and $r.ID $g.Can}}{{if or $g.Up $g.Down}}<h2>{{t "role_place"}}</h2>
+<p class="quiet">{{t "role_place_hint"}}</p>
+<form class="actions" method="post" action="{{$g.At}}">{{if $g.Up}}<button name="do" value="up">{{t "role_up"}}</button>{{end}} {{if $g.Down}}<button name="do" value="down">{{t "role_down"}}</button>{{end}}</form>{{end}}
+<h2>{{t "role_delete"}}</h2>
+<div class="row"><p class="quiet">{{t "role_delete_hint"}}</p>
+<form method="post" action="{{$g.At}}"><button class="bad" name="do" value="delete">{{t "role_delete"}}</button></form></div>{{end}}
+{{end}}

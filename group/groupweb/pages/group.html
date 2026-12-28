@@ -6,6 +6,9 @@
 {{if $g.Member}}{{if $g.MayInvite}}<a class="button main" href="{{$g.URL}}/invites">{{t "invite"}}</a>{{end}}
 <details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
 <li><a href="{{$g.URL}}/members">{{icon "person"}}{{t "members"}}</a></li>
+{{if $g.MayRoles}}<li><a href="{{$g.URL}}/roles">{{icon "tags"}}{{t "roles"}}</a></li>
+<li><a href="{{$g.URL}}/record">{{icon "history"}}{{t "record"}}</a></li>{{end}}
+{{if not $g.Runs}}<li><a href="{{$g.URL}}/members/{{.Me.Handle}}">{{icon "check"}}{{t "my_rights"}}</a></li>{{end}}
 {{if $g.Runs}}<li><a href="{{$g.URL}}/edit">{{icon "edit"}}{{t "edit"}}</a></li>{{end}}
 {{if $g.Mine}}<li><a class="bad" href="{{$g.URL}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>{{else}}<li><a class="bad" href="{{$g.URL}}/leave">{{icon "leave"}}{{t "leave"}}</a></li>{{end}}
 </ul></details>{{end}}
