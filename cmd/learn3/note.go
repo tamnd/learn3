@@ -61,23 +61,7 @@ func notes(ctx context.Context, args []string, env func(string) string, stdout, 
 			return err
 		}
 	}
-	if *site == "" {
-		fmt.Fprintln(stderr, "learn3 note sync: give the address of the site with --site")
-		return errUsage
-	}
-	token := env("LEARN3_TOKEN")
-	if *tokenFile != "" {
-		b, err := os.ReadFile(*tokenFile)
-		if err != nil {
-			return err
-		}
-		token = string(b)
-	}
-	if token = strings.TrimSpace(token); token == "" {
-		fmt.Fprintln(stderr, "learn3 note sync: put an API token in LEARN3_TOKEN, or give its file with --token-file")
-		return errUsage
-	}
-	c, err := client.New(*site, token)
+	c, err := connect("learn3 note sync", *site, *tokenFile, env, stderr)
 	if err != nil {
 		return err
 	}
@@ -100,14 +84,40 @@ func notes(ctx context.Context, args []string, env func(string) string, stdout, 
 	if errors.Is(err, notesync.ErrMany) {
 		return fmt.Errorf("%w. If this is right, use --yes", err)
 	}
-	if errs.KindOf(err) == errs.SignIn {
-		return fmt.Errorf("the site does not know this token. Make a new one in the settings of your account: %w", err)
-	}
 	if err != nil {
-		return err
+		return refused(err)
 	}
 	if len(did) == 0 && !*quiet {
 		fmt.Fprintln(stdout, "The folder and the site are equal already")
 	}
 	return nil
+}
+
+// connect returns a client for a site, with the token from LEARN3_TOKEN or from a file.
+func connect(command, site, tokenFile string, env func(string) string, stderr io.Writer) (*client.Client, error) {
+	if site == "" {
+		fmt.Fprintln(stderr, command+": give the address of the site with --site")
+		return nil, errUsage
+	}
+	token := env("LEARN3_TOKEN")
+	if tokenFile != "" {
+		b, err := os.ReadFile(tokenFile)
+		if err != nil {
+			return nil, err
+		}
+		token = string(b)
+	}
+	if token = strings.TrimSpace(token); token == "" {
+		fmt.Fprintln(stderr, command+": put an API token in LEARN3_TOKEN, or give its file with --token-file")
+		return nil, errUsage
+	}
+	return client.New(site, token)
+}
+
+// refused says what to do when a site does not take the token.
+func refused(err error) error {
+	if errs.KindOf(err) == errs.SignIn {
+		return fmt.Errorf("the site does not know this token. Make a new one in the settings of your account: %w", err)
+	}
+	return err
 }

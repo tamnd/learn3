@@ -115,6 +115,7 @@ Do not give the password on the command line, because other users of the compute
 | `learn3 restore` | Brings a backup into a data folder without a database |
 | `learn3 pack` | Installs the content of a subject, goes back to the edition before, or checks a pack. See [Content](#content) |
 | `learn3 note sync` | Makes a folder of Markdown files and your notes equal. It runs on your own computer. See [Notes as files](notes.md) |
+| `learn3 review` | Shows your cards in the terminal and sends your answers to the site. It runs on your own computer, with an API token that has `study:read` and `study:write` |
 | `learn3 doctor` | Looks for problems and says how to correct them. With `--quiet` it shows only the problems |
 | `learn3 version` | Shows the version |
 

@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - Cards with the schedule FSRS-6. They come from the checks, the definitions and the theorems of a book, and from your notes. You set the minutes for one day. A session goes on when the network is away for a short time, and it works with the keys 1 to 4.
+- `learn3 review` shows your cards in the terminal and sends the answers to the site.
 
 ## 0.4.1 (2026-12-28)
 

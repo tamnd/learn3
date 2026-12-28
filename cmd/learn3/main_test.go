@@ -80,6 +80,10 @@ func TestCommandLine(t *testing.T) {
 		{[]string{"note", "sync", "--help"}, false, "-token-file"},
 		{[]string{"note", "sync", "."}, true, "--site"},
 		{[]string{"note", "sync", "--site", "https://learn.example"}, true, "LEARN3_TOKEN"},
+		{[]string{"review", "--help"}, false, "study:write"},
+		{[]string{"review", "now"}, true, "learn3 review --site"},
+		{[]string{"review"}, true, "--site"},
+		{[]string{"review", "--site", "https://learn.example"}, true, "LEARN3_TOKEN"},
 		{[]string{"pack", "check", "../../library/pack/testdata/small", "--quiet"}, false, "6 sections, 7 items, 3 concepts, 1 figures, 0 errors"},
 	} {
 		var out bytes.Buffer
