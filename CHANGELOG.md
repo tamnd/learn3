@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.6.1 (2026-12-28)
+
+Groups. People who study together can make a study circle, a class or a community, with an owner, roles, rules and invites. The number at the bell now changes on an open page. A group has no place to write yet. The channels are there for programs, and their pages come with the chat in one of the next versions.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - The number at the bell changes on an open page, without a new load. A program that uses the packages can send its own signals to open pages with the package `live`.
