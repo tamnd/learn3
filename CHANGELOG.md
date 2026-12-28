@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.6.4 (2026-12-29)
+
+Three new kinds of channels in a group. A group can have a channel for questions and discussions, a channel for the notes and articles of its members, and a channel for news. The page about groups in the folder `docs` tells you who can read and write in each kind.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - Channels with threads. In such a channel the members of a group ask questions and mark the answer that helps them, or start a discussion with comments in the order of time. The person who makes a channel chooses between messages and threads. A new class and a new community have the channel "Questions". People who look after the group can delete texts, and can close a thread and open it again. A program uses the parameter `channel` of `/api/v1/threads`. Run `learn3 migrate` after the update.
