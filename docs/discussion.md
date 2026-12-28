@@ -1,6 +1,6 @@
-# Questions and answers
+# Questions, comments and talks
 
-A question stays where other people can find it again. This page has the rules for it. The numbers are choices, and we want to look at them again when many people use learn3.
+A question stays where other people can find it again. An article, a shared note and a prompt in a book have a place for comments. This page has the rules for all of them. The numbers are choices, and we want to look at them again when many people use learn3.
 
 ## Where a question is
 
@@ -27,6 +27,23 @@ A solution to an exercise is closed until you open it. It is open at once when y
 
 An answer has replies in one list. A reply to a reply is in the same list and starts with the name of the person.
 
+## Comments and talks
+
+An article has comments below its text, and so has a note that somebody shares with a link. The oldest comment is the first one, and nothing changes this order. Each comment has replies in one list, as an answer has.
+
+A chapter ends with some prompts to talk about. Each prompt has a link to its own page with the talk. The number in the link is the count of the comments and replies. The page `/questions/talks` has all talks, and the one with the newest comment is the first.
+
+You can read the comments when you can read the thing that they are about:
+
+- Everybody can read the comments under an article and the talk about a prompt.
+- Only the author and the people who have a link can read the comments under a shared note. All links of one note show the same comments. The author reads them on the page where they make the links. There are no reactions and no reports there, because the moderators cannot open the note.
+
+The author of an article or a note can close the comments. Then nobody can write a new one, and the ones that are there stay. The author can open them again, and can delete each comment under their text.
+
+When an article becomes a draft again, or when a note has no link any more, other people cannot open the comments. They come back together with the article or the link. You find your comments in the export of your data in both cases.
+
+A talk belongs to the place of the prompt in the list. When a new edition of a book puts another prompt in that place, the old comments are below the new prompt.
+
 ## Changing and deleting
 
 You can change your question and your answers. Each old text stays in a history that everybody can read. When you changed the text on another device in the meantime, learn3 shows both texts and saves nothing before you decide.
@@ -43,8 +60,10 @@ The export of your data has all your questions, answers and their old texts. Whe
 | The text of a question, what you tried, and an answer | 10000 characters each |
 | A reply | 2000 characters |
 | Answers to one question | 500 |
-| Replies to one answer | 200 |
+| A comment | 10000 characters |
+| Comments in one place | 5000 |
+| Replies to one answer or one comment | 200 |
 | Questions of a new person in one day | 5 |
-| Answers and replies of a new person in one day | 20 |
+| Answers, comments and replies of a new person in one day | 20 |
 
 A person is new for three days, and until three of their texts stayed up for one day.

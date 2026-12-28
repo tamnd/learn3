@@ -1,5 +1,5 @@
 {{define "rows"}}<ul class="rows asks">
-{{range .}}<li><a class="thing" href="{{.URL}}"><b{{with .Lang}} lang="{{.}}"{{end}}>{{doc .Heading}}</b> <span class="quiet">{{if .Marked}}<span class="solved">{{icon "check"}}<span class="hide">{{t "solved"}}</span></span> {{end}}{{t "answers" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}</span></a></li>
+{{range .}}<li><a class="thing" href="{{.URL}}"><b{{with .Lang}} lang="{{.}}"{{end}}>{{doc .Heading}}</b> <span class="quiet">{{if .Marked}}<span class="solved">{{icon "check"}}<span class="hide">{{t "solved"}}</span></span> {{end}}{{if eq .Kind "talk"}}{{t "comments_n" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{short .Active.Time}}{{else}}{{t "answers" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{end}}</span></a></li>
 {{end}}</ul>{{end}}
 
 {{define "box"}}{{$d := .Data}}{{if or $d.Threads .Viewer.SignedIn}}<section class="talk"><div class="row title"><h2 id="questions">{{t "questions"}}</h2>{{if .Viewer.SignedIn}}<a class="button" href="{{$d.Ask}}">{{t "ask"}}</a>{{end}}</div>
@@ -9,11 +9,12 @@
 {{define "words"}}{{with .HTML}}<div class="text"{{with $.Lang}} lang="{{.}}"{{end}}>{{doc .}}</div>{{end}}{{end}}
 
 {{define "menu"}}{{if .Mine}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
-<li><a href="{{.At}}/edit">{{icon "edit"}}{{t "edit"}}</a></li>
-<li><a class="bad" href="{{.At}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>
-</ul></details>{{else if .Report}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
-<li><a href="/report?object={{.Object}}&amp;back={{.Back}}">{{icon "report"}}{{t "report"}}</a></li>
-</ul></details>{{end}}{{end}}
+<li><a href="{{.At}}/edit{{.Key}}">{{icon "edit"}}{{t "edit"}}</a></li>
+<li><a class="bad" href="{{.At}}/delete{{.Key}}">{{icon "delete"}}{{t "delete"}}</a></li>
+</ul></details>{{else if or .Report .Owner}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+{{if .Report}}<li><a href="/report?object={{.Object}}&amp;back={{.Back}}">{{icon "report"}}{{t "report"}}</a></li>
+{{end}}{{if .Owner}}<li><a class="bad" href="{{.At}}/delete{{.Key}}">{{icon "delete"}}{{t "delete"}}</a></li>
+{{end}}</ul></details>{{end}}{{end}}
 
 {{define "hidden_mine"}}<p class="quiet">{{t "hidden_mine"}} <a href="/moderation">{{t "why_hidden"}}</a></p>{{end}}
 
@@ -30,16 +31,16 @@
 
 {{define "answer"}}<article class="entry">
 {{if .Removed}}<p class="quiet">{{t "removed_answer"}}</p>{{else if and .Hidden (not .Mine)}}<p class="quiet">{{t "hidden_answer"}}</p>{{else}}
-<header class="head">{{template "by" .Author}} <a class="quiet" href="/comments/{{.ID}}">{{short .At}}</a>
-{{- if not .Edited.IsZero}} <a class="quiet" href="/comments/{{.ID}}/history">{{t "edited"}}</a>{{end}}
+<header class="head">{{template "by" .Author}} <a class="quiet" href="/comments/{{.ID}}{{.Key}}">{{short .At}}</a>
+{{- if not .Edited.IsZero}} <a class="quiet" href="/comments/{{.ID}}/history{{.Key}}">{{t "edited"}}</a>{{end}}
 {{- if and .Marked (not .Marks)}} <span class="mark best">{{t "the_answer"}}</span>{{end}}
-{{- if .Asker}} <span class="mark">{{t "asker"}}</span>{{end}}
+{{- if .Asker}} <span class="mark">{{t "asker"}}</span>{{else if .Writer}} <span class="mark">{{t "writer"}}</span>{{end}}
 {{- if eq .Gives "hint"}} <span class="mark">{{t "hint"}}</span>{{else if eq .Gives "solution"}} <span class="mark">{{t "solution"}}</span>{{end}}
 {{template "menu" .Menu}}</header>
 {{if .Hidden}}{{template "hidden_mine"}}{{end}}
 {{template "words" .}}
 {{if and (not .Only) (or .Member .Reactions)}}<ul class="acts">
-{{if .Member}}<li><a href="/comments/{{.ID}}/reply" aria-label="{{t "reply"}}" title="{{t "reply"}}">{{icon "reply"}}{{with .Replies}}{{len .}}{{end}}</a></li>
+{{if .Member}}<li><a href="/comments/{{.ID}}/reply{{.Key}}" aria-label="{{t "reply"}}" title="{{t "reply"}}">{{icon "reply"}}{{with .Replies}}{{len .}}{{end}}</a></li>
 {{end}}{{if .Marks}}<li><form method="post" action="/threads/{{.Thread}}/mark"><input type="hidden" name="answer" value="{{if not .Marked}}{{.ID}}{{end}}"><button class="count-of" aria-pressed="{{.Marked}}">{{icon "check"}}{{t "mark"}}</button></form></li>
 {{end}}{{.Reactions}}</ul>{{end}}{{end}}
 </article>
@@ -47,24 +48,42 @@
 {{range .}}<li id="c{{.ID}}">{{template "answer" .}}</li>
 {{end}}</ol>{{end}}{{end}}
 
-{{define "compose"}}{{$d := .Data.Form}}<form class="compose" method="post" action="{{if $d.Edit}}/comments/{{$d.Edit.ID}}/edit{{else}}/threads/{{$d.Thread.ID}}/comments{{end}}">
+{{define "compose"}}{{$d := .Data.Form}}<form class="compose" method="post" action="{{$d.Action}}">
 {{template "avatar" .Me}}
 <div class="paper">
 {{template "problem" .}}
 {{if $d.Edit}}<input type="hidden" name="version" value="{{$d.Version}}">{{end}}
 {{with $d.Reply}}<input type="hidden" name="reply" value="{{.ID}}">{{end}}
-{{if $d.Short}}{{template "editor" (editor . (t "write_reply") $d.Editor)}}{{else}}{{template "editor" (editor . (t "write_answer") $d.Editor)}}{{end}}
+{{if $d.Short}}{{template "editor" (editor . (t "write_reply") $d.Editor)}}{{else if $d.Room}}{{template "editor" (editor . (t "write_comment") $d.Editor)}}{{else}}{{template "editor" (editor . (t "write_answer") $d.Editor)}}{{end}}
 <div class="send">
 <span class="choices">{{if $d.Asks}}<select name="gives" aria-label="{{t "gives"}}"><option value="">{{t "gives_nothing"}}</option><option value="hint"{{if eq $d.Gives "hint"}} selected{{end}}>{{t "gives_hint"}}</option><option value="solution"{{if eq $d.Gives "solution"}} selected{{end}}>{{t "gives_solution"}}</option></select>{{else if $d.Edit}}<span class="quiet">{{t "edit_hint"}}</span>{{end}}</span>
 <span class="count quiet" hidden></span>
 <noscript><button name="do" value="preview">{{t "show_preview"}}</button></noscript>
-<button class="main">{{if $d.Edit}}{{t "save"}}{{else if $d.Short}}{{t "reply"}}{{else}}{{t "send"}}{{end}}</button>
+<button class="main">{{if $d.Edit}}{{t "save"}}{{else if $d.Short}}{{t "reply"}}{{else if $d.Room}}{{t "say"}}{{else}}{{t "send"}}{{end}}</button>
 </div>
 </div>
 </form>{{end}}
 
-{{define "said"}}{{if eq .Done "ask"}}<p class="hide" role="status">{{t "done_ask"}}</p>{{else if eq .Done "say"}}<p class="hide" role="status">{{t "done_say"}}</p>{{else if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "mark"}}<p class="hide" role="status">{{t "done_mark"}}</p>{{else if eq .Done "unmark"}}<p class="hide" role="status">{{t "done_unmark"}}</p>{{else if eq .Done "delete"}}<p class="done" role="status">{{t "done_delete"}}</p>{{else if eq .Done "gone"}}<p class="done" role="status">{{t "done_gone"}}</p>{{end}}{{end}}
+{{define "said"}}{{if eq .Done "ask"}}<p class="hide" role="status">{{t "done_ask"}}</p>{{else if eq .Done "say"}}<p class="hide" role="status">{{t "done_say"}}</p>{{else if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "mark"}}<p class="hide" role="status">{{t "done_mark"}}</p>{{else if eq .Done "unmark"}}<p class="hide" role="status">{{t "done_unmark"}}</p>{{else if eq .Done "close"}}<p class="done" role="status">{{t "done_close"}}</p>{{else if eq .Done "open"}}<p class="done" role="status">{{t "done_open"}}</p>{{else if eq .Done "delete"}}<p class="done" role="status">{{t "done_delete"}}</p>{{else if eq .Done "gone"}}<p class="done" role="status">{{t "done_gone"}}</p>{{end}}{{end}}
 
-{{define "inspect"}}<h2{{with .Question.Lang}} lang="{{.}}"{{end}}>{{doc .Question.Heading}}</h2>
+{{define "said_here"}}{{$d := .Data}}{{if $d.Answers}}<ol class="entries">
+{{range $d.Answers}}<li id="c{{.ID}}">{{template "answer" .}}</li>
+{{end}}</ol>
+{{else if not $d.Question.Closed}}<p class="quiet">{{t "nothing_said"}}</p>{{end}}{{end}}
+
+{{define "write_here"}}{{$d := .Data}}{{if $d.Question.Closed}}<p class="quiet">{{t "closed_here"}}</p>
+{{else if $d.Form}}{{template "compose" .}}
+{{else if not .Viewer.SignedIn}}<p class="actions"><a class="button" href="{{.SignIn}}">{{t "sign_in_comment"}}</a></p>{{end}}{{end}}
+
+{{define "close"}}{{if .Data.Owner}}<form method="post" action="{{.Data.Close}}">{{if .Data.Question.Closed}}<button>{{t "open_it"}}</button>{{else}}<button name="closed" value="1">{{t "close_it"}}</button>{{end}}</form>{{end}}{{end}}
+
+{{define "under"}}<section class="talk"><div class="row title"><h2 id="comments">{{t "comments"}}</h2>{{template "close" .}}</div>
+{{template "said_here" .}}
+{{with .Data.All}}<p><a href="{{.}}">{{t "more_comments"}}</a></p>{{end}}
+{{template "write_here" .}}</section>{{end}}
+
+{{define "prompt"}}<p class="say"><a href="{{.URL}}" lang="{{.Lang}}">{{if .N}}{{t "comments_n" .N}}{{else}}{{t "talk_about"}}{{end}}</a></p>{{end}}
+
+{{define "inspect"}}<h2{{with .Question.Lang}} lang="{{.}}"{{end}}>{{if .Question.Heading}}{{doc .Question.Heading}}{{else}}{{t "comments"}}{{end}}</h2>
 {{with .Question.Card}}{{template "card" .}}{{end}}
 {{if .Answer}}{{template "answer" .Answer}}{{else}}{{template "question" .Question}}{{end}}{{end}}

@@ -6,11 +6,15 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/blog"
+	"github.com/tamnd/learn3/discuss"
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/library"
+	"github.com/tamnd/learn3/note"
 	"github.com/tamnd/learn3/practice"
 	"github.com/tamnd/learn3/react"
 	"github.com/tamnd/learn3/ref"
@@ -59,6 +63,120 @@ func inside(content *library.Service) func(ctx context.Context, thing ref.Ref) (
 		names, err := content.Olds(ctx, all...)
 		return slices.SortedFunc(maps.Keys(names), func(a, b ref.Ref) int { return strings.Compare(a.String(), b.String()) }), err
 	}
+}
+
+// rooms are the features that have things with comments, and the content with its prompts. Each of them can be nil.
+type rooms struct {
+	articles *blog.Service
+	notes    *note.Service
+	content  *library.Service
+}
+
+// places finds the things that the viewer of the context can see.
+func (x rooms) places(ctx context.Context, spots []discuss.Spot) (map[discuss.Spot]discuss.Place, error) {
+	v, out := access.From(ctx), make(map[discuss.Spot]discuss.Place, len(spots))
+	var articles []ref.Ref
+	pages := map[ref.Ref]prompts{}
+	for _, s := range spots {
+		switch {
+		case s.About.Kind == ref.Article && s.N == 0 && x.articles != nil:
+			articles = append(articles, s.About)
+		case s.About.Kind == ref.Note && s.N == 0 && x.notes != nil:
+			c, err := x.note(ctx, v, s.About)
+			if errs.KindOf(err) == errs.NotFound {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			out[s] = discuss.Place{Card: c, Title: c.Title} // the audience is nobody, because only a link opens the note
+		case s.About.Kind == ref.Section && s.N > 0 && x.content != nil:
+			p, ok := pages[s.About]
+			if !ok {
+				var err error
+				if p, err = x.page(ctx, v, s.About); err != nil {
+					return nil, err
+				}
+				pages[s.About] = p
+			}
+			if html, words := library.PromptAt(p.text, s.N); html != "" {
+				out[s] = discuss.Place{Card: p.card, Title: words, HTML: html, Names: p.names, Audience: access.Everybody}
+			}
+		}
+	}
+	if len(articles) == 0 {
+		return out, nil
+	}
+	cards, err := x.articles.Resolve(ctx, v, articles)
+	for _, a := range articles {
+		if c, ok := cards[a]; ok {
+			out[discuss.Spot{About: a}] = discuss.Place{Card: c, Title: c.Title, Audience: access.Everybody}
+		}
+	}
+	return out, err
+}
+
+// note returns the card of a note for its author, and for a person with a link to it.
+func (x rooms) note(ctx context.Context, v access.Viewer, about ref.Ref) (ref.Card, error) {
+	if secret := discuss.Key(ctx); secret != "" {
+		n, err := x.notes.Linked(ctx, secret)
+		if err == nil && about == ref.Of(ref.Note, n.ID) {
+			return ref.Card{Ref: about, Title: titled(n.Title, n.Day), URL: "/n/" + secret, Author: n.Author.ID}, nil
+		}
+		if err != nil && errs.KindOf(err) != errs.NotFound {
+			return ref.Card{}, err
+		}
+	}
+	number, ok := about.ID()
+	if !ok {
+		return ref.Card{}, noNote
+	}
+	n, err := x.notes.Get(ctx, v, number)
+	if err != nil {
+		return ref.Card{}, err
+	}
+	if !n.Deleted.IsZero() {
+		return ref.Card{}, noNote
+	}
+	return ref.Card{Ref: about, Title: titled(n.Title, n.Day()), URL: "/notes/" + number.String(), Author: v.User}, nil
+}
+
+// titled returns the title of a note. The page of a day has none.
+func titled(title string, day time.Time) string {
+	if title == "" && !day.IsZero() {
+		return day.Format(time.DateOnly)
+	}
+	return title
+}
+
+var noNote = errs.New(errs.NotFound, "there is no such note")
+
+// prompts is a page of a book that can have prompts at its end.
+type prompts struct {
+	card  ref.Card
+	text  string
+	names []ref.Ref
+}
+
+// page returns a page with exercises. Another page has no prompts, and the result has no text.
+func (x rooms) page(ctx context.Context, v access.Viewer, about ref.Ref) (p prompts, err error) {
+	f, e, err := present(ctx, x.content, about, noSection)
+	if errs.KindOf(err) == errs.NotFound {
+		return p, nil
+	}
+	if err != nil {
+		return p, err
+	}
+	at, ok := e.Section(f.Name)
+	if !ok || at.Section.Kind != "exercises" {
+		return p, nil
+	}
+	p.card = f.Card
+	if p.text, _, err = x.content.Section(ctx, e, f.Name, v.Lang); err != nil {
+		return p, err
+	}
+	p.names, err = x.content.Names(ctx, f.Ref)
+	return p, err
 }
 
 // work returns the last text of the viewer about an exercise for the form of a question.

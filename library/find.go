@@ -305,7 +305,14 @@ func (f *finder) card(n name) (Found, bool) {
 	case SectionName, LabelName:
 		// A path is not a label, and a label is not a path.
 		if p, ok := f.e.Section(n.name); ok && (n.kind == LabelName) == (n.name == p.Section.Label) {
-			return f.found(n, p.Section.Title, join(p.Section.Number, f.e.Text(p.Volume.Title, f.lang)), p.Section.Path), true
+			number := p.Section.Number
+			if c := p.Chapter; number == "" && c != nil {
+				// Each chapter has a page "Exercises", so the card says which chapter it is.
+				if number = c.Number; p.Section.Kind != "opening" {
+					number = strings.TrimSpace(number + " " + f.e.Text(c.Title, f.lang))
+				}
+			}
+			return f.found(n, p.Section.Title, join(number, f.e.Text(p.Volume.Title, f.lang)), p.Section.Path), true
 		}
 		if i := f.items[n.name]; n.kind == LabelName && i != nil {
 			p, _ := f.e.Section(i.Section)

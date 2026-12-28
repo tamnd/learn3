@@ -245,7 +245,7 @@ func threadRow(tx *db.Tx, x id.ID) (thread, error) {
 	return list[0], nil
 }
 
-// place returns a question that the viewer can open. It can be hidden or deleted, and then only its answers are there to read.
+// place returns a question or a room that the viewer can open. It can be hidden or deleted, and then only its answers are there to read.
 func (s *Service) place(ctx context.Context, v access.Viewer, x id.ID) (t thread, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		t, err = threadRow(tx, x)
@@ -253,6 +253,10 @@ func (s *Service) place(ctx context.Context, v access.Viewer, x id.ID) (t thread
 	})
 	if err != nil {
 		return thread{}, err
+	}
+	if t.Kind != Question {
+		_, err := s.enter(ctx, v, &t)
+		return t, err
 	}
 	if !v.CanRead(t.Author, t.Audience) {
 		return thread{}, errGone

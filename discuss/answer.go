@@ -33,6 +33,14 @@ func (s *Service) Say(ctx context.Context, v access.Viewer, thread id.ID, n Say)
 	case t.Hidden:
 		return Comment{}, errHidden
 	}
+	return s.say(ctx, v, t, n)
+}
+
+// say publishes a text in a thread that the viewer can open. A room without a row gets one.
+func (s *Service) say(ctx context.Context, v access.Viewer, t thread, n Say) (_ Comment, err error) {
+	if t.Closed {
+		return Comment{}, errClosed
+	}
 	c := comment{ID: s.opt.IDs.Next(), Thread: t.ID, Author: v.User, Gives: n.Gives, HTMLVersion: doc.Version, Version: 1}
 	var det Details
 	if n.ReplyTo != 0 {
@@ -74,7 +82,11 @@ func (s *Service) Say(ctx context.Context, v access.Viewer, thread id.ID, n Say)
 		if err := s.newcomer(tx, v, true); err != nil {
 			return err
 		}
-		if err := room(tx, c); err != nil {
+		if err := s.open(tx, &t); err != nil {
+			return err
+		}
+		c.Thread = t.ID
+		if err := fits(tx, t.Kind, c); err != nil {
 			return err
 		}
 		if _, err := tx.Exec("INSERT INTO discuss_comment (id, thread, reply_to, author, gives, body, html, html_v, lang, version, edited, hidden, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, 0)",
@@ -119,14 +131,17 @@ func gives(t thread, c comment) error {
 	return errs.Field("gives", "an answer gives a hint or a solution")
 }
 
-// room checks that the place for a comment is still there, and that it is not full.
-func room(tx *db.Tx, c comment) error {
+// fits checks that the place for a comment is still there and open, and that it is not full.
+func fits(tx *db.Tx, kind Kind, c comment) error {
 	const open = "SELECT COUNT(*) FROM "
-	n, err := tx.One[int](open+"discuss_thread WHERE id = ? AND deleted = 0 AND hidden = 0", c.Thread)
+	n, err := tx.One[int](open+"discuss_thread WHERE id = ? AND deleted = 0 AND hidden = 0 AND closed = 0", c.Thread)
 	if err != nil {
 		return err
 	}
-	if n == 0 {
+	switch {
+	case n == 0 && kind != Question:
+		return errClosed
+	case n == 0:
 		return errGone
 	}
 	if c.ReplyTo != 0 {
@@ -141,10 +156,12 @@ func room(tx *db.Tx, c comment) error {
 		return err
 	}
 	switch {
-	case c.ReplyTo == 0 && n >= MaxAnswers:
+	case kind != Question && c.ReplyTo == 0 && n >= MaxComments:
+		return errs.New(errs.Denied, "there are %d comments here, and there is no room for more", n)
+	case kind == Question && c.ReplyTo == 0 && n >= MaxAnswers:
 		return errs.New(errs.Denied, "this question has %d answers, and there is no room for more", n)
 	case c.ReplyTo != 0 && n >= MaxReplies:
-		return errs.New(errs.Denied, "this answer has %d replies, and there is no room for more", n)
+		return errs.New(errs.Denied, "this text has %d replies, and there is no room for more", n)
 	}
 	return nil
 }
@@ -217,9 +234,14 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, x id.ID, n Edit) (C
 	return s.showComment(ctx, v, t, c)
 }
 
-// DeleteComment deletes an answer or a reply. An answer with replies leaves an empty place above them.
+// DeleteComment deletes an answer, a comment or a reply. One with replies leaves an empty place above them. The author of an article can delete each comment under it.
 func (s *Service) DeleteComment(ctx context.Context, v access.Viewer, x id.ID) error {
 	c, t, err := s.myComment(ctx, v, x)
+	if errs.KindOf(err) == errs.Denied {
+		if _, room, e := s.both(ctx, v, x); e == nil && room.mine(v) {
+			t, err = room, nil
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -292,7 +314,7 @@ func (s *Service) myComment(ctx context.Context, v access.Viewer, x id.ID) (comm
 		return comment{}, thread{}, err
 	}
 	if !v.SignedIn() || c.Author != v.User {
-		return comment{}, thread{}, errs.New(errs.Denied, "only the author can change a text")
+		return c, thread{}, errs.New(errs.Denied, "only the author can change a text")
 	}
 	var t thread
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {

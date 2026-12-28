@@ -6,17 +6,18 @@ import (
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/ref"
 )
 
-// find reads the question or the comment of a reference. The question is always there, also for a comment. There is no filter for a viewer.
+// find reads the question or the comment of a reference. For a comment it also returns the question or the room. Nobody can report a room. There is no filter for a viewer.
 func find(tx *db.Tx, object ref.Ref) (t thread, c *comment, err error) {
 	x, ok := object.ID()
 	switch {
 	case ok && object.Kind == ref.Thread:
 		t, err = threadRow(tx, x)
-		if err == nil && !t.Deleted.IsZero() {
+		if err == nil && (!t.Deleted.IsZero() || t.Kind != Question) {
 			err = errGone
 		}
 		return t, nil, err
@@ -31,6 +32,18 @@ func find(tx *db.Tx, object ref.Ref) (t thread, c *comment, err error) {
 	return t, nil, errGone
 }
 
+// show fills a room with what everybody can see of it. The title stays empty when the thing is not public any more.
+func (s *Service) show(ctx context.Context, lang string, t *thread) error {
+	if t.Kind == Question {
+		return nil
+	}
+	_, err := s.enter(ctx, access.Viewer{Lang: lang}, t)
+	if errs.KindOf(err) == errs.NotFound {
+		return nil
+	}
+	return err
+}
+
 // Copy returns the card and the text of a question, an answer or a reply for a report to the moderators. There is no filter for a viewer.
 func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error) {
 	var t thread
@@ -39,6 +52,9 @@ func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text
 		t, c, err = find(tx, object)
 		return err
 	})
+	if err == nil {
+		err = s.show(ctx, "", &t)
+	}
 	if err != nil {
 		return card, "", err
 	}
@@ -56,6 +72,9 @@ func (s *Service) Inspect(ctx context.Context, lang string, object ref.Ref) (Thr
 		t, c, err = find(tx, object)
 		return err
 	})
+	if err == nil {
+		err = s.show(ctx, lang, &t)
+	}
 	if err != nil {
 		return Thread{}, nil, err
 	}

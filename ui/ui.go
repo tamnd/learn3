@@ -483,6 +483,31 @@ func (web *Web) Part(r *http.Request, name string, data any) (template.HTML, err
 	return template.HTML(b.String()), nil //nolint:gosec // a template made it
 }
 
+// Form is Part for a template with a form or a link to the sign-in. Its dot is a View, as on a page, but it has no entries of the main bar.
+func (web *Web) Form(r *http.Request, name string, data any) (template.HTML, error) {
+	v, err := web.u.view(r, data)
+	if err != nil {
+		return "", err
+	}
+	return web.Part(r, name, v)
+}
+
+// view returns what the dot of a page and the dot of a part have in common.
+func (u *UI) view(r *http.Request, data any) (*View, error) {
+	v := &View{
+		Site: u.opt.Name, Viewer: access.From(r.Context()), Lang: u.Lang(r), Theme: theme(r), Path: r.URL.RequestURI(), SignIn: u.opt.SignIn, SignOut: u.opt.SignOut, Single: u.opt.Single,
+		Done: r.URL.Query().Get("done"), Data: data,
+	}
+	if v.Viewer.SignedIn() && u.opt.People != nil {
+		people, err := u.opt.People(r.Context(), []id.ID{v.Viewer.User})
+		if err != nil {
+			return nil, err
+		}
+		v.Me = people[v.Viewer.User]
+	}
+	return v, nil
+}
+
 // Fail shows a form again with the error, when the person can do something about it. Any other error goes back to the caller, and httpx makes an error page.
 func (web *Web) Fail(w http.ResponseWriter, r *http.Request, page string, data any, err error) error {
 	e, ok := errors.AsType[*errs.Error](err)
@@ -526,10 +551,11 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 	if t == nil {
 		return fmt.Errorf("ui: %s has no page %s", web.name, page)
 	}
-	v := &View{
-		Site: u.opt.Name, Viewer: access.From(r.Context()), Lang: lang, Theme: theme(r), Path: r.URL.RequestURI(), SignIn: u.opt.SignIn, SignOut: u.opt.SignOut, Single: u.opt.Single,
-		Done: r.URL.Query().Get("done"), Problem: p, Data: data,
+	v, err := u.view(r, data)
+	if err != nil {
+		return err
 	}
+	v.Problem = p
 	for _, l := range u.langs {
 		v.Langs = append(v.Langs, Choice{l, u.words[l].must("this_language")})
 	}
@@ -561,15 +587,7 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 			}
 		}
 	}
-	if v.Viewer.SignedIn() && u.opt.People != nil {
-		people, err := u.opt.People(r.Context(), []id.ID{v.Viewer.User})
-		if err != nil {
-			return err
-		}
-		v.Me = people[v.Viewer.User]
-	}
 	if u.opt.Notice != nil {
-		var err error
 		if v.Notice, err = u.opt.Notice(r); err != nil {
 			return err
 		}

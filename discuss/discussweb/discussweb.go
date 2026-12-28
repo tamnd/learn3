@@ -1,4 +1,4 @@
-// Package discussweb has the pages of questions: the lists, a question with its answers, and the forms.
+// Package discussweb has the pages of questions, the comments under a thing and the talks about prompts: the lists, a page with its texts, and the forms.
 package discussweb
 
 import (
@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/discuss"
@@ -37,6 +38,9 @@ type Options struct {
 	// Work returns the last text that the viewer wrote about an exercise. The form for a question can take it. It is empty when there is none.
 	Work func(r *http.Request, exercise ref.Ref) (string, error)
 
+	// Talks says that the site has texts with prompts. Then there is a list of the talks about them.
+	Talks bool
+
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool
 }
@@ -51,7 +55,7 @@ type Web struct {
 
 // New reads the files of the pages.
 func New(s *discuss.Service, u *ui.UI, opt Options) (*Web, error) {
-	web, err := u.Web("discuss", files, ui.Link{URL: "/questions", Word: "questions", Icon: "questions", Order: 12, Also: []string{"/threads", "/comments"}})
+	web, err := u.Web("discuss", files, ui.Link{URL: "/questions", Word: "questions", Icon: "questions", Order: 12, Also: []string{"/threads", "/comments", "/talk"}})
 	if err != nil {
 		return nil, err
 	}
@@ -69,6 +73,11 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /questions", a.all)
 	m.Page("GET /questions/open", a.open)
 	m.Page("GET /questions/yours", a.yours, httpx.Member())
+	m.Page("GET /questions/talks", a.talks)
+
+	m.Page("GET /talk", keyed(a.room))
+	m.Page("POST /talk", keyed(a.sayIn), httpx.Member(), httpx.Cost(3), httpx.MaxBody(maxBody))
+	m.Page("POST /talk/close", keyed(a.close), httpx.Member())
 
 	m.Page("GET /threads/new", a.askPage, httpx.Member())
 	m.Page("POST /threads", a.ask, httpx.Member(), httpx.Cost(3), httpx.MaxBody(maxBody))
@@ -81,13 +90,13 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("POST /threads/{id}/mark", a.mark, httpx.Member())
 	m.Page("POST /threads/{id}/comments", a.say, httpx.Member(), httpx.Cost(3), httpx.MaxBody(maxBody))
 
-	m.Page("GET /comments/{id}", a.find)
-	m.Page("GET /comments/{id}/reply", a.replyPage, httpx.Member())
-	m.Page("GET /comments/{id}/edit", a.editPage, httpx.Member())
-	m.Page("POST /comments/{id}/edit", a.edit, httpx.Member(), httpx.MaxBody(maxBody))
-	m.Page("GET /comments/{id}/delete", a.sureComment, httpx.Member())
-	m.Page("POST /comments/{id}/delete", a.deleteComment, httpx.Member())
-	m.Page("GET /comments/{id}/history", a.commentHistory)
+	m.Page("GET /comments/{id}", keyed(a.find))
+	m.Page("GET /comments/{id}/reply", keyed(a.replyPage), httpx.Member())
+	m.Page("GET /comments/{id}/edit", keyed(a.editPage), httpx.Member())
+	m.Page("POST /comments/{id}/edit", keyed(a.edit), httpx.Member(), httpx.MaxBody(maxBody))
+	m.Page("GET /comments/{id}/delete", keyed(a.sureComment), httpx.Member())
+	m.Page("POST /comments/{id}/delete", keyed(a.deleteComment), httpx.Member())
+	m.Page("GET /comments/{id}/history", keyed(a.commentHistory))
 }
 
 func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
@@ -136,7 +145,8 @@ func to(w http.ResponseWriter, r *http.Request, address string) error {
 
 // questions is a page with a list.
 type questions struct {
-	Tab     string // all, open or yours
+	Tab     string // all, open, yours or talks
+	Talks   bool   // there is a list of the talks
 	About   *ref.Card
 	Query   string // the parameter "about" for the links to the other lists
 	Ask     string // the address of the form
@@ -157,6 +167,10 @@ func (a *Web) yours(w http.ResponseWriter, r *http.Request) error {
 	return a.list(w, r, "yours", discuss.Query{By: viewer(r).User})
 }
 
+func (a *Web) talks(w http.ResponseWriter, r *http.Request) error {
+	return a.list(w, r, "talks", discuss.Query{Talks: true})
+}
+
 func (a *Web) list(w http.ResponseWriter, r *http.Request, tab string, q discuss.Query) (err error) {
 	if q.Before, err = number(r.URL.Query().Get("before")); err != nil {
 		return err
@@ -165,7 +179,7 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request, tab string, q discuss
 	if err != nil {
 		return err
 	}
-	d := questions{Tab: tab, Before: q.Before != 0, Ask: ask(about)}
+	d := questions{Tab: tab, Talks: a.opt.Talks, Before: q.Before != 0, Ask: ask(about)}
 	more := url.Values{}
 	if !about.IsZero() {
 		if d.About, err = a.s.About(r.Context(), viewer(r), about); err != nil {
@@ -229,7 +243,7 @@ func (a *Web) Box(r *http.Request, about ref.Ref) (template.HTML, error) {
 		list, d.All = list[:boxSize], "/questions?about="+url.QueryEscape(about.String())
 	}
 	d.Threads = list
-	return a.web.Part(r, "box", &ui.View{Lang: a.u.Lang(r), Viewer: viewer(r), Data: d})
+	return a.web.Form(r, "box", d)
 }
 
 // named returns the newest questions about a thing. Their cards are empty, because the page is about the thing.
@@ -245,7 +259,9 @@ func (a *Web) named(r *http.Request, about ref.Ref, limit int) ([]discuss.Thread
 type text struct {
 	Member bool // the viewer can write
 	Mine   bool
+	Owner  bool   // the viewer can delete it, because it is a comment under their text
 	Report bool   // the menu has an entry to report it
+	Key    string // the end of each address, with the secret of a shared note
 	Only   bool   // there are no links to reply, mark and react
 	Back   string // the page and the place in it, for a form in the text
 
@@ -273,6 +289,7 @@ type answer struct {
 	discuss.Comment
 	text
 	Asker  bool // the person who asked wrote it
+	Writer bool // the author of the thing that the comments are under wrote it
 	Closed bool // it has the solution of an exercise that the viewer did not finish
 	Open   bool // the address leads into the closed part
 	Marks  bool // the viewer can mark it, or take the mark away
@@ -301,10 +318,21 @@ type talk struct {
 	Form     *draft // nil when the viewer cannot answer
 }
 
-func page(question id.ID, n int) string {
-	address := "/threads/" + question.String()
+// add puts parameters behind an address, which can have some already.
+func add(address string, more url.Values) string {
+	switch {
+	case len(more) == 0:
+		return address
+	case strings.Contains(address, "?"):
+		return address + "&" + more.Encode()
+	}
+	return address + "?" + more.Encode()
+}
+
+// page returns the address of a page of a question or a room.
+func page(address string, n int) string {
 	if n > 1 {
-		address += "?page=" + strconv.Itoa(n)
+		return add(address, url.Values{"page": {strconv.Itoa(n)}})
 	}
 	return address
 }
@@ -320,14 +348,26 @@ func (a *Web) talk(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := a.s.Finish(r.Context(), a.view(r), []*discuss.Thread{&t.Thread}, t.Comments()...); err != nil {
-		return err
+	if t.Thread.Kind != discuss.Question {
+		return to(w, r, page(t.Thread.URL(), t.Page))
 	}
-	closed, err := a.closed(r, t.Thread)
+	d, err := a.texts(r, t, open)
 	if err != nil {
 		return err
 	}
-	d := talk{Question: question{t.Thread, a.text(r, t.Thread.Author.ID)}, Page: t.Page, Pages: t.Pages}
+	return a.web.Show(w, r, "thread", d)
+}
+
+// texts makes a page of a question or a room ready. The closed answer with the id open is open.
+func (a *Web) texts(r *http.Request, t discuss.Talk, open id.ID) (d talk, err error) {
+	if err := a.s.Finish(r.Context(), a.view(r), []*discuss.Thread{&t.Thread}, t.Comments()...); err != nil {
+		return d, err
+	}
+	closed, err := a.closed(r, t.Thread)
+	if err != nil {
+		return d, err
+	}
+	d = talk{Question: question{t.Thread, a.text(r, t.Thread.Author.ID)}, Page: t.Page, Pages: t.Pages}
 	for _, s := range t.Answers {
 		one := a.answer(r, t.Thread, s.Comment, closed)
 		one.Open = open == one.ID
@@ -336,19 +376,20 @@ func (a *Web) talk(w http.ResponseWriter, r *http.Request) error {
 		}
 		d.Answers = append(d.Answers, one)
 	}
+	address := t.Thread.URL()
+	if t.Thread.Kind != discuss.Question {
+		address = add(address, key(r))
+	}
 	if t.Page > 1 {
-		d.Prev = page(x, t.Page-1)
+		d.Prev = page(address, t.Page-1)
 	}
 	if t.Page < t.Pages {
-		d.Next = page(x, t.Page+1)
+		d.Next = page(address, t.Page+1)
 	}
-	if viewer(r).SignedIn() && !t.Thread.Removed && !t.Thread.Hidden {
-		d.Form = &draft{Thread: t.Thread}
+	if viewer(r).SignedIn() && !t.Thread.Removed && !t.Thread.Hidden && !t.Thread.Closed {
+		d.Form = &draft{Thread: t.Thread, Key: key(r)}
 	}
-	if err := a.react(r, &d); err != nil {
-		return err
-	}
-	return a.web.Show(w, r, "thread", d)
+	return d, a.react(r, &d)
 }
 
 // closed says that the solutions in the answers to a question are closed for the viewer.
@@ -367,7 +408,13 @@ func (a *Web) answer(r *http.Request, t discuss.Thread, c discuss.Comment, close
 	one := answer{Comment: c, text: a.text(r, c.Author.ID)}
 	one.Asker = c.Author.ID != 0 && c.Author.ID == t.Author.ID
 	one.Closed = closed && !one.Mine && c.Gives == discuss.Solution
-	one.Marks = c.ReplyTo == 0 && !c.Removed && !c.Hidden && one.Member && !t.Removed && t.Author.ID == viewer(r).User
+	if t.Kind != discuss.Question {
+		one.Writer, one.Asker = c.Author.ID != 0 && c.Author.ID == t.Owner, false
+		one.Owner, one.Key = owns(viewer(r), t), add("", key(r))
+		one.Member = one.Member && !t.Closed
+		one.Report = one.Report && !t.Private
+	}
+	one.Marks = t.Kind == discuss.Question && c.ReplyTo == 0 && !c.Removed && !c.Hidden && one.Member && !t.Removed && t.Author.ID == viewer(r).User
 	return one
 }
 
@@ -381,7 +428,7 @@ func (a *Web) react(r *http.Request, d *talk) error {
 
 	var things []ui.Thing
 	rows := map[ref.Ref]*text{}
-	add := func(x ref.Ref, author id.ID, place string, helps, there bool, t *text) {
+	put := func(x ref.Ref, author id.ID, place string, helps, there bool, t *text) {
 		t.Back = here + place
 		if there {
 			rows[x] = t
@@ -389,9 +436,9 @@ func (a *Web) react(r *http.Request, d *talk) error {
 		}
 	}
 	asked := &d.Question
-	add(ref.Of(ref.Thread, asked.ID), asked.Author.ID, "", false, !asked.Removed && !asked.Hidden, &asked.text)
+	put(ref.Of(ref.Thread, asked.ID), asked.Author.ID, "", false, asked.Kind == discuss.Question && !asked.Removed && !asked.Hidden, &asked.text)
 	comment := func(c *answer) {
-		add(ref.Of(ref.Comment, c.ID), c.Author.ID, "#c"+c.ID.String(), true, !c.Removed && !c.Hidden, &c.text)
+		put(ref.Of(ref.Comment, c.ID), c.Author.ID, "#c"+c.ID.String(), true, !c.Removed && !c.Hidden, &c.text)
 	}
 	for i := range d.Answers {
 		comment(&d.Answers[i])
@@ -399,7 +446,8 @@ func (a *Web) react(r *http.Request, d *talk) error {
 			comment(&d.Answers[i].Replies[j])
 		}
 	}
-	if a.opt.React == nil || len(things) == 0 {
+	// Only the people with the link can see a text under a shared note, and the reactions do not know them.
+	if a.opt.React == nil || len(things) == 0 || asked.Private {
 		return nil
 	}
 	all, err := a.opt.React(r, things)
@@ -424,11 +472,11 @@ func (a *Web) find(w http.ResponseWriter, r *http.Request) error {
 
 // place returns the address of an answer or a reply on the page of its question. The page opens a closed answer that has the reply in it.
 func (a *Web) place(r *http.Request, x id.ID, done ...string) (string, error) {
-	asked, n, err := a.s.Locate(r.Context(), viewer(r), x)
+	address, n, err := a.s.Locate(r.Context(), viewer(r), x)
 	if err != nil {
 		return "", err
 	}
-	q := url.Values{}
+	q := key(r)
 	if n > 1 {
 		q.Set("page", strconv.Itoa(n))
 	}
@@ -449,11 +497,7 @@ func (a *Web) place(r *http.Request, x id.ID, done ...string) (string, error) {
 	for _, word := range done {
 		q.Set("done", word)
 	}
-	address := page(asked, 0)
-	if len(q) > 0 {
-		address += "?" + q.Encode()
-	}
-	return address + "#c" + x.String(), nil
+	return add(address, q) + "#c" + x.String(), nil
 }
 
 // Inspect returns a question, or an answer below the title of its question, as HTML for the page of a report. It is as its author sees it. The caller must check that the viewer is a moderator with a report about it.
@@ -518,7 +562,7 @@ func (a *Web) commentHistory(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return a.history(w, r, history{c.Author, c.Lang, "/comments/" + x.String(), list})
+	return a.history(w, r, history{c.Author, c.Lang, add("/comments/"+x.String(), key(r)), list})
 }
 
 func (a *Web) history(w http.ResponseWriter, r *http.Request, d history) error {

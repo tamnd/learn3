@@ -8,4 +8,5 @@
 {{if $n.HTML}}<div class="text paper">{{doc $n.HTML}}</div>{{else}}<p class="quiet">{{t "no_text"}}</p>{{end}}
 <p class="quiet">{{t "shared_by_link"}} {{t "saved_at"}} {{ago $n.Saved}}.</p>
 </article>
+{{$n.Comments}}
 {{end}}

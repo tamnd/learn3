@@ -20,6 +20,8 @@ type sharing struct {
 	Links []note.Link
 	Times []int
 	Days  int
+
+	Comments template.HTML
 }
 
 func (a *Web) sharing(r *http.Request) (d sharing, err error) {
@@ -27,7 +29,12 @@ func (a *Web) sharing(r *http.Request) (d sharing, err error) {
 	if d.Note, err = a.get(r); err != nil {
 		return d, err
 	}
-	d.Links, err = a.s.Links(r.Context(), viewer(r), d.ID)
+	if d.Links, err = a.s.Links(r.Context(), viewer(r), d.ID); err != nil {
+		return d, err
+	}
+	if a.opt.Comments != nil && len(d.Links) > 0 {
+		d.Comments, err = a.opt.Comments(r, ref.Of(ref.Note, d.ID), "")
+	}
 	return d, err
 }
 
@@ -82,7 +89,8 @@ func (a *Web) unshare(w http.ResponseWriter, r *http.Request) error {
 
 type sharedData struct {
 	note.Shared
-	Report string // the address of the form for a report
+	Report   string // the address of the form for a report
+	Comments template.HTML
 }
 
 func (a *Web) shared(w http.ResponseWriter, r *http.Request) error {
@@ -96,6 +104,11 @@ func (a *Web) shared(w http.ResponseWriter, r *http.Request) error {
 	d := sharedData{Shared: n}
 	if a.opt.Report && viewer(r).SignedIn() && viewer(r).User != n.Author.ID {
 		d.Report = "/report?object=" + string(note.SharedKind) + ":" + secret + "&back=/n/" + secret
+	}
+	if a.opt.Comments != nil {
+		if d.Comments, err = a.opt.Comments(r, ref.Of(ref.Note, n.ID), secret); err != nil {
+			return err
+		}
 	}
 	return a.web.Show(w, r, "shared", d)
 }

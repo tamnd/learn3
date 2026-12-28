@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"encoding/json/v2"
+	"html/template"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -39,6 +40,9 @@ type Options struct {
 
 	// Opened says which exercises the viewer finished. A hidden text with the solution of such an exercise is open.
 	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+
+	// Comments returns the comments under an article and the form for a new one, as HTML. Without it, an article has no comments.
+	Comments func(r *http.Request, article ref.Ref) (template.HTML, error)
 
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool

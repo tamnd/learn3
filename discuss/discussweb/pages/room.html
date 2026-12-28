@@ -1,0 +1,12 @@
+{{define "title"}}{{if eq .Data.Question.Kind "talk"}}{{t "talk"}}{{else}}{{t "comments"}}{{end}}: {{.Data.Question.Title}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$q := $d.Question}}
+{{template "said" .}}
+<div class="row title"><h1>{{if eq $q.Kind "talk"}}{{t "talk"}}{{else}}{{t "comments"}}{{end}}</h1>{{template "close" .}}</div>
+{{with $q.Card}}{{template "card" .}}{{end}}
+{{with $q.HTML}}<div class="text asked">{{doc .}}</div>{{end}}
+<h2 id="comments" class="hide">{{t "comments"}}</h2>
+{{with $d.Prev}}<nav class="older"><a href="{{.}}#comments">{{t "comments_before"}}</a></nav>{{end}}
+{{template "said_here" .}}
+{{with $d.Next}}<nav class="older"><a href="{{.}}#comments">{{t "more_comments"}}</a></nav>{{end}}
+{{template "write_here" .}}
+{{end}}

@@ -1,7 +1,9 @@
 package discussweb
 
 import (
+	"maps"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -231,13 +233,32 @@ type draft struct {
 	Edit    *discuss.Comment // the text that the form changes
 	Version int
 	Changed bool
+
+	Key url.Values // the secret of a shared note
 }
+
+// Room says that the text is a comment, and not an answer.
+func (d draft) Room() bool { return d.Thread.Kind != discuss.Question }
+
+// Action returns the address that takes the form.
+func (d draft) Action() string {
+	switch {
+	case d.Edit != nil:
+		return add("/comments/"+d.Edit.ID.String()+"/edit", d.Key)
+	case d.Room():
+		return d.Back()
+	}
+	return d.Thread.URL() + "/comments"
+}
+
+// Back returns the address of the question or the room.
+func (d draft) Back() string { return add(d.Thread.URL(), d.Key) }
 
 // Short says that the text is a reply.
 func (d draft) Short() bool { return d.Reply != nil || d.Edit != nil && d.Edit.ReplyTo != 0 }
 
 // Asks says that the form asks what the answer gives.
-func (d draft) Asks() bool { return d.Thread.About.Kind == ref.Exercise && !d.Short() }
+func (d draft) Asks() bool { return !d.Room() && d.Thread.About.Kind == ref.Exercise && !d.Short() }
 
 // Editor describes the field.
 func (d draft) Editor() ui.Editor {
@@ -276,7 +297,7 @@ func (a *Web) replyPage(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := draft{Thread: t, Reply: c}
+	d := draft{Thread: t, Reply: c, Key: key(r)}
 	if c.ReplyTo != 0 && c.Author.ID != viewer(r).User {
 		// The replies to one answer are in one list, so the name says whom this one is for.
 		d.Text = "@" + c.Author.Handle + " "
@@ -285,15 +306,24 @@ func (a *Web) replyPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Web) say(w http.ResponseWriter, r *http.Request) error {
-	f, err := httpx.Form(r)
-	if err != nil {
-		return err
-	}
 	x, err := number(r.PathValue("id"))
 	if err != nil {
 		return err
 	}
-	d := draft{Text: lines(f.Get("text")), Gives: discuss.Gives(f.Get("gives"))}
+	return a.publish(w, r, func(n discuss.Say) (discuss.Comment, error) {
+		return a.s.Say(r.Context(), viewer(r), x, n)
+	}, func() (discuss.Thread, error) {
+		return a.s.Get(r.Context(), viewer(r), x)
+	})
+}
+
+// publish takes the form for an answer, a comment or a reply. The function get returns the question or the room for a page that shows the form again.
+func (a *Web) publish(w http.ResponseWriter, r *http.Request, say func(discuss.Say) (discuss.Comment, error), get func() (discuss.Thread, error)) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	d := draft{Key: key(r), Text: lines(f.Get("text")), Gives: discuss.Gives(f.Get("gives"))}
 	var above id.ID
 	if s := f.Get("reply"); s != "" {
 		if d.Reply, d.Thread, err = a.one(r, s); err != nil {
@@ -301,7 +331,7 @@ func (a *Web) say(w http.ResponseWriter, r *http.Request) error {
 		}
 		above = d.Reply.ID
 	} else {
-		if d.Thread, err = a.s.Get(r.Context(), viewer(r), x); err != nil {
+		if d.Thread, err = get(); err != nil {
 			return err
 		}
 		if err := a.s.Finish(r.Context(), a.view(r), []*discuss.Thread{&d.Thread}); err != nil {
@@ -311,7 +341,7 @@ func (a *Web) say(w http.ResponseWriter, r *http.Request) error {
 	if f.Get("do") == "preview" {
 		return a.preview(w, r, d)
 	}
-	c, err := a.s.Say(r.Context(), viewer(r), x, discuss.Say{Text: d.Text, ReplyTo: above, Gives: d.Gives, Lang: a.u.Lang(r)})
+	c, err := say(discuss.Say{Text: d.Text, ReplyTo: above, Gives: d.Gives, Lang: a.u.Lang(r)})
 	if err != nil {
 		return a.web.Fail(w, r, "write", write{&d}, err)
 	}
@@ -348,7 +378,7 @@ func (a *Web) editPage(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "write", write{&draft{Thread: t, Text: c.Text, Gives: c.Gives, Edit: c, Version: c.Version}})
+	return a.web.Show(w, r, "write", write{&draft{Thread: t, Text: c.Text, Gives: c.Gives, Edit: c, Version: c.Version, Key: key(r)}})
 }
 
 func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
@@ -360,7 +390,7 @@ func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := draft{Thread: t, Text: lines(f.Get("text")), Gives: discuss.Gives(f.Get("gives")), Edit: c}
+	d := draft{Thread: t, Text: lines(f.Get("text")), Gives: discuss.Gives(f.Get("gives")), Edit: c, Key: key(r)}
 	d.Version, _ = strconv.Atoi(f.Get("version"))
 	if f.Get("do") == "preview" {
 		return a.preview(w, r, d)
@@ -374,17 +404,26 @@ func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
 	return a.back(w, r, c.ID, "edit")
 }
 
+// deletable returns the answer, the comment or the reply of the address when the viewer can delete it.
+func (a *Web) deletable(r *http.Request) (*discuss.Comment, discuss.Thread, error) {
+	c, t, err := a.one(r, r.PathValue("id"))
+	if err == nil && c.Author.ID != viewer(r).User && !owns(viewer(r), t) {
+		return nil, t, errs.New(errs.Denied, "only the author can change a text")
+	}
+	return c, t, err
+}
+
 func (a *Web) sureComment(w http.ResponseWriter, r *http.Request) error {
-	c, _, err := a.mine(r)
+	c, _, err := a.deletable(r)
 	if err != nil {
 		return err
 	}
 	address := "/comments/" + c.ID.String()
-	return a.web.Show(w, r, "delete", sure{false, address + "/delete", address, c.Lang, "", c.HTML})
+	return a.web.Show(w, r, "delete", sure{false, add(address+"/delete", key(r)), add(address, key(r)), c.Lang, "", c.HTML})
 }
 
 func (a *Web) deleteComment(w http.ResponseWriter, r *http.Request) error {
-	c, t, err := a.mine(r)
+	c, t, err := a.deletable(r)
 	if err != nil {
 		return err
 	}
@@ -395,5 +434,9 @@ func (a *Web) deleteComment(w http.ResponseWriter, r *http.Request) error {
 	if _, err := a.s.Get(r.Context(), viewer(r), t.ID); err != nil {
 		return to(w, r, "/questions?done=gone")
 	}
-	return to(w, r, t.URL()+"?done=gone")
+	q := url.Values{"done": {"gone"}}
+	if t.Kind != discuss.Question {
+		maps.Copy(q, key(r))
+	}
+	return to(w, r, add(t.URL(), q))
 }

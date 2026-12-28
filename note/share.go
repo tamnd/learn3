@@ -22,6 +22,7 @@ type Link struct {
 
 // Shared is a note as a reader of a link sees it. A link in the text to another note is plain words, because that note is private.
 type Shared struct {
+	ID     id.ID         `json:"-"` // for the features that keep something about the note. It proves nothing
 	Title  string        `json:"title"`
 	HTML   string        `json:"html"`
 	Author access.Person `json:"author"`
@@ -151,7 +152,13 @@ func (s *Service) Read(ctx context.Context, v access.Viewer, view doc.View, secr
 		return Shared{}, err
 	}
 	html, err := s.show(ctx, v, view, n)
-	return Shared{Title: n.Title, HTML: html, Author: author, Day: n.note().Day(), Saved: n.Saved.Time()}, err
+	return Shared{ID: n.ID, Title: n.Title, HTML: html, Author: author, Day: n.note().Day(), Saved: n.Saved.Time()}, err
+}
+
+// Linked returns what Read returns, without the text.
+func (s *Service) Linked(ctx context.Context, secret string) (Shared, error) {
+	n, author, err := s.open(ctx, secret)
+	return Shared{ID: n.ID, Title: n.Title, Author: author, Day: n.note().Day(), Saved: n.Saved.Time()}, err
 }
 
 func (s *Service) show(ctx context.Context, v access.Viewer, view doc.View, n row) (string, error) {
