@@ -64,3 +64,19 @@ A page from 200 days back takes about the same time. The slowest one was on Post
 The goal is 50 ms for 95 percent of the reads, so the first page is inside the goal and one old page is just above it. We keep the simple way, in which the database merges the posts of the people at each read. A table with one row for each follower is the next step if a real site is slower.
 
 The result needs a machine with free cores. On a machine with 8 cores and a load of 46, Postgres needed up to 1.1 seconds for 95 percent of the same reads. Run the test yourself with `LEARN3_MEASURE=5000000 go test ./post -run TestMeasureTimelines -v -timeout 30m`.
+
+## The books
+
+The pack had all volumes of Math 3.0 that have text on 2026-12-28, in English and Vietnamese. That is 108 volumes with 15,970 sections, 94,790 theorems, exercises and other parts with a number, 9,289 concepts and 16,592 figures. We installed it on a new site with SQLite, on a machine with 6 cores that also did other work.
+
+| What | Result |
+| --- | --- |
+| The pack | One file of 289 MB |
+| `learn3 pack check` | 32 seconds, no errors and 3 warnings |
+| `learn3 pack add` | 1 minute 46 seconds |
+| Memory during the installation | 700 MB at most |
+| The data folder after it | 463 MB in 112,156 files |
+
+One warning is a formula that learn3 cannot show yet. A server with 1 GB of memory is at the limit during the installation, so install the pack on a larger machine or stop other programs first. For reading, the server needs much less. We did not measure the installation with Postgres.
+
+Then we took 200 sections at random and compared their words, numbers and formulas with the same places on [math3.tamnd.com](https://math3.tamnd.com). 199 sections were the same. In the last one, the public site shows the source `p^n` in one place and learn3 shows the formula. The comparison reads the text of a page and not its look, and it does not compare the figures.
