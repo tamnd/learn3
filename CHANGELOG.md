@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - `learn3 serve --single` is for one person on one computer. It has the library and the notes, with no account and no settings file. It answers only this computer.
 - `--features` takes only some parts of learn3, for example `account,blog` for a small blog. The other parts have no pages, no routes and no tables.
 
+### Fixed
+
+- A stop of `learn3 serve` in the middle of a transaction is a normal stop now. Before, the command could end with an error.
+
 ## 0.3.2 (2026-12-28)
 
 Your notes as files. You can take all notes out as Markdown files and bring files in. The command `learn3 note sync` keeps a folder on your computer and your notes on a site equal, so you can write in the editor that you like.
