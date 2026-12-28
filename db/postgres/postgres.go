@@ -12,8 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	_ "github.com/jackc/pgx/v5/stdlib" // the driver "pgx"
+	"github.com/jackc/pgx/v5/stdlib" // the driver "pgx"
 
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/errs"
@@ -118,4 +119,43 @@ func (dialect) Translate(err error) error {
 		return errs.Wrap(errs.NotFound, err, "the thing that this belongs to does not exist")
 	}
 	return err
+}
+
+// Tell uses pg_notify, which sends the text at the commit.
+func (dialect) Tell(ctx context.Context, tx *sql.Tx, name, text string) error {
+	_, err := tx.ExecContext(ctx, "SELECT pg_notify($1, $2)", name, text)
+	return err
+}
+
+// Hear has its own connection, because one of the pool would be missing for the queries.
+func (dialect) Hear(ctx context.Context, d *sql.DB, name string, ready func(), fn func(text string)) error {
+	conn, err := d.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	var cfg *pgx.ConnConfig
+	err = errors.Join(conn.Raw(func(c any) error {
+		cfg = c.(*stdlib.Conn).Conn().Config() // a copy
+		return nil
+	}), conn.Close())
+	if err != nil {
+		return err
+	}
+	cfg.OnNotification = nil // the one of the other connection
+	pg, err := pgx.ConnectConfig(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = pg.Close(context.WithoutCancel(ctx)) }()
+	if _, err := pg.Exec(ctx, "LISTEN "+pgx.Identifier{name}.Sanitize()); err != nil {
+		return err
+	}
+	ready()
+	for {
+		n, err := pg.WaitForNotification(ctx)
+		if err != nil {
+			return err
+		}
+		fn(n.Payload)
+	}
 }

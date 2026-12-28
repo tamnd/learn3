@@ -222,14 +222,7 @@ func TestPushMessages(t *testing.T) {
 	with(t, full.Options{NoLimits: true, Push: &box}, func(t *testing.T, site *full.Site, url string) {
 		name := path.Base(t.Name()) // for both databases, so each one has its own browsers
 		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
-		messages := func() (list []webpush.Message) {
-			for _, m := range box.Take() {
-				if strings.Contains(m.To.Endpoint, name) {
-					list = append(list, m)
-				}
-			}
-			return list
-		}
+		messages := func() []webpush.Message { return box.TakeOf(name) }
 		phone := pushtest.Browser(t, name)
 		fields := []string{"endpoint", phone.Endpoint, "p256dh", phone.P256dh, "auth", phone.Auth}
 		kim.Open("/notifications/settings").Is(200).Sees("Push notifications")
@@ -288,6 +281,44 @@ func TestPushMessages(t *testing.T) {
 		status, _, script := fetch(t, url+"/notifications/worker.js")
 		if status != http.StatusOK || !strings.Contains(script, "/assets/") || strings.Contains(script, `"ICON"`) {
 			t.Errorf("the worker has the status %d: %s", status, script)
+		}
+	})
+}
+
+// An open page hears that something is new, until the person signs out.
+func TestLiveBell(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
+		ctx, stop := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() { done <- site.App.Live().Run(ctx) }()
+		for !site.App.Live().Running() {
+			time.Sleep(time.Millisecond)
+		}
+		kim.Open("/threads/new").Press("Ask", "title", "Is zero even?").Is(200)
+		question := kim.URL
+		if at := kim.Data("data-live"); at != "/api/v1/stream" {
+			t.Errorf("the page has the stream %q", at)
+		}
+		for range 2 {
+			next := kim.Listen("/api/v1/stream")
+			if got := next(); got != `{"kind":"ready"}` {
+				t.Fatalf("the first signal is %s", got)
+			}
+			lan.Open(question).Press("Answer", "text", "Yes.").Is(200)
+			hears(t, site)
+			if got := next(); got != `{"kind":"notify"}` {
+				t.Fatalf("the signal is %s", got)
+			}
+			kim.Open("/feed").Press("Sign out").Is(200)
+			if got := next(); got != "" {
+				t.Errorf("after the sign-out there is the signal %s", got)
+			}
+			kim = enterAgain(t, url, "kim")
+		}
+		stop()
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Error(err)
 		}
 	})
 }

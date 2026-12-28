@@ -21,6 +21,7 @@ import (
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/live"
 )
 
 // common has the passwords with 10 characters or more from the 100,000 most used ones, in lower case and in order. The list is from SecLists, which has the MIT licence.
@@ -365,7 +366,7 @@ func (s *Service) newSession(tx *db.Tx, person id.ID, dev Device) (string, error
 	token := base64.RawURLEncoding.EncodeToString(b)
 	name := strings.ToValidUTF8(dev.Name[:min(len(dev.Name), maxDevice)], "")
 	// The oldest sessions end when there are too many.
-	if _, err := tx.Exec("DELETE FROM account_session WHERE person = ? AND id NOT IN (SELECT id FROM account_session WHERE person = ? ORDER BY seen DESC LIMIT ?)", person, person, maxSessions-1); err != nil {
+	if err := endSessions(tx, "person = ? AND id NOT IN (SELECT id FROM account_session WHERE person = ? ORDER BY seen DESC LIMIT ?)", person, person, maxSessions-1); err != nil {
 		return "", err
 	}
 	_, err := tx.Exec("INSERT INTO account_session (id, hash, person, device, made, seen) VALUES (?, ?, ?, ?, ?, ?)",
@@ -483,7 +484,21 @@ func (s *Service) spaces(ctx context.Context, v access.Viewer) (access.Viewer, e
 
 // SignOut ends the session of a token.
 func (s *Service) SignOut(ctx context.Context, token string) error {
-	return s.exec(ctx, "DELETE FROM account_session WHERE hash = ?", tokenHash(token))
+	return s.db.Write(ctx, func(tx *db.Tx) error { return endSessions(tx, "hash = ?", tokenHash(token)) })
+}
+
+// endSessions deletes sessions and ends their live streams.
+func endSessions(tx *db.Tx, where string, args ...any) error {
+	list, err := tx.All[id.ID]("DELETE FROM account_session WHERE "+where+" RETURNING id", args...)
+	if err != nil {
+		return err
+	}
+	for _, x := range list {
+		if err := live.EndSession(tx, x); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Sessions returns the sessions of a person, the last used one first.
@@ -500,7 +515,7 @@ func (s *Service) Sessions(ctx context.Context, person, here id.ID) (list []Sess
 
 // EndSession ends one session of a person.
 func (s *Service) EndSession(ctx context.Context, person, session id.ID) error {
-	return s.exec(ctx, "DELETE FROM account_session WHERE id = ? AND person = ?", session, person)
+	return s.db.Write(ctx, func(tx *db.Tx) error { return endSessions(tx, "id = ? AND person = ?", session, person) })
 }
 
 // SetPassword changes the password and ends all other sessions.
@@ -577,15 +592,12 @@ func newPassword(tx *db.Tx, person id.ID, hash string, keep id.ID) error {
 			}
 		}
 	}
-	_, err := tx.Exec("DELETE FROM account_session WHERE person = ? AND id <> ?", person, keep)
-	return err
+	return endSessions(tx, "person = ? AND id <> ?", person, keep)
 }
 
 func signOutAll(tx *db.Tx, person id.ID) error {
-	for _, table := range []string{"account_session", "account_token"} {
-		if _, err := tx.Exec("DELETE FROM "+table+" WHERE person = ?", person); err != nil {
-			return err
-		}
+	if _, err := tx.Exec("DELETE FROM account_token WHERE person = ?", person); err != nil {
+		return err
 	}
-	return nil
+	return endSessions(tx, "person = ?", person)
 }

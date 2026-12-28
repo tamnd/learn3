@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -32,11 +33,19 @@ func (b *Box) Send(_ context.Context, m webpush.Message) error {
 }
 
 // Take returns all messages and empties the box.
-func (b *Box) Take() []webpush.Message {
+func (b *Box) Take() []webpush.Message { return b.TakeOf("") }
+
+// TakeOf returns the messages with a text in their address, as the name of a browser, and takes them out of the box. The others stay for a test that runs at the same time.
+func (b *Box) TakeOf(name string) (list []webpush.Message) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	list := b.list
-	b.list = nil
+	b.list = slices.DeleteFunc(b.list, func(m webpush.Message) bool {
+		of := strings.Contains(m.To.Endpoint, name)
+		if of {
+			list = append(list, m)
+		}
+		return of
+	})
 	return list
 }
 

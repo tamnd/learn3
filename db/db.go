@@ -74,6 +74,7 @@ type DB struct {
 
 	mu      sync.Mutex
 	waiting map[string]chan struct{}
+	hearers []*hearer
 }
 
 // Open opens "sqlite:/path/to/file.db" or "postgres://user:password@host/name". The program must import the package of the driver.

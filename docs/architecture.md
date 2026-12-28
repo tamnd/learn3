@@ -87,6 +87,24 @@ A reader can get the same event twice after a crash, so its work must be safe to
 
 `job` runs work on a schedule, as cleaning old sessions each night. The time of the next run is a row in the database, so a restart does not lose a run. With more processes on one database, each run happens in one of them.
 
+## Live signals
+
+An open page hears that something changed, as a new notification. The package `live` sends a signal, and the signal says only what changed and where. The page then asks for the new things with a normal request.
+
+```go
+err := live.Send(tx, live.Signal{Person: person, Kind: "notify"})
+```
+
+This has three results. The request checks the rights, so a signal gives nobody a text that they cannot read. A lost signal does no harm, because the next request brings everything that is new. And the server keeps no old signals for a browser that comes back.
+
+A signal is for one person or for a space, and it goes out when the transaction commits. On SQLite it stays in the process. On Postgres it uses `NOTIFY`, so it reaches the pages of all processes with the same database. Each process has one more connection for this, which is not in the number of `pool_max_conns`.
+
+The address `/api/v1/stream` has the signals as server-sent events. All pages of the site in one browser share one stream: a page that the person can see holds it, and it tells the others. A script listens to the event `live` of the document. The kind `ready` means that the page can have missed something and must look once.
+
+A stream has the spaces of the person at its start. A feature calls `live.End` when a person can read less or more than before. Then the streams of the person end, and the browser comes back with the new rights. A sign-out ends the stream of its session. A browser that takes too long to read loses its stream too, so it does not make the others slow.
+
+`App.Run` runs the hub. A process that only answers requests runs `App.Live().Run`.
+
 ## Texts and formulas
 
 All texts have one format: Markdown with formulas, references, tags and blocks. [format.md](format.md) shows it. The package `doc` reads it, and a feature chooses a profile that says which forms are possible. A message has no headings, and only a note has review cards.

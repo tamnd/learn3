@@ -1,7 +1,9 @@
 package uitest
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -10,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -325,6 +328,38 @@ func (b *Browser) Script(path string, fields ...string) int {
 		values.Add(fields[i], fields[i+1])
 	}
 	return b.do(http.MethodPost, b.address(path), "application/x-www-form-urlencoded", []byte(values.Encode())).status
+}
+
+// Listen opens a stream of server-sent events, as a script does with EventSource. Each call of next waits for a message and returns it. It returns an empty text when the server ended the stream. A test that waits longer than a minute fails.
+func (b *Browser) Listen(path string) (next func() string) {
+	b.t.Helper()
+	ctx, cancel := context.WithTimeout(b.t.Context(), time.Minute)
+	b.t.Cleanup(cancel)
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, b.address(path), nil)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	resp, err := b.client.Do(r)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	b.t.Cleanup(func() { resp.Body.Close() })
+	if kind := resp.Header.Get("Content-Type"); resp.StatusCode != http.StatusOK || kind != "text/event-stream" {
+		b.t.Fatalf("%s has the status %d and the type %q", path, resp.StatusCode, kind)
+	}
+	lines := bufio.NewScanner(resp.Body)
+	return func() string {
+		b.t.Helper()
+		for lines.Scan() {
+			if text, ok := strings.CutPrefix(lines.Text(), "data: "); ok {
+				return text
+			}
+		}
+		if err := lines.Err(); err != nil {
+			b.t.Fatalf("%s: %v", path, err)
+		}
+		return ""
+	}
 }
 
 // answer is what the site sent back, after all redirects.

@@ -610,3 +610,49 @@ func TestExportAndErase(t *testing.T) {
 		}
 	})
 }
+
+// An open page hears of each change of its number, and of nothing else.
+func TestSignals(t *testing.T) {
+	each(t, func(w *world) {
+		if w.d.Dialect().Name() != "sqlite" {
+			return // the tests on Postgres hear the signals of each other
+		}
+		ctx, stop := context.WithCancel(w.ctx)
+		ready, end := make(chan bool), make(chan error, 1)
+		var got []string
+		go func() {
+			end <- w.d.Hear(ctx, "live", func() { close(ready) }, func(text string) { got = append(got, text) })
+		}()
+		<-ready
+		signal := func(what string, want int, fn func()) {
+			w.t.Helper()
+			got = nil // the signals of SQLite come before the write returns
+			fn()
+			if len(got) != want || want > 0 && got[0] != `{"person":"`+kim.String()+`","frame":{"kind":"notify"}}` {
+				w.t.Errorf("%s gives the signals %v, want %d", what, got, want)
+			}
+		}
+		signal("an answer", 1, func() { w.tells(Replied, lan, question) })
+		signal("an old answer", 0, func() {
+			w.ok(w.tell(w.ctx, News{Person: kim, What: Replied, Actor: lan, About: question, Object: ref.Of(ref.Comment, id.ID(9))}, w.now.Add(-2*oldNews)))
+		})
+		visit := func(p id.ID, key string) func() {
+			return func() {
+				_, err := w.Visit(w.ctx, as(p), key)
+				w.ok(err)
+			}
+		}
+		signal("another page", 0, visit(kim, "feed"))
+		signal("the page of somebody else", 0, visit(lan, question.Key))
+		signal("the page of the question", 1, visit(kim, question.Key))
+		signal("a second visit", 0, visit(kim, question.Key))
+		w.tells(Replied, lan, question)
+		until := w.reads(kim, "replied lan *", "replied lan x2").Until
+		signal("the list", 1, func() { w.ok(w.Seen(w.ctx, as(kim), until)) })
+		signal("the list again", 0, func() { w.ok(w.Seen(w.ctx, as(kim), until)) })
+		stop()
+		if err := <-end; !errors.Is(err, context.Canceled) {
+			w.t.Error(err)
+		}
+	})
+}

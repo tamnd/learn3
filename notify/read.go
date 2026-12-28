@@ -173,7 +173,7 @@ func (s *Service) Seen(ctx context.Context, v access.Viewer, until id.ID) error 
 	if !v.SignedIn() {
 		return errSignIn
 	}
-	return s.exec(ctx, "UPDATE notify_item SET seen = 1, mail = 0 WHERE person = ? AND id <= ? AND seen = 0 AND shown = 1", v.User, until)
+	return s.change(ctx, v.User, "UPDATE notify_item SET seen = 1, mail = 0 WHERE person = ? AND id <= ? AND seen = 0 AND shown = 1", v.User, until)
 }
 
 // Visit says that the viewer opened some things themselves. The lines about them are not new any more. It returns the number of the new things that are left. The keys are the ids of the things, as they are in an address, and an unknown one does nothing.
@@ -201,5 +201,5 @@ func (s *Service) Visit(ctx context.Context, v access.Viewer, keys ...string) (n
 	if len(saw) == 0 {
 		return n, nil
 	}
-	return n - len(saw), s.exec(ctx, "UPDATE notify_item SET seen = 1, mail = 0 WHERE person = ? AND id {{in ids}}", v.User, db.List(saw))
+	return n - len(saw), s.change(ctx, v.User, "UPDATE notify_item SET seen = 1, mail = 0 WHERE person = ? AND id {{in ids}}", v.User, db.List(saw))
 }

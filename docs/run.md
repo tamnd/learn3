@@ -75,6 +75,8 @@ learn.example.org {
 }
 ```
 
+Each open browser keeps one connection for live signals. The server writes a line to it each 25 seconds, so a proxy must not close a connection that is quiet for a shorter time. The defaults of Caddy and nginx are long enough.
+
 Give the address of the proxy with the setting `proxies`. Without it, all people have the address of the proxy, and then they share one limit of requests. A server in a container sees the address of the Docker network, as `172.17.0.1`.
 
 ## Passkeys

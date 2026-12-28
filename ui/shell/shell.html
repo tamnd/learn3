@@ -12,14 +12,14 @@
 <script type="module" src="{{asset "learn3.js"}}"></script>
 {{block "head" .}}{{end}}
 </head>
-<body>
+<body{{with .Live}} data-live="{{.}}"{{end}}>
 <a class="skip" href="#main">{{t "skip"}}</a>
 <header class="top">
 <a class="name" href="/">{{.Site}}</a>
 {{if .Nav}}<nav class="bar" aria-label="{{t "main_bar"}}"><ul>
-{{range .Nav}}<li{{if .Top}} class="up"{{else if .Rest}} class="spare"{{end}}><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}<span>{{.Text}}</span>{{template "badge" .Count}}</a></li>
+{{range .Nav}}<li{{if .Top}} class="up"{{else if .Rest}} class="spare"{{end}}><a href="{{.URL}}"{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}<span>{{.Text}}</span>{{template "badge" .Count}}</a></li>
 {{end}}</ul></nav>{{end}}
-{{range .Nav}}{{if .Top}}<a class="up" href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}<span class="hide">{{.Text}}</span>{{template "badge" .Count}}</a>
+{{range .Nav}}{{if .Top}}<a class="up" href="{{.URL}}"{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}<span class="hide">{{.Text}}</span>{{template "badge" .Count}}</a>
 {{end}}{{end}}{{if .Viewer.SignedIn}}<details class="menu me">
 <summary aria-label="{{t "menu"}}">{{template "avatar" .Me}}<span class="names"><b>{{.Me.Name}}</b><span class="quiet">@{{.Me.Handle}}</span></span></summary>
 <ul>

@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- The number at the bell changes on an open page, without a new load. A program that uses the packages can send its own signals to open pages with the package `live`.
+
 ## 0.6.0 (2026-12-28)
 
 Talk that you can find again. A question about an exercise has its answers in one place, the search finds it, and the page of the exercise shows it. This version adds the last part of that work: a page with the open questions that you can probably answer.
