@@ -145,8 +145,8 @@ learn3 serve
 | `path` | Paths to a goal, step by step | `library` |
 | `note` | Notes and the daily log | `account` |
 | `blog` | Articles, series and feeds | `account` |
-| `discuss` | Questions, comments, talks, reports of errors in the books and checks of proofs | `account` |
-| `group` | [Groups](groups.md) with members, roles and invites | `account` |
+| `discuss` | Questions, comments, talks, reports of errors in the books, checks of proofs, and the threads in the channels of a group | `account` |
+| `group` | [Groups](groups.md) with members, roles and invites. The channels come with `chat` and `discuss` | `account` |
 | `chat` | Messages in the channels of a group and in conversations | `group` or `direct` |
 | `direct` | [Conversations](messages.md) between two or more people, and requests | `chat` |
 | `search` | One box for the books, the notes and all other texts | One of `library`, `note`, `post`, `blog` and `discuss` |

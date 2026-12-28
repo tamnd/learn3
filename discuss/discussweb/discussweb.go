@@ -53,6 +53,12 @@ type Options struct {
 	// Wishes is the address of the page where a person can ask for one such question a day. It is empty when the site does not have it.
 	Wishes string
 
+	// Above returns the name and the address of the group that a channel belongs to. With it, there are pages for the threads in channels, and the options of the service need Forums then.
+	Above func(ctx context.Context, v access.Viewer, f discuss.Forum) (ref.Card, error)
+
+	// Aside returns the address of the page about a channel. Without it, the page of the channel has no such link.
+	Aside func(f discuss.Forum) string
+
 	// URL is the address of the site for the links that people copy.
 	URL string
 
@@ -105,6 +111,13 @@ func (a *Web) Routes(m *httpx.Mux) {
 		m.Page("POST /questions/proofs", a.give, httpx.Member(), httpx.Cost(3), httpx.MaxBody(maxBody))
 		m.Page("GET /threads/{id}/check", a.checkPage, httpx.Member())
 		m.Page("POST /threads/{id}/check", a.check, httpx.Member(), httpx.Cost(3), httpx.MaxBody(maxBody))
+	}
+
+	if a.opt.Above != nil {
+		m.Page("GET /forum/{channel}", a.channel("all"))
+		m.Page("GET /forum/{channel}/open", a.channel("open"))
+		m.Page("GET /forum/{channel}/yours", a.channel("yours"), httpx.Member())
+		m.Page("POST /threads/{id}/close", a.shut, httpx.Member())
 	}
 
 	m.Page("GET /talk", keyed(a.room))
@@ -351,7 +364,8 @@ func (a *Web) named(r *http.Request, about ref.Ref, limit int) ([]discuss.Thread
 type text struct {
 	Member bool // the viewer can write
 	Mine   bool
-	Owner  bool   // the viewer can delete it, because it is a comment under their text
+	Owner  bool   // the viewer can delete it, because it is a comment under their text, or because they look after the channel
+	Fixed  bool   // the author cannot change it now, because they cannot write in the channel
 	Report bool   // the menu has an entry to report it
 	Key    string // the end of each address, with the secret of a shared note
 	Only   bool   // there are no links to reply, mark and react
@@ -402,7 +416,16 @@ func (a *Web) text(r *http.Request, author id.ID) text {
 	return text{Member: v.SignedIn(), Mine: mine, Report: a.opt.Report && v.SignedIn() && !mine}
 }
 
+// rule changes what the viewer can do with a text in a channel. It changes nothing outside of a channel.
+func (t *text) rule(may *discuss.May) {
+	if may == nil {
+		return
+	}
+	t.Member, t.Fixed, t.Owner = may.Answer, !may.Edit, may.Delete && !t.Mine
+}
+
 type talk struct {
+	In       *forum
 	Question question
 	Answers  []answer
 	Page     int
@@ -484,6 +507,10 @@ func (a *Web) texts(r *http.Request, t discuss.Talk, open id.ID) (d talk, err er
 		}
 		d.Answers = append(d.Answers, one)
 	}
+	d.Question.rule(t.Thread.May)
+	if d.In, err = a.in(r, t.Thread.Channel); err != nil {
+		return d, err
+	}
 	address := t.Thread.URL()
 	if t.Thread.Kind.Room() {
 		address = add(address, key(r))
@@ -494,8 +521,8 @@ func (a *Web) texts(r *http.Request, t discuss.Talk, open id.ID) (d talk, err er
 	if t.Page < t.Pages {
 		d.Next = page(address, t.Page+1)
 	}
-	if viewer(r).SignedIn() && !t.Thread.Removed && !t.Thread.Hidden && !t.Thread.Closed {
-		d.Form = &draft{Thread: t.Thread, Key: key(r)}
+	if viewer(r).SignedIn() && !t.Thread.Removed && !t.Thread.Hidden && !t.Thread.Closed && (t.Thread.May == nil || t.Thread.May.Answer) {
+		d.Form = &draft{Thread: t.Thread, In: d.In, Key: key(r)}
 	}
 	return d, a.react(r, &d)
 }
@@ -523,12 +550,16 @@ func (a *Web) answer(r *http.Request, t discuss.Thread, c discuss.Comment, close
 		one.Member = one.Member && !t.Closed
 		one.Report = one.Report && !t.Private
 	}
-	marks := t.Kind == discuss.Question && c.ReplyTo == 0
+	if t.Kind == discuss.Discussion {
+		one.Writer, one.Asker = one.Asker, false
+	}
+	marks := t.Kind == discuss.Question && c.ReplyTo == 0 && one.Member
+	one.rule(t.May)
 	if t.Kind == discuss.Proof {
 		one.Writer, one.Asker = one.Asker, false
 		marks = c.Check != nil && !c.Check.Old && (c.Check.Verdict == discuss.Gap || c.Check.Verdict == discuss.Wrong)
 	}
-	one.Marks = marks && !c.Removed && !c.Hidden && one.Member && !t.Removed && t.Author.ID == viewer(r).User
+	one.Marks = marks && !c.Removed && !c.Hidden && viewer(r).SignedIn() && !one.Fixed && !t.Removed && t.Author.ID == viewer(r).User
 	return one
 }
 
@@ -560,8 +591,8 @@ func (a *Web) react(r *http.Request, d *talk) error {
 			comment(&d.Answers[i].Replies[j])
 		}
 	}
-	// Only the people with the link can see a text under a shared note, and the reactions do not know them.
-	if a.opt.React == nil || len(things) == 0 || asked.Private {
+	// Only the people with the link can see a text under a shared note, and only the members can see one in a channel. The reactions do not know them.
+	if a.opt.React == nil || len(things) == 0 || asked.Private || asked.Channel != 0 {
 		return nil
 	}
 	all, err := a.opt.React(r, things)
@@ -648,6 +679,7 @@ func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error) {
 
 // history is a page with all texts of a question or a comment, the newest first.
 type history struct {
+	In       *forum
 	Author   access.Person
 	Lang     string
 	Back     string
@@ -667,7 +699,11 @@ func (a *Web) threadHistory(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return a.history(w, r, history{t.Author, t.Lang, t.URL(), list})
+	in, err := a.in(r, t.Channel)
+	if err != nil {
+		return err
+	}
+	return a.history(w, r, history{in, t.Author, t.Lang, t.URL(), list})
 }
 
 func (a *Web) commentHistory(w http.ResponseWriter, r *http.Request) error {
@@ -683,7 +719,15 @@ func (a *Web) commentHistory(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return a.history(w, r, history{c.Author, c.Lang, add("/comments/"+x.String(), key(r)), list})
+	t, err := a.s.Get(r.Context(), viewer(r), c.Thread)
+	if err != nil {
+		return err
+	}
+	in, err := a.in(r, t.Channel)
+	if err != nil {
+		return err
+	}
+	return a.history(w, r, history{in, c.Author, c.Lang, add("/comments/"+x.String(), key(r)), list})
 }
 
 func (a *Web) history(w http.ResponseWriter, r *http.Request, d history) error {

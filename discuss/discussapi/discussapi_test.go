@@ -76,6 +76,14 @@ func attempt(ctx context.Context, x id.ID) (discuss.Attempt, error) {
 	return discuss.Attempt{Exercise: ref.Ref{Kind: ref.Exercise, Key: "math/exr:rank"}, Text: "Take a row.\n\nIt is *zero*.", Hint: true}, nil
 }
 
+// forums says that each person has a channel with their own id. Everybody with an account can write there, and that person looks after it.
+func forums(_ context.Context, v access.Viewer, channel id.ID) (discuss.Forum, error) {
+	if !v.SignedIn() {
+		return discuss.Forum{}, nil
+	}
+	return discuss.Forum{ID: channel, Name: "Talk", Audience: access.In(channel), Rights: discuss.ForumRights{Read: true, History: true, Write: true, Start: true, Close: channel == v.User}}, nil
+}
+
 type site struct {
 	t   *testing.T
 	url string
@@ -91,7 +99,7 @@ func each(t *testing.T, fn func(s *site)) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		questions, err := discuss.New(d, discuss.Options{IDs: ids, People: people, Cards: cards, Places: places, Passage: passage, Attempt: attempt, Subject: "math", Newcomers: &discuss.Newcomers{}, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
+		questions, err := discuss.New(d, discuss.Options{IDs: ids, People: people, Cards: cards, Places: places, Passage: passage, Attempt: attempt, Forums: forums, Subject: "math", Newcomers: &discuss.Newcomers{}, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,12 +132,17 @@ type answer struct {
 	Marked  any      `json:"marked"`
 	Version int      `json:"version"`
 	Closed  bool     `json:"closed"`
-	Kind    string   `json:"kind"`
-	Field   string   `json:"field"`
-	Items   []answer `json:"items"`
-	Next    string   `json:"next"`
-	Thread  any      `json:"thread"`
-	Error   struct {
+	Channel string   `json:"channel"`
+	May     struct {
+		Answer bool `json:"answer"`
+		Close  bool `json:"close"`
+	} `json:"may"`
+	Kind   string   `json:"kind"`
+	Field  string   `json:"field"`
+	Items  []answer `json:"items"`
+	Next   string   `json:"next"`
+	Thread any      `json:"thread"`
+	Error  struct {
 		State   string `json:"state"`
 		Edition string `json:"edition"`
 		Quote   string `json:"quote"`
@@ -279,6 +292,38 @@ func TestThreads(t *testing.T) {
 		if got := titles(s.do("", "GET /threads", "", 200)); got != "What is a line?" {
 			t.Errorf("the questions are %q", got)
 		}
+	})
+}
+
+func TestForum(t *testing.T) {
+	each(t, func(s *site) {
+		kim, lan := s.signUp("kim"), s.signUp("lan")
+		channel := s.do(kim, "GET /account", "", 200).ID
+		s.do("", "GET /threads?channel="+channel, "", 404)
+		if a := s.do(lan, "POST /threads", `{"title":"Hello","kind":"discussion"}`, 422); a.Field != "kind" {
+			t.Errorf("the field is %q", a.Field)
+		}
+		s.do(lan, "POST /threads", `{"title":"What is a line?"}`, 201)
+		one := s.do(lan, "POST /threads", `{"title":"Hello","kind":"discussion","channel":"`+channel+`"}`, 201)
+		if one.Channel != channel || one.Kind != "discussion" || !one.May.Answer || one.May.Close {
+			t.Errorf("the thread is %+v", one)
+		}
+		if got := titles(s.do(kim, "GET /threads?channel="+channel, "", 200)); got != "Hello" {
+			t.Errorf("the channel has %q", got)
+		}
+		if got := titles(s.do(kim, "GET /threads", "", 200)); got != "What is a line?" {
+			t.Errorf("the site has %q", got)
+		}
+
+		s.do(lan, "PUT /threads/"+one.ID+"/closed", `{"closed":true}`, 403)
+		if a := s.do(kim, "PUT /threads/"+one.ID+"/closed", `{"closed":true}`, 200); !a.Closed || a.May.Answer || !a.May.Close {
+			t.Errorf("the closed thread is %+v", a)
+		}
+		s.do(lan, "POST /threads/"+one.ID+"/comments", `{"text":"Hello Kim"}`, 403)
+		if a := s.do(kim, "PUT /threads/"+one.ID+"/closed", `{"closed":false}`, 200); a.Closed {
+			t.Error("the thread is still closed")
+		}
+		s.do(lan, "POST /threads/"+one.ID+"/comments", `{"text":"Hello Kim"}`, 201)
 	})
 }
 

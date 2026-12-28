@@ -42,10 +42,13 @@ func (s *Service) say(ctx context.Context, v access.Viewer, t thread, n Say) (_ 
 	if t.Closed {
 		return Comment{}, errClosed
 	}
+	if err := t.silent(); err != nil {
+		return Comment{}, err
+	}
 	c := comment{ID: s.opt.IDs.Next(), Thread: t.ID, Author: v.User, Gives: n.Gives, HTMLVersion: doc.Version, Version: 1}
 	var det Details
 	if n.ReplyTo != 0 {
-		to, err := s.oneComment(ctx, v, n.ReplyTo)
+		to, err := s.oneComment(ctx, v, t, n.ReplyTo)
 		if err != nil {
 			return Comment{}, err
 		}
@@ -53,7 +56,7 @@ func (s *Service) say(ctx context.Context, v access.Viewer, t thread, n Say) (_ 
 			return Comment{}, errNoText
 		}
 		if to.ReplyTo != 0 {
-			if to, err = s.oneComment(ctx, v, to.ReplyTo); err != nil {
+			if to, err = s.oneComment(ctx, v, t, to.ReplyTo); err != nil {
 				return Comment{}, err
 			}
 		}
@@ -80,14 +83,16 @@ func (s *Service) say(ctx context.Context, v access.Viewer, t thread, n Say) (_ 
 		return Comment{}, err
 	}
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
-		if err := s.newcomer(tx, v, true); err != nil {
-			return err
+		if t.Channel == 0 {
+			if err := s.newcomer(tx, v, true); err != nil {
+				return err
+			}
 		}
 		if err := s.open(tx, &t); err != nil {
 			return err
 		}
 		c.Thread = t.ID
-		if err := fits(tx, t.Kind, c); err != nil {
+		if err := fits(tx, t, c); err != nil {
 			return err
 		}
 		if _, err := tx.Exec("INSERT INTO discuss_comment (id, thread, reply_to, author, gives, body, html, html_v, lang, version, edited, hidden, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, 0)",
@@ -133,14 +138,14 @@ func gives(t thread, c comment) error {
 }
 
 // fits checks that the place for a comment is still there and open, and that it is not full.
-func fits(tx *db.Tx, kind Kind, c comment) error {
+func fits(tx *db.Tx, t thread, c comment) error {
 	const open = "SELECT COUNT(*) FROM "
 	n, err := tx.One[int](open+"discuss_thread WHERE id = ? AND deleted = 0 AND hidden = 0 AND closed = 0", c.Thread)
 	if err != nil {
 		return err
 	}
 	switch {
-	case n == 0 && kind.Room():
+	case n == 0 && (t.Kind.Room() || t.Channel != 0):
 		return errClosed
 	case n == 0:
 		return errGone
@@ -157,9 +162,9 @@ func fits(tx *db.Tx, kind Kind, c comment) error {
 		return err
 	}
 	switch {
-	case kind != Question && c.ReplyTo == 0 && n >= MaxComments:
+	case t.Kind != Question && c.ReplyTo == 0 && n >= MaxComments:
 		return errs.New(errs.Denied, "there are %d comments here, and there is no room for more", n)
-	case kind == Question && c.ReplyTo == 0 && n >= MaxAnswers:
+	case t.Kind == Question && c.ReplyTo == 0 && n >= MaxAnswers:
 		return errs.New(errs.Denied, "this question has %d answers, and there is no room for more", n)
 	case c.ReplyTo != 0 && n >= MaxReplies:
 		return errs.New(errs.Denied, "this text has %d replies, and there is no room for more", n)
@@ -180,7 +185,10 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, x id.ID, n Edit) (C
 	if err != nil {
 		return Comment{}, err
 	}
-	if err := s.mayWrite(ctx, v); err != nil {
+	if err := s.inForum(ctx, v, &t); err != nil {
+		return Comment{}, err
+	}
+	if err := cmp.Or(s.mayWrite(ctx, v), t.silent()); err != nil {
 		return Comment{}, err
 	}
 	if t.Kind == Proof {
@@ -240,11 +248,11 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, x id.ID, n Edit) (C
 	return s.showComment(ctx, v, t, c)
 }
 
-// DeleteComment deletes an answer, a comment or a reply. One with replies leaves an empty place above them. The author of an article can delete each comment under it.
+// DeleteComment deletes an answer, a comment or a reply. One with replies leaves an empty place above them. The author of an article can delete each comment under it, and a person with the right can delete each one in the threads of a channel.
 func (s *Service) DeleteComment(ctx context.Context, v access.Viewer, x id.ID) error {
 	c, t, err := s.myComment(ctx, v, x)
 	if errs.KindOf(err) == errs.Denied {
-		if _, room, e := s.both(ctx, v, x); e == nil && room.mine(v) {
+		if _, room, e := s.both(ctx, v, x); e == nil && (room.mine(v) || room.tends()) {
 			t, err = room, nil
 		}
 	}
@@ -290,14 +298,23 @@ func commentRow(tx *db.Tx, x id.ID) (comment, error) {
 	return list[0], nil
 }
 
-// oneComment returns a comment that is not deleted, and whose author the viewer can meet. The caller checks the question.
-func (s *Service) oneComment(ctx context.Context, v access.Viewer, x id.ID) (c comment, err error) {
+// anyComment returns a comment that is not deleted, for a caller that checks the viewer.
+func (s *Service) anyComment(ctx context.Context, x id.ID) (c comment, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		c, err = commentRow(tx, x)
 		return err
 	})
+	return c, err
+}
+
+// oneComment returns a comment that is not deleted, and whose author the viewer can meet. The caller checks the question, and that the comment belongs to it.
+func (s *Service) oneComment(ctx context.Context, v access.Viewer, t thread, x id.ID) (comment, error) {
+	c, err := s.anyComment(ctx, x)
 	if err != nil {
 		return comment{}, err
+	}
+	if t.tends() {
+		return c, nil
 	}
 	blocks, err := s.blocks(ctx, v, c.Author)
 	if err == nil && blocks {
@@ -311,17 +328,21 @@ func (s *Service) oneComment(ctx context.Context, v access.Viewer, x id.ID) (c c
 
 // both returns a comment and its question, when the viewer can read both.
 func (s *Service) both(ctx context.Context, v access.Viewer, x id.ID) (comment, thread, error) {
-	c, err := s.oneComment(ctx, v, x)
+	c, err := s.anyComment(ctx, x)
 	if err != nil {
 		return comment{}, thread{}, err
 	}
 	t, err := s.place(ctx, v, c.Thread)
+	if err != nil {
+		return comment{}, thread{}, err
+	}
+	c, err = s.oneComment(ctx, v, t, x)
 	return c, t, err
 }
 
 // myComment returns a comment that the viewer wrote, with its question. The question can be deleted, because an author can always take a text back. It can also be a question of a person who blocked the author later.
 func (s *Service) myComment(ctx context.Context, v access.Viewer, x id.ID) (comment, thread, error) {
-	c, err := s.oneComment(ctx, v, x)
+	c, err := s.anyComment(ctx, x)
 	if err != nil {
 		return comment{}, thread{}, err
 	}

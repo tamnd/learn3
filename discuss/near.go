@@ -15,8 +15,9 @@ import (
 // mostNear is the largest number of concepts of one question. A text with the names of many concepts must not reach everybody.
 const mostNear = 20
 
-// Subscribe keeps the concepts of the questions in step with their texts.
+// Subscribe keeps the concepts of the questions in step with their texts, and the texts of a channel in step with the channel.
 func (s *Service) Subscribe(b *event.Bus) {
+	b.On("discuss.forum", []string{shiftKind}, s.follow)
 	if s.opt.Concepts != nil {
 		b.On("discuss.near", []string{"thread.created", "thread.edited"}, s.store)
 	}
@@ -31,7 +32,7 @@ func (s *Service) store(ctx context.Context, e event.Event) error {
 	}
 	var things []ref.Ref
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		things, err = tx.All[ref.Ref]("SELECT about FROM discuss_thread WHERE id = ? AND deleted = 0 AND about <> ''", x)
+		things, err = tx.All[ref.Ref]("SELECT about FROM discuss_thread WHERE id = ? AND deleted = 0 AND channel = 0 AND about <> ''", x)
 		return err
 	})
 	if err != nil {
@@ -53,7 +54,7 @@ func (s *Service) store(ctx context.Context, e event.Event) error {
 			return err
 		}
 		for _, c := range list[:min(len(list), mostNear)] {
-			if _, err := tx.Exec("INSERT INTO discuss_near (thread, concept) SELECT id, ? FROM discuss_thread WHERE id = ? AND deleted = 0 ON CONFLICT DO NOTHING", c, x); err != nil {
+			if _, err := tx.Exec("INSERT INTO discuss_near (thread, concept) SELECT id, ? FROM discuss_thread WHERE id = ? AND deleted = 0 AND channel = 0 ON CONFLICT DO NOTHING", c, x); err != nil {
 				return err
 			}
 		}

@@ -1,6 +1,7 @@
 package discuss
 
 import (
+	"cmp"
 	"context"
 	"strings"
 	"time"
@@ -20,6 +21,9 @@ type Draft struct {
 	Tried string  `json:"tried"` // what the asker tried. It helps other people to give the right hint
 	About ref.Ref `json:"about"` // the thing that the question is about, as an exercise
 	Lang  string  `json:"lang"`  // the language of the text, as "en"
+
+	Channel id.ID `json:"channel"` // the channel of a group. Without it, everybody can read the question
+	Kind    Kind  `json:"kind"`    // question, or discussion for a thread in a channel that is not a question. The default is a question
 }
 
 // title cleans the title of a question.
@@ -31,12 +35,28 @@ func title(s string) (string, error) {
 	return s, err
 }
 
-// Ask publishes a question. Everybody can read it.
+// Ask publishes a question, or starts another thread in a channel. Everybody can read a question that is not in a channel.
 func (s *Service) Ask(ctx context.Context, v access.Viewer, n Draft) (Thread, error) {
 	if err := s.mayWrite(ctx, v); err != nil {
 		return Thread{}, err
 	}
-	t := thread{Kind: Question, About: n.About}
+	t := thread{Kind: cmp.Or(n.Kind, Question), About: n.About, Channel: n.Channel}
+	if t.Kind != Question && (t.Kind != Discussion || t.Channel == 0) {
+		return Thread{}, errs.Field("kind", "a thread is a question, and in a channel it can also be a discussion")
+	}
+	if t.Channel != 0 {
+		f, err := s.Forum(ctx, v, t.Channel)
+		if err != nil {
+			return Thread{}, err
+		}
+		if !f.Rights.Start || !f.Rights.Write {
+			return Thread{}, errNoStart
+		}
+		t.forum = &f
+	}
+	if t.Kind == Discussion {
+		n.Tried = ""
+	}
 	var err error
 	if t.Title, err = title(n.Title); err != nil {
 		return Thread{}, err
@@ -60,6 +80,9 @@ func (s *Service) Ask(ctx context.Context, v access.Viewer, n Draft) (Thread, er
 func (s *Service) publish(ctx context.Context, v access.Viewer, t thread, det Details, more func(tx *db.Tx, x id.ID) error) (_ Thread, err error) {
 	t.ID = s.opt.IDs.Next()
 	t.Author, t.Audience, t.Active, t.Version = v.User, access.Everybody, t.ID, 1
+	if t.forum != nil {
+		t.Audience = t.forum.Audience
+	}
 	var body, tried *doc.Doc
 	t.HTML, body = s.draw(t.Kind, t.Body)
 	t.TriedHTML, tried = s.render(t.Tried)
@@ -71,11 +94,13 @@ func (s *Service) publish(ctx context.Context, v access.Viewer, t thread, det De
 		return Thread{}, err
 	}
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
-		if err := s.newcomer(tx, v, false); err != nil {
-			return err
+		if t.Channel == 0 {
+			if err := s.newcomer(tx, v, false); err != nil {
+				return err
+			}
 		}
-		if _, err := tx.Exec("INSERT INTO discuss_thread (id, author, aud, aud_id, kind, about, title, body, tried, html, tried_html, html_v, lang, marked, answers, active, version, edited, hidden, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 1, 0, 0, 0)",
-			t.ID, t.Author, t.Level, t.Space, t.Kind, t.About, t.Title, t.Body, t.Tried, t.HTML, t.TriedHTML, t.HTMLVersion, t.Lang, t.Active); err != nil {
+		if _, err := tx.Exec("INSERT INTO discuss_thread (id, author, aud, aud_id, kind, about, channel, title, body, tried, html, tried_html, html_v, lang, marked, answers, active, version, edited, hidden, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 1, 0, 0, 0)",
+			t.ID, t.Author, t.Level, t.Space, t.Kind, t.About, t.Channel, t.Title, t.Body, t.Tried, t.HTML, t.TriedHTML, t.HTMLVersion, t.Lang, t.Active); err != nil {
 			return err
 		}
 		if more != nil {
@@ -121,7 +146,7 @@ func (s *Service) Change(ctx context.Context, v access.Viewer, thread id.ID, n C
 	if err != nil {
 		return Thread{}, err
 	}
-	if err := s.mayWrite(ctx, v); err != nil {
+	if err := cmp.Or(s.mayWrite(ctx, v), old.silent()); err != nil {
 		return Thread{}, err
 	}
 	t := old
@@ -131,6 +156,8 @@ func (s *Service) Change(ctx context.Context, v access.Viewer, thread id.ID, n C
 		n.Title, n.Tried = nil, nil
 	case Proof:
 		n.Title, most = nil, MaxProof
+	case Discussion:
+		n.Tried = nil
 	}
 	if n.Title != nil {
 		if t.Title, err = title(*n.Title); err != nil {
@@ -212,9 +239,14 @@ func keep(tx *db.Tx, thing id.ID, n int, title, body, tried string, at time.Time
 	return err
 }
 
-// Delete deletes a question, a report or a proof, and its history. When somebody answered it, the answers stay, below a place with no text and no name.
+// Delete deletes a question, a report or a proof, and its history. When somebody answered it, the answers stay, below a place with no text and no name. In a channel, a person with the right can also delete the threads of other people.
 func (s *Service) Delete(ctx context.Context, v access.Viewer, thread id.ID) error {
 	t, err := s.myThread(ctx, v, thread)
+	if errs.KindOf(err) == errs.Denied {
+		if other, e := s.place(ctx, v, thread); e == nil && other.tends() {
+			t, err = other, nil
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -256,7 +288,7 @@ func (s *Service) Mark(ctx context.Context, v access.Viewer, thread, answer id.I
 	}
 	var c comment
 	if answer != 0 {
-		if c, err = s.oneComment(ctx, v, answer); err != nil {
+		if c, err = s.oneComment(ctx, v, t, answer); err != nil {
 			return err
 		}
 		if c.Thread != t.ID || c.ReplyTo != 0 || c.Hidden {
@@ -318,7 +350,13 @@ func (s *Service) place(ctx context.Context, v access.Viewer, x id.ID) (t thread
 		_, err := s.enter(ctx, v, &t)
 		return t, err
 	}
-	if !v.CanRead(t.Author, t.Audience) {
+	if err := s.inForum(ctx, v, &t); err != nil {
+		return thread{}, err
+	}
+	if t.tends() {
+		return t, nil
+	}
+	if t.forum == nil && !v.CanRead(t.Author, t.Audience) {
 		return thread{}, errGone
 	}
 	blocks, err := s.blocks(ctx, v, t.Author)

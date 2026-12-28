@@ -1,6 +1,6 @@
 # Groups
 
-A group is a place for people who study together, as some friends, a class or a community. The page `/groups` has your groups and the groups that you can join. A group has channels where its members write to each other. A plan for a group is a later step, see the [milestone](https://github.com/tamnd/learn3/issues/7).
+A group is a place for people who study together, as some friends, a class or a community. The page `/groups` has your groups and the groups that you can join. A group has channels where its members write to each other, in a chat or in threads. A plan for a group is a later step, see the [milestone](https://github.com/tamnd/learn3/issues/7).
 
 ## Make a group
 
@@ -64,11 +64,11 @@ The page "What happened" shows what the people who run the group did: who accept
 
 ## Channels and topics
 
-The page of a group shows its channels. A new study circle and a new class have the channel "Talk". A new community has also "Off topic". A number next to a channel is the number of messages that you did not read, and it stops at 99+. A channel can be closed for some members. They do not see it, and the others see the mark "Closed" next to it.
+The page of a group shows its channels. A new study circle has the channel "Talk". A new class and a new community have also "Questions", and a community has "Off topic" too. A number next to a channel is the number of messages that you did not read, and it stops at 99+. A channel can be closed for some members. They do not see it, and the others see the mark "Closed" next to it.
 
-A member with the right "Make and change channels" sees the button "New channel" on this page. A channel has a name, one line about what it is for, and a heading if you want one. Channels with the same heading stand together. To change these later, open the channel, press the round button at the top, and then "Change". There you can also move the channel up or down between the channels with the same heading, or delete it. When you delete a channel, all its messages go away for everybody.
+A member with the right "Make and change channels" sees the button "New channel" on this page. A channel has messages or threads, and this choice stays. It has a name, one line about what it is for, and a heading if you want one. Channels with the same heading stand together. To change these later, open the channel, press the round button at the top, and then "Change". There you can also move the channel up or down between the channels with the same heading, or delete it. When you delete a channel, all its messages and threads go away for everybody.
 
-The messages of a channel stand in topics. When you write in a channel, you can give the topic a name, as "Exercises of week 1". When a topic with this name is there already, your message goes into it. Without a name the message goes to the topic of the day. The day is the day in UTC. "All messages" shows the messages of all topics together, in the order in which people wrote them.
+In a channel with messages, the messages stand in topics. When you write in a channel, you can give the topic a name, as "Exercises of week 1". When a topic with this name is there already, your message goes into it. Without a name the message goes to the topic of the day. The day is the day in UTC. "All messages" shows the messages of all topics together, in the order in which people wrote them.
 
 A topic opens at the first message that you did not read. New messages come to the open page without a new load. When you read older messages at this moment, the page does not move, and the button "New messages" brings you to the end.
 
@@ -87,6 +87,21 @@ A person with the right "Delete the texts of others" can delete each message. No
 The button with three dots at the top of a topic has "Rename" for a person who can move messages. When the channel has a topic with the new name already, the messages go there. The old address of a topic still works after that, also in the notifications. "Mark as done" is for the person who started the topic and for a person with the right "Mark the topics of others as done". A topic that is done has the mark "Done" in the list, and people can still write in it. The topic of the day is never done, but you can give it a name.
 
 Everybody can read the open channels of an open group, but only members can write. A person whom you blocked or muted can still write in a group. You then see a short line in its place and not the message.
+
+## Questions and discussions
+
+A channel with threads is for longer texts that people find again later. Press "New thread", and choose what you start:
+
+- A question has answers, and you mark the one that helps you. It works as the [questions about the books](discussion.md), and it can also say what you tried.
+- A discussion has comments in the order of time, and no mark.
+
+The page of the channel shows the newest thread first. "Without an answer" has the questions that still wait, and "Yours" has the threads that you started. These threads are only in the channel. They are not on the page `/questions` and not on the pages of the tags. The search finds them for the people who can read the channel.
+
+The rights of the channel say who can read, who can answer and who can start a thread. They count at each moment, also for your own texts. When you leave the group, or when a channel closes for you, you cannot read your own threads there any more. The export of your data still has them.
+
+A person with the right "Delete the texts of others" can delete each text in the channel, and also sees the texts of people who blocked them. A person with the right "Close threads and open them again" finds "Close the thread" under the button with three dots at the top. Nobody can write a new text in a closed thread, and the texts that are there stay. The same button opens it again. When the thread is a question, only the person who asked can mark an answer.
+
+Each reader can also report a text of another person to the moderators of the site, who then see this one text.
 
 ## Who can do what in a channel
 
@@ -144,3 +159,5 @@ Each person who can see a group can report it, except its owner. A moderator of 
 The routes begin with `/api/v1/groups`, and the file `/api/v1/openapi.json` of a site has all of them. A token needs `groups:read` to read, and `groups:write` to make and change groups and to join them. [run.md](run.md) shows how to leave this feature out.
 
 A program can also use the channels of a group and write in them. The routes for channels begin with `/api/v1/groups/{id}/channels` and `/api/v1/channels`. The routes for messages begin with `/api/v1/chat`, `/api/v1/topics` and `/api/v1/messages`, and a token needs `chat:read` and `chat:write` for them. The [conversations between people](messages.md#for-a-program) use the same routes for messages, with two more scopes. Send a `nonce` with each message: when the network breaks and you send the message again, it is there only one time. To change a message, send the `version` that you read: when the message has another one now, the answer is 409. An API token cannot use the live stream of the pages. To get the new messages, ask again with `after` and the id of the last message that you have.
+
+The threads of a channel use the routes of the questions, which begin with `/api/v1/threads`. Give the id of the channel as `channel` to list its threads or to start one, and send `kind` as `question` or `discussion`. `PUT /api/v1/threads/{id}/closed` closes a thread and opens it again. A token needs `threads:read` and `threads:write`.

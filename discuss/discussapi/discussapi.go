@@ -44,8 +44,8 @@ func (a *API) Name() string { return "discuss.api" }
 // Routes adds the routes.
 func (a *API) Routes(m *httpx.Mux) {
 	read, write := httpx.Scope(Read), httpx.Scope(Write)
-	m.JSON[listReq, httpx.List[discuss.Thread]]("GET /api/v1/threads", a.list, read, httpx.Summary("The questions, the one with the newest text first. With about, the questions about one thing, as exercise:math/exr:rank. With open, only the ones without a marked answer. With talks, the talks about the prompts of a text instead. With errors, the reports of errors in the books instead, and open then means the unfinished ones. With proofs, the proofs that people gave to others instead, and open then means the ones that need a check. With near, the open questions about concepts that you know, the oldest one first"))
-	m.JSON[discuss.Draft, discuss.Thread]("POST /api/v1/threads", a.ask, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Ask a question"))
+	m.JSON[listReq, httpx.List[discuss.Thread]]("GET /api/v1/threads", a.list, read, httpx.Summary("The questions, the one with the newest text first. With about, the questions about one thing, as exercise:math/exr:rank. With open, only the ones without a marked answer. With talks, the talks about the prompts of a text instead. With errors, the reports of errors in the books instead, and open then means the unfinished ones. With proofs, the proofs that people gave to others instead, and open then means the ones that need a check. With near, the open questions about concepts that you know, the oldest one first. With channel, the threads of a channel of a group instead"))
+	m.JSON[discuss.Draft, discuss.Thread]("POST /api/v1/threads", a.ask, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Ask a question. With channel, the question goes to a channel of a group, and there the kind discussion starts a thread that is not a question"))
 	m.JSON[threadReq, discuss.Thread]("GET /api/v1/threads/{id}", a.get, read, httpx.Summary("One question, without its answers"))
 	m.JSON[changeReq, discuss.Thread]("PATCH /api/v1/threads/{id}", a.change, write, httpx.Summary("Change a question. The old text stays in its history"))
 	m.JSON[threadReq, httpx.None]("DELETE /api/v1/threads/{id}", a.delete, write, httpx.Summary("Delete a question and its history. The answers of other people stay"))
@@ -54,6 +54,7 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[sayReq, discuss.Comment]("POST /api/v1/threads/{id}/comments", a.say, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Answer a question, or reply to an answer"))
 	m.JSON[markReq, discuss.Thread]("PUT /api/v1/threads/{id}/answer", a.mark, write, httpx.Summary("Mark the answer that solved your question. On a proof, agree with a check that found a fault"))
 	m.JSON[threadReq, httpx.None]("DELETE /api/v1/threads/{id}/answer", a.unmark, write, httpx.Summary("Take the mark away from the answer"))
+	m.JSON[closedReq, discuss.Thread]("PUT /api/v1/threads/{id}/closed", a.closed, write, httpx.Summary("Close a thread in a channel for new answers, or open it again, as a person who looks after the channel"))
 	m.JSON[threadReq, discuss.Comment]("GET /api/v1/comments/{id}", a.comment, read, httpx.Summary("One answer or reply"))
 	m.JSON[editReq, discuss.Comment]("PATCH /api/v1/comments/{id}", a.edit, write, httpx.Summary("Change an answer or a reply. The old text stays in its history"))
 	m.JSON[threadReq, httpx.None]("DELETE /api/v1/comments/{id}", a.deleteComment, write, httpx.Summary("Delete an answer or a reply and its history"))
@@ -73,18 +74,19 @@ type threadReq struct {
 }
 
 type listReq struct {
-	About  ref.Ref `query:"about" json:"-"`
-	Open   bool    `query:"open" json:"-"`
-	Talks  bool    `query:"talks" json:"-"`
-	Errors bool    `query:"errors" json:"-"`
-	Proofs bool    `query:"proofs" json:"-"`
-	By     string  `query:"by" json:"-"`
-	Near   bool    `query:"near" json:"-"`
-	Before id.ID   `query:"before" json:"-"`
+	About   ref.Ref `query:"about" json:"-"`
+	Open    bool    `query:"open" json:"-"`
+	Talks   bool    `query:"talks" json:"-"`
+	Errors  bool    `query:"errors" json:"-"`
+	Proofs  bool    `query:"proofs" json:"-"`
+	By      string  `query:"by" json:"-"`
+	Near    bool    `query:"near" json:"-"`
+	Channel id.ID   `query:"channel" json:"-"`
+	Before  id.ID   `query:"before" json:"-"`
 }
 
 func (a *API) list(ctx context.Context, r listReq) (l httpx.List[discuss.Thread], err error) {
-	q := discuss.Query{Open: r.Open, Talks: r.Talks, Errors: r.Errors, Proofs: r.Proofs, Near: r.Near, Before: r.Before}
+	q := discuss.Query{Open: r.Open, Talks: r.Talks, Errors: r.Errors, Proofs: r.Proofs, Near: r.Near, Channel: r.Channel, Before: r.Before}
 	if !r.About.IsZero() {
 		q.About = []ref.Ref{r.About}
 		if a.opt.Names != nil {
@@ -193,6 +195,18 @@ type sayReq struct {
 func (a *API) say(ctx context.Context, r sayReq) (discuss.Comment, error) {
 	c, err := a.s.Say(ctx, access.From(ctx), r.ID, r.Say)
 	return a.said(ctx, c, err)
+}
+
+type closedReq struct {
+	threadReq
+	Closed bool `json:"closed"`
+}
+
+func (a *API) closed(ctx context.Context, r closedReq) (discuss.Thread, error) {
+	if err := a.s.CloseThread(ctx, access.From(ctx), r.ID, r.Closed); err != nil {
+		return discuss.Thread{}, err
+	}
+	return a.get(ctx, r.threadReq)
 }
 
 type markReq struct {

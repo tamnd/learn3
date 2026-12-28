@@ -1,5 +1,7 @@
 {{define "called"}}{{if .Heading}}<span{{with .Lang}} lang="{{.}}"{{end}}>{{doc .Heading}}</span>{{else if eq .Kind "erratum"}}{{if .Card}}{{t "error_in" .Card.Heading}}{{else}}{{t "error"}}{{end}}{{else if eq .Kind "proof"}}{{if .Card}}{{t "proof_of" .Card.Heading}}{{else}}{{t "proof"}}{{end}}{{else}}{{t "question"}}{{end}}{{end}}
 
+{{define "join"}}<p class="quiet"><a href="{{.Above.URL}}">{{t "join_first" .Above.Title}}</a></p>{{end}}
+
 {{define "standing"}}{{if eq .Stage "disputed"}}{{t "stage_disputed"}}{{else if eq .Verdict "correct"}}{{t "stage_correct"}}{{else if eq .Verdict "gap"}}{{t "stage_gap"}}{{else if eq .Verdict "wrong"}}{{t "stage_wrong"}}{{else}}{{t "stage_waiting"}}{{end}}{{end}}
 
 {{define "verdict"}}{{$v := .}}{{if eq $v "correct"}}{{t "says_correct"}}{{else if eq $v "gap"}}{{t "says_gap"}}{{else if eq $v "wrong"}}{{t "says_wrong"}}{{else}}{{t "says_unsure"}}{{end}}{{end}}
@@ -13,7 +15,7 @@
 {{define "sorted"}}{{$s := .}}{{if eq $s "accepted"}}{{t "sort_accepted"}}{{else if eq $s "fixed"}}{{t "sort_fixed"}}{{else if eq $s "declined"}}{{t "sort_declined"}}{{else}}{{t "sort_open"}}{{end}}{{end}}
 
 {{define "rows"}}<ul class="rows asks">
-{{range .}}<li><a class="thing" href="{{.URL}}"><b>{{template "called" .}}</b> <span class="quiet">{{if .Marked}}<span class="solved">{{icon "check"}}<span class="hide">{{t "solved"}}</span></span> {{end}}{{if eq .Kind "talk"}}{{t "comments_n" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{short .Active.Time}}{{else if .Proof}}{{template "standing" .Proof}} · {{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{else if .Error}}{{template "sorted" .Error.State}} · {{t "comments_n" .Answers}} · {{if .Heading}}{{with .Card}}{{.Heading}} · {{end}}{{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{else}}{{t "answers" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{end}}</span></a></li>
+{{range .}}<li><a class="thing" href="{{.URL}}"><b>{{template "called" .}}</b> <span class="quiet">{{if .Marked}}<span class="solved">{{icon "check"}}<span class="hide">{{t "solved"}}</span></span> {{end}}{{if eq .Kind "talk"}}{{t "comments_n" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{short .Active.Time}}{{else if .Proof}}{{template "standing" .Proof}} · {{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{else if .Error}}{{template "sorted" .Error.State}} · {{t "comments_n" .Answers}} · {{if .Heading}}{{with .Card}}{{.Heading}} · {{end}}{{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{else}}{{if .Closed}}{{t "shut"}} · {{end}}{{if eq .Kind "discussion"}}{{t "comments_n" .Answers}}{{else}}{{t "answers" .Answers}}{{end}} · {{with .Card}}{{.Heading}} · {{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{end}}</span></a></li>
 {{end}}</ul>{{end}}
 
 {{define "tagged"}}{{with .Threads}}{{template "rows" .}}{{end}}{{with .Next}}<nav class="older"><a href="{{.}}">{{t "older"}}</a></nav>{{end}}{{end}}
@@ -25,8 +27,8 @@
 {{define "words"}}{{with .HTML}}<div class="text"{{with $.Lang}} lang="{{.}}"{{end}}>{{doc .}}</div>{{end}}{{end}}
 
 {{define "menu"}}{{if .Mine}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
-<li><a href="{{.At}}/edit{{.Key}}">{{icon "edit"}}{{t "edit"}}</a></li>
-<li><a class="bad" href="{{.At}}/delete{{.Key}}">{{icon "delete"}}{{t "delete"}}</a></li>
+{{if not .Fixed}}<li><a href="{{.At}}/edit{{.Key}}">{{icon "edit"}}{{t "edit"}}</a></li>
+{{end}}<li><a class="bad" href="{{.At}}/delete{{.Key}}">{{icon "delete"}}{{t "delete"}}</a></li>
 </ul></details>{{else if or .Report .Owner}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
 {{if .Report}}<li><a href="/report?object={{.Object}}&amp;back={{.Back}}">{{icon "report"}}{{t "report"}}</a></li>
 {{end}}{{if .Owner}}<li><a class="bad" href="{{.At}}/delete{{.Key}}">{{icon "delete"}}{{t "delete"}}</a></li>
@@ -87,7 +89,7 @@
 </div>
 </form>{{end}}
 
-{{define "said"}}{{if eq .Done "ask"}}<p class="hide" role="status">{{t "done_ask"}}</p>{{else if eq .Done "tell"}}<p class="done" role="status">{{t "done_tell"}}</p>{{else if eq .Done "give"}}<p class="done" role="status">{{t "done_give"}}</p>{{else if eq .Done "check"}}<p class="hide" role="status">{{t "done_check"}}</p>{{else if eq .Done "agree"}}<p class="hide" role="status">{{t "done_agree"}}</p>{{else if eq .Done "sort"}}<p class="hide" role="status">{{t "done_sort"}}</p>{{else if eq .Done "say"}}<p class="hide" role="status">{{t "done_say"}}</p>{{else if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "mark"}}<p class="hide" role="status">{{t "done_mark"}}</p>{{else if eq .Done "unmark"}}<p class="hide" role="status">{{t "done_unmark"}}</p>{{else if eq .Done "close"}}<p class="done" role="status">{{t "done_close"}}</p>{{else if eq .Done "open"}}<p class="done" role="status">{{t "done_open"}}</p>{{else if eq .Done "delete"}}<p class="done" role="status">{{t "done_delete"}}</p>{{else if eq .Done "gone"}}<p class="done" role="status">{{t "done_gone"}}</p>{{end}}{{end}}
+{{define "said"}}{{if eq .Done "ask"}}<p class="hide" role="status">{{t "done_ask"}}</p>{{else if eq .Done "tell"}}<p class="done" role="status">{{t "done_tell"}}</p>{{else if eq .Done "give"}}<p class="done" role="status">{{t "done_give"}}</p>{{else if eq .Done "check"}}<p class="hide" role="status">{{t "done_check"}}</p>{{else if eq .Done "agree"}}<p class="hide" role="status">{{t "done_agree"}}</p>{{else if eq .Done "sort"}}<p class="hide" role="status">{{t "done_sort"}}</p>{{else if eq .Done "say"}}<p class="hide" role="status">{{t "done_say"}}</p>{{else if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "mark"}}<p class="hide" role="status">{{t "done_mark"}}</p>{{else if eq .Done "unmark"}}<p class="hide" role="status">{{t "done_unmark"}}</p>{{else if eq .Done "close"}}<p class="done" role="status">{{t "done_close"}}</p>{{else if eq .Done "open"}}<p class="done" role="status">{{t "done_open"}}</p>{{else if eq .Done "shut"}}<p class="done" role="status">{{t "done_shut"}}</p>{{else if eq .Done "reopen"}}<p class="done" role="status">{{t "done_reopen"}}</p>{{else if eq .Done "delete"}}<p class="done" role="status">{{t "done_delete"}}</p>{{else if eq .Done "gone"}}<p class="done" role="status">{{t "done_gone"}}</p>{{end}}{{end}}
 
 {{define "said_here"}}{{$d := .Data}}{{if $d.Answers}}<ol class="entries">
 {{range $d.Answers}}<li id="c{{.ID}}">{{template "answer" .}}</li>

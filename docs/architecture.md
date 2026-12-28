@@ -175,6 +175,10 @@ The table of the threads has the number of the newest visible text. The lists us
 
 The comments under an article or a shared note, and the talk about a prompt of a book, are threads too. Such a thread is a room: it has no title, no text and no author, and its row comes with the first comment. `discuss` knows only the reference of the thing and the number of the prompt. It asks `Options.Places` each time what the thing is and if the viewer can open it, so a comment is never open to more people than the thing. The address of a shared note has a secret, and `discuss.WithKey` puts it into the context for that question.
 
+The threads of a channel of a group have the id of the channel. `discuss` does not know groups: `Options.Forums` says for each viewer what the channel is, who can read it and what the viewer can do there. `full` makes this function from `group.Service.Channel`, and gives the kind `forum` to the groups. The right to read a thread comes only from the channel, never from the author. So a person who leaves the group loses access to their own threads at the same moment.
+
+When a channel becomes closed or open, `Shift` changes the audience of the threads in the transaction of the group, and this decides who can read. A reader of the event `forum.shifted` then writes an event for each text in steps of 200, so that the copies in other features change too. When a channel is deleted, its threads have no reader from this moment, and the same reader deletes them.
+
 `blogweb`, `noteweb` and `libraryweb` have an option for a function that returns HTML, and `full` gives them the comments and the links to the talks. They do not know `discuss`.
 
 [discussion.md](discussion.md) has the rules that a person sees.

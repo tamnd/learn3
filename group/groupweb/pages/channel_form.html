@@ -5,7 +5,10 @@
 <p class="quiet">{{if $c.ID}}<a href="{{$g.At}}/about">{{t "about_channel"}}</a>{{else}}<a href="{{$g.URL}}">{{$g.Name}}</a>{{end}}</p>
 {{template "problem" .}}
 <form class="stack" method="post" action="{{if $c.ID}}{{$g.At}}/edit{{else}}{{$g.URL}}/channels{{end}}">
-<label for="name">{{t "name"}}</label>
+{{if gt (len $g.Kinds) 1}}<fieldset><legend>{{t "channel_kind"}}</legend>
+{{range $g.Kinds}}<label class="check"><input type="radio" name="kind" value="{{.Name}}"{{if eq .Name $g.Kind}} checked{{end}}> <span>{{if eq .Name "chat"}}{{t "kind_chat"}}<br><span class="quiet">{{t "kind_chat_hint"}}</span>{{else if eq .Name "forum"}}{{t "kind_forum"}}<br><span class="quiet">{{t "kind_forum_hint"}}</span>{{else}}{{.Name}}{{end}}</span></label>
+{{end}}</fieldset>
+{{end}}<label for="name">{{t "name"}}</label>
 <input id="name" name="name" value="{{$g.Label}}" autocomplete="off" required maxlength="60" {{wrong . "name"}}>
 <label for="about">{{t "channel_about"}}</label>
 <input id="about" name="about" value="{{$g.Words}}" autocomplete="off" maxlength="500" {{wrong . "about"}}>

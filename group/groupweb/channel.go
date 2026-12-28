@@ -1,6 +1,7 @@
 package groupweb
 
 import (
+	"cmp"
 	"net/http"
 	"net/url"
 	"slices"
@@ -167,6 +168,8 @@ type channelForm struct {
 	channelData
 	sight
 	Label    string // the name in the form
+	Kind     string
+	Kinds    []group.Kind // the ones to choose from. A channel keeps its kind
 	Words    string
 	Heading  string
 	Headings []string // the ones that the group has
@@ -207,7 +210,12 @@ func (a *Web) blankChannel(r *http.Request) (f channelForm, err error) {
 	if err != nil {
 		return f, err
 	}
-	return a.channelForm(r, channelData{groupData: g})
+	if f, err = a.channelForm(r, channelData{groupData: g}); err != nil {
+		return f, err
+	}
+	f.Kinds = a.s.Offers()
+	f.Kind = f.Kinds[0].Name
+	return f, nil
 }
 
 func (a *Web) newChannel(w http.ResponseWriter, r *http.Request) error {
@@ -228,7 +236,8 @@ func (a *Web) makeChannel(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	d.read(f)
-	n := group.NewChannel{Name: d.Label, About: d.Words, Heading: d.Heading, Kind: a.s.Offers()[0].Name}
+	d.Kind = cmp.Or(f.Get("kind"), d.Kind)
+	n := group.NewChannel{Name: d.Label, About: d.Words, Heading: d.Heading, Kind: d.Kind}
 	if rules := d.choose(f, nil); d.Some {
 		n.Rules = rules
 	}

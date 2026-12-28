@@ -360,7 +360,7 @@ func (s *Service) Check(ctx context.Context, v access.Viewer, x id.ID, n Checkin
 				return err
 			}
 		}
-		if err := fits(tx, t.Kind, c); err != nil {
+		if err := fits(tx, t, c); err != nil {
 			return err
 		}
 		now, err := tx.All[standing](proofs+"WHERE p.thread = ?", t.ID)

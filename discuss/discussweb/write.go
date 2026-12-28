@@ -20,6 +20,8 @@ func lines(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
 
 // asking is the form for a question.
 type asking struct {
+	In    *forum       // the channel, for a thread in one
+	Kind  discuss.Kind // question or discussion
 	Title string
 	Text  string
 	Tried string
@@ -61,8 +63,10 @@ func (a *Web) about(r *http.Request, d *asking) (work string, err error) {
 	if d.Card, err = a.s.About(r.Context(), viewer(r), d.About); err != nil {
 		return "", err
 	}
-	if d.Same, err = a.named(r, d.About, boxSize); err != nil {
-		return "", err
+	if d.In == nil { // the other questions are for everybody, and this one is for the people of the channel
+		if d.Same, err = a.named(r, d.About, boxSize); err != nil {
+			return "", err
+		}
 	}
 	work, err = a.work(r, d.About)
 	d.Work = strings.TrimSpace(work) != ""
@@ -74,7 +78,10 @@ func (a *Web) askPage(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := asking{About: about, Title: r.URL.Query().Get("title")}
+	d := asking{Kind: discuss.Question, About: about, Title: r.URL.Query().Get("title")}
+	if d.In, err = a.startIn(r, r.URL.Query().Get("channel")); err != nil {
+		return err
+	}
 	if _, err := a.about(r, &d); err != nil {
 		return err
 	}
@@ -90,7 +97,17 @@ func (a *Web) ask(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := asking{Title: f.Get("title"), Text: lines(f.Get("text")), Tried: lines(f.Get("tried")), About: about}
+	d := asking{Kind: discuss.Question, Title: f.Get("title"), Text: lines(f.Get("text")), Tried: lines(f.Get("tried")), About: about}
+	if d.In, err = a.startIn(r, f.Get("channel")); err != nil {
+		return err
+	}
+	n := discuss.Draft{Title: d.Title, Text: d.Text, Tried: d.Tried, About: d.About, Lang: a.u.Lang(r)}
+	if d.In != nil {
+		if f.Get("kind") == string(discuss.Discussion) {
+			d.Kind = discuss.Discussion
+		}
+		n.Channel, n.Kind = d.In.ID, d.Kind
+	}
 	work, err := a.about(r, &d)
 	if err != nil {
 		return err
@@ -104,9 +121,12 @@ func (a *Web) ask(w http.ResponseWriter, r *http.Request) error {
 	case "preview":
 		return a.previewAsk(w, r, d)
 	}
-	t, err := a.s.Ask(r.Context(), viewer(r), discuss.Draft{Title: d.Title, Text: d.Text, Tried: d.Tried, About: d.About, Lang: a.u.Lang(r)})
+	t, err := a.s.Ask(r.Context(), viewer(r), n)
 	if err != nil {
 		return a.web.Fail(w, r, "ask", d, err)
+	}
+	if t.Kind == discuss.Discussion {
+		return to(w, r, t.URL()+"?done=say")
 	}
 	return to(w, r, t.URL()+"?done=ask")
 }
@@ -125,7 +145,10 @@ func (a *Web) previewAsk(w http.ResponseWriter, r *http.Request, d asking) (err 
 var errNotMine = errs.New(errs.Denied, "only the author can change a text")
 
 // myThread returns the question, the report or the proof of the address when the viewer wrote it.
-func (a *Web) myThread(r *http.Request) (*discuss.Thread, error) {
+func (a *Web) myThread(r *http.Request) (*discuss.Thread, error) { return a.thread(r, false) }
+
+// thread returns the first text of the address when the viewer wrote it. With staff, a person who looks after the channel gets it too.
+func (a *Web) thread(r *http.Request, staff bool) (*discuss.Thread, error) {
 	x, err := number(r.PathValue("id"))
 	if err != nil {
 		return nil, err
@@ -136,6 +159,7 @@ func (a *Web) myThread(r *http.Request) (*discuss.Thread, error) {
 		return nil, err
 	case t.Removed:
 		return nil, errPage
+	case staff && t.May != nil && t.May.Delete:
 	case t.Author.ID != viewer(r).User || !viewer(r).SignedIn():
 		if t.Kind != discuss.Question {
 			return nil, errNotMine
@@ -156,7 +180,11 @@ func (a *Web) changePage(w http.ResponseWriter, r *http.Request) error {
 	case discuss.Proof:
 		return a.web.Show(w, r, "give", giving{Text: t.Text, Tried: t.Tried, Card: t.Card, Edit: t, Version: t.Version})
 	}
-	return a.web.Show(w, r, "ask", asking{Title: t.Title, Text: t.Text, Tried: t.Tried, Card: t.Card, Edit: t, Version: t.Version})
+	in, err := a.in(r, t.Channel)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "ask", asking{In: in, Kind: t.Kind, Title: t.Title, Text: t.Text, Tried: t.Tried, Card: t.Card, Edit: t, Version: t.Version})
 }
 
 func (a *Web) change(w http.ResponseWriter, r *http.Request) error {
@@ -174,7 +202,10 @@ func (a *Web) change(w http.ResponseWriter, r *http.Request) error {
 	case discuss.Proof:
 		return a.changeProof(w, r, f, t)
 	}
-	d := asking{Title: f.Get("title"), Text: lines(f.Get("text")), Tried: lines(f.Get("tried")), Card: t.Card, Edit: t}
+	d := asking{Kind: t.Kind, Title: f.Get("title"), Text: lines(f.Get("text")), Tried: lines(f.Get("tried")), Card: t.Card, Edit: t}
+	if d.In, err = a.in(r, t.Channel); err != nil {
+		return err
+	}
 	d.Version, _ = strconv.Atoi(f.Get("version")) // zero is an old version, and the service says so
 	if f.Get("do") == "preview" {
 		return a.previewAsk(w, r, d)
@@ -191,6 +222,7 @@ func (a *Web) change(w http.ResponseWriter, r *http.Request) error {
 
 // sure is the page before a text goes away.
 type sure struct {
+	In       *forum
 	Question bool
 	To, Back string
 	Lang     string
@@ -199,26 +231,34 @@ type sure struct {
 }
 
 func (a *Web) sureThread(w http.ResponseWriter, r *http.Request) error {
-	t, err := a.myThread(r)
+	t, err := a.thread(r, true)
 	if err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "delete", sure{t.Kind == discuss.Question, t.URL() + "/delete", t.URL(), t.Lang, t.Heading, t.HTML})
+	in, err := a.in(r, t.Channel)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "delete", sure{in, t.Kind == discuss.Question, t.URL() + "/delete", t.URL(), t.Lang, t.Heading, t.HTML})
 }
 
 func (a *Web) deleteThread(w http.ResponseWriter, r *http.Request) error {
-	t, err := a.myThread(r)
+	t, err := a.thread(r, true)
 	if err != nil {
 		return err
 	}
 	if err := a.s.Delete(r.Context(), viewer(r), t.ID); err != nil {
 		return err
 	}
-	switch t.Kind {
-	case discuss.Erratum:
+	switch {
+	case t.Kind == discuss.Erratum:
 		return to(w, r, "/questions/errors?done=gone")
-	case discuss.Proof:
+	case t.Kind == discuss.Proof:
 		return to(w, r, "/questions/proofs?done=gone")
+	case t.Kind == discuss.Discussion:
+		return to(w, r, ForumURL(t.Channel)+"?done=gone")
+	case t.Channel != 0:
+		return to(w, r, ForumURL(t.Channel)+"?done=delete")
 	}
 	return to(w, r, "/questions?done=delete")
 }
@@ -251,6 +291,7 @@ func (a *Web) mark(w http.ResponseWriter, r *http.Request) error {
 
 // draft is the form for an answer or a reply.
 type draft struct {
+	In      *forum
 	Thread  discuss.Thread
 	Text    string
 	Gives   discuss.Gives
@@ -325,6 +366,9 @@ func (a *Web) replyPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	d := draft{Thread: t, Reply: c, Key: key(r)}
+	if d.In, err = a.in(r, t.Channel); err != nil {
+		return err
+	}
 	if c.ReplyTo != 0 && c.Author.ID != viewer(r).User {
 		// The replies to one answer are in one list, so the name says whom this one is for.
 		d.Text = "@" + c.Author.Handle + " "
@@ -364,6 +408,9 @@ func (a *Web) publish(w http.ResponseWriter, r *http.Request, say func(discuss.S
 		if err := a.s.Finish(r.Context(), a.view(r), []*discuss.Thread{&d.Thread}); err != nil {
 			return err
 		}
+	}
+	if d.In, err = a.in(r, d.Thread.Channel); err != nil {
+		return err
 	}
 	if f.Get("do") == "preview" {
 		return a.preview(w, r, d)
@@ -408,7 +455,11 @@ func (a *Web) editPage(w http.ResponseWriter, r *http.Request) error {
 	if c.Check != nil {
 		return to(w, r, t.URL()+"/check") // its text changes together with the verdict
 	}
-	return a.web.Show(w, r, "write", write{&draft{Thread: t, Text: c.Text, Gives: c.Gives, Edit: c, Version: c.Version, Key: key(r)}})
+	in, err := a.in(r, t.Channel)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "write", write{&draft{In: in, Thread: t, Text: c.Text, Gives: c.Gives, Edit: c, Version: c.Version, Key: key(r)}})
 }
 
 func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
@@ -422,6 +473,9 @@ func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
 	}
 	d := draft{Thread: t, Text: lines(f.Get("text")), Gives: discuss.Gives(f.Get("gives")), Edit: c, Key: key(r)}
 	d.Version, _ = strconv.Atoi(f.Get("version"))
+	if d.In, err = a.in(r, t.Channel); err != nil {
+		return err
+	}
 	if f.Get("do") == "preview" {
 		return a.preview(w, r, d)
 	}
@@ -437,19 +491,23 @@ func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
 // deletable returns the answer, the comment or the reply of the address when the viewer can delete it.
 func (a *Web) deletable(r *http.Request) (*discuss.Comment, discuss.Thread, error) {
 	c, t, err := a.one(r, r.PathValue("id"))
-	if err == nil && c.Author.ID != viewer(r).User && !owns(viewer(r), t) {
+	if err == nil && c.Author.ID != viewer(r).User && !owns(viewer(r), t) && (t.May == nil || !t.May.Delete) {
 		return nil, t, errNotMine
 	}
 	return c, t, err
 }
 
 func (a *Web) sureComment(w http.ResponseWriter, r *http.Request) error {
-	c, _, err := a.deletable(r)
+	c, t, err := a.deletable(r)
+	if err != nil {
+		return err
+	}
+	in, err := a.in(r, t.Channel)
 	if err != nil {
 		return err
 	}
 	address := "/comments/" + c.ID.String()
-	return a.web.Show(w, r, "delete", sure{false, add(address+"/delete", key(r)), add(address, key(r)), c.Lang, "", c.HTML})
+	return a.web.Show(w, r, "delete", sure{in, false, add(address+"/delete", key(r)), add(address, key(r)), c.Lang, "", c.HTML})
 }
 
 func (a *Web) deleteComment(w http.ResponseWriter, r *http.Request) error {
@@ -462,6 +520,9 @@ func (a *Web) deleteComment(w http.ResponseWriter, r *http.Request) error {
 	}
 	// The place of a deleted question goes away with its last answer.
 	if _, err := a.s.Get(r.Context(), viewer(r), t.ID); err != nil {
+		if t.Channel != 0 {
+			return to(w, r, ForumURL(t.Channel)+"?done=gone")
+		}
 		return to(w, r, "/questions?done=gone")
 	}
 	q := url.Values{"done": {"gone"}}

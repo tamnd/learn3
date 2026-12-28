@@ -1,0 +1,17 @@
+{{define "title"}}{{.Data.In.Name}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$f := $d.In}}
+{{template "said" .}}<header class="who"><div class="names"><h1>{{$f.Name}}</h1>
+<p class="quiet facts"><a href="{{$f.Above.URL}}">{{$f.Above.Title}}</a></p></div>
+{{if and $f.Rights.Start $f.Rights.Write}}<a class="button main" href="/threads/new?channel={{$f.ID}}">{{t "new_thread"}}</a>{{end}}
+{{with $f.Aside}}<a class="button round" href="{{.}}" aria-label="{{t "about_channel"}}" title="{{t "about_channel"}}">{{icon "settings"}}</a>{{end}}</header>
+{{with $f.About}}<p>{{.}}</p>{{end}}
+<nav class="tabs small" aria-label="{{t "threads"}}"><ul>
+<li><a href="{{$f.URL}}"{{if eq $d.Tab "all"}} aria-current="page"{{end}}>{{t "all"}}</a></li>
+<li><a href="{{$f.URL}}/open"{{if eq $d.Tab "open"}} aria-current="page"{{end}}>{{t "open"}}</a></li>
+{{if .Viewer.SignedIn}}<li><a href="{{$f.URL}}/yours"{{if eq $d.Tab "yours"}} aria-current="page"{{end}}>{{t "yours"}}</a></li>
+{{end}}</ul></nav>
+{{if $d.Threads}}{{template "rows" $d.Threads}}
+{{else}}<p class="empty">{{if $d.Before}}{{t "end_threads"}}{{else if eq $d.Tab "open"}}{{t "nothing_open"}}{{else if eq $d.Tab "yours"}}{{t "no_thread_yours"}}{{else}}{{t "no_thread"}}{{end}}</p>{{end}}
+{{with $d.Next}}<nav class="older"><a href="{{.}}">{{t "older"}}</a></nav>{{end}}
+{{if not $f.Joined}}{{template "join" $f}}{{end}}
+{{end}}
