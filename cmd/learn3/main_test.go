@@ -308,6 +308,13 @@ func TestSingle(t *testing.T) {
 	}
 	base, _, stop := started(t, single...)
 	get(base, "/api/v1/account", `"learner"`)
+	// The commands for the content work with the same folder and no more settings, while the server runs.
+	small := filepath.Join(t.TempDir(), "small.pack")
+	smallPack(t, small)
+	if err := run(t.Context(), []string{"pack", "add", small, "--data", dir}, none, nil, io.Discard, io.Discard); err != nil {
+		t.Errorf("pack add: %v", err)
+	}
+	get(base, "/math/L1", "Lines in the plane")
 	get(base, "/healthz", "ok")
 	if err := stop(); err != nil {
 		t.Fatal(err)

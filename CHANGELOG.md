@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Fixed
+
+- `learn3 pack` and `learn3 user` work in the folder of a site for one person. They asked for `learn3 migrate`, because that site does not have the tables of all features.
+
 ## 0.5.0 (2026-12-28)
 
 Learn with a goal. Choose what you want to understand, and learn3 makes a path to it from the graph of the concepts. The page Today shows the next step, the cards for now and the open exercises. The timeline "Near your study" has posts about what you study now, and each one says why it is there.
