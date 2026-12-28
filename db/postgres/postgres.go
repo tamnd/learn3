@@ -1,10 +1,13 @@
 // Package postgres registers the driver for Postgres 15 and later under the schemes "postgres" and "postgresql".
+//
+// The parameter pool_max_conns of the address is the largest number of connections that the program opens, as in postgres://learn3@localhost/learn3?pool_max_conns=10. Without it, the number is 20.
 package postgres
 
 import (
 	"context"
 	"database/sql"
 	"errors"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -25,13 +28,40 @@ type driver struct{}
 
 func (driver) Dialect() db.Dialect { return dialect{} }
 
+// poolSize is the largest number of connections when the address does not say it. A new server of Postgres permits 100 in total.
+const poolSize = 20
+
+// pool takes the parameter pool_max_conns out of an address. It is not for the server, and other programs that use pgx have it with the same name.
+func pool(addr string) (string, int, error) {
+	u, err := url.Parse(addr)
+	if err != nil {
+		return "", 0, errors.New("the address of the database is not good") // the text of err can have the password
+	}
+	q := u.Query()
+	size := q.Get("pool_max_conns")
+	if size == "" {
+		return addr, poolSize, nil
+	}
+	n, err := strconv.Atoi(size)
+	if err != nil || n < 1 {
+		return "", 0, errors.New("pool_max_conns in the address of the database is a number from 1")
+	}
+	q.Del("pool_max_conns")
+	u.RawQuery = q.Encode()
+	return u.String(), n, nil
+}
+
 func (driver) Open(ctx context.Context, addr string) (read, write *sql.DB, err error) {
+	addr, size, err := pool(addr)
+	if err != nil {
+		return nil, nil, err
+	}
 	d, err := sql.Open("pgx", addr)
 	if err != nil {
 		return nil, nil, err
 	}
-	d.SetMaxOpenConns(20)
-	d.SetMaxIdleConns(10)
+	d.SetMaxOpenConns(size)
+	d.SetMaxIdleConns((size + 1) / 2)
 	d.SetConnMaxIdleTime(5 * time.Minute)
 	if err := d.PingContext(ctx); err != nil {
 		d.Close()

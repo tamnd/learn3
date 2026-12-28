@@ -27,9 +27,8 @@ func Each(t *testing.T, fn func(t *testing.T, d *db.DB), sets ...db.Set) {
 		fn(t, SQLite(t, sets...))
 	})
 	t.Run("postgres", func(t *testing.T) {
-		d := Postgres(t, sets...)
-		t.Parallel()
-		fn(t, d)
+		t.Parallel() // before the database opens, so that a test that waits has no connections
+		fn(t, Postgres(t, sets...))
 	})
 }
 
@@ -47,11 +46,13 @@ func Postgres(t testing.TB, sets ...db.Set) *db.DB {
 		t.Skip("set " + Env + " to run this test on Postgres")
 	}
 	schema := "test_" + strings.ToLower(rand.Text()[:12])
-	admin, err := db.Open(t.Context(), addr)
-	if err != nil {
-		t.Fatal(err)
-	}
 	exec := func(ctx context.Context, q string) error {
+		// The connection closes at once, because a server permits only some of them and many tests run at the same time.
+		admin, err := db.Open(ctx, addr)
+		if err != nil {
+			return err
+		}
+		defer admin.Close()
 		return admin.Write(ctx, func(tx *db.Tx) error {
 			_, err := tx.Exec(q)
 			return err
@@ -61,7 +62,6 @@ func Postgres(t testing.TB, sets ...db.Set) *db.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		defer admin.Close()
 		// The context of the test has ended here.
 		if err := exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE"); err != nil {
 			t.Error(err)
@@ -73,6 +73,7 @@ func Postgres(t testing.TB, sets ...db.Set) *db.DB {
 	}
 	q := u.Query()
 	q.Set("search_path", schema)
+	q.Set("pool_max_conns", "5")
 	u.RawQuery = q.Encode()
 	return open(t, u.String(), sets)
 }
