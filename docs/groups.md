@@ -1,6 +1,6 @@
 # Groups
 
-A group is a place for people who study together, as some friends, a class or a community. The page `/groups` has your groups and the groups that you can join. Channels, chat and a plan for a group are the next work, see the [milestone](https://github.com/tamnd/learn3/issues/7).
+A group is a place for people who study together, as some friends, a class or a community. The page `/groups` has your groups and the groups that you can join. Pages for channels and chat, and a plan for a group, are the next work, see the [milestone](https://github.com/tamnd/learn3/issues/7).
 
 ## Make a group
 
@@ -91,3 +91,5 @@ Each person who can see a group can report it, except its owner. A moderator of 
 ## For programs
 
 The routes begin with `/api/v1/groups`, and the file `/api/v1/openapi.json` of a site has all of them. A token needs `groups:read` to read, and `groups:write` to make and change groups and to join them. [run.md](run.md) shows how to leave this feature out.
+
+A program can already use the channels of a group and write in them. The routes for channels begin with `/api/v1/groups/{id}/channels` and `/api/v1/channels`. The routes for messages begin with `/api/v1/chat`, `/api/v1/topics` and `/api/v1/messages`, and a token needs `chat:read` and `chat:write` for them. Send a `nonce` with each message: when the network breaks and you send the message again, it is there only one time. An API token cannot use the live stream of the pages. To get the new messages, ask again with `after` and the id of the last message that you have.

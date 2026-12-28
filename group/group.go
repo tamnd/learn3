@@ -177,7 +177,8 @@ type member struct {
 // standing is what one person is in one group.
 type standing struct {
 	in     bool
-	runs   bool // the owner or a co-owner
+	since  id.ID // the row of the member, so the moment when the person joined
+	runs   bool  // the owner or a co-owner
 	rights Rights
 	top    int    // the highest place of the roles. A person who runs the group is above all places
 	roles  []Role // the highest one first. Not for a person who runs the group
@@ -202,10 +203,10 @@ func stand(tx *db.Tx, g row, person id.ID) (standing, error) {
 		return standing{}, err
 	}
 	if g.Owner == person || in[0].Co {
-		return standing{in: true, runs: true, rights: All, top: above}, nil
+		return standing{in: true, since: in[0].ID, runs: true, rights: All, top: above}, nil
 	}
 	roles, err := tx.All[Role]("SELECT r.id, r.name, r.place, r.rights FROM group_role r JOIN group_member_role m ON m.role = r.id WHERE m.grp = ? AND m.person = ? ORDER BY r.place DESC, r.id", g.ID, person)
-	out := standing{in: true, rights: g.Rights, roles: roles}
+	out := standing{in: true, since: in[0].ID, rights: g.Rights, roles: roles}
 	for _, r := range roles {
 		out.rights |= r.Rights
 		out.top = max(out.top, r.Place)

@@ -1,0 +1,236 @@
+package chat
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"time"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/archive"
+	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/event"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
+)
+
+// Shift says who can read a space from now on. The feature that has the spaces calls it in the transaction that opens, closes or deletes one. With the empty audience, the space is deleted: nobody can read it from this moment, and its messages go away a little later.
+func (s *Service) Shift(tx *db.Tx, space id.ID, to access.Audience) error {
+	if _, err := tx.Exec("INSERT INTO chat_space (id, aud, aud_id) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET aud = excluded.aud, aud_id = excluded.aud_id", space, to.Level, to.Space); err != nil {
+		return err
+	}
+	if to != (access.Audience{}) {
+		return nil
+	}
+	return event.Append(tx, event.Event{Kind: goneKind, Object: ref.Of(ref.Channel, space), At: s.now()}, nil)
+}
+
+const goneKind = "chat.gone"
+
+// Subscribe deletes the messages of a space that was deleted.
+func (s *Service) Subscribe(b *event.Bus) {
+	b.On("chat.gone", []string{goneKind}, s.clear)
+}
+
+// step is the number of messages that one transaction deletes, so nobody waits long for the writer.
+const step = 1000
+
+func (s *Service) clear(ctx context.Context, e event.Event) error {
+	space, ok := e.Object.ID()
+	if !ok {
+		return nil
+	}
+	for {
+		var n int64
+		if err := s.db.Write(ctx, func(tx *db.Tx) (err error) {
+			n, err = tx.Exec("DELETE FROM chat_message WHERE id IN (SELECT id FROM chat_message WHERE space = ? ORDER BY id LIMIT ?)", space, step)
+			if err != nil || n == step {
+				return err
+			}
+			for _, q := range []string{
+				"DELETE FROM chat_read WHERE topic IN (SELECT id FROM chat_topic WHERE space = ?)",
+				"DELETE FROM chat_topic WHERE space = ?",
+			} {
+				if _, err := tx.Exec(q, space); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		if n < step {
+			return nil
+		}
+	}
+}
+
+// Kinds returns the kinds of a topic and of a message.
+func (s *Service) Kinds() []ref.Kind { return []ref.Kind{ref.Topic, ref.Message} }
+
+// TopicURL is the address of the page of a topic.
+func TopicURL(x id.ID) string { return "/topics/" + x.String() }
+
+// MessageURL is the address that leads to a message in its topic.
+func MessageURL(x id.ID) string { return "/messages/" + x.String() }
+
+// Resolve returns the cards of topics and messages. A message has its first words as the title.
+func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
+	ids := map[ref.Kind][]id.ID{}
+	for _, r := range refs {
+		if i, ok := r.ID(); ok {
+			ids[r.Kind] = append(ids[r.Kind], i)
+		}
+	}
+	out := map[ref.Ref]ref.Card{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var topics []topicRow
+	var said []messageRow
+	if err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		if topics, err = tx.All[topicRow]("SELECT "+topicColumns+" FROM chat_topic t WHERE t.id {{in ids}}", db.List(ids[ref.Topic])); err != nil {
+			return err
+		}
+		said, err = tx.All[messageRow]("SELECT "+messageColumns+" FROM chat_message m WHERE m.id {{in ids}} AND m.deleted = 0", db.List(ids[ref.Message]))
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	places := map[id.ID]Place{}
+	for _, t := range topics {
+		places[t.Space] = Place{}
+	}
+	for _, m := range said {
+		places[m.Space] = Place{}
+	}
+	for x := range places {
+		p, err := s.place(ctx, v, x)
+		if errs.KindOf(err) == errs.NotFound {
+			delete(places, x)
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		places[x] = p
+	}
+	sees := func(space, x id.ID) bool {
+		p, ok := places[space]
+		return ok && x > p.floor()
+	}
+	topics = slices.DeleteFunc(topics, func(t topicRow) bool { return !sees(t.Space, t.Last) })
+	said = slices.DeleteFunc(said, func(m messageRow) bool { return !sees(m.Space, m.ID) })
+	things, err := s.things(ctx, v, topics)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range topics {
+		p := places[t.Space]
+		title := cmp.Or(t.Name, p.Name+", "+t.Day)
+		if !t.About.IsZero() {
+			title = t.About.Key
+			if c, ok := things[t.About]; ok {
+				title = c.Heading()
+			}
+		}
+		r := ref.Of(ref.Topic, t.ID)
+		out[r] = ref.Card{Ref: r, Title: title, Subtitle: p.Name, URL: TopicURL(t.ID), Author: t.Author}
+	}
+	list := make([]id.ID, len(said))
+	for i, m := range said {
+		list[i] = m.ID
+	}
+	hidden, err := s.hidden(ctx, v)
+	if err != nil {
+		return nil, err
+	}
+	shorts, err := s.shorts(ctx, list, 0, hidden)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range said {
+		if x := shorts[m.ID]; !x.Hidden {
+			r := ref.Of(ref.Message, m.ID)
+			out[r] = ref.Card{Ref: r, Title: cmp.Or(x.Text, x.Author.Name), Subtitle: "@" + x.Author.Handle, URL: MessageURL(m.ID), Author: m.Author}
+		}
+	}
+	return out, nil
+}
+
+// things returns the cards of the things that topics are about.
+func (s *Service) things(ctx context.Context, v access.Viewer, topics []topicRow) (map[ref.Ref]ref.Card, error) {
+	var about []ref.Ref
+	for _, t := range topics {
+		if !t.About.IsZero() {
+			about = append(about, t.About)
+		}
+	}
+	if s.opt.Cards == nil || len(about) == 0 {
+		return nil, nil
+	}
+	return s.opt.Cards(access.With(ctx, v), about)
+}
+
+// Export writes the messages of a person. The texts of other people are not in it.
+func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error {
+	type said struct {
+		ID      id.ID     `json:"id"`
+		At      time.Time `json:"at" db:"-"`
+		Channel id.ID     `json:"channel" db:"space"`
+		Topic   id.ID     `json:"topic"`
+		Name    string    `json:"name,omitzero"`
+		About   ref.Ref   `json:"about,omitzero"`
+		Day     string    `json:"day,omitzero"`
+		Reply   id.ID     `json:"reply,omitzero"`
+		Text    string    `json:"text" db:"body"`
+		Edited  time.Time `json:"edited,omitzero"`
+	}
+	list := []said{}
+	if err := s.db.Read(ctx, func(tx *db.Tx) error {
+		for m, err := range tx.Rows[said]("SELECT m.id, m.space, m.topic, t.name, t.about, t.day, m.reply, m.body, m.edited FROM chat_message m JOIN chat_topic t ON t.id = m.topic WHERE m.author = ? AND m.deleted = 0 ORDER BY m.id", person) {
+			if err != nil {
+				return err
+			}
+			m.At = m.ID.Time()
+			list = append(list, m)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	return f.JSON("messages.json", list)
+}
+
+// empty takes everything of its author out of a message and leaves its place. The nonce becomes the id, because the messages without an author share this author.
+const empty = "UPDATE chat_message SET author = 0, reply = 0, body = '', html = '', edited = 0, nonce = CAST(id AS TEXT), deleted = ?"
+
+// Erase deletes the messages of a person and what the person read. A message that somebody else answered leaves an empty place.
+func (s *Service) Erase(tx *db.Tx, person id.ID) error {
+	topics, err := tx.All[id.ID]("SELECT DISTINCT topic FROM chat_message WHERE author = ? AND deleted = 0", person)
+	if err != nil {
+		return err
+	}
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{"DELETE FROM chat_message WHERE author = ? AND NOT EXISTS (SELECT 1 FROM chat_message a WHERE a.reply = chat_message.id AND a.author <> ? AND a.deleted = 0)", []any{person, person}},
+		{empty + " WHERE author = ?", []any{s.now(), person}},
+		{"UPDATE chat_topic SET author = 0 WHERE author = ?", []any{person}},
+		{"DELETE FROM chat_read WHERE person = ?", []any{person}},
+		{recount, []any{db.List(topics)}},
+	} {
+		if _, err := tx.Exec(q.sql, q.args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// recount finds the number of messages and the newest one of some topics again. A topic without messages is in no list, and a new message with its name brings it back.
+const recount = `UPDATE chat_topic SET
+	messages = (SELECT COUNT(*) FROM chat_message m WHERE m.topic = chat_topic.id AND m.deleted = 0),
+	last = COALESCE((SELECT MAX(m.id) FROM chat_message m WHERE m.topic = chat_topic.id AND m.deleted = 0), 0)
+	WHERE id {{in ids}}`

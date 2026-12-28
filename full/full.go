@@ -26,6 +26,8 @@ import (
 	"github.com/tamnd/learn3/blog"
 	"github.com/tamnd/learn3/blog/blogapi"
 	"github.com/tamnd/learn3/blog/blogweb"
+	"github.com/tamnd/learn3/chat"
+	"github.com/tamnd/learn3/chat/chatapi"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/discuss"
 	"github.com/tamnd/learn3/discuss/discussapi"
@@ -142,11 +144,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "group", "search", "notify", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "group", "chat", "search", "notify", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
+var needs = map[string][]string{"chat": {"group"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -217,6 +219,7 @@ func New(opt Options) (*Site, error) {
 
 	// A person in a group can read what is in it.
 	var groups *group.Service
+	var talk *chat.Service
 	var spaces func(ctx context.Context, person id.ID) ([]id.ID, error)
 	if has("group") {
 		spaces = func(ctx context.Context, person id.ID) ([]id.ID, error) { return groups.Spaces(ctx, person) }
@@ -364,10 +367,20 @@ func New(opt Options) (*Site, error) {
 		things[ref.Path] = paths
 	}
 	if has("group") {
-		if groups, err = group.New(opt.DB, group.Options{People: accounts, MayWrite: mayWrite, IDs: ids, Pace: speed}); err != nil {
+		o := group.Options{People: accounts, MayWrite: mayWrite, IDs: ids, Pace: speed}
+		if has("chat") {
+			o.Kinds = append(o.Kinds, talks)
+			o.Shift = func(tx *db.Tx, channel id.ID, to access.Audience) error { return talk.Shift(tx, channel, to) }
+		}
+		if groups, err = group.New(opt.DB, o); err != nil {
 			return nil, err
 		}
 		things[ref.Group] = group.Moderated{Service: groups}
+	}
+	if has("chat") {
+		if talk, err = chat.New(opt.DB, chat.Options{People: accounts, Place: room(groups), Cards: cards, Subject: subject, Math: math, MayWrite: mayWrite, IDs: ids, Pace: speed}); err != nil {
+			return nil, err
+		}
 	}
 	if has("moderate") {
 		if moderators, err = moderate.New(opt.DB, moderate.Options{People: accounts, Cards: cards, IDs: ids, Things: things}); err != nil {
@@ -776,6 +789,9 @@ func New(opt Options) (*Site, error) {
 			return nil, err
 		}
 		features = append(features, groups, groupapi.New(groups, accounts.Find), groupWeb)
+	}
+	if has("chat") {
+		features = append(features, talk, chatapi.New(talk))
 	}
 	if has("search") {
 		searchWeb, err := searchweb.New(finder, shell)
