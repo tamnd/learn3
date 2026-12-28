@@ -1,0 +1,6 @@
+{{define "title"}}{{t "channel_delete_title"}}{{end}}
+{{define "main"}}{{$g := .Data}}
+<h1>{{t "channel_delete_title"}}</h1>
+<p>{{t "channel_delete_text" $g.Channel.Name}}</p>
+<form class="actions" method="post" action="{{$g.At}}/delete"><button class="bad">{{t "channel_delete"}}</button> <a class="button" href="{{$g.At}}/edit">{{t "keep"}}</a></form>
+{{end}}

@@ -3,7 +3,6 @@ package groupweb
 import (
 	"net/http"
 
-	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/group"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
@@ -18,7 +17,7 @@ type rolesData struct {
 func (a *Web) manages(r *http.Request) (groupData, error) {
 	g, err := a.one(r)
 	if err == nil && !g.MayRoles() {
-		err = errs.New(errs.Denied, "you do not have the right to do this in the group")
+		err = errRight
 	}
 	return g, err
 }

@@ -1,0 +1,17 @@
+{{define "title"}}{{.Data.Title}}, {{.Data.Channel.Name}}{{end}}
+{{define "main"}}{{$g := .Data}}
+<h1>{{$g.Title}}</h1>
+<p class="quiet"><a href="{{$g.At}}/rights">{{t "rights_in" $g.Channel.Name}}</a></p>
+{{template "problem" .}}
+{{if eq .Done "saved"}}<p class="done" role="status">{{t "role_saved"}}</p>{{end}}
+{{if $g.Can}}<form method="post" action="{{$g.To}}">
+<ul class="rows">
+{{range $g.Choices}}<li class="row"><label for="{{.Name}}">{{t (printf "right_%s" .Name)}}</label>
+<select id="{{.Name}}" name="{{.Name}}"{{if not .Can}} disabled{{end}}><option value="">{{if not $g.All}}{{t "no_rule"}}{{else if .Has}}{{t "as_group_yes"}}{{else}}{{t "as_group_no"}}{{end}}</option><option value="allow"{{if eq .Now "allow"}} selected{{end}}>{{t "allowed"}}</option><option value="deny"{{if eq .Now "deny"}} selected{{end}}>{{t "denied"}}</option></select></li>
+{{end}}</ul>
+<p class="actions"><button class="main">{{t "save"}}</button></p>
+</form>
+{{else if not $g.Person}}<p class="quiet">{{t "higher"}}</p>{{end}}
+{{with $g.Person}}<h2>{{t "can_here"}}</h2>
+{{template "why" $g}}{{end}}
+{{end}}

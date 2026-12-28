@@ -1,0 +1,11 @@
+{{define "title"}}{{.Data.Channel.Name}}, {{.Data.Name}}{{end}}
+{{define "main"}}{{$g := .Data}}{{$c := $g.Channel}}
+<header class="who"><div class="names"><h1>{{$c.Name}}</h1>
+<p class="quiet facts"><a href="{{$g.At}}">{{t "open_channel"}}</a> <a href="{{$g.URL}}">{{$g.Name}}</a></p></div>
+{{if $g.MayChange}}<a class="button" href="{{$g.At}}/edit">{{t "change"}}</a>{{end}}</header>
+{{with $c.About}}<p>{{.}}</p>{{end}}
+<div class="row title"><h2>{{t "who_sees"}}</h2>{{if and $g.Member $g.MayRoles}} <a class="button" href="{{$g.At}}/rights">{{t "rights"}}</a>{{end}}</div>
+<p>{{if $c.Closed}}{{t "seen_some"}}{{else if eq $g.Door "open"}}{{t "seen_open"}}{{else}}{{t "seen_all"}}{{end}}</p>
+{{if $g.Member}}<h2>{{t "my_rights"}}</h2>
+{{template "why" $g}}{{end}}
+{{end}}

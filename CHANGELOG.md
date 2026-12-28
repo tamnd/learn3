@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - Chat in groups. The page of a group shows its channels, and each channel has topics with messages. New messages come to an open page without a new load, and a number shows how many messages you did not read. A message can have formulas and links to the library. [Groups](https://github.com/tamnd/learn3/blob/main/docs/groups.md) tells how it works. A program uses `/api/v1/chat`.
+- Pages for the channels of a group. The people who run a group make, change, move and delete channels, and choose who can see a channel and what a role or a person can do in it. Each member can see what they can do in a channel and why.
 
 ### Fixed
 

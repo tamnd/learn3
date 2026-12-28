@@ -1,0 +1,24 @@
+{{define "title"}}{{t "rights"}}, {{.Data.Channel.Name}}{{end}}
+{{define "main"}}{{$g := .Data}}
+<h1>{{t "rights"}}</h1>
+<p class="quiet"><a href="{{$g.At}}/about">{{$g.Channel.Name}}</a></p>
+{{template "problem" .}}
+{{if eq .Done "saved"}}<p class="done" role="status">{{t "role_saved"}}</p>{{end}}
+<form class="stack" method="post" action="{{$g.At}}/rights">
+<fieldset><legend>{{t "who_sees"}}</legend>
+{{template "sight" $g.Sight}}</fieldset>
+<p class="actions"><button class="main">{{t "save"}}</button></p>
+</form>
+<h2>{{t "rules_here"}}</h2>
+<p class="quiet">{{t "rules_order"}}</p>
+<ul class="rows">
+{{range $g.Lines}}<li><a class="thing" href="{{.URL}}"><b>{{.Name}}</b> {{template "rule_line" .}}</a></li>
+{{end}}{{range $g.People}}{{if .URL}}<li><a class="thing" href="{{.URL}}"><b>{{.Name}}</b> <span class="quiet">@{{.Handle}}</span> {{template "rule_line" .}}</a></li>
+{{else}}<li class="row"><span><b>{{.Name}}</b> <span class="quiet">@{{.Handle}}</span> {{template "rule_line" .}}<br><span class="quiet">{{t "rule_left"}}</span></span>
+<form method="post" action="{{$g.At}}/rights"><input type="hidden" name="gone" value="{{.Handle}}"><button>{{t "rule_drop"}}</button></form></li>
+{{end}}{{end}}</ul>
+<h2><label for="person">{{t "one_person"}}</label></h2>
+<p class="quiet" id="person_hint">{{t "one_person_hint"}}</p>
+<form class="line" action="{{$g.At}}/rights"><input id="person" name="person" value="{{$g.Asked}}" placeholder="{{t "user_name"}}" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="40" aria-describedby="person_hint" {{wrong . "person"}}> <button>{{t "look"}}</button></form>
+{{end}}
+{{define "rule_line"}}<span class="quiet facts">{{if .Allow}}<span>{{t "allows" .Allow}}</span>{{end}}{{if .Deny}} <span>{{t "denies" .Deny}}</span>{{end}}{{if not (or .Allow .Deny)}}<span>{{t "no_rule"}}</span>{{end}}</span>{{end}}

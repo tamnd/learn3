@@ -1,6 +1,6 @@
 # Groups
 
-A group is a place for people who study together, as some friends, a class or a community. The page `/groups` has your groups and the groups that you can join. A group has channels where its members write to each other. Pages that change the channels, and a plan for a group, are the next work, see the [milestone](https://github.com/tamnd/learn3/issues/7).
+A group is a place for people who study together, as some friends, a class or a community. The page `/groups` has your groups and the groups that you can join. A group has channels where its members write to each other. A plan for a group is a later step, see the [milestone](https://github.com/tamnd/learn3/issues/7).
 
 ## Make a group
 
@@ -64,6 +64,8 @@ The page "What happened" shows what the people who run the group did: who accept
 
 The page of a group shows its channels. A new study circle and a new class have the channel "Talk". A new community has also "Off topic". A number next to a channel is the number of messages that you did not read, and it stops at 99+. A channel can be closed for some members. They do not see it, and the others see the mark "Closed" next to it.
 
+A member with the right "Make and change channels" sees the button "New channel" on this page. A channel has a name, one line about what it is for, and a heading if you want one. Channels with the same heading stand together. To change these later, open the channel, press the round button at the top, and then "Change". There you can also move the channel up or down between the channels with the same heading, or delete it. When you delete a channel, all its messages go away for everybody.
+
 The messages of a channel stand in topics. When you write in a channel, you can give the topic a name, as "Exercises of week 1". When a topic with this name is there already, your message goes into it. Without a name the message goes to the topic of the day. The day is the day in UTC. "All messages" shows the messages of all topics together, in the order in which people wrote them.
 
 A topic opens at the first message that you did not read. New messages come to the open page without a new load. When you read older messages at this moment, the page does not move, and the button "New messages" brings you to the end.
@@ -73,6 +75,24 @@ Press Enter to send a message, and Shift+Enter to make a new line. In an open fo
 When the network breaks, the text stays in the form and the page tells you. Send it again when the network is back. When the first try did arrive, the message is still there only one time.
 
 Everybody can read the open channels of an open group, but only members can write. A person whom you blocked or muted can still write in a group. You then see a short line in its place and not the message.
+
+## Who can do what in a channel
+
+At the start each member can do in a channel what they can do in the group. A person who may give roles can change this for one channel: open the channel, press the round button at the top, and then "Rights".
+
+The first part of the page answers the question that comes most often: who can see the channel. Choose "All members", or "Only some members" and the roles that see it. For example, a class can have a channel that only the teachers see. The owner and the co-owners see all channels.
+
+The second part shows the rules of the channel. A rule allows or does not allow some rights, for all members, for one role or for one person. Everything without a rule stays as in the group. The rules work in this order, and a later step wins:
+
+1. The rule for all members.
+2. The rules for the roles of the person. When two roles disagree, the one that allows wins.
+3. The rule for this person.
+
+A person who cannot see a channel can do nothing in it, also when another rule allows it.
+
+You can change only rights that you have yourself. You cannot change the rule of a role above your own highest role or of a person who is not below you, you cannot take a right from your own highest role, and you cannot close a channel for yourself. When a person leaves the group, what a rule allowed them goes away. What it did not allow them stays, so nobody can leave and join again to lose a rule. Such a person stays in the list, and you can remove the rule there.
+
+Each member can press the round button at the top of a channel to see who can see the channel, what they can do in it and why. A person who may give roles sees the same lines about every other member: write the user name under "One person".
 
 ## Leave, and remove a member
 
@@ -102,6 +122,7 @@ Each person who can see a group can report it, except its owner. A moderator of 
 | Groups that one person owns | 20 |
 | Groups that one person is in | 80 |
 | Channels of a group | 50 |
+| People with a rule of their own in one channel | 50 |
 | Name of a topic | 80 characters |
 | One message | 8000 characters |
 

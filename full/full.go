@@ -796,7 +796,7 @@ func New(opt Options) (*Site, error) {
 		features = append(features, groups, groupapi.New(groups, accounts.Find), groupWeb)
 	}
 	if has("chat") {
-		chatWeb, err := chatweb.New(talk, shell, chatweb.Options{Above: above(groups), Opened: opened})
+		chatWeb, err := chatweb.New(talk, shell, chatweb.Options{Above: above(groups), About: groupweb.AboutChannel, Opened: opened})
 		if err != nil {
 			return nil, err
 		}

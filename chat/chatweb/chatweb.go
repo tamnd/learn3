@@ -29,6 +29,9 @@ type Options struct {
 	// Above returns the name and the address of the thing that a channel belongs to, as a group. It is necessary.
 	Above func(ctx context.Context, v access.Viewer, channel id.ID) (ref.Card, error)
 
+	// About returns the address of the page about a channel, which tells a member what they can do there. Without it there is no link.
+	About func(channel id.ID) string
+
 	// Opened says which exercises the viewer finished. A solution of another exercise is closed, and a click opens it.
 	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
 }
@@ -121,7 +124,8 @@ func blank(address string) *form {
 type head struct {
 	Place chat.Place
 	Above ref.Card
-	Form  *form // nil when the viewer cannot write
+	About string // the address of the page about the channel, for a member
+	Form  *form  // nil when the viewer cannot write
 }
 
 // Joined reports whether the viewer belongs to the channel and does not only look.
@@ -132,6 +136,9 @@ func (h head) URL() string { return URL(h.Place.ID) }
 func (a *Web) head(r *http.Request, channel id.ID) (h head, err error) {
 	if h.Place, err = a.s.Place(r.Context(), viewer(r), channel); err != nil {
 		return h, err
+	}
+	if a.opt.About != nil && h.Joined() {
+		h.About = a.opt.About(channel)
 	}
 	h.Above, err = a.opt.Above(r.Context(), viewer(r), channel)
 	return h, err

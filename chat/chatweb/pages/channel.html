@@ -3,7 +3,8 @@
 {{define "main"}}{{$d := .Data}}
 <header class="who"><div class="names"><h1>{{$d.Place.Name}}</h1>
 <p class="quiet facts"><a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a></p></div>
-{{if $d.News}}<form method="post" action="{{$d.URL}}/read"><button>{{t "read_all"}}</button></form>{{end}}</header>
+{{if $d.News}}<form method="post" action="{{$d.URL}}/read"><button>{{t "read_all"}}</button></form>{{end}}
+{{with $d.About}}<a class="button round" href="{{.}}" aria-label="{{t "about"}}" title="{{t "about"}}">{{icon "settings"}}</a>{{end}}</header>
 {{with $d.Place.About}}<p>{{.}}</p>{{end}}
 {{if not $d.All}}{{template "write" .}}{{end}}
 <nav class="tabs small" aria-label="{{t "views"}}"><ul>
