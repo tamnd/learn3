@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
-	"time"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/client"
@@ -28,6 +28,8 @@ type world struct {
 	*review.Service
 	kim    access.Viewer
 	client *client.Client
+
+	mu     sync.Mutex   // for the fields below, which the test and the server use
 	broken map[int]bool // the requests with answers that the site does not get, from 1
 	posts  int
 }
@@ -62,10 +64,8 @@ func each(t *testing.T, fn func(w *world)) {
 		reviewapi.New(s).Routes(m)
 		api := m.Handler()
 		srv := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
-			if strings.HasSuffix(r.URL.Path, "/answers") {
-				if w.posts++; w.broken[w.posts] {
-					panic(http.ErrAbortHandler)
-				}
+			if strings.HasSuffix(r.URL.Path, "/answers") && w.lost() {
+				panic(http.ErrAbortHandler)
 			}
 			api.ServeHTTP(out, r)
 		}))
@@ -75,6 +75,23 @@ func each(t *testing.T, fn func(w *world)) {
 		}
 		fn(w)
 	}, db.Set{Feature: "review", FS: (*review.Service)(nil).Migrations()}, event.Migrations)
+}
+
+// lost counts a request with answers and tells if the site does not get it.
+func (w *world) lost() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.posts++
+	return w.broken[w.posts]
+}
+
+// lose makes the site lose the next requests with answers.
+func (w *world) lose(n int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for i := range n {
+		w.broken[w.posts+1+i] = true
+	}
 }
 
 // run types some lines, with a space between them. A dot is an empty line.
@@ -170,7 +187,7 @@ func TestUndo(t *testing.T) {
 func TestNoNetwork(t *testing.T) {
 	each(t, func(w *world) {
 		w.add()
-		w.broken[1] = true
+		w.lose(1)
 		w.ok(w.run(". 3 u . 3 . 3", "rank", "The site does not answer.", "Each space", "2 cards left", "rank", "There are no more cards"))
 		if got := w.reps(); got != [2]int{1, 1} {
 			t.Errorf("the cards have %d answers", got)
@@ -181,31 +198,41 @@ func TestNoNetwork(t *testing.T) {
 func TestNoNetworkAtTheEnd(t *testing.T) {
 	each(t, func(w *world) {
 		w.add()
-		w.broken[1] = true
+		w.lose(1)
 		w.ok(w.run(". 3 q", "The site does not answer."))
 		if got := w.reps(); got != [2]int{1, 0} {
 			t.Errorf("the answer did not come with the end: %d", got)
 		}
-		for i := range 9 {
-			w.broken[w.posts+i] = true
-		}
+		w.lose(9)
 		if err := w.run(". 3 q", "The site does not answer."); err == nil || !strings.Contains(err.Error(), "did not get your last 1 answer,") {
 			t.Errorf("the error is %v", err)
 		}
 	})
 }
 
+// until stops a run when the text is on the terminal.
+type until struct {
+	text string
+	stop func()
+}
+
+func (u until) Write(p []byte) (int, error) {
+	if strings.Contains(string(p), u.text) {
+		u.stop()
+	}
+	return len(p), nil
+}
+
 func TestStop(t *testing.T) {
 	each(t, func(w *world) {
 		w.add()
 		w.ok(w.run(".", "The dimension", "Did you know it?"))
-		ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		// This input never ends, as a terminal in which nobody types.
 		in, end := io.Pipe()
 		defer end.Close() //nolint:errcheck // it is only the end of the input
-		var out strings.Builder
-		w.ok(reviewterm.Run(ctx, w.client, in, &out, reviewterm.Options{}))
+		w.ok(reviewterm.Run(ctx, w.client, in, until{"rank", cancel}, reviewterm.Options{}))
 		if got := w.reps(); got != [2]int{} {
 			t.Errorf("the cards have %d answers", got)
 		}
