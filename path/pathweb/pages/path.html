@@ -7,9 +7,7 @@
 {{if $d.Hidden}}<p class="problem">{{t "hidden"}}</p>{{end}}
 {{if and $d.Size .Viewer.SignedIn}}{{template "bar" $d}}
 <p class="quiet">{{if $d.Finished}}{{t "finished"}}{{else}}{{t "count" $d.Done $d.Size}}{{end}}{{if $d.Mine}}{{if $d.Public}} · {{t "is_public"}}{{end}}{{if not $d.Away.IsZero}} · {{t "is_away"}}{{end}}{{end}}</p>{{end}}
-{{if $d.Mine}}{{with $d.Go}}<div class="state next">
-<div class="row"><p><span class="quiet">{{t "next"}}</span><br>{{if .Named}}<a class="next-of" href="{{.URL}}">{{with .Number}}<span class="number">{{.}}</span> {{end}}{{.Card.Heading}}</a>{{else}}{{template "name" .}}{{end}}</p>{{if .Named}}<a class="button main" href="{{.URL}}">{{t "go"}}</a>{{end}}</div>
-{{template "about" .}}</div>{{end}}{{end}}
+{{if $d.Mine}}{{with $d.Go}}{{template "go" .}}{{end}}{{end}}
 <div class="actions">{{if $d.Mine}}<a class="button" href="{{$d.URL}}/edit">{{t "change"}}</a> <a class="button" href="{{$d.URL}}/add">{{t "add"}}</a>
 {{else if .Viewer.SignedIn}}<form method="post" action="{{$d.URL}}/copy"><button class="main">{{t "copy"}}</button></form>{{end}}</div>
 {{if not $d.Size}}<p class="empty">{{t "no_steps"}}</p>{{end}}
@@ -24,10 +22,3 @@
 {{if $d.Report}}<p class="quiet"><a href="/report?object=path:{{$d.ID}}&amp;back={{$d.URL}}">{{t "report"}}</a></p>{{end}}
 {{if $d.Mine}}<form class="actions" method="post" action="{{$d.URL}}/away"><button>{{if $d.Away.IsZero}}{{t "put_away"}}{{else}}{{t "take_back"}}{{end}}</button> <a class="button bad" href="{{$d.URL}}/delete">{{t "delete"}}</a></form>{{end}}
 {{end}}
-{{define "of_book"}}{{if .Book.URL}}{{.Book.Heading}}{{else}}{{t "other_steps"}}{{end}} <span class="quiet">{{t "count" .Done (len .Lines)}}</span>{{end}}
-{{define "own"}}<ol class="ticks">
-{{range .}}<li id="step-{{.ID}}"{{if .Done}} class="did"{{end}}>{{template "tick" .}}<div>{{template "name" .}}{{template "about" .}}</div></li>
-{{end}}</ol>{{end}}
-{{define "their"}}<ol class="ticks">
-{{range .}}<li id="step-{{.ID}}"{{if .Done}} class="did"{{end}}>{{template "seen" .}}<div>{{template "name" .}}{{template "about" .}}</div></li>
-{{end}}</ol>{{end}}

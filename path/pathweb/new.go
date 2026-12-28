@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/path"
 	"github.com/tamnd/learn3/ref"
 )
@@ -29,6 +31,8 @@ type choice struct {
 }
 
 type newData struct {
+	Channel *path.Channel // the new path is the plan of this channel
+
 	Search bool // the page has a field that finds goals
 	Q      string
 	Found  []choice
@@ -43,7 +47,7 @@ type newData struct {
 	Title, Why string
 }
 
-func query(before bool, goals ...ref.Ref) url.Values {
+func query(before bool, channel id.ID, goals ...ref.Ref) url.Values {
 	q := url.Values{}
 	for _, g := range goals {
 		q.Add("goal", g.String())
@@ -51,16 +55,39 @@ func query(before bool, goals ...ref.Ref) url.Values {
 	if before {
 		q.Set("before", "true")
 	}
+	if channel != 0 {
+		q.Set("channel", channel.String())
+	}
 	return q
 }
 
 // address returns a page for some goals.
-func address(page string, before bool, goals ...ref.Ref) string {
-	q := query(before, goals...)
+func address(page string, before bool, channel id.ID, goals ...ref.Ref) string {
+	q := query(before, channel, goals...)
 	if len(q) == 0 {
 		return page
 	}
 	return page + "?" + q.Encode()
+}
+
+// PartOf returns the page of the group for a plan, and the list of the paths for all others.
+func (d newData) PartOf() string {
+	if d.Channel != nil {
+		return d.Channel.Above.URL
+	}
+	return "/paths"
+}
+
+// Back returns the page of the channel.
+func (d newData) Back() string { return path.PlanURL(d.Channel.ID) }
+
+// with returns the page with other goals.
+func (d newData) with(goals ...ref.Ref) string {
+	var channel id.ID
+	if d.Channel != nil {
+		channel = d.Channel.ID
+	}
+	return address("/paths/new", d.Before, channel, goals...)
 }
 
 // proposal makes the page for the goals in q, which are the parameters of an address or the fields of the form.
@@ -71,6 +98,22 @@ func (a *Web) proposal(r *http.Request, q url.Values) (d newData, err error) {
 		return d, err
 	}
 	d = newData{Search: a.opt.Search != nil, Q: strings.TrimSpace(q.Get("q")), Before: q.Get("before") != "", Title: q.Get("title"), Why: q.Get("why")}
+	v := viewer(r)
+	if text := q.Get("channel"); text != "" {
+		x, err := id.Parse(text)
+		if err != nil {
+			return d, errPage
+		}
+		c, err := a.s.Channel(ctx, v, x)
+		if err == nil && !c.Rights.Edit {
+			err = errPage
+		}
+		if err != nil {
+			return d, err
+		}
+		// The steps are for all members, so what the person who makes the plan knows does not count.
+		d.Channel, v = &c, access.Viewer{Lang: v.Lang}
+	}
 	if d.Search && d.Q != "" {
 		cards, err := a.opt.Search(ctx, d.Q, found)
 		if err != nil {
@@ -79,14 +122,14 @@ func (a *Web) proposal(r *http.Request, q url.Values) (d newData, err error) {
 		for _, c := range cards {
 			// An exercise can be a step, and it is no goal.
 			if c.Ref.Kind != ref.Exercise && !slices.Contains(goals, c.Ref) {
-				d.Found = append(d.Found, choice{Card: c, Goal: address("/paths/new", d.Before, append(slices.Clip(goals), c.Ref)...)})
+				d.Found = append(d.Found, choice{Card: c, Goal: d.with(append(slices.Clip(goals), c.Ref)...)})
 			}
 		}
 	}
 	if len(goals) == 0 {
 		return d, nil
 	}
-	if d.Way, err = a.s.Way(ctx, viewer(r), d.Before, goals...); err != nil {
+	if d.Way, err = a.s.Way(ctx, v, d.Before, goals...); err != nil {
 		return d, err
 	}
 	goals = d.Way.Goals
@@ -96,15 +139,15 @@ func (a *Web) proposal(r *http.Request, q url.Values) (d newData, err error) {
 	}
 	var titles []string
 	for i, g := range goals {
-		d.Goals = append(d.Goals, goal{cards[g], address("/paths/new", d.Before, slices.Delete(slices.Clone(goals), i, i+1)...)})
+		d.Goals = append(d.Goals, goal{cards[g], d.with(slices.Delete(slices.Clone(goals), i, i+1)...)})
 		d.Book = d.Book || g.Kind == ref.Volume
 		titles = append(titles, cards[g].Heading())
 	}
 	if d.Title == "" {
 		d.Title = cut(strings.Join(titles, ", "), path.MaxTitle)
 	}
-	if a.opt.Ask != nil {
-		d.Check = address("/paths/check", d.Before, goals...)
+	if a.opt.Ask != nil && d.Channel == nil {
+		d.Check = address("/paths/check", d.Before, 0, goals...)
 	}
 	lines, places, err := a.lines(ctx, d.Way.Steps)
 	d.Groups = groups(lines, places, 0)
@@ -140,6 +183,9 @@ func (a *Web) make(w http.ResponseWriter, r *http.Request) error {
 	if len(d.Goals) > 0 {
 		c.Goals, c.Steps = &d.Way.Goals, &d.Way.Steps
 	}
+	if d.Channel != nil {
+		c.Channel = d.Channel.ID
+	}
 	p, err := a.s.Make(r.Context(), viewer(r), c)
 	if err != nil {
 		return a.web.Fail(w, r, "new", d, err)
@@ -147,7 +193,7 @@ func (a *Web) make(w http.ResponseWriter, r *http.Request) error {
 	if p.Size == 0 {
 		return to(w, r, path.URL(p.ID)+"/add")
 	}
-	return to(w, r, path.URL(p.ID))
+	return to(w, r, one{p}.Home())
 }
 
 // unix gives a text from a form the line ends that the site uses.
@@ -183,7 +229,7 @@ func (a *Web) check(w http.ResponseWriter, r *http.Request) error {
 	if d.No, err = refs(q, "no"); err != nil {
 		return err
 	}
-	d.Stop = address("/paths/new", d.Before, d.Goals...)
+	d.Stop = address("/paths/new", d.Before, 0, d.Goals...)
 	if len(d.Goals) == 0 || len(d.Goals) > path.MaxGoals || d.Number > questions {
 		return to(w, r, d.Stop)
 	}
@@ -245,7 +291,7 @@ func (a *Web) answer(w http.ResponseWriter, r *http.Request) error {
 	if say != "can" {
 		no = append(no, concept)
 	}
-	q := query(f.Get("before") != "", goals...)
+	q := query(f.Get("before") != "", 0, goals...)
 	for _, x := range no {
 		q.Add("no", x.String())
 	}

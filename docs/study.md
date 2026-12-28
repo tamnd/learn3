@@ -44,9 +44,11 @@ A path leads to a goal in steps. You choose a concept, a section or a book, and 
 
 A step is done when its rule is true: you read the section, you worked with the concept, or you know it. You can also mark it by hand.
 
+A group can have one path for all its members, see [the plan of a group](groups.md#plan).
+
 ## Today
 
-The page Today has the next step of each path, the cards for now, and the exercises that you began. It ends, and it says when nothing waits for you. There are no streaks and no points.
+The page Today has the next step of each path and of the plans of your groups, the cards for now, and the exercises that you began. It ends, and it says when nothing waits for you. There are no streaks and no points.
 
 ## Near your study
 

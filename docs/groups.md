@@ -1,6 +1,6 @@
 # Groups
 
-A group is a place for people who study together, as some friends, a class or a community. The page `/groups` has your groups and the groups that you can join. A group has channels where its members write to each other, in a chat or in threads. A plan for a group is a later step, see the [milestone](https://github.com/tamnd/learn3/issues/7).
+A group is a place for people who study together, as some friends, a class or a community. The page `/groups` has your groups and the groups that you can join. A group has channels where its members write to each other, in a chat or in threads, and where they follow one plan together.
 
 ## Make a group
 
@@ -64,9 +64,9 @@ The page "What happened" shows what the people who run the group did: who accept
 
 ## Channels and topics
 
-The page of a group shows its channels. A new study circle has the channels "Talk" and "Notes". A new class and a new community have "Announcements", "Questions" and "Talk", and a community has "Off topic" too. A number next to a channel is the number of messages that you did not read, and it stops at 99+. A channel can be closed for some members. They do not see it, and the others see the mark "Closed" next to it.
+The page of a group shows its channels. A new study circle has the channels "Plan", "Talk" and "Notes". A new class and a new community have "Announcements", "Questions" and "Talk". A class has "Plan" too, and a community has "Off topic". A number next to a channel is the number of messages that you did not read, and it stops at 99+. A channel can be closed for some members. They do not see it, and the others see the mark "Closed" next to it.
 
-A member with the right "Make and change channels" sees the button "New channel" on this page. A channel has messages, threads, news, or notes and articles, and this choice stays. It has a name, one line about what it is for, and a heading if you want one. Channels with the same heading stand together. To change these later, open the channel, press the round button at the top, and then "Change". There you can also move the channel up or down between the channels with the same heading, or delete it. When you delete a channel, all its messages, threads and posts go away for everybody. The notes and articles that were in it stay with the people who wrote them.
+A member with the right "Make and change channels" sees the button "New channel" on this page. A channel has messages, threads, news, notes and articles, or a plan, and this choice stays. It has a name, one line about what it is for, and a heading if you want one. Channels with the same heading stand together. To change these later, open the channel, press the round button at the top, and then "Change". There you can also move the channel up or down between the channels with the same heading, or delete it. When you delete a channel, all its messages, threads and posts and its plan go away for everybody. The notes and articles that were in it stay with the people who wrote them.
 
 In a channel with messages, the messages stand in topics. When you write in a channel, you can give the topic a name, as "Exercises of week 1". When a topic with this name is there already, your message goes into it. Without a name the message goes to the topic of the day. The day is the day in UTC. "All messages" shows the messages of all topics together, in the order in which people wrote them.
 
@@ -115,6 +115,18 @@ The page of the channel shows the newest post first, and only the people who can
 A post in a channel can have the same things as a post in the feed: formulas, pictures and a poll. The members can give a reaction and vote. Nobody can quote such a post, because the quote would go out of the group. Everybody can read the open channels of an open group and can vote there, but only members can give a reaction or reply.
 
 The rights of the channel say who can read. They count at each moment, also for your own posts. When you leave the group, or when a channel closes for you, you cannot open your own posts there any more. The export of your data still has them. A person with the right "Delete the texts of others" can delete each post and each reply in the channel. Each member can report a post to the moderators of the site.
+
+## Plan
+
+A channel with a plan has one [path](study.md#paths) for the whole group. All members see the same steps, and each member has their own ticks. Nobody else can see your ticks. A step is done in the same way as in your own paths: by your reading and your practice, or when you mark it.
+
+To make the plan, choose what the group wants to understand, and learn3 finds the steps. It does not leave out what you know yourself, because the other members can need it. You can also start with an empty plan, or use a path that you have already. The group then gets a copy with its steps, notes and days, and your own path stays as it is.
+
+"Give the steps days" on the page "Change the plan" asks for the first day and for the number of steps in a week. Each step gets the last day of its week. You can start with a later step, change the day of one step, or take all days out. The page of the plan then has the part "This week", with the steps for the next seven days and the late steps that you did not do. The days are in UTC.
+
+The page Today shows the next step in the plan of each of your groups, until you finish the plan. It shows 20 plans at most. You can also make your own copy of a plan and change it for yourself.
+
+In a study circle each member can change the plan. In a class the teachers and the assistants can do it, and in a community the owner and the co-owners. The right "Change the plan and the meetings" of the channel changes this. A plan belongs to the group, so it stays when the person who made it leaves. Everybody can read the plan in an open channel of an open group, and a person with an account can also tick its steps.
 
 ## Notes and articles
 
@@ -179,6 +191,8 @@ Each person who can see a group can report it, except its owner. A moderator of 
 | One message | 8000 characters |
 | Messages in one move to another topic | 1000 |
 | Notes and articles on one shelf | 1000 |
+| Plans in one channel | 1 |
+| Steps of a plan | 2000 |
 
 ## For programs
 
@@ -191,3 +205,5 @@ The threads of a channel use the routes of the questions, which begin with `/api
 The news of a channel use the routes of the posts, which begin with `/api/v1/posts`. Give the id of the channel as `channel` to list its posts or to write one. A reply needs only `reply_to`. The list cannot have `channel` and `about` together. A post in a channel has the audience `group`, and `may` says what the person can do with it. A token needs `posts:read` and `posts:write`.
 
 The routes for shelves begin with `/api/v1/shelf` and `/api/v1/shelved`. `GET /api/v1/shelf` lists the shelves where you can put something, and `POST /api/v1/shelf/{id}` puts a note or an article there. The body is `{"thing": "note:<id>"}` or `{"thing": "article:<id>"}`, and the id of the shelf is the id of the channel. `GET /api/v1/shelved/{id}` has the text of a note, and `DELETE` takes it off. A token needs `shelf:read` and `shelf:write`.
+
+A plan uses the routes of the paths, which begin with `/api/v1/paths`. Send the id of the channel as `channel` to `POST /api/v1/paths` to make its plan, or as a parameter to `POST /api/v1/paths/{id}/copy` to use a path that you have. `GET /api/v1/plans/{channel}` has the plan of a channel, and `GET /api/v1/plans` lists the plans of your groups that you did not finish. A token needs `study:read` and `study:write`.

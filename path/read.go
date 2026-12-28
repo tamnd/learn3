@@ -26,7 +26,10 @@ type List struct {
 // Get returns a path with its steps, and with what the viewer did.
 func (s *Service) Get(ctx context.Context, v access.Viewer, path id.ID) (Path, error) {
 	filter, more := v.Where("t")
-	list, err := s.rows(ctx, "t.id = ? AND "+filter, append([]any{path}, more...)...)
+	list, err := s.rows(ctx, "t.id = ? AND (t.channel > 0 OR "+filter+")", append([]any{path}, more...)...)
+	if err == nil {
+		list, err = s.placed(ctx, v, list)
+	}
 	if err != nil {
 		return Path{}, err
 	}
@@ -34,7 +37,7 @@ func (s *Service) Get(ctx context.Context, v access.Viewer, path id.ID) (Path, e
 		return Path{}, errGone
 	}
 	a := list[0]
-	if v.SignedIn() && v.User != a.Author {
+	if v.SignedIn() && a.Author != 0 && v.User != a.Author {
 		blocks, err := s.opt.People.Blocks(ctx, v.User, a.Author)
 		if err != nil {
 			return Path{}, err
@@ -121,7 +124,7 @@ func (s *Service) rows(ctx context.Context, where string, args ...any) (list []r
 	return list, err
 }
 
-// show makes paths from rows. A path of a person who is gone is not there.
+// show makes paths from rows. A path of a person who is gone is not there. The rows of plans have their channel already.
 func (s *Service) show(ctx context.Context, v access.Viewer, whole bool, list ...row) ([]Path, error) {
 	authors, ids := make([]id.ID, len(list)), make([]id.ID, len(list))
 	for i, a := range list {
@@ -153,13 +156,14 @@ func (s *Service) show(ctx context.Context, v access.Viewer, whole bool, list ..
 	out, from, all := make([]Path, 0, len(list)), []int{}, []Step{}
 	for _, a := range list {
 		author, ok := people[a.Author]
-		if !ok {
+		if !ok && a.place == nil {
 			continue
 		}
 		p, err := a.path(author)
 		if err != nil {
 			return nil, err
 		}
+		p.May = a.may(v)
 		steps, err := a.steps()
 		if err != nil {
 			return nil, err
@@ -228,7 +232,13 @@ func (s *Service) Kinds() []ref.Kind { return []ref.Kind{ref.Path} }
 // URL returns the address of a path on the site.
 func URL(path id.ID) string { return "/paths/" + path.String() }
 
+// PlanURL returns the address of the page of a channel with a plan.
+func PlanURL(channel id.ID) string { return "/plan/" + channel.String() }
+
 func card(a row, handle string) ref.Card {
+	if c := a.place; c != nil {
+		return ref.Card{Ref: ref.Of(ref.Path, a.ID), Title: a.Title, Subtitle: c.Above.Heading(), URL: PlanURL(c.ID)}
+	}
 	return ref.Card{Ref: ref.Of(ref.Path, a.ID), Title: a.Title, Subtitle: "@" + handle, URL: URL(a.ID), Author: a.Author}
 }
 
@@ -244,7 +254,10 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 		return out, nil
 	}
 	filter, more := v.Where("t")
-	list, err := s.rows(ctx, "t.id {{in ids}} AND "+filter, append([]any{db.List(ids)}, more...)...)
+	list, err := s.rows(ctx, "t.id {{in ids}} AND (t.channel > 0 OR "+filter+")", append([]any{db.List(ids)}, more...)...)
+	if err == nil {
+		list, err = s.placed(ctx, v, list)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +267,7 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	}
 	people, err := s.opt.People.People(ctx, authors)
 	for _, a := range list {
-		if p, ok := people[a.Author]; ok {
+		if p, ok := people[a.Author]; ok || a.place != nil {
 			c := card(a, p.Handle)
 			out[c.Ref] = c
 		}
@@ -312,7 +325,7 @@ func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error {
 	if _, err := tx.Exec("UPDATE path_path SET hidden = ?, aud = ?, aud_id = ? WHERE id = ?", hide, a.Level, a.Space, a.ID); err != nil {
 		return err
 	}
-	return s.event(tx, "path.changed", a)
+	return s.event(tx, "path.changed", a, a.Author)
 }
 
 // Remove deletes a public path for a moderator.
@@ -321,7 +334,7 @@ func (s *Service) Remove(tx *db.Tx, object ref.Ref) error {
 	if err != nil {
 		return err
 	}
-	return s.remove(tx, a)
+	return s.remove(tx, a, a.Author)
 }
 
 // Export writes all paths of a person, each as Markdown and as JSON.
@@ -340,7 +353,10 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			return err
 		}
 	}
-	return f.JSON("paths.json", all)
+	if err := f.JSON("paths.json", all); err != nil {
+		return err
+	}
+	return s.exportTicks(ctx, person, f)
 }
 
 func (p Path) markdown() string {

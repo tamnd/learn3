@@ -1,7 +1,7 @@
-{{define "title"}}{{t "delete_title"}}{{end}}
-{{define "main"}}
-<h1>{{t "delete_title"}}</h1>
-<p>{{t "delete_text"}}</p>
-<div class="quoted"><b>{{.Data.Title}}</b></div>
-<form class="actions" method="post" action="/paths/{{.Data.ID}}/delete"><button class="bad">{{t "delete"}}</button> <a class="button" href="/paths/{{.Data.ID}}">{{t "keep"}}</a></form>
+{{define "title"}}{{if .Data.Channel}}{{t "delete_plan"}}{{else}}{{t "delete_title"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{if $d.Channel}}{{t "delete_plan"}}{{else}}{{t "delete_title"}}{{end}}</h1>
+<p>{{if $d.Channel}}{{t "delete_plan_text"}}{{else}}{{t "delete_text"}}{{end}}</p>
+<div class="quoted"><b>{{$d.Title}}</b></div>
+<form class="actions" method="post" action="{{$d.URL}}/delete"><button class="bad">{{t "delete"}}</button> <a class="button" href="{{$d.Home}}">{{t "keep"}}</a></form>
 {{end}}

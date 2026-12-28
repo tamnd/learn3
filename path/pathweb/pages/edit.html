@@ -1,8 +1,8 @@
 {{define "head"}}{{template "sheets"}}{{end}}
-{{define "title"}}{{t "change_title"}}{{end}}
+{{define "title"}}{{if .Data.Channel}}{{t "change_plan"}}{{else}}{{t "change_title"}}{{end}}{{end}}
 {{define "main"}}{{$x := .Data}}
-<p class="quiet"><a href="{{$x.URL}}">{{t "to_path"}}</a></p>
-<h1>{{t "change_title"}}</h1>
+<p class="quiet"><a href="{{$x.Home}}">{{if $x.Channel}}{{t "to_plan"}}{{else}}{{t "to_path"}}{{end}}</a></p>
+<h1>{{if $x.Channel}}{{t "change_plan"}}{{else}}{{t "change_title"}}{{end}}</h1>
 {{template "problem" .}}
 <form class="stack" method="post" action="{{$x.URL}}/edit" autocomplete="off">
 <button class="hide" tabindex="-1" aria-hidden="true">{{t "save"}}</button>
@@ -12,10 +12,10 @@
 <label for="why">{{t "why"}}</label>
 <textarea id="why" name="why" maxlength="500" rows="2" {{wrong . "why"}}>
 {{$x.Why}}</textarea>
-<label class="check"><input type="checkbox" name="public" value="true"{{if $x.Public}} checked{{end}}> {{t "make_public"}}</label>
-<p class="hint">{{t "public_hint"}}</p>
+{{if not $x.Channel}}<label class="check"><input type="checkbox" name="public" value="true"{{if $x.Public}} checked{{end}}> {{t "make_public"}}</label>
+<p class="hint">{{t "public_hint"}}</p>{{end}}
 <div class="actions"><button class="main">{{t "save"}}</button></div>
-<div class="row title"><h2>{{t "the_steps"}}</h2><a class="button" href="{{$x.URL}}/add">{{t "add"}}</a></div>
+<div class="row title"><h2>{{t "the_steps"}}</h2><span class="actions tight">{{if $x.Lines}}<a class="button" href="{{$x.URL}}/days">{{t "set_days"}}</a> {{end}}<a class="button" href="{{$x.URL}}/add">{{t "add"}}</a></span></div>
 {{if $x.Lines}}<p class="hint">{{t "order_hint"}}</p>
 <ol class="steps order">
 {{range $i, $k := $x.Lines}}<li id="step-{{.ID}}"><a href="{{$x.URL}}/steps/{{.ID}}">{{if .Named}}{{with .Number}}{{.}} {{end}}{{.Card.Heading}}{{else if .Ref.IsZero}}{{.Note}}{{else}}{{t "gone"}}{{end}}</a>

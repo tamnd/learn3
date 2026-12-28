@@ -1,7 +1,7 @@
 {{define "head"}}{{template "sheets"}}{{end}}
 {{define "title"}}{{t "add_title"}}{{end}}
 {{define "main"}}{{$x := .Data}}
-<p class="quiet"><a href="{{$x.URL}}">{{$x.Title}}</a> · {{t "steps" $x.Size}}</p>
+<p class="quiet"><a href="{{$x.Home}}">{{$x.Title}}</a> · {{t "steps" $x.Size}}</p>
 <h1>{{t "add_title"}}</h1>
 {{template "problem" .}}
 {{if $x.Search}}<form class="line" method="get" role="search"><input type="search" name="q" value="{{$x.Q}}" aria-label="{{t "thing"}}" placeholder="{{t "thing"}}" maxlength="500"> <button>{{t "find"}}</button></form>
@@ -14,6 +14,6 @@
 <form class="stack" method="post" action="{{$x.URL}}/add" autocomplete="off">
 <textarea name="note" maxlength="500" rows="2" aria-label="{{t "own_words"}}" placeholder="{{t "own_example"}}" {{wrong . "steps"}}>
 {{$x.Note}}</textarea>
-<div class="actions"><button>{{t "add_it"}}</button> <a class="button main" href="{{$x.URL}}">{{t "ready"}}</a></div>
+<div class="actions"><button>{{t "add_it"}}</button> <a class="button main" href="{{$x.Home}}">{{t "ready"}}</a></div>
 </form>
 {{end}}

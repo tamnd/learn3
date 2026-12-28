@@ -84,10 +84,10 @@ func TestChat(t *testing.T) {
 		code := kim("POST "+at+"/invites", `{"uses":2}`, 201).Code
 		lan("POST "+at+"/join", `{"code":"`+code+`"}`, 200)
 		channels := kim("GET "+at+"/channels", "", 200).Items
-		if len(channels) != 2 || channels[0].Kind != "chat" || channels[0].Name != "Talk" || channels[1].Kind != "shelf" || channels[1].Name != "Notes" {
+		if len(channels) != 3 || channels[0].Kind != "plan" || channels[0].Name != "Plan" || channels[1].Kind != "chat" || channels[1].Name != "Talk" || channels[2].Kind != "shelf" || channels[2].Name != "Notes" {
 			t.Fatalf("the circle has the channels %+v", channels)
 		}
-		talk := "/chat/" + channels[0].ID
+		talk := "/chat/" + channels[1].ID
 		minh("GET "+talk+"/topics", "", 404)
 
 		a := kim("POST "+talk+"/messages", `{"about":"exercise:math/exr:meet","text":"Does @thm:one-point help, @lan?"}`, 201)
@@ -99,7 +99,7 @@ func TestChat(t *testing.T) {
 		}
 		lan("POST "+talk+"/messages", `{"topic":"`+a.Topic+`","text":"Yes","reply":"`+a.ID+`"}`, 201)
 		lan("POST "+talk+"/read", "", 204)
-		if l := lan("GET /chat/unread?channel="+channels[0].ID, "", 200).Items; len(l) != 0 {
+		if l := lan("GET /chat/unread?channel="+channels[1].ID, "", 200).Items; len(l) != 0 {
 			t.Errorf("lan did not read %+v", l)
 		}
 
@@ -117,7 +117,7 @@ func TestChat(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		kim("PUT /channels/"+channels[0].ID+"/rules", `{"rules":[{"deny":["view"]},{"person":"`+friend.String()+`","allow":["view"]}]}`, 204)
+		kim("PUT /channels/"+channels[1].ID+"/rules", `{"rules":[{"deny":["view"]},{"person":"`+friend.String()+`","allow":["view"]}]}`, 204)
 		minh("GET /topics/"+a.Topic+"/messages", "", 404)
 		minh("GET /messages/"+a.ID, "", 404)
 		lan("POST "+talk+"/messages", `{"topic":"`+a.Topic+`","text":"Only we two"}`, 201)
