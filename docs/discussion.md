@@ -8,6 +8,17 @@ Each section, theorem, exercise and concept has a part "Questions" with the butt
 
 Everybody can read a question and its answers, also without an account.
 
+## Questions for you
+
+The page `/questions/near` has the open questions that you can perhaps answer. A question is there when these things are true:
+
+- It is about a concept that you know. learn3 calls a concept known after two right exercises about it with some hours between them. [The page about the progress](study.md) has the exact rule. The concepts of a question come from its thing and from the names in its text, as `[[determinant]]`. A question has at most 20 of them.
+- It has no marked answer.
+- It is not yours, and you wrote nothing below it.
+- It is in the language that you use on the site.
+
+The oldest question is the first, because it waits for the longest time. You can get one such question a day as a [notification](notifications.md). This is off until you turn it on. A site without the library or the progress does not have this page.
+
 ## Asking
 
 A question has one line that says what you ask. More text is optional, and there is a field for what you tried. When you worked on the exercise before, a button puts your solution into that field. The form shows the questions that are already there about the same thing.

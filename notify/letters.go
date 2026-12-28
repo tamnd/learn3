@@ -53,6 +53,9 @@ const (
 // Jobs returns the work with a schedule.
 func (s *Service) Jobs() []job.Job {
 	list := []job.Job{{Name: "notify.clean", When: job.Daily(3, 40), Run: s.clean}}
+	if s.opt.Offer != nil {
+		list = append(list, job.Job{Name: "notify.offer", When: job.Every(30 * time.Minute), Run: s.offerAll})
+	}
 	if s.HasPush() {
 		list = append(list, job.Job{Name: "notify.push", When: job.Every(2 * time.Minute), Run: s.pushAll})
 	}

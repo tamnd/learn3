@@ -83,6 +83,8 @@ type world struct {
 	away   bool // the article is not public any more
 	book   map[ref.Ref]Passage
 	work   map[id.ID]Attempt
+	ties   map[ref.Ref][]ref.Ref // the concepts of the things
+	knows  map[id.ID][]ref.Ref
 }
 
 func each(t *testing.T, fn func(w *world)) {
@@ -109,6 +111,13 @@ func each(t *testing.T, fn func(w *world)) {
 				}
 				return a, nil
 			},
+			Concepts: func(_ context.Context, things []ref.Ref) (out []ref.Ref, err error) {
+				for _, x := range things {
+					out = append(out, w.ties[x]...)
+				}
+				return out, nil
+			},
+			Known:     func(_ context.Context, v access.Viewer) ([]ref.Ref, error) { return w.knows[v.User], nil },
 			Helped:    func(context.Context, []ref.Ref) (map[ref.Ref]int, error) { return w.helped, nil },
 			Subject:   "math",
 			Now:       func() time.Time { return w.now },
@@ -405,7 +414,7 @@ func TestDelete(t *testing.T) {
 func (w *world) empty() {
 	w.t.Helper()
 	w.ok(w.d.Read(w.t.Context(), func(tx *db.Tx) error {
-		for _, table := range []string{"discuss_thread", "discuss_comment", "discuss_version", "discuss_erratum", "discuss_proof", "discuss_check", "discuss_remark"} {
+		for _, table := range []string{"discuss_thread", "discuss_comment", "discuss_version", "discuss_erratum", "discuss_proof", "discuss_check", "discuss_remark", "discuss_near"} {
 			n, err := tx.One[int]("SELECT COUNT(*) FROM " + table)
 			if err != nil {
 				return err

@@ -65,6 +65,7 @@ func usual() Settings {
 			Thanks:     {true, NoMail, false},
 			Followers:  {true, NoMail, false},
 			Tags:       {true, Digest, false},
+			Questions:  {false, NoMail, false},
 			Moderation: {true, Soon, true},
 		},
 		Letters: EachDay, QuietFrom: 22, QuietTo: 7,
@@ -125,12 +126,20 @@ func (s *Service) Settings(ctx context.Context, v access.Viewer) (x Settings, er
 		x, _, err = settings(tx, v.User)
 		return err
 	})
+	s.trim(x)
 	return x, err
 }
 
-func (c Change) check() error {
+// trim takes the topics away that this site does not have.
+func (s *Service) trim(x Settings) {
+	if s.opt.Offer == nil {
+		delete(x.Topics, Questions)
+	}
+}
+
+func (c Change) check(all []Topic) error {
 	for t, x := range c.Topics {
-		if !slices.Contains(Topics(), t) {
+		if !slices.Contains(all, t) {
 			return errs.Field("topics", "there is no topic %q", t)
 		}
 		if t == Moderation && x != usual().Topics[t] {
@@ -167,7 +176,7 @@ func (s *Service) Set(ctx context.Context, v access.Viewer, c Change) (x Setting
 	if !v.SignedIn() {
 		return x, errSignIn
 	}
-	if err := c.check(); err != nil {
+	if err := c.check(s.Topics()); err != nil {
 		return x, err
 	}
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
@@ -219,6 +228,7 @@ func (s *Service) Set(ctx context.Context, v access.Viewer, c Change) (x Setting
 		}
 		return save(tx, r)
 	})
+	s.trim(x)
 	return x, err
 }
 

@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- The page `/questions/near` has the open questions about concepts that you know. The oldest one is the first. You can get one of them a day as a notification, when you turn it on in the settings. A program uses `GET /api/v1/threads` with `near=true`.
+
 ## 0.5.1 (2026-12-28)
 
 Talk. People can ask questions in the books, comment on articles and shared notes, report errors, and check the proofs of each other. A search finds all of it, and notifications come on the site, by mail and as push messages.

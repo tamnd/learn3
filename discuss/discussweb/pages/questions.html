@@ -6,15 +6,17 @@
 <nav class="tabs" aria-label="{{t "questions"}}"><ul>
 <li><a href="/questions{{$d.Query}}"{{if eq $d.Tab "all"}} aria-current="page"{{end}}>{{t "all"}}</a></li>
 <li><a href="/questions/open{{$d.Query}}"{{if eq $d.Tab "open"}} aria-current="page"{{end}}>{{t "open"}}</a></li>
-{{if .Viewer.SignedIn}}<li><a href="/questions/yours{{$d.Query}}"{{if eq $d.Tab "yours"}} aria-current="page"{{end}}>{{t "yours"}}</a></li>
+{{if and .Viewer.SignedIn $d.Near}}<li><a href="/questions/near"{{if eq $d.Tab "near"}} aria-current="page"{{end}}>{{t "near"}}</a></li>
+{{end}}{{if .Viewer.SignedIn}}<li><a href="/questions/yours{{$d.Query}}"{{if eq $d.Tab "yours"}} aria-current="page"{{end}}>{{t "yours"}}</a></li>
 {{end}}{{if $d.Talks}}<li><a href="/questions/talks{{$d.Query}}"{{if eq $d.Tab "talks"}} aria-current="page"{{end}}>{{t "talks"}}</a></li>
 {{end}}{{if $d.Errors}}<li><a href="/questions/errors{{$d.Query}}"{{if eq $d.Tab "errors"}} aria-current="page"{{end}}>{{t "errors_tab"}}</a></li>
 {{end}}{{if $d.Proofs}}<li><a href="/questions/proofs{{$d.Query}}"{{if eq $d.Tab "proofs"}} aria-current="page"{{end}}>{{t "proofs_tab"}}</a></li>
 {{end}}</ul></nav>
 {{if eq $d.Tab "errors"}}<p class="say"><a href="{{$d.Other}}">{{if $d.Every}}{{t "errors_open"}}{{else}}{{t "errors_all"}}{{end}}</a></p>
-{{else if eq $d.Tab "proofs"}}<p class="say"><a href="{{$d.Other}}">{{if $d.Every}}{{t "proofs_open"}}{{else}}{{t "proofs_all"}}{{end}}</a></p>{{end}}
+{{else if eq $d.Tab "proofs"}}<p class="say"><a href="{{$d.Other}}">{{if $d.Every}}{{t "proofs_open"}}{{else}}{{t "proofs_all"}}{{end}}</a></p>
+{{else if eq $d.Tab "near"}}<p class="say quiet">{{t "near_hint"}}{{with $d.Wishes}} <a href="{{.}}">{{t "near_daily"}}</a>{{end}}</p>{{end}}
 {{if $d.Threads}}{{template "rows" $d.Threads}}
-{{else}}<p class="empty">{{if $d.Before}}{{t "end"}}{{else if eq $d.Tab "open"}}{{t "nothing_open"}}{{else if eq $d.Tab "yours"}}{{t "nothing_yours"}}{{else if eq $d.Tab "talks"}}{{t "nothing_talks"}}{{else if eq $d.Tab "errors"}}{{t "nothing_errors"}}{{else if eq $d.Tab "proofs"}}{{t "nothing_proofs"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
-{{with $d.Next}}<nav class="older"><a href="{{.}}">{{t "older"}}</a></nav>{{end}}
+{{else}}<p class="empty">{{if and $d.Before (eq $d.Tab "near")}}{{t "end_near"}}{{else if $d.Before}}{{t "end"}}{{else if eq $d.Tab "near"}}{{t "nothing_near"}}{{else if eq $d.Tab "open"}}{{t "nothing_open"}}{{else if eq $d.Tab "yours"}}{{t "nothing_yours"}}{{else if eq $d.Tab "talks"}}{{t "nothing_talks"}}{{else if eq $d.Tab "errors"}}{{t "nothing_errors"}}{{else if eq $d.Tab "proofs"}}{{t "nothing_proofs"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
+{{with $d.Next}}<nav class="older"><a href="{{.}}">{{if eq $d.Tab "near"}}{{t "newer"}}{{else}}{{t "older"}}{{end}}</a></nav>{{end}}
 {{if eq $d.Tab "proofs"}}<p class="hint">{{t "proofs_hint"}}</p>{{end}}
 {{end}}

@@ -303,6 +303,7 @@ button.count-of:hover { background: var(--fill-2); }
 .say { margin: .25rem 0 1rem; font-size: .875rem; }
 .say a { color: var(--ink-3); }
 .say a:hover { color: var(--ink); }
+.say.quiet a { color: var(--accent); }
 /* The steps of a proof. The number is quiet, and the remarks on a step are below it. */
 .steps { margin: 1rem 0; padding-left: 2rem; }
 .steps > li { padding-left: .25rem; scroll-margin-top: 1rem; }

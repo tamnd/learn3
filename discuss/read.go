@@ -41,6 +41,7 @@ type Query struct {
 	Talks  bool      // the talks about prompts, and no questions. Open and By have no meaning then
 	Errors bool      // the reports of errors, and no questions. Open means the ones that need work
 	Proofs bool      // the proofs that other people check, and no questions. Open means the ones that need a reader
+	Near   bool      // the open questions that the viewer can perhaps answer, the oldest one first. Before is the last one of the page before, and the other fields have no meaning then
 	All    bool      // the questions, the reports and the proofs. Open has no meaning then
 }
 
@@ -52,6 +53,9 @@ type List struct {
 
 // List returns the questions that the viewer can read. Questions of people whom the viewer blocked or muted are not there.
 func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, error) {
+	if q.Near {
+		return s.nearPage(ctx, v, q.Before)
+	}
 	if q.Before <= 0 {
 		q.Before = math.MaxInt64
 	}

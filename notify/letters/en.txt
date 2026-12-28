@@ -19,6 +19,7 @@
 {{- else if eq .What "asked"}}{{template "who" .}} asked to follow you
 {{- else if eq .What "accepted"}}{{template "who" .}} accepted you as a follower
 {{- else if eq .What "tagged"}}There are new texts about
+{{- else if eq .What "offered"}}You can perhaps answer this question
 {{- else if eq .What "acted"}}A moderator made a decision about you or a text of yours
 {{- else}}Something new happened
 {{- end}}{{if .Title}}{{if eq .What "tagged"}} {{else}}: {{end}}{{.Title}}{{end}}

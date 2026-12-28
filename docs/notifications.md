@@ -11,9 +11,12 @@ The page `/notifications` tells you what other people did that has to do with yo
 | Thanks | Somebody says that your text helped, or marks your answer as the solution | Yes | No | No |
 | Followers | Somebody follows you, asks to follow you, or accepts you as a follower | Yes | No | No |
 | Tags that you follow | Somebody writes for everybody about a tag or a concept that you follow | Yes | In the digest | No |
+| A question for you | There is an open question that you can perhaps answer, at most one a day | No | No | No |
 | Decisions of moderators | A moderator decides something about you or about a text of yours | Always | At once | Always |
 
 You can change each topic at `/notifications/settings`, except the decisions of moderators. You can ask for another look at such a decision, so you must hear of it.
+
+The question of the day is one from the list [Questions for you](discussion.md#questions-for-you). Turn it on when you want to help other people. It comes one hour before your quiet hours end, so the digest of that morning has it. A question without any answer comes before the others. You do not get the same question again while its line is in your list, and there is nothing on a day without a new one.
 
 Things that belong together are one line: "Lan, Minh and 2 others answered your question". The new followers of one day are one line. One text gives you one line, also when it is an answer to you and has your name in it. An edit of a text gives a line only to a person whose name is new in it.
 

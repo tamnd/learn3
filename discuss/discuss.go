@@ -49,6 +49,12 @@ type Options struct {
 	// Mentions returns the threads whose texts name one of some things, the newest ones first. Then a list about a thing has the questions that only name it too. Without it, the list has the questions that somebody asked about the thing.
 	Mentions func(ctx context.Context, v access.Viewer, things []ref.Ref) ([]id.ID, error)
 
+	// Concepts returns the concepts that some things are about, with their current names: a concept itself, the ones of an exercise, and the ones that a section defines. The concepts of the first thing come first. Together with Known, it gives a person the open questions that they can perhaps answer. The program needs the event bus for it.
+	Concepts func(ctx context.Context, things []ref.Ref) ([]ref.Ref, error)
+
+	// Known returns the concepts that the viewer knows, each one with all its names.
+	Known func(ctx context.Context, v access.Viewer) ([]ref.Ref, error)
+
 	// Subject is the subject of a label in a text that does not name one, as "math".
 	Subject string
 
@@ -421,6 +427,7 @@ func sweep(tx *db.Tx, list ...id.ID) error {
 		"DELETE FROM discuss_comment WHERE thread {{in ids}} AND deleted > 0 AND NOT EXISTS (SELECT 1 FROM discuss_comment r WHERE r.thread = discuss_comment.thread AND r.reply_to = discuss_comment.id)",
 		"DELETE FROM discuss_thread WHERE id {{in ids}} AND deleted > 0 AND NOT EXISTS (SELECT 1 FROM discuss_comment c WHERE c.thread = discuss_thread.id)",
 		"DELETE FROM discuss_erratum WHERE thread {{in ids}} AND NOT EXISTS (SELECT 1 FROM discuss_thread t WHERE t.id = discuss_erratum.thread)",
+		"DELETE FROM discuss_near WHERE thread {{in ids}} AND NOT EXISTS (SELECT 1 FROM discuss_thread t WHERE t.id = discuss_near.thread AND t.deleted = 0)",
 	} {
 		if _, err := tx.Exec(q, db.List(list)); err != nil {
 			return err
