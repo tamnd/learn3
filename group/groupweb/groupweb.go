@@ -1,0 +1,577 @@
+// Package groupweb has the pages of groups.
+package groupweb
+
+import (
+	"context"
+	"embed"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/group"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ui"
+)
+
+//go:embed pages words
+var files embed.FS
+
+// Options connects the pages with other features.
+type Options struct {
+	// Find returns the person with a handle, as account.Service.Find does. It is necessary.
+	Find func(ctx context.Context, handle string) (id.ID, error)
+
+	// URL is the address of the site, for the links of the invites. When it is empty, the address of the request is used.
+	URL string
+
+	// Report shows the link to the form that tells the moderators about a group.
+	Report bool
+}
+
+// Web is the feature with the pages.
+type Web struct {
+	s   *group.Service
+	web *ui.Web
+	opt Options
+}
+
+// New reads the files of the pages.
+func New(s *group.Service, u *ui.UI, opt Options) (*Web, error) {
+	if opt.Find == nil {
+		return nil, errs.New(errs.Internal, "groupweb: the options need Find")
+	}
+	web, err := u.Web("group", files, ui.Link{URL: "/groups", Word: "groups", Icon: "groups", Order: 11, Also: []string{"/join"}})
+	if err != nil {
+		return nil, err
+	}
+	if err := web.Need("role_teacher", "role_assistant", "role_moderator"); err != nil {
+		return nil, err
+	}
+	return &Web{s, web, opt}, nil
+}
+
+// Name returns "group.web".
+func (a *Web) Name() string { return "group.web" }
+
+// Routes adds the pages.
+func (a *Web) Routes(m *httpx.Mux) {
+	m.Page("GET /groups", a.groups)
+	m.Page("GET /groups/new", a.newPage, httpx.Member())
+	m.Page("POST /groups", a.create)
+	m.Page("GET /groups/{id}", a.group)
+	m.Page("POST /groups/{id}/join", a.join)
+	m.Page("GET /groups/{id}/edit", a.editPage, httpx.Member())
+	m.Page("POST /groups/{id}/edit", a.edit)
+	m.Page("GET /groups/{id}/members", a.members, httpx.Member())
+	m.Page("POST /groups/{id}/members", a.act)
+	m.Page("GET /groups/{id}/members/{handle}", a.member, httpx.Member())
+	m.Page("GET /groups/{id}/members/{handle}/owner", a.handPage, httpx.Member())
+	m.Page("GET /groups/{id}/invites", a.invites, httpx.Member())
+	m.Page("POST /groups/{id}/invites", a.invite)
+	m.Page("GET /groups/{id}/leave", a.sure("leave"), httpx.Member())
+	m.Page("POST /groups/{id}/leave", a.leave)
+	m.Page("GET /groups/{id}/delete", a.sure("delete"), httpx.Member())
+	m.Page("POST /groups/{id}/delete", a.delete)
+	m.Page("GET /join/{code}", a.lookPage)
+	m.Page("POST /join/{code}", a.use)
+}
+
+func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
+
+var errPage = errs.New(errs.NotFound, "this page does not exist")
+
+// number reads the id in the address. A broken one is a page that does not exist.
+func number(r *http.Request) (id.ID, error) {
+	x, err := id.Parse(r.PathValue("id"))
+	if err != nil {
+		return 0, errPage
+	}
+	return x, nil
+}
+
+func to(w http.ResponseWriter, r *http.Request, address string) error {
+	http.Redirect(w, r, address, http.StatusSeeOther)
+	return nil
+}
+
+type groupsData struct {
+	Mine, Asked, Public []group.Group
+	Next                id.ID
+	Later               bool // not the first page of the public groups
+}
+
+func (a *Web) groups(w http.ResponseWriter, r *http.Request) (err error) {
+	v, d := viewer(r), groupsData{}
+	before, _ := id.Parse(r.URL.Query().Get("before"))
+	d.Later = before != 0
+	if v.SignedIn() && !d.Later {
+		if d.Mine, d.Asked, err = a.s.Mine(r.Context(), v); err != nil {
+			return err
+		}
+	}
+	p, err := a.s.Public(r.Context(), v, before)
+	if err != nil {
+		return err
+	}
+	// A group that the viewer asked is in the list above.
+	d.Public, d.Next = slices.DeleteFunc(p.Groups, func(g group.Group) bool { return g.Asked && !d.Later }), p.Next
+	return a.web.Show(w, r, "groups", d)
+}
+
+// form is a new group, or the change of one.
+type form struct {
+	Group     *group.Group // the one that changes
+	Name      string
+	About     string
+	Rules     string
+	Door      group.Door
+	Template  group.Template
+	Templates []group.Template
+	Doors     []group.Door
+}
+
+func read(f url.Values) form {
+	return form{
+		Name: f.Get("name"), About: f.Get("about"), Rules: f.Get("rules"), Door: group.Door(f.Get("door")), Template: group.Template(f.Get("template")),
+		Templates: group.Templates(), Doors: group.Doors(),
+	}
+}
+
+func (a *Web) newPage(w http.ResponseWriter, r *http.Request) error {
+	return a.web.Show(w, r, "form", read(url.Values{"template": {string(group.Circle)}}))
+}
+
+func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	d := read(f)
+	g, err := a.s.Create(r.Context(), viewer(r), group.Draft{
+		Name: d.Name, About: d.About, Template: d.Template,
+		Names: map[string]string{"Teacher": a.web.Word(r, "role_teacher"), "Assistant": a.web.Word(r, "role_assistant"), "Moderator": a.web.Word(r, "role_moderator")},
+	})
+	if err != nil {
+		return a.web.Fail(w, r, "form", d, err)
+	}
+	return to(w, r, group.URL(g.ID))
+}
+
+type groupData struct {
+	group.Group
+	People []group.Member // the first members, for a member
+	More   bool           // there are more members
+	Report bool
+	Words  string // of a person who asks to join
+	Code   string // of the invite
+	By     access.Person
+}
+
+func (d groupData) URL() string { return group.URL(d.ID) }
+
+// Any reports whether the viewer has something to do with the other members.
+func (d groupData) Any() bool { return d.Rights&(group.Remove|group.ManageRoles) != 0 }
+
+func (d groupData) MayInvite() bool { return d.Rights.Has(group.Invite) }
+
+func (d groupData) MayAccept() bool { return d.Rights.Has(group.Accept) }
+
+func (d groupData) MayRemove() bool { return d.Rights.Has(group.Remove) }
+
+// Sorts reports whether the viewer sees more than one list of people.
+func (d groupData) Sorts() bool { return d.MayAccept() || d.MayRemove() }
+
+func (a *Web) one(r *http.Request) (d groupData, err error) {
+	x, err := number(r)
+	if err != nil {
+		return d, err
+	}
+	d.Group, err = a.s.Get(r.Context(), viewer(r), x)
+	return d, err
+}
+
+func (a *Web) group(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.full(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "group", d)
+}
+
+const firstMembers = 12
+
+func (a *Web) full(r *http.Request) (d groupData, err error) {
+	if d, err = a.one(r); err != nil {
+		return d, err
+	}
+	d.Report = a.opt.Report && viewer(r).SignedIn() && !d.Mine
+	if d.Member {
+		if d.People, _, err = a.s.Members(r.Context(), viewer(r), d.ID, 0); err != nil {
+			return d, err
+		}
+		if d.More = d.Members > firstMembers; d.More {
+			d.People = d.People[:min(len(d.People), firstMembers)]
+		}
+	}
+	return d, nil
+}
+
+func (a *Web) join(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	e := group.Entry{Words: f.Get("words"), Agree: f.Has("agree")}
+	if _, err := a.s.Join(r.Context(), viewer(r), x, e); err != nil {
+		d, broken := a.full(r)
+		if broken != nil {
+			return broken
+		}
+		d.Words = e.Words
+		return a.web.Fail(w, r, "group", d, err)
+	}
+	return to(w, r, group.URL(x))
+}
+
+func (a *Web) editPage(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.runs(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "form", d)
+}
+
+// runs returns the form for a person who may change the group.
+func (a *Web) runs(r *http.Request) (form, error) {
+	d, err := a.one(r)
+	if err == nil && !d.Runs {
+		err = errs.New(errs.Denied, "only the owner of the group can do this")
+	}
+	g := d.Group
+	return form{Group: &g, Name: g.Name, About: g.About, Rules: g.Rules, Door: g.Door, Doors: group.Doors()}, err
+}
+
+func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
+	old, err := a.runs(r)
+	if err != nil {
+		return err
+	}
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	d := read(f)
+	d.Group = old.Group
+	if _, err := a.s.Change(r.Context(), viewer(r), d.Group.ID, group.Change{Name: &d.Name, About: &d.About, Rules: &d.Rules, Door: &d.Door}); err != nil {
+		return a.web.Fail(w, r, "form", d, err)
+	}
+	return to(w, r, group.URL(d.Group.ID))
+}
+
+type membersData struct {
+	groupData
+	Side string // members, waiting or removed
+	Asks []group.Ask
+	Outs []group.Out
+	Next id.ID
+}
+
+func (a *Web) members(w http.ResponseWriter, r *http.Request) error {
+	g, err := a.one(r)
+	if err != nil {
+		return err
+	}
+	ctx, v, d := r.Context(), viewer(r), membersData{groupData: g, Side: r.URL.Query().Get("list")}
+	page, _ := id.Parse(r.URL.Query().Get("page"))
+	switch d.Side {
+	case "waiting":
+		d.Asks, d.Next, err = a.s.Asks(ctx, v, g.ID, page)
+	case "removed":
+		d.Outs, d.Next, err = a.s.Outs(ctx, v, g.ID, page)
+	default:
+		d.Side = "members"
+		d.People, d.Next, err = a.s.Members(ctx, v, g.ID, page)
+	}
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "members", d)
+}
+
+// act does something with a member, or with a person who waits or was removed. The button of the form names it.
+func (a *Web) act(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	ctx, v := r.Context(), viewer(r)
+	person, err := a.opt.Find(ctx, f.Get("handle"))
+	if err != nil {
+		return err
+	}
+	people := group.URL(x) + "/members"
+	back := people
+	switch do := f.Get("do"); do {
+	case "accept", "refuse":
+		back += "?list=waiting"
+		err = a.s.Answer(ctx, v, x, person, do == "accept")
+	case "return":
+		back += "?list=removed"
+		err = a.s.Return(ctx, v, x, person)
+	case "remove":
+		err = a.s.Remove(ctx, v, x, person)
+	case "co", "not_co":
+		back += "/" + url.PathEscape(f.Get("handle"))
+		err = a.s.Co(ctx, v, x, person, do == "co")
+	case "give", "take":
+		back += "/" + url.PathEscape(f.Get("handle"))
+		role, broken := id.Parse(f.Get("role"))
+		if broken != nil {
+			return errPage
+		}
+		err = a.s.Give(ctx, v, x, person, role, do == "give")
+	case "owner":
+		err = a.s.Hand(ctx, v, x, person)
+	default:
+		err = errPage
+	}
+	if err != nil {
+		return err
+	}
+	return to(w, r, back)
+}
+
+// place is a role with the answer whether the member has it and whether the viewer can change this.
+type place struct {
+	group.Role
+	Has, Can bool
+}
+
+type memberData struct {
+	groupData
+	Person group.Member
+	Places []place
+	Remove bool // the viewer can remove the person
+}
+
+func (a *Web) personIn(r *http.Request) (d memberData, err error) {
+	if d.groupData, err = a.one(r); err != nil {
+		return d, err
+	}
+	ctx, v := r.Context(), viewer(r)
+	person, err := a.opt.Find(ctx, r.PathValue("handle"))
+	if err != nil {
+		return d, err
+	}
+	d.Person, err = a.s.Member(ctx, v, d.ID, person)
+	return d, err
+}
+
+func (a *Web) member(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.personIn(r)
+	if err != nil {
+		return err
+	}
+	ctx, v := r.Context(), viewer(r)
+	d.Remove = d.Person.Under && d.Rights.Has(group.Remove)
+	if d.Rights.Has(group.ManageRoles) {
+		roles, err := a.s.Roles(ctx, v, d.ID)
+		if err != nil {
+			return err
+		}
+		me, err := a.s.Member(ctx, v, d.ID, v.User)
+		if err != nil {
+			return err
+		}
+		change := d.Person.Under || d.Runs && d.Person.ID == v.User
+		for _, x := range roles {
+			d.Places = append(d.Places, place{x, slices.ContainsFunc(d.Person.Roles, func(o group.Role) bool { return o.ID == x.ID }), change && below(d.Group, me, x)})
+		}
+	}
+	return a.web.Show(w, r, "member", d)
+}
+
+// below reports whether a role is one that the viewer can give. The service checks it again.
+func below(g group.Group, me group.Member, x group.Role) bool {
+	return g.Runs || len(me.Roles) > 0 && x.Place < me.Roles[0].Place && g.Rights.Has(x.Rights)
+}
+
+func (a *Web) handPage(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.personIn(r)
+	if err == nil && (!d.Mine || d.Person.Owner) {
+		err = errPage
+	}
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "owner", d)
+}
+
+type invitesData struct {
+	groupData
+	Site  string
+	List  []group.Link
+	Roles []group.Role // that a new member can get
+	Uses  string
+	Days  int
+	Role  id.ID
+	Terms []int // the days that a person can choose
+}
+
+// RoleOf returns the name of the role that an invite gives.
+func (d invitesData) RoleOf(l group.Link) string {
+	for _, x := range d.Roles {
+		if x.ID == l.Role {
+			return x.Name
+		}
+	}
+	return ""
+}
+
+func (a *Web) invitesOf(r *http.Request) (d invitesData, err error) {
+	if d.groupData, err = a.one(r); err != nil {
+		return d, err
+	}
+	ctx, v := r.Context(), viewer(r)
+	d.Site, d.Uses, d.Days, d.Terms = httpx.Site(r, a.opt.URL), "10", 7, []int{1, 7, 30, group.MaxDays}
+	if d.List, err = a.s.Invites(ctx, v, d.ID); err != nil || !d.Rights.Has(group.ManageRoles) {
+		return d, err
+	}
+	me, err := a.s.Member(ctx, v, d.ID, v.User)
+	if err != nil {
+		return d, err
+	}
+	d.Roles, err = a.s.Roles(ctx, v, d.ID)
+	d.Roles = slices.DeleteFunc(d.Roles, func(x group.Role) bool { return !below(d.Group, me, x) })
+	return d, err
+}
+
+func (a *Web) invites(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.invitesOf(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "invites", d)
+}
+
+// invite makes an invite, or ends one.
+func (a *Web) invite(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	at := group.URL(x) + "/invites"
+	if code := f.Get("end"); code != "" {
+		if err := a.s.EndInvite(r.Context(), viewer(r), x, code); err != nil {
+			return err
+		}
+		return to(w, r, at+"?done=ended")
+	}
+	var p group.Pass
+	var wrong error
+	if p.Uses, err = strconv.Atoi(f.Get("uses")); err != nil || p.Uses < 1 {
+		wrong = errs.Field("uses", "an invite is for 1 to %d people", group.MaxUses)
+	}
+	if p.Days, err = strconv.Atoi(f.Get("days")); err != nil || p.Days < 1 {
+		wrong = errs.Field("days", "an invite works for 1 to %d days", group.MaxDays)
+	}
+	if role := f.Get("role"); role != "" {
+		if p.Role, err = id.Parse(role); err != nil {
+			return errPage
+		}
+	}
+	if wrong == nil {
+		_, wrong = a.s.Invite(r.Context(), viewer(r), x, p)
+	}
+	if wrong != nil {
+		d, err := a.invitesOf(r)
+		if err != nil {
+			return err
+		}
+		d.Uses, d.Days, d.Role = f.Get("uses"), p.Days, p.Role
+		return a.web.Fail(w, r, "invites", d, wrong)
+	}
+	return to(w, r, at+"?done=made")
+}
+
+// sure is the page before an action that nobody can take back.
+func (a *Web) sure(page string) func(w http.ResponseWriter, r *http.Request) error {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		d, err := a.one(r)
+		if err != nil {
+			return err
+		}
+		if !d.Member || page == "delete" && !d.Mine {
+			return errPage
+		}
+		return a.web.Show(w, r, page, d)
+	}
+}
+
+func (a *Web) leave(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	if err := a.s.Leave(r.Context(), viewer(r), x); err != nil {
+		return err
+	}
+	return to(w, r, "/groups")
+}
+
+func (a *Web) delete(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	if err := a.s.Delete(r.Context(), viewer(r), x); err != nil {
+		return err
+	}
+	return to(w, r, "/groups")
+}
+
+func (a *Web) look(r *http.Request) (d groupData, err error) {
+	d.Code = r.PathValue("code")
+	d.Group, d.By, err = a.s.Look(r.Context(), viewer(r), d.Code)
+	return d, err
+}
+
+func (a *Web) lookPage(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.look(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "invited", d)
+}
+
+// use lets the viewer into the group of an invite.
+func (a *Web) use(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.look(r)
+	if err != nil {
+		return err
+	}
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	if _, err := a.s.Join(r.Context(), viewer(r), d.ID, group.Entry{Code: d.Code, Agree: f.Has("agree")}); err != nil {
+		return a.web.Fail(w, r, "invited", d, err)
+	}
+	return to(w, r, group.URL(d.ID))
+}

@@ -32,6 +32,9 @@ import (
 	"github.com/tamnd/learn3/discuss/discussweb"
 	"github.com/tamnd/learn3/doc/docapi"
 	"github.com/tamnd/learn3/doc/mathml"
+	"github.com/tamnd/learn3/group"
+	"github.com/tamnd/learn3/group/groupapi"
+	"github.com/tamnd/learn3/group/groupweb"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/library"
@@ -139,7 +142,7 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "search", "notify", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "group", "search", "notify", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
@@ -212,6 +215,13 @@ func New(opt Options) (*Site, error) {
 		}
 	}
 
+	// A person in a group can read what is in it.
+	var groups *group.Service
+	var spaces func(ctx context.Context, person id.ID) ([]id.ID, error)
+	if has("group") {
+		spaces = func(ctx context.Context, person id.ID) ([]id.ID, error) { return groups.Spaces(ctx, person) }
+	}
+
 	// First the services. A service that the site does not have stays nil, and the options of the others stay empty.
 	accounts, err := account.New(opt.DB, account.Options{
 		Pictures: pictures,
@@ -222,6 +232,7 @@ func New(opt Options) (*Site, error) {
 		IDs:      ids,
 		Math:     math,
 		Pace:     speed,
+		Spaces:   spaces,
 		Erase:    func(ctx context.Context, person id.ID) error { return app.Erase(ctx, person) },
 	})
 	if err != nil {
@@ -351,6 +362,12 @@ func New(opt Options) (*Site, error) {
 			return nil, err
 		}
 		things[ref.Path] = paths
+	}
+	if has("group") {
+		if groups, err = group.New(opt.DB, group.Options{People: accounts, MayWrite: mayWrite, IDs: ids, Pace: speed}); err != nil {
+			return nil, err
+		}
+		things[ref.Group] = group.Moderated{Service: groups}
 	}
 	if has("moderate") {
 		if moderators, err = moderate.New(opt.DB, moderate.Options{People: accounts, Cards: cards, IDs: ids, Things: things}); err != nil {
@@ -752,6 +769,13 @@ func New(opt Options) (*Site, error) {
 	}
 	if study {
 		features = append(features, day)
+	}
+	if has("group") {
+		groupWeb, err := groupweb.New(groups, shell, groupweb.Options{Find: accounts.Find, URL: opt.URL, Report: report})
+		if err != nil {
+			return nil, err
+		}
+		features = append(features, groups, groupapi.New(groups, accounts.Find), groupWeb)
 	}
 	if has("search") {
 		searchWeb, err := searchweb.New(finder, shell)

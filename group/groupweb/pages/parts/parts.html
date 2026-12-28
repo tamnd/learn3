@@ -1,0 +1,13 @@
+{{define "door"}}{{if eq . "open"}}{{t "open"}}{{else if eq . "listed"}}{{t "listed"}}{{else}}{{t "hidden"}}{{end}}{{end}}
+
+{{define "group_row"}}<a class="thing" href="/groups/{{.ID}}"><b>{{.Name}}</b> <span class="quiet facts"><span>{{t "people" .Members}}</span>{{if .Waiting}} <span>{{t "waits" .Waiting}}</span>{{end}}</span></a>{{end}}
+
+{{define "marks"}}{{if .Owner}}<span class="mark">{{t "owner"}}</span>{{else if .Co}}<span class="mark">{{t "co_owner"}}</span>{{end}}{{range .Roles}} <span class="mark">{{.Name}}</span>{{end}}{{end}}
+
+{{define "rules"}}{{with .Rules}}<h2>{{t "rules"}}</h2>
+<p class="said">{{.}}</p>{{end}}{{end}}
+
+{{define "member_rows"}}{{$g := .}}<ul class="rows">
+{{range .People}}<li class="row">{{template "person" .Person}}
+<span class="actions tight">{{template "marks" .}}{{if and $g.Any .Under}} <a class="button" href="{{$g.URL}}/members/{{.Handle}}">{{t "change"}}</a>{{end}}</span></li>
+{{end}}</ul>{{end}}

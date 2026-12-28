@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - The number at the bell changes on an open page, without a new load. A program that uses the packages can send its own signals to open pages with the package `live`.
+- Groups. The page `/groups` has your groups and the ones that you can join, and each person can make a study circle, a class or a community. A group is open, on request or by invite. It has an owner, co-owners, roles and rules, and a person who leaves loses the access at once. [Groups](https://github.com/tamnd/learn3/blob/main/docs/groups.md) has the rules. A program uses `/api/v1/groups`.
 
 ## 0.6.0 (2026-12-28)
 

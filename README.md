@@ -36,6 +36,8 @@ One box finds all of this: the books, your notes, the posts, the articles and th
 
 The page of notifications tells you who answered you, checked your proof or follows you, and what is new about a tag or a concept that you follow. A letter each morning has what you did not see. [docs/notifications.md](docs/notifications.md) has the rules.
 
+People who study together make a group: a circle of friends, a class or a community. They let others in with an invite, on request, or without a question. [docs/groups.md](docs/groups.md) has the roles, the invites and the limits.
+
 For one person on one computer, `learn3 serve --single` is enough. It has the library, the notes and your study, with no account and no settings file.
 
 ## Use as a library

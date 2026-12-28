@@ -1,0 +1,8 @@
+{{define "title"}}{{t "leave_title"}}{{end}}
+{{define "main"}}{{$g := .Data}}
+<h1>{{t "leave_title"}}</h1>
+{{if $g.Mine}}<p>{{t "leave_owner"}}</p>
+<p class="actions"><a class="button" href="{{$g.URL}}/members">{{t "members"}}</a></p>
+{{else}}<p>{{t "leave_text" $g.Name}}</p>
+<form class="actions" method="post" action="{{$g.URL}}/leave"><button class="bad">{{t "leave"}}</button> <a class="button" href="{{$g.URL}}">{{t "stay"}}</a></form>{{end}}
+{{end}}

@@ -179,9 +179,9 @@ func prepare(ctx context.Context, s settings, site *site, at net.Addr, log *slog
 	if a, ok := at.(*net.TCPAddr); !ok || !a.IP.IsLoopback() {
 		return fmt.Errorf("--single has no sign-in, so it does not listen on %s, which other computers can reach. Leave --listen out, or use 127.0.0.1", at)
 	}
-	_, err := site.Accounts.Sole(ctx) // a new database has no tables, which is an error too
 	if site.App.Ready(ctx) != nil {
-		if err == nil && s.backups != "" {
+		// Without the table of the migrations, the database is new. An error of another table does not say this, because it can be the table of a new feature.
+		if _, err := site.db.Pending(ctx); err == nil && s.backups != "" {
 			name, _, err := s.writeBackup(ctx, site.files)
 			if err != nil {
 				return fmt.Errorf("the backup before the migrations: %w", err)
@@ -191,8 +191,8 @@ func prepare(ctx context.Context, s settings, site *site, at net.Addr, log *slog
 		if _, err := site.App.Migrate(ctx); err != nil {
 			return err
 		}
-		_, err = site.Accounts.Sole(ctx)
 	}
+	_, err := site.Accounts.Sole(ctx)
 	switch errs.KindOf(err) {
 	case errs.NotFound:
 		// Nobody needs the password, because there is no sign-in. "learn3 user password learner" gives a new one.

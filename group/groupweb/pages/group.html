@@ -1,0 +1,32 @@
+{{define "title"}}{{.Data.Name}}{{end}}
+{{define "main"}}{{$g := .Data}}
+<header class="who">
+<div class="names"><h1>{{$g.Name}}</h1>
+<p class="quiet facts"><span>{{t "people" $g.Members}}</span> <span>{{template "door" $g.Door}}</span></p></div>
+{{if $g.Member}}{{if $g.MayInvite}}<a class="button main" href="{{$g.URL}}/invites">{{t "invite"}}</a>{{end}}
+<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+<li><a href="{{$g.URL}}/members">{{icon "person"}}{{t "members"}}</a></li>
+{{if $g.Runs}}<li><a href="{{$g.URL}}/edit">{{icon "edit"}}{{t "edit"}}</a></li>{{end}}
+{{if $g.Mine}}<li><a class="bad" href="{{$g.URL}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>{{else}}<li><a class="bad" href="{{$g.URL}}/leave">{{icon "leave"}}{{t "leave"}}</a></li>{{end}}
+</ul></details>{{end}}
+</header>
+{{template "problem" .}}
+{{if $g.Shut}}<p class="problem">{{t "shut"}}</p>{{end}}
+{{with $g.About}}<p>{{.}}</p>{{end}}
+{{if not $g.Member}}<p>{{template "person" $g.Owner}}</p>{{end}}
+{{if $g.Waiting}}<p class="done"><a href="{{$g.URL}}/members?list=waiting">{{t "waits" $g.Waiting}}</a></p>{{end}}
+{{template "rules" $g}}
+{{if $g.Asked}}<div class="state"><p>{{t "you_asked"}}</p>
+<form class="actions tight" method="post" action="{{$g.URL}}/leave"><button>{{t "take_back"}}</button></form></div>
+{{else if and (not $g.Member) .Viewer.SignedIn}}<form class="stack" method="post" action="{{$g.URL}}/join">
+{{if eq $g.Door "listed"}}<label for="words">{{t "words"}}</label>
+<textarea id="words" name="words" rows="2" maxlength="300" {{wrong . "words"}}>{{$g.Words}}</textarea>{{end}}
+{{if $g.Rules}}<label class="check"><input type="checkbox" name="agree" required {{wrong . "agree"}}> <span>{{t "agree"}}</span></label>{{end}}
+<p class="actions"><button class="main">{{if eq $g.Door "listed"}}{{t "ask"}}{{else}}{{t "join"}}{{end}}</button></p>
+</form>
+{{else if not $g.Member}}<p class="actions"><a class="button main" href="{{.SignIn}}">{{t "sign_in_join"}}</a></p>{{end}}
+{{if $g.Member}}<h2>{{t "members"}}</h2>
+{{template "member_rows" $g}}
+{{if $g.More}}<nav class="older"><a href="{{$g.URL}}/members">{{t "all_members"}}</a></nav>{{end}}{{end}}
+{{if $g.Report}}<p class="quiet"><a href="/report?object=group:{{$g.ID}}&amp;back={{$g.URL}}">{{t "report"}}</a></p>{{end}}
+{{end}}
