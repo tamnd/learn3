@@ -9,7 +9,7 @@ features       account  post  tag  moderate  library  note  blog  path  practice
                progress  review  discuss  search  notify  group  chat
 learn3         App and the contract of a feature
 kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx
-               ui  mail
+               ui  mail  webpush
 ```
 
 An import goes down. It never goes up, and it never goes from one feature to another feature. The test in `arch` reads the import graph and fails on a wrong import. This is why there is no `internal/` folder. The border is a rule that a test checks, and you can still import each part.
@@ -180,6 +180,12 @@ A new edition of the books is written next to the old one, in small transactions
 `notify` does not know the other features. `full` gives it a list of events and a function that says whom an event is for. Each piece of news has a name, and a unique index lets a person get it one time. So an event that comes two times, or an edit of a text, makes no second line.
 
 A row also says if it waits for the digest or for a letter at once. A job looks each two minutes for the people whose letter is due, and it makes one letter from all rows of a person. The rows change after the mail queue took the letter. When a person saw a row on the page, it does not wait any more.
+
+A push message goes out when the event comes, or after the quiet hours from a job. The code first takes the mark off the row in the database and then sends, so nothing goes out two times. A message that is lost is still on the page. A device belongs to a session of the person, so it gets nothing after a sign-out.
+
+The package `webpush` speaks with the push services of the browsers, and it needs only the standard library. It has the encryption of RFC 8291 and the signature of RFC 8292. The address of a device comes from a browser, so a person could write an address inside the network of the server there. For this reason the package has a list of the push services of Google, Mozilla, Apple and Microsoft, and sends to no other host. The client also connects only to public addresses on port 443, follows no redirect and gives nobody the answer. `webpush/pushtest` keeps the messages for a test.
+
+The script that shows a message, the service worker, has the address `/notifications/worker.js`. It works only for the pages below `/notifications/` and does not touch the other requests of the site. The site also has a file `/app.webmanifest`, so that a phone can put it on the home screen.
 
 [notifications.md](notifications.md) has the rules that a person sees.
 

@@ -2,7 +2,7 @@ package full_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"path"
@@ -15,6 +15,8 @@ import (
 	"github.com/tamnd/learn3/mail"
 	"github.com/tamnd/learn3/mail/mailtest"
 	"github.com/tamnd/learn3/ui/uitest"
+	"github.com/tamnd/learn3/webpush"
+	"github.com/tamnd/learn3/webpush/pushtest"
 )
 
 // hears lets the events of the last forms come to the notifications.
@@ -211,6 +213,81 @@ func TestNotificationToken(t *testing.T) {
 		var problem struct{ Title string }
 		if status != http.StatusUnauthorized || json.Unmarshal([]byte(body), &problem) != nil {
 			t.Errorf("the answer is %d %s", status, body)
+		}
+	})
+}
+
+func TestPushMessages(t *testing.T) {
+	var box pushtest.Box
+	with(t, full.Options{NoLimits: true, Push: &box}, func(t *testing.T, site *full.Site, url string) {
+		name := path.Base(t.Name()) // for both databases, so each one has its own browsers
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
+		messages := func() (list []webpush.Message) {
+			for _, m := range box.Take() {
+				if strings.Contains(m.To.Endpoint, name) {
+					list = append(list, m)
+				}
+			}
+			return list
+		}
+		phone := pushtest.Browser(t, name)
+		fields := []string{"endpoint", phone.Endpoint, "p256dh", phone.P256dh, "auth", phone.Auth}
+		kim.Open("/notifications/settings").Is(200).Sees("Push notifications")
+		if kim.Data("data-key") == "" || kim.Data("data-push") != "off" {
+			t.Errorf("the page has the key %q and the state %q", kim.Data("data-key"), kim.Data("data-push"))
+		}
+		if got := kim.Script("/notifications/devices", "endpoint", "http://localhost/x"); got != http.StatusUnprocessableEntity {
+			t.Errorf("a broken address gives %d", got)
+		}
+		if got := kim.Script("/notifications/devices", fields...); got != http.StatusNoContent {
+			t.Fatalf("a new device gives %d", got)
+		}
+		if got := messages(); len(got) != 1 {
+			t.Errorf("a new device gets %d messages", len(got))
+		}
+		kim.Open("/notifications/settings?done=device").Sees("This device gets push notifications now.", "Firefox, Linux", "This device")
+		if kim.Data("data-push") != "on" {
+			t.Error("the page does not say that the device is on")
+		}
+		// With the same hour at both ends, there are no quiet hours.
+		kim.Press("Save", "quiet_from", "7", "quiet_to", "7").Is(200)
+
+		lan.Open("/feed").Press("Post", "text", "Hello @kim, this is a secret of the page").Is(200)
+		hears(t, site)
+		got := messages()
+		if len(got) != 1 || !strings.Contains(string(got[0].Body), "@lan mentioned you") || strings.Contains(string(got[0].Body), "secret") {
+			t.Fatalf("the messages are %+v", got)
+		}
+		var data struct {
+			URL string `json:"url"`
+		}
+		if err := json.Unmarshal(got[0].Body, &data); err != nil {
+			t.Fatal(err)
+		}
+		kim.Open(data.URL).Is(200).Sees("a secret of the page")
+
+		// After a new sign-in in the same browser, the messages come again when the script says that the subscription is there.
+		again := enterAgain(t, url, "kim")
+		again.Open("/notifications/settings").Sees("Firefox, Linux").Misses("This device")
+		if got := again.Script("/notifications/devices/keep", "endpoint", phone.Endpoint); got != http.StatusNoContent {
+			t.Errorf("the old device gives %d", got)
+		}
+		if got := again.Script("/notifications/devices/keep", "endpoint", phone.Endpoint+"x"); got != http.StatusNotFound {
+			t.Errorf("an unknown device gives %d", got)
+		}
+		if got := lan.Script("/notifications/devices/keep", "endpoint", phone.Endpoint); got != http.StatusNotFound {
+			t.Errorf("the device of another person gives %d", got)
+		}
+		again.Open("/notifications/settings").Sees("This device").Press("Turn off").Is(200).Sees("The device gets no more push notifications.").Misses("Firefox, Linux")
+		lan.Open("/feed").Press("Post", "text", "Hello again @kim").Is(200)
+		hears(t, site)
+		if got := messages(); len(got) != 0 {
+			t.Errorf("a removed device gets %+v", got)
+		}
+
+		status, _, script := fetch(t, url+"/notifications/worker.js")
+		if status != http.StatusOK || !strings.Contains(script, "/assets/") || strings.Contains(script, `"ICON"`) {
+			t.Errorf("the worker has the status %d: %s", status, script)
 		}
 	})
 }

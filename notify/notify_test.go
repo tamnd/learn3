@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -21,6 +22,7 @@ import (
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/mail/mailtest"
 	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/webpush/pushtest"
 )
 
 const (
@@ -40,6 +42,8 @@ type world struct {
 	d      *db.DB
 	now    time.Time
 	box    mailtest.Box
+	phones pushtest.Box
+	signed map[id.ID]string    // the sessions that are open, with their browsers
 	hidden map[id.ID][]id.ID   // whom a person muted or blocked
 	left   []id.ID             // people who left the site
 	closed map[ref.Ref][]id.ID // who cannot read a thing
@@ -77,7 +81,7 @@ func (w *world) cards(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card
 func each(t *testing.T, fn func(w *world)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		// This is a Saturday, 10 in the morning.
-		w := &world{t: t, d: d, ctx: t.Context(), now: time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC), hidden: map[id.ID][]id.ID{}, closed: map[ref.Ref][]id.ID{}, lang: map[id.ID]string{}}
+		w := &world{t: t, d: d, ctx: t.Context(), now: time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC), hidden: map[id.ID][]id.ID{}, closed: map[ref.Ref][]id.ID{}, lang: map[id.ID]string{}, signed: map[id.ID]string{}}
 		s, err := New(d, Options{
 			News:   func(context.Context, event.Event) ([]News, error) { return nil, nil },
 			Cards:  w.cards,
@@ -89,6 +93,13 @@ func each(t *testing.T, fn func(w *world)) {
 				return access.Viewer{User: p, Lang: w.lang[p]}, nil
 			},
 			Mail: &w.box,
+			Push: &w.phones,
+			Sessions: func(context.Context, id.ID) (map[id.ID]string, error) {
+				if w.signed == nil {
+					return nil, errors.New("no sessions now")
+				}
+				return maps.Clone(w.signed), nil
+			},
 			Address: func(_ context.Context, p id.ID) (string, error) {
 				if slices.Contains(w.noMail, p) {
 					return "", nil
@@ -308,14 +319,14 @@ func TestSettings(t *testing.T) {
 	each(t, func(w *world) {
 		x, err := w.Settings(w.ctx, as(kim))
 		w.ok(err)
-		if x.Letters != EachDay || x.QuietFrom != 22 || x.QuietTo != 7 || len(x.Topics) != len(Topics()) || x.Topics[Thanks] != (Channel{true, NoMail}) {
+		if x.Letters != EachDay || x.QuietFrom != 22 || x.QuietTo != 7 || len(x.Topics) != len(Topics()) || x.Topics[Thanks] != (Channel{true, NoMail, false}) {
 			t.Fatalf("%+v", x)
 		}
-		x, err = w.Set(w.ctx, as(kim), Change{Topics: map[Topic]Channel{Replies: {false, NoMail}, Thanks: {false, Soon}}, QuietFrom: new(0), Zone: new("Asia/Ho_Chi_Minh"), Lang: new("vi")})
+		x, err = w.Set(w.ctx, as(kim), Change{Topics: map[Topic]Channel{Replies: {false, NoMail, false}, Thanks: {false, Soon, false}}, QuietFrom: new(0), Zone: new("Asia/Ho_Chi_Minh"), Lang: new("vi")})
 		w.ok(err)
 		y, err := w.Settings(w.ctx, as(kim))
 		w.ok(err)
-		if y.QuietFrom != 0 || y.QuietTo != 7 || y.Zone != "Asia/Ho_Chi_Minh" || y.Letters != EachDay || y.Topics[Replies] != (Channel{false, NoMail}) || y.Topics[Checks] != (Channel{true, Digest}) || fmt.Sprint(x) != fmt.Sprint(y) {
+		if y.QuietFrom != 0 || y.QuietTo != 7 || y.Zone != "Asia/Ho_Chi_Minh" || y.Letters != EachDay || y.Topics[Replies] != (Channel{false, NoMail, false}) || y.Topics[Checks] != (Channel{true, Digest, true}) || fmt.Sprint(x) != fmt.Sprint(y) {
 			t.Fatalf("%+v, and then %+v", x, y)
 		}
 		w.tells(Replied, lan, question)
@@ -325,16 +336,16 @@ func TestSettings(t *testing.T) {
 		w.counts(kim, 0)
 
 		// A program can send all settings back as it got them.
-		x.Topics[Tags] = Channel{true, Soon}
+		x.Topics[Tags] = Channel{true, Soon, false}
 		x, err = w.Set(w.ctx, as(kim), Change{Topics: x.Topics})
 		w.ok(err)
-		if x.Topics[Tags] != (Channel{true, Soon}) || x.Topics[Moderation] != (Channel{true, Soon}) {
+		if x.Topics[Tags] != (Channel{true, Soon, false}) || x.Topics[Moderation] != (Channel{true, Soon, true}) {
 			t.Fatalf("%+v", x)
 		}
 		for _, c := range []Change{
-			{Topics: map[Topic]Channel{"other": {true, Digest}}},
-			{Topics: map[Topic]Channel{Moderation: {false, NoMail}}},
-			{Topics: map[Topic]Channel{Replies: {true, "often"}}},
+			{Topics: map[Topic]Channel{"other": {true, Digest, false}}},
+			{Topics: map[Topic]Channel{Moderation: {false, NoMail, false}}},
+			{Topics: map[Topic]Channel{Replies: {true, "often", false}}},
 			{Letters: new(Letters("hour"))},
 			{QuietFrom: new(24)}, {QuietTo: new(-1)},
 			{Zone: new("Local")}, {Zone: new("Mars/Base")},
@@ -434,7 +445,7 @@ func TestLetters(t *testing.T) {
 		letters(0)
 
 		// A letter soon waits for the end of the quiet hours.
-		_, err = w.Set(w.ctx, as(kim), Change{Topics: map[Topic]Channel{Replies: {true, Soon}}, Lang: new("vi-VN,vi;q=0.9")})
+		_, err = w.Set(w.ctx, as(kim), Change{Topics: map[Topic]Channel{Replies: {true, Soon, false}}, Lang: new("vi-VN,vi;q=0.9")})
 		w.ok(err)
 		w.tells(Answered, lan, question)
 		has(letters(1), "@lan đã trả lời câu hỏi của bạn: The "+question.String()+"\nChào @kim,")
@@ -561,7 +572,7 @@ func TestEvents(t *testing.T) {
 func TestExportAndErase(t *testing.T) {
 	each(t, func(w *world) {
 		w.tells(Answered, lan, question)
-		_, err := w.Set(w.ctx, as(kim), Change{Letters: new(Weekly), Topics: map[Topic]Channel{Tags: {false, NoMail}}})
+		_, err := w.Set(w.ctx, as(kim), Change{Letters: new(Weekly), Topics: map[Topic]Channel{Tags: {false, NoMail, false}}})
 		w.ok(err)
 		w.ok(w.tell(w.ctx, News{Person: lan, What: Answered, Actor: kim, Object: question}, w.now))
 		var b bytes.Buffer

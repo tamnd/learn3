@@ -32,7 +32,9 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[listReq, page]("GET /api/v1/notifications", a.list, httpx.Member(), read, httpx.Summary("Your notifications, the newest first. Lines about the same thing are one line. Reading them does not mark them as seen"))
 	m.JSON[seenReq, httpx.None]("POST /api/v1/notifications/seen", a.seen, write, httpx.Summary("Mark all notifications up to one of them as seen. Such a notification is in no letter"))
 	m.JSON[httpx.None, notify.Settings]("GET /api/v1/notifications/settings", a.settings, httpx.Member(), read, httpx.Summary("What you want to hear of, and the time for letters"))
-	m.JSON[notify.Change, notify.Settings]("PUT /api/v1/notifications/settings", a.set, write, httpx.Summary("Change some of the settings. A setting that is absent stays as it is"))
+	m.JSON[notify.Change, notify.Settings]("PUT /api/v1/notifications/settings", a.set, write, httpx.Summary("Change some of the settings. A setting that is absent stays as it is. A topic is replaced as a whole"))
+	m.JSON[httpx.None, httpx.List[notify.Device]]("GET /api/v1/notifications/devices", a.devices, httpx.Member(), read, httpx.Summary("The browsers that get push messages for you. Only a browser can add itself, on the page of the settings"))
+	m.JSON[deviceReq, httpx.None]("DELETE /api/v1/notifications/devices/{id}", a.remove, write, httpx.Summary("Send no more push messages to a browser"))
 }
 
 type listReq struct {
@@ -80,4 +82,17 @@ func (a *API) settings(ctx context.Context, _ httpx.None) (notify.Settings, erro
 
 func (a *API) set(ctx context.Context, c notify.Change) (notify.Settings, error) {
 	return a.s.Set(ctx, access.From(ctx), c)
+}
+
+func (a *API) devices(ctx context.Context, _ httpx.None) (out httpx.List[notify.Device], err error) {
+	out.Items, err = a.s.Devices(ctx, access.From(ctx))
+	return out, err
+}
+
+type deviceReq struct {
+	ID id.ID `path:"id" json:"-"`
+}
+
+func (a *API) remove(ctx context.Context, r deviceReq) (httpx.None, error) {
+	return httpx.None{}, a.s.RemoveDevice(ctx, access.From(ctx), r.ID)
 }

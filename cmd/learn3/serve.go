@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/tamnd/learn3"
@@ -21,6 +22,7 @@ import (
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/full"
 	"github.com/tamnd/learn3/mail"
+	"github.com/tamnd/learn3/webpush"
 )
 
 // site is the app with what the caller closes at the end.
@@ -28,16 +30,20 @@ type site struct {
 	*full.Site
 	db    *db.DB
 	files *blob.Folder
-	mail  *mail.Queue // nil when the site sends no mail
+	mail  *mail.Queue    // nil when the site sends no mail
+	push  *webpush.Queue // nil when the site sends no push messages
 }
 
-// Close gives the letters that wait some seconds to go out.
+// Close gives the letters and the push messages that wait some seconds to go out.
 func (s *site) Close() error {
+	ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stop()
 	var err error
 	if s.mail != nil {
-		ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
-		defer stop()
 		err = s.mail.Close(ctx)
+	}
+	if s.push != nil {
+		err = errors.Join(err, s.push.Close(ctx))
 	}
 	return errors.Join(err, s.db.Close(), s.files.Close())
 }
@@ -66,8 +72,13 @@ func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error
 		out.mail = mail.NewQueue(s.server, log)
 		letters = out.mail
 	}
+	var pushes webpush.Sender
+	if strings.HasPrefix(s.url, "https://") { // browsers take no push messages from another site
+		out.push = webpush.NewQueue(webpush.New(s.url), log)
+		pushes = out.push
+	}
 	out.Site, err = full.New(full.Options{
-		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url, Mail: letters,
+		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url, Mail: letters, Push: pushes,
 		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets, Features: s.parts, Single: s.single,
 		More: []learn3.Feature{nightly{s, files, log}},
 	})

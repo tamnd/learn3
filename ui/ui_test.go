@@ -2,14 +2,17 @@ package ui_test
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"html/template"
+	"image/png"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -259,7 +262,8 @@ func TestFiles(t *testing.T) {
 	if fonts != 1 {
 		t.Errorf("the page and its styles name %d fonts, and only the one of the formulas is necessary", fonts)
 	}
-	r, _ := ask(t, "GET", srv.URL+list[2], "", "Accept-Encoding", "gzip")
+	style := slices.IndexFunc(list, func(f string) bool { return strings.HasSuffix(f, ".css") })
+	r, _ := ask(t, "GET", srv.URL+list[style], "", "Accept-Encoding", "gzip")
 	if r.Header.Get("Content-Encoding") != "gzip" {
 		t.Error("a style comes without compression")
 	}
@@ -350,5 +354,31 @@ func TestCountsAndPhoneBar(t *testing.T) {
 	count = 0
 	if _, body = ask(t, "GET", srv.URL+"/notes", ""); strings.Contains(body, `class="badge"`) {
 		t.Errorf("there is a number for nothing new:\n%s", body)
+	}
+}
+
+func TestManifest(t *testing.T) {
+	srv := site(t, 0)
+	r, body := ask(t, "GET", srv.URL+"/app.webmanifest", "")
+	var m struct {
+		Name    string `json:"name"`
+		Display string `json:"display"`
+		Icons   []struct {
+			Src   string `json:"src"`
+			Sizes string `json:"sizes"`
+		} `json:"icons"`
+	}
+	if err := json.Unmarshal([]byte(body), &m); err != nil {
+		t.Fatal(err)
+	}
+	if r.Header.Get("Content-Type") != "application/manifest+json" || m.Name == "" || m.Display != "standalone" || len(m.Icons) != 4 {
+		t.Fatalf("the manifest is %s of the type %s", body, r.Header.Get("Content-Type"))
+	}
+	for _, icon := range m.Icons {
+		r, data := ask(t, "GET", srv.URL+icon.Src, "")
+		c, err := png.DecodeConfig(strings.NewReader(data))
+		if err != nil || r.StatusCode != http.StatusOK || fmt.Sprintf("%dx%d", c.Width, c.Height) != icon.Sizes {
+			t.Errorf("the icon %+v has the size %d x %d, %v", icon, c.Width, c.Height, err)
+		}
 	}
 }

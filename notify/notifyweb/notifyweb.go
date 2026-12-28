@@ -2,6 +2,7 @@
 package notifyweb
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"fmt"
@@ -16,10 +17,14 @@ import (
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/notify"
 	"github.com/tamnd/learn3/ui"
+	"github.com/tamnd/learn3/webpush"
 )
 
 //go:embed assets pages words
 var files embed.FS
+
+//go:embed worker.js
+var worker []byte
 
 // Options connects the pages with other features.
 type Options struct {
@@ -68,6 +73,10 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET "+notify.URL, a.list, httpx.Member())
 	m.Page("GET "+notify.SettingsPath, a.settings, httpx.Member())
 	m.Page("POST "+notify.SettingsPath, a.set)
+	m.Page("POST /notifications/devices", a.addDevice, httpx.Cost(10))
+	m.Page("POST /notifications/devices/keep", a.keepDevice)
+	m.Page("POST /notifications/devices/{id}/remove", a.removeDevice)
+	m.Page("GET /notifications/worker.js", a.worker)
 	m.Page("GET "+notify.StopPath+"{code}", a.stopPage)
 	// The program for the mail can send this form itself when the person clicks on its own button, see RFC 8058. So the form can come from another site.
 	m.Page("POST "+notify.StopPath+"{code}", a.stop, httpx.Open())
@@ -80,6 +89,7 @@ type listData struct {
 	Next  id.ID
 	First bool   // this is the first page
 	Zone  string // the time zone that the settings have
+	Here  bool   // this browser gets push messages
 }
 
 // line is one line of the list.
@@ -116,6 +126,9 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	d := listData{Next: p.Next, First: before == 0, Zone: set.Zone}
+	if _, d.Here, err = a.devices(r); err != nil {
+		return err
+	}
 	for _, i := range p.Items {
 		d.Lines = append(d.Lines, a.line(i))
 	}
@@ -124,10 +137,7 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 
 func (a *Web) line(i notify.Item) line {
 	l := line{Item: i}
-	thing := i.Object
-	if thing.URL == "" || i.Count > 1 && i.About.URL != "" {
-		thing = i.About
-	}
+	thing := i.Thing()
 	l.URL, l.Title = thing.URL, thing.Heading()
 	switch i.What {
 	case notify.Followed, notify.Accepted, notify.Asked:
@@ -141,7 +151,7 @@ func (a *Web) line(i notify.Item) line {
 	case notify.Acted:
 		l.URL, l.Icon = a.opt.Decisions, "moderate"
 	case notify.Tagged:
-		l.URL, l.Title, l.Icon = i.About.URL, i.About.Heading(), "tags"
+		l.Icon = "tags"
 	case notify.Decided, notify.Confirmed, notify.Differs:
 		l.Icon = "check"
 	case notify.Sorted, notify.Revised:
@@ -160,6 +170,9 @@ type settingsData struct {
 	Address string
 	AddMail string
 	Hours   []hour
+	Key     string // of the site for push messages, or empty when there are none
+	Devices []notify.Device
+	Here    bool // this browser gets push messages
 }
 
 type topicRow struct {
@@ -181,13 +194,22 @@ func (a *Web) data(r *http.Request) (d settingsData, err error) {
 			d.Rows = append(d.Rows, topicRow{t, d.Topics[t]})
 		}
 	}
-	if d.HasMail, d.AddMail = a.s.HasMail(), a.opt.AddMail; !d.HasMail {
+	if a.s.HasPush() {
+		if d.Key, err = a.s.PushKey(r.Context()); err != nil {
+			return d, err
+		}
+		if d.Devices, d.Here, err = a.devices(r); err != nil {
+			return d, err
+		}
+	}
+	d.HasMail, d.AddMail = a.s.HasMail(), a.opt.AddMail
+	if !d.HasMail && d.Key == "" {
 		return d, nil
 	}
 	for n := range 24 {
 		d.Hours = append(d.Hours, hour{n, fmt.Sprintf("%02d:00", n)})
 	}
-	if a.opt.Address != nil {
+	if d.HasMail && a.opt.Address != nil {
 		d.Address, err = a.opt.Address(r.Context(), viewer(r).User)
 	}
 	return d, err
@@ -216,6 +238,9 @@ func (a *Web) set(w http.ResponseWriter, r *http.Request) error {
 		c.Topics = map[notify.Topic]notify.Channel{}
 		for i, x := range d.Rows {
 			x.Page = slices.Contains(f["page"], string(x.Topic))
+			if d.Key != "" {
+				x.Push = slices.Contains(f["push"], string(x.Topic))
+			}
 			if m := "mail_" + string(x.Topic); f.Has(m) {
 				x.Mail = notify.Mail(f.Get(m))
 			}
@@ -251,6 +276,59 @@ func (a *Web) set(w http.ResponseWriter, r *http.Request) error {
 		return a.web.Fail(w, r, "settings", d, err)
 	}
 	http.Redirect(w, r, notify.SettingsPath+"?done=saved", http.StatusSeeOther)
+	return nil
+}
+
+func (a *Web) devices(r *http.Request) (list []notify.Device, here bool, err error) {
+	list, err = a.s.Devices(r.Context(), viewer(r))
+	return list, slices.ContainsFunc(list, func(d notify.Device) bool { return d.Here }), err
+}
+
+// addDevice takes the subscription that the script got from the browser.
+func (a *Web) addDevice(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	v := viewer(r)
+	v.Lang = a.u.Lang(r)
+	if err := a.s.AddDevice(r.Context(), v, webpush.Subscription{Endpoint: f.Get("endpoint"), P256dh: f.Get("p256dh"), Auth: f.Get("auth")}); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (a *Web) keepDevice(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	if err := a.s.KeepDevice(r.Context(), viewer(r), f.Get("endpoint")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (a *Web) removeDevice(w http.ResponseWriter, r *http.Request) error {
+	device, err := id.Parse(r.PathValue("id"))
+	if err != nil {
+		return errs.New(errs.NotFound, "there is no such page")
+	}
+	if err := a.s.RemoveDevice(r.Context(), viewer(r), device); err != nil {
+		return err
+	}
+	http.Redirect(w, r, notify.SettingsPath+"?done=removed#devices", http.StatusSeeOther)
+	return nil
+}
+
+// worker sends the script for push messages. It has a fixed address, because the browser looks there for a new version of it, and it works for the pages below this address.
+func (a *Web) worker(w http.ResponseWriter, _ *http.Request) error {
+	h := w.Header()
+	h.Set("Content-Type", "text/javascript; charset=utf-8")
+	h.Set("Cache-Control", "no-cache")
+	_, _ = w.Write(bytes.Replace(worker, []byte("ICON"), []byte(a.u.Asset("icon-192.png")), 1)) // an error here means that the client left
 	return nil
 }
 

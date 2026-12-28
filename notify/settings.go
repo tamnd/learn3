@@ -35,13 +35,14 @@ const (
 type Channel struct {
 	Page bool `json:"page"` // in the list on the site
 	Mail Mail `json:"mail"`
+	Push bool `json:"push"` // to the devices of the person
 }
 
 // Settings is what a person chose.
 type Settings struct {
 	Topics    map[Topic]Channel `json:"topics"`
 	Letters   Letters           `json:"letters"`
-	QuietFrom int               `json:"quiet_from"` // the hour from which no letter goes out, in the time of the person
+	QuietFrom int               `json:"quiet_from"` // the hour from which no letter and no push message goes out, in the time of the person
 	QuietTo   int               `json:"quiet_to"`   // the hour at which the digest goes out. When it is the same as QuietFrom, no hour is quiet
 	Zone      string            `json:"zone,omitzero"`
 }
@@ -59,12 +60,12 @@ type Change struct {
 func usual() Settings {
 	return Settings{
 		Topics: map[Topic]Channel{
-			Replies:    {true, Digest},
-			Checks:     {true, Digest},
-			Thanks:     {true, NoMail},
-			Followers:  {true, NoMail},
-			Tags:       {true, Digest},
-			Moderation: {true, Soon},
+			Replies:    {true, Digest, true},
+			Checks:     {true, Digest, true},
+			Thanks:     {true, NoMail, false},
+			Followers:  {true, NoMail, false},
+			Tags:       {true, Digest, false},
+			Moderation: {true, Soon, true},
 		},
 		Letters: EachDay, QuietFrom: 22, QuietTo: 7,
 	}
@@ -96,13 +97,14 @@ func settings(tx *db.Tx, person id.ID) (x Settings, r personRow, err error) {
 		Topic Topic
 		Page  bool
 		Mail  Mail
+		Push  bool
 	}
-	for c, err := range tx.Rows[channel]("SELECT topic, page, mail FROM notify_channel WHERE person = ?", person) {
+	for c, err := range tx.Rows[channel]("SELECT topic, page, mail, push FROM notify_channel WHERE person = ?", person) {
 		if err != nil {
 			return x, r, err
 		}
 		if _, ok := x.Topics[c.Topic]; ok {
-			x.Topics[c.Topic] = Channel{c.Page, c.Mail}
+			x.Topics[c.Topic] = Channel{c.Page, c.Mail, c.Push}
 		}
 	}
 	return x, r, nil
@@ -160,7 +162,7 @@ func (c Change) check() error {
 	return nil
 }
 
-// Set changes the settings of the viewer. What waits for a letter that the person does not want any more is in no letter.
+// Set changes the settings of the viewer. What waits for a letter or a push message that the person does not want any more does not go out.
 func (s *Service) Set(ctx context.Context, v access.Viewer, c Change) (x Settings, err error) {
 	if !v.SignedIn() {
 		return x, errSignIn
@@ -175,16 +177,21 @@ func (s *Service) Set(ctx context.Context, v access.Viewer, c Change) (x Setting
 		}
 		for t, ch := range c.Topics {
 			x.Topics[t] = ch
-			if _, err := tx.Exec("INSERT INTO notify_channel (person, topic, page, mail) VALUES (?, ?, ?, ?) ON CONFLICT (person, topic) DO UPDATE SET page = excluded.page, mail = excluded.mail", v.User, string(t), ch.Page, string(ch.Mail)); err != nil {
+			if _, err := tx.Exec("INSERT INTO notify_channel (person, topic, page, mail, push) VALUES (?, ?, ?, ?, ?) ON CONFLICT (person, topic) DO UPDATE SET page = excluded.page, mail = excluded.mail, push = excluded.push", v.User, string(t), ch.Page, string(ch.Mail), ch.Push); err != nil {
 				return err
 			}
-			if ch.Mail == NoMail {
-				var of []string
-				for w, topic := range topics {
-					if topic == t {
-						of = append(of, string(w))
-					}
+			var of []string
+			for w, topic := range topics {
+				if topic == t {
+					of = append(of, string(w))
 				}
+			}
+			if !ch.Push {
+				if _, err := tx.Exec("UPDATE notify_item SET push = 0 WHERE person = ? AND push = 1 AND what {{in texts}}", v.User, db.List(of)); err != nil {
+					return err
+				}
+			}
+			if ch.Mail == NoMail {
 				if _, err := tx.Exec("UPDATE notify_item SET mail = 0 WHERE person = ? AND mail > 0 AND what {{in texts}}", v.User, db.List(of)); err != nil {
 					return err
 				}
@@ -245,7 +252,7 @@ func zone(name string) (*time.Location, error) {
 	return time.LoadLocation(name)
 }
 
-// quiet says whether the person wants no letters at this moment.
+// quiet says whether the person wants no letters and no push messages at this moment.
 func (x Settings) quiet(now time.Time) bool {
 	h := now.In(x.where()).Hour()
 	if x.QuietFrom <= x.QuietTo {

@@ -19,6 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - One box finds the books, your notes, the posts, the articles and the questions. You can leave out accents, put words in quotes, and write a name from a formula as `\ker`. A person finds only what they can open. The solutions of the exercises are not in the results. [The search](https://github.com/tamnd/learn3/blob/main/docs/search.md) has the rules. A program uses `GET /api/v1/search`, and `learn3 reindex` makes the index again.
 - Notifications. The bell shows how many new things there are, and the page `/notifications` has the answers, mentions, checks of your proofs, thanks, new followers and decisions of moderators. Things that belong together are one line. With a mail server, a letter each morning has what you did not see on the site, and there is no mail in your quiet hours. Each letter has a link that stops them. [Notifications](https://github.com/tamnd/learn3/blob/main/docs/notifications.md) has the rules. A program uses `/api/v1/notifications`.
 - Follow a tag or a concept with the button on its page, and get one line for each day with new texts about it. A program uses `/api/v1/tags/following`.
+- Push notifications on a phone or a computer, also when the site is not open. Turn them on for each device at `/notifications/settings`. They have no text of a post, and none comes in your quiet hours. The site needs an address with `https://`, and no account at another company. A program uses `/api/v1/notifications/devices`.
+- A phone can put the site on its home screen, with its own icon.
 
 ### Fixed
 

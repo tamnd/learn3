@@ -53,6 +53,9 @@ const (
 // Jobs returns the work with a schedule.
 func (s *Service) Jobs() []job.Job {
 	list := []job.Job{{Name: "notify.clean", When: job.Daily(3, 40), Run: s.clean}}
+	if s.HasPush() {
+		list = append(list, job.Job{Name: "notify.push", When: job.Every(2 * time.Minute), Run: s.pushAll})
+	}
 	if s.HasMail() {
 		list = append(list, job.Job{Name: "notify.mail", When: job.Every(2 * time.Minute), Run: s.post})
 	}
@@ -63,6 +66,9 @@ func (s *Service) Jobs() []job.Job {
 func (s *Service) clean(ctx context.Context) error {
 	now := s.now()
 	if err := s.exec(ctx, "DELETE FROM notify_item WHERE at < ?", now.Add(-keepRows)); err != nil {
+		return err
+	}
+	if err := s.forget(ctx); err != nil {
 		return err
 	}
 	if err := s.exec(ctx, "UPDATE notify_item SET mail = 0 WHERE mail > 0 AND at < ?", now.Add(-waitTime)); err != nil {
@@ -131,13 +137,21 @@ func (s *Service) post(ctx context.Context) error {
 	return errors.Join(problems...)
 }
 
-// line is one line of a letter.
+// line is one line of a letter, and the text of a push message.
 type line struct {
 	Who    []string // handles
 	Others int
 	What   What
 	More   string
 	Title  string
+}
+
+func (i Item) line() line {
+	l := line{Others: i.Others, What: i.What, More: i.More, Title: title(i)}
+	for _, p := range i.People {
+		l.Who = append(l.Who, "@"+p.Handle)
+	}
+	return l
 }
 
 // send writes one letter with all that is due for a person.
@@ -196,22 +210,17 @@ func (s *Service) letter(ctx context.Context, r personRow, rows []row) error {
 		items, data.More = items[:mostLines], true
 	}
 	for _, i := range items {
-		l := line{Others: i.Others, What: i.What, More: i.More, Title: title(i)}
-		for _, p := range i.People {
-			l.Who = append(l.Who, "@"+p.Handle)
-		}
-		data.Lines = append(data.Lines, l)
+		data.Lines = append(data.Lines, i.line())
 	}
 	lang := v.Lang
 	if lang == "" {
 		lang = r.Lang
 	}
-	_, n := language.MatchStrings(letterMatch, lang)
-	var b strings.Builder
-	if err := letters[letterLangs[n]].ExecuteTemplate(&b, "letter", data); err != nil {
+	all, err := write(lang, "letter", data)
+	if err != nil {
 		return err
 	}
-	subject, text, _ := strings.Cut(b.String(), "\n")
+	subject, text, _ := strings.Cut(all, "\n")
 	return s.opt.Mail.Send(ctx, mail.Message{To: to, Subject: subject, Text: text, Stop: data.End})
 }
 

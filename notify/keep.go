@@ -11,7 +11,7 @@ import (
 	"github.com/tamnd/learn3/ref"
 )
 
-// Export writes the notifications and the settings of a person.
+// Export writes the notifications, the devices and the settings of a person.
 func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error {
 	x, err := s.Settings(ctx, access.Viewer{User: person})
 	if err != nil {
@@ -38,18 +38,24 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	if err != nil {
 		return err
 	}
+	devices, err := s.Devices(ctx, access.Viewer{User: person})
+	if err != nil {
+		return err
+	}
 	return f.JSON("notifications.json", struct {
 		Settings Settings `json:"settings"`
+		Devices  []Device `json:"devices"`
 		Items    []item   `json:"items"`
-	}{x, items})
+	}{x, devices, items})
 }
 
-// Erase deletes the notifications and the settings of a person, and the lines of others about what the person did.
+// Erase deletes the notifications, the devices and the settings of a person, and the lines of others about what the person did.
 func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 	for _, q := range []string{
 		"DELETE FROM notify_item WHERE person = ?",
 		"DELETE FROM notify_item WHERE actor = ?",
 		"DELETE FROM notify_channel WHERE person = ?",
+		"DELETE FROM notify_device WHERE person = ?",
 		"DELETE FROM notify_person WHERE person = ?",
 	} {
 		if _, err := tx.Exec(q, person); err != nil {

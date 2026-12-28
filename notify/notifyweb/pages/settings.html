@@ -1,20 +1,39 @@
 {{define "head"}}<script type="module" src="{{asset "notify.js"}}"></script>{{end}}
 {{define "title"}}{{t "settings_title"}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<h1 data-zone="{{$d.Zone}}">{{t "settings_title"}}</h1>
+<h1 data-zone="{{$d.Zone}}" data-push="{{if $d.Here}}on{{else}}off{{end}}">{{t "settings_title"}}</h1>
 {{template "problem" .}}
-{{if eq .Done "saved"}}<p class="done" role="status">{{t "saved"}}</p>{{end}}
+{{if eq .Done "saved"}}<p class="done" role="status">{{t "saved"}}</p>{{else if eq .Done "device"}}<p class="done" role="status">{{t "device_on"}}</p>{{else if eq .Done "removed"}}<p class="done" role="status">{{t "device_off"}}</p>{{end}}
 {{if and $d.HasMail (not $d.Address)}}<p class="told">{{t "no_address"}} <a href="{{$d.AddMail}}">{{t "add_address"}}</a></p>{{end}}
+{{with $d.Key}}<h2 id="devices">{{t "push"}}</h2>
+<p class="quiet">{{t "push_hint"}}</p>
+<div data-key="{{.}}">
+<noscript><p class="told">{{t "push_script"}}</p></noscript>
+<p class="told" data-is="none" hidden>{{t "push_none"}}</p>
+<p class="told" data-is="blocked" hidden>{{t "push_blocked"}}</p>
+<p class="told" data-is="failed" role="alert" hidden>{{t "push_failed"}}</p>
+<p class="actions" data-is="off" hidden><button type="button">{{t "push_on"}}</button></p>
+</div>
+{{with $d.Devices}}<ul class="rows">
+{{range .}}<li class="row"><span><b>{{or .Name (t "device_unknown")}}</b>{{if .Here}} <span class="mark">{{t "here"}}</span>{{end}}<br><span class="quiet">{{t "device_since" (day .At)}}</span></span>
+<form method="post" action="/notifications/devices/{{.ID}}/remove"><button>{{t "push_off"}}</button></form></li>
+{{end}}</ul>{{end}}
+<h2>{{t "what"}}</h2>{{end}}
 <form method="post" action="/notifications/settings"><input type="hidden" name="topics" value="1">
 <ul class="rows wishes">
 {{range $d.Rows}}<li class="row"><span><b>{{template "topic" .Topic}}</b><br><span class="quiet">{{template "hint" .Topic}}</span></span>
 <span class="wish" role="group" aria-label="{{template "topic" .Topic}}"><label class="check"><input type="checkbox" name="page" value="{{.Topic}}"{{if .Page}} checked{{end}}> <span>{{t "on_page"}}</span></label>
+{{if $d.Key}}<label class="check"><input type="checkbox" name="push" value="{{.Topic}}"{{if .Push}} checked{{end}}> <span>{{t "by_push"}}</span></label>{{end}}
 {{if $d.HasMail}}<select name="mail_{{.Topic}}" aria-label="{{t "by_mail"}}"><option value="off"{{if eq .Mail "off"}} selected{{end}}>{{t "mail_off"}}</option><option value="digest"{{if eq .Mail "digest"}} selected{{end}}>{{t "mail_digest"}}</option><option value="soon"{{if eq .Mail "soon"}} selected{{end}}>{{t "mail_soon"}}</option></select>{{end}}</span></li>
 {{end}}</ul>
 <p class="quiet">{{t "moderation_hint"}}</p>
 {{if $d.HasMail}}<h2>{{t "letters"}}</h2>
 <ul class="rows wishes">
 <li class="row"><label for="letters">{{t "digest"}}</label> <select id="letters" name="letters"><option value="day"{{if eq $d.Letters "day"}} selected{{end}}>{{t "each_day"}}</option><option value="week"{{if eq $d.Letters "week"}} selected{{end}}>{{t "weekly"}}</option><option value="off"{{if eq $d.Letters "off"}} selected{{end}}>{{t "never"}}</option></select></li>
+</ul>
+<p class="quiet">{{t "digest_hint"}}</p>{{end}}
+{{if $d.Hours}}<h2>{{t "quiet_hours"}}</h2>
+<ul class="rows wishes">
 <li class="row"><label for="quiet_from">{{t "quiet_from"}}</label> <select id="quiet_from" name="quiet_from">{{range $d.Hours}}<option value="{{.N}}"{{if eq .N $d.QuietFrom}} selected{{end}}>{{.Text}}</option>{{end}}</select></li>
 <li class="row"><label for="quiet_to">{{t "quiet_to"}}</label> <select id="quiet_to" name="quiet_to">{{range $d.Hours}}<option value="{{.N}}"{{if eq .N $d.QuietTo}} selected{{end}}>{{.Text}}</option>{{end}}</select></li>
 </ul>

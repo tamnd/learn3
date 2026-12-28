@@ -20,6 +20,7 @@ import (
 	"github.com/tamnd/learn3/notify"
 	"github.com/tamnd/learn3/notify/notifyapi"
 	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/webpush/pushtest"
 )
 
 type crowd struct{}
@@ -49,6 +50,8 @@ type answer struct {
 		People []struct{ Handle string } `json:"people"`
 		Count  int                       `json:"count"`
 		New    bool                      `json:"new"`
+		ID     string                    `json:"id"`
+		Name   string                    `json:"name"`
 	} `json:"items"`
 	Until     string                    `json:"until"`
 	New       int                       `json:"new"`
@@ -65,7 +68,10 @@ func TestAPI(t *testing.T) {
 			News: func(_ context.Context, e event.Event) ([]notify.News, error) {
 				return []notify.News{{Person: 1, What: notify.Answered, About: e.About[0], Object: e.Object, Actor: e.Actor}}, nil
 			},
-			Cards: cards, People: crowd{},
+			Cards: cards, People: crowd{}, Push: new(pushtest.Box),
+			Sessions: func(context.Context, id.ID) (map[id.ID]string, error) {
+				return map[id.ID]string{7: "Firefox, Linux"}, nil
+			},
 			Viewer: func(_ context.Context, p id.ID) (access.Viewer, error) { return access.Viewer{User: p}, nil },
 		})
 		if err != nil {
@@ -145,7 +151,7 @@ func TestAPI(t *testing.T) {
 			t.Errorf("after the mark the list is %+v", got)
 		}
 
-		if got = do(1, "GET /settings", "", 200); got.Letters != "day" || got.QuietFrom != 22 || got.Topics["replies"] != (notify.Channel{Page: true, Mail: notify.Digest}) {
+		if got = do(1, "GET /settings", "", 200); got.Letters != "day" || got.QuietFrom != 22 || got.Topics["replies"] != (notify.Channel{Page: true, Mail: notify.Digest, Push: true}) {
 			t.Errorf("the settings are %+v", got)
 		}
 		do(1, "PUT /settings", `{"letters":"often"}`, 422)
@@ -153,6 +159,25 @@ func TestAPI(t *testing.T) {
 		do(1, "PUT /settings", `{"quiet_from":0,"topics":{"thanks":{"page":false,"mail":"soon"}}}`, 200)
 		if got = do(1, "GET /settings", "", 200); got.Letters != "day" || got.QuietFrom != 0 || got.Topics["thanks"] != (notify.Channel{Mail: notify.Soon}) || !got.Topics["replies"].Page {
 			t.Errorf("the settings are %+v", got)
+		}
+
+		do(0, "GET /devices", "", 401)
+		if got = do(1, "GET /devices", "", 200); got.Items == nil || len(got.Items) != 0 {
+			t.Errorf("without a device the list is %+v", got)
+		}
+		if err := s.AddDevice(t.Context(), access.Viewer{User: 1, Session: 7}, pushtest.Browser(t, "one")); err != nil {
+			t.Fatal(err)
+		}
+		if got = do(1, "GET /devices", "", 200); len(got.Items) != 1 || got.Items[0].Name != "Firefox, Linux" {
+			t.Fatalf("the devices are %+v", got)
+		}
+		do(2, "DELETE /devices/"+got.Items[0].ID, "", 204) // another person
+		if again := do(1, "GET /devices", "", 200); len(again.Items) != 1 {
+			t.Error("another person removed the device")
+		}
+		do(1, "DELETE /devices/"+got.Items[0].ID, "", 204)
+		if got = do(1, "GET /devices", "", 200); len(got.Items) != 0 {
+			t.Errorf("after the end the devices are %+v", got)
 		}
 	}, event.Migrations, db.Set{Feature: "notify", FS: (*notify.Service)(nil).Migrations()})
 }
