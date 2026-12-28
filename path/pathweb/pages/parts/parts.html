@@ -15,3 +15,10 @@
 {{define "words"}}<h2>{{.Title}}</h2>
 {{with .Why}}<p class="said">{{.}}</p>{{end}}
 <ul>{{range .Steps}}{{with .Note}}<li class="said">{{.}}</li>{{end}}{{end}}</ul>{{end}}
+
+{{define "today"}}{{$d := .}}<section aria-labelledby="next-steps"><h2 id="next-steps">{{t "next_steps"}}</h2>
+<ul class="rows">
+{{range .Rows}}{{$p := .}}{{with .Go}}<li class="row"><div>{{if .Named}}<a class="thing" href="{{.URL}}"><b>{{.Card.Heading}}</b></a>{{else}}<div class="thing"><b>{{if .Ref.IsZero}}{{.Note}}{{else}}{{t "gone"}}{{end}}</b></div>{{end}}
+<p class="quiet"><a href="{{$p.URL}}">{{$p.Title}}</a> · {{t "count" $p.Done $p.Size}}{{if .Due}} · {{t "due" (day .Due.Time)}}{{end}}</p></div>
+{{if .Named}}<a class="button" href="{{.URL}}" aria-label="{{t "go_to" .Card.Heading}}">{{t "go"}}</a>{{else}}<form method="post" action="{{$p.URL}}/tick"><input type="hidden" name="back" value="{{$d.Back}}"><button name="do" value="tick:{{.ID}}">{{t "tick"}}</button></form>{{end}}</li>
+{{end}}{{end}}</ul></section>{{end}}

@@ -147,6 +147,38 @@ func (a *Web) page(w http.ResponseWriter, r *http.Request) error {
 	return a.web.Show(w, r, "progress", d)
 }
 
+// Today returns the section to go on with in the book that the viewer read last, and whether they read any section or know any concept. The HTML is empty when there is no such section.
+func (a *Web) Today(r *http.Request) (template.HTML, bool, error) {
+	ctx, v := r.Context(), viewer(r)
+	done, err := a.s.Sections(ctx, v)
+	if err != nil {
+		return "", false, err
+	}
+	if len(done) == 0 {
+		all, err := a.s.All(ctx, v)
+		return "", len(all) > 0, err
+	}
+	sections := make([]ref.Ref, len(done))
+	for i, d := range done {
+		sections[i] = d.Section
+	}
+	volumes, err := a.opt.Volumes(ctx, sections)
+	if err != nil {
+		return "", false, err
+	}
+	i := slices.IndexFunc(volumes, func(x Volume) bool { return !x.Next.IsZero() })
+	if i < 0 {
+		return "", true, nil
+	}
+	x := volumes[i]
+	cards, err := a.opt.Cards(ctx, []ref.Ref{x.Ref, x.Next})
+	if err != nil {
+		return "", false, err
+	}
+	h, err := a.web.Part(r, "today", book{x, cards[x.Ref], cards[x.Next]})
+	return h, true, err
+}
+
 // back returns to the page of the book where the person was.
 func back(w http.ResponseWriter, r *http.Request, to, place string) {
 	http.Redirect(w, r, ui.Local(to, "/progress")+place, http.StatusSeeOther)

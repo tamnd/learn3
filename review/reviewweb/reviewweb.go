@@ -296,6 +296,20 @@ func (a *Web) settings(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// Today returns how many cards wait for the viewer, and whether they have any card. The HTML is empty when no card waits.
+func (a *Web) Today(r *http.Request) (template.HTML, bool, error) {
+	p, err := a.s.Plan(r.Context(), viewer(r), false)
+	if err != nil {
+		return "", false, err
+	}
+	if len(p.Cards) == 0 {
+		all, err := a.s.List(r.Context(), viewer(r), 0)
+		return "", len(all.Cards) > 0, err
+	}
+	h, err := a.web.Part(r, "today", p)
+	return h, true, err
+}
+
 type button struct {
 	Source ref.Ref
 	Card   id.ID // zero when there is no card

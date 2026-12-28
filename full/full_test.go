@@ -82,7 +82,7 @@ func TestTwoPeople(t *testing.T) {
 		if lan.Value("invite") == "" || lan.Value("name") != "Lan" {
 			t.Error("the form lost its fields")
 		}
-		lan.Press("Make an account", "password", secret).Is(200).Sees("There is no post here yet")
+		lan.Press("Make an account", "password", secret).Is(200).Sees("What do you want to learn?")
 		uitest.NewBrowser(t, url).Open(invite).Press("Make an account", "handle", "bot", "name", "B", "password", secret, "year", "1990").Is(422)
 
 		lan.Open("/settings").Press("Save", "bio", "I learn **groups**.\r\n\r\nNow $x^2$ and @kim.", "approves", "on").Is(200).Sees("Your profile is saved.")
