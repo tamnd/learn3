@@ -8,11 +8,12 @@
 <pre tabindex="0">{{.Text}}</pre></section>
 <h2>{{t "your_text"}}</h2>{{end}}
 <form class="writing" method="post" action="{{$d.To}}" autocomplete="off" data-note="{{if $d.ID}}{{$d.ID}}{{end}}"{{if .Problem}} data-unsaved{{end}} data-person="{{.Viewer.User}}" data-saving="{{t "saving"}}" data-saved="{{t "saved"}}" data-lost="{{t "lost"}}" data-both="{{t "both"}}" data-found="{{t "found"}}">
-<input type="hidden" name="version" value="{{$d.Version}}">
+<input type="hidden" name="version" value="{{$d.Version}}">{{if not $d.ID}}{{with $d.Place}}<input type="hidden" name="ref" value="{{.Ref}}">{{end}}{{end}}
 <div class="tools"><span class="quiet state"></span> <button class="main">{{t "save"}}</button></div>
-{{if $d.Day.IsZero}}<input class="title" name="title" value="{{$d.Title}}" maxlength="200" placeholder="{{t "title"}}" aria-label="{{t "title"}}" {{wrong . "title"}}>
+{{if $d.Day.IsZero}}<input class="title" name="title" value="{{$d.Title}}" maxlength="200" placeholder="{{if and $d.Place (not $d.ID)}}{{$d.Place.Title}}{{else}}{{t "title"}}{{end}}" aria-label="{{t "title"}}" {{wrong . "title"}}>
 {{else}}<input type="hidden" name="title" value="{{$d.Title}}">
 <h2 class="paper">{{day $d.Day}}</h2>{{end}}
+{{with $d.Place}}{{template "place" .}}{{end}}
 <textarea id="text" name="text" placeholder="{{t "text"}}" aria-label="{{t "text"}}" {{wrong . "text"}}>
 {{$d.Text}}</textarea>
 <section class="preview text" aria-label="{{t "looks"}}" hidden></section>

@@ -11,3 +11,29 @@
 </ul></nav>{{end}}
 
 {{define "inspect"}}<div class="text">{{doc .}}</div>{{end}}
+
+{{define "place"}}<div class="place">{{with .HTML}}<blockquote>{{doc .}}</blockquote>{{end}}
+{{if .URL}}<p class="quiet">{{t "about"}} <a href="{{.URL}}">{{.Title}}</a></p>{{else}}<p class="quiet">{{t "about_gone"}}</p>{{end}}</div>{{end}}
+
+{{define "margin"}}<link rel="stylesheet" href="{{asset "margin.css"}}">
+<script type="module" src="{{asset "margin.js"}}"></script>
+<section class="margin"{{if not .Notes}} hidden{{end}}><h2 id="notes">{{t "your_notes"}}</h2>
+<ul>
+{{range .Notes}}{{template "scrap" .}}
+{{end}}</ul></section>
+{{if .Write}}<button type="button" class="slip write-note" popover="manual">{{icon "edit"}}{{t "write_note"}}</button>
+<form class="slip new-scrap" method="post" action="/notes/margin" autocomplete="off" popover data-lost="{{t "not_saved"}}" data-long="{{t "too_long"}}" data-mark="{{t "a_note"}}">
+<input type="hidden" name="page" value="{{.Page}}">{{range .Fields}}<input type="hidden" name="{{.}}">{{end}}
+<blockquote></blockquote>
+<textarea name="text" placeholder="{{t "scrap_hint"}}" aria-label="{{t "write_note"}}"></textarea>
+<p class="bad" role="alert" hidden></p>
+<p class="row"><button class="main">{{t "keep_scrap"}}</button></p>
+</form>
+<div class="slip open-scrap" popover></div>{{end}}{{end}}
+
+{{define "scrap"}}<li class="scrap" data-block="{{.Block}}"{{with .Place}} data-quote="{{.Quote}}" data-before="{{.Before}}" data-after="{{.After}}" data-lang="{{.Lang}}"{{end}}>
+{{if ne .Kind "margin"}}<p><b>{{.Title}}</b></p>{{end}}
+{{if .Place.HTML}}<blockquote>{{doc .Place.HTML}}</blockquote>{{else if .Block}}<p class="quiet">{{.Place.Title}}</p>{{end}}
+{{if .HTML}}<div class="text">{{doc .HTML}}</div>{{end}}
+<p class="quiet changed" hidden>{{t "changed"}}</p>
+<div class="does">{{if .Block}}<a class="there" href="#{{.Block}}">{{t "show"}}</a>{{end}}<a href="/notes/{{.ID}}">{{t "open"}}</a><a href="/notes/{{.ID}}/edit">{{t "edit"}}</a><form method="post" action="/notes/{{.ID}}/delete"><button>{{t "remove"}}</button></form></div></li>{{end}}

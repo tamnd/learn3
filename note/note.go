@@ -7,6 +7,7 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -40,6 +41,9 @@ type Options struct {
 
 	// Subject is the subject of a label in a text that does not name one, as "math".
 	Subject string
+
+	// Names gives the current and the old names of things, each with the reference from the call that it belongs to. Without it, a note about a thing with a new name is only on the list of all notes.
+	Names func(ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error)
 
 	// People has the authors. Without it, nobody can open a link to a note.
 	People access.People
@@ -96,6 +100,9 @@ type Kind string
 const (
 	Page Kind = "note"
 	Log  Kind = "log" // the page of one day. Its title is the date, as 2027-03-01
+
+	// Margin is a note on a place that has its title from the place. A person who gives it a title makes it a Page. Its name starts with "margin-", so [[rank]] still leads to the concept.
+	Margin Kind = "margin"
 )
 
 // Note is a note as its author sees it. A list has no Text and no HTML.
@@ -114,6 +121,7 @@ type Note struct {
 	Deleted time.Time `json:"deleted,omitzero"` // the note is in the bin
 	Closed  bool      `json:"closed,omitzero"`  // a moderator closed its links
 	Merged  bool      `json:"merged,omitzero"`  // the answer to a save: the text has changes from another device too
+	Place   *Place    `json:"place,omitzero"`   // what the note is about
 }
 
 // List is a part of the notes of a person, the one that was saved last first.
@@ -138,12 +146,14 @@ type row struct {
 	Saved       id.ID
 	Deleted     time.Time
 	Closed      bool
+	About       ref.Ref
+	Place       string
 }
 
-const columns = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, t.body, t.html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted, t.closed"
+const columns = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, t.body, t.html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted, t.closed, t.about, t.place"
 
 func (n row) note() Note {
-	return Note{ID: n.ID, Kind: n.Kind, Title: n.Title, Name: n.Slug, Start: n.Start, Text: n.Body, HTML: n.HTML, Version: n.Version, Pinned: n.Pinned, At: n.ID.Time(), Saved: n.Saved.Time(), Deleted: n.Deleted, Closed: n.Closed}
+	return Note{ID: n.ID, Kind: n.Kind, Title: n.Title, Name: n.Slug, Start: n.Start, Text: n.Body, HTML: n.HTML, Version: n.Version, Pinned: n.Pinned, At: n.ID.Time(), Saved: n.Saved.Time(), Deleted: n.Deleted, Closed: n.Closed, Place: n.place()}
 }
 
 var (
@@ -234,14 +244,18 @@ func (s *Service) Get(ctx context.Context, v access.Viewer, note id.ID) (Note, e
 	if err != nil {
 		return Note{}, err
 	}
-	if n.HTMLVersion != doc.Version {
-		w, err := s.read(n.Body)
-		if err != nil {
-			return Note{}, err
-		}
-		n.HTML = w.html
+	err = s.renew(&n)
+	return n.note(), err
+}
+
+// renew makes the HTML again when it is from an old version of the program.
+func (s *Service) renew(n *row) error {
+	if n.HTMLVersion == doc.Version {
+		return nil
 	}
-	return n.note(), nil
+	w, err := s.read(n.Body)
+	n.HTML, n.HTMLVersion = w.html, doc.Version
+	return err
 }
 
 // PageSize is the number of notes in a part of a list.
@@ -274,7 +288,7 @@ func (s *Service) list(ctx context.Context, v access.Viewer, before id.ID, where
 		args = append(args, before)
 	}
 	// A list needs no text, and a text can be long.
-	const short = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, '' AS body, '' AS html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted, t.closed"
+	const short = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, '' AS body, '' AS html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted, t.closed, t.about, t.place"
 	var rows []row
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		rows, err = tx.All[row]("SELECT "+short+" FROM note_note t WHERE t.author = ? AND "+where+" ORDER BY t.saved DESC LIMIT ?", append(append(all, args...), PageSize+1)...)
@@ -297,6 +311,9 @@ func (s *Service) event(tx *db.Tx, kind string, n row, d *doc.Doc) error {
 	e := event.Event{Kind: kind, Actor: n.Author, Object: ref.Of(ref.Note, n.ID), Author: n.Author, Audience: n.Audience, At: s.now()}
 	if d != nil {
 		e.About = d.Refs()
+		if !n.About.IsZero() && !slices.Contains(e.About, n.About) {
+			e.About = append(e.About, n.About)
+		}
 		for _, t := range d.Tags() {
 			e.About = append(e.About, ref.Ref{Kind: ref.Tag, Key: t})
 		}

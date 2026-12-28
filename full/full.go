@@ -163,7 +163,11 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	notes, err := note.New(opt.DB, note.Options{People: accounts, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed})
+	content, err := library.New(opt.DB, library.Options{Subjects: subjects, Math: math, IDs: ids})
+	if err != nil {
+		return nil, err
+	}
+	notes, err := note.New(opt.DB, note.Options{People: accounts, Cards: cards, Names: content.Olds, Subject: subject, Math: math, IDs: ids, Pace: speed})
 	if err != nil {
 		return nil, err
 	}
@@ -191,10 +195,6 @@ func New(opt Options) (*Site, error) {
 		return nil, err
 	}
 	reactWeb, err := reactweb.New(reactions, shell)
-	if err != nil {
-		return nil, err
-	}
-	content, err := library.New(opt.DB, library.Options{Subjects: subjects, Math: math, IDs: ids})
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +250,7 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	contentWeb, err := libraryweb.New(content, shell, libraryweb.Options{Write: "/posts/new", Posts: func(r *http.Request, thing ref.Ref) (template.HTML, error) {
+	contentWeb, err := libraryweb.New(content, shell, libraryweb.Options{Write: "/posts/new", Note: "/notes/new", Notes: noteWeb.Margin, Posts: func(r *http.Request, thing ref.Ref) (template.HTML, error) {
 		return postWeb.About(r, thing, about(thing))
 	}})
 	if err != nil {

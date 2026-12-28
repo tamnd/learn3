@@ -10,6 +10,7 @@
 {{$d.Text}}
 </div>
 </article>
+{{$d.Notes}}
 {{if or $d.Prev $d.Next}}<nav class="turn" aria-label="{{t "turn"}}">
 {{with $d.Prev}}<a rel="prev" href="{{.URL}}"><span class="quiet">{{t "previous"}}</span> <b>{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</b></a>{{end}}
 {{with $d.Next}}<a rel="next" href="{{.URL}}"><span class="quiet">{{t "next"}}</span> <b>{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</b></a>{{end}}

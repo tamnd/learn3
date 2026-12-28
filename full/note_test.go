@@ -171,3 +171,39 @@ func enterAgain(t *testing.T, url, handle string) *uitest.Browser {
 	t.Helper()
 	return uitest.NewBrowser(t, url).Open("/signin").Press("Sign in", "handle", handle, "password", secret).Is(200)
 }
+
+// A person writes a note on some words of a section. The note is on the pages with the words, also after an edition with other names, and nobody else sees it.
+func TestNotesInTheBook(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
+		const section = "/math/L1/01-lines/02-two-lines"
+		uitest.NewBrowser(t, url).Open(section).Is(200).Misses("Write a note")
+		uitest.NewBrowser(t, url).Open("/math/item/thm:one-point").Is(200).Misses("Write a note")
+
+		kim.Open(section).Press("Save", "block", "thm:one-point", "quote", "Two lines $a$", "lang", "en", "text", "Not when they are *parallel*.").Is(200).Sees("Not when they are parallel.")
+		kim.Open(section).Press("Save", "block", "thm:nothing", "text", "No.").Is(422)
+		kim.Open(section).Press("Save", "quote", "Two", "text", "On the section.").Is(200)
+		kim.Open(section).Sees("Your notes", "Not when they are parallel.", "On the section.")
+		lan.Open(section).Misses("Not when they are parallel.")
+
+		// The page of the theorem has it too, and a form for a note about all of it.
+		kim.Open("/math/item/thm:one-point").Sees("Your notes", "Not when they are parallel.").Misses("On the section.")
+		kim.Click("Write a note about it").Is(200).Sees("On Two lines meet in one point").Press("Done", "text", "A whole note.").Is(200)
+		kim.Sees("Two lines meet in one point", "A whole note.").Click("Two lines meet in one point").Is(200).Sees("A whole note.")
+		kim.Open("/math/concepts/line").Click("Write a note about it").Press("Done", "title", "My lines", "text", "Straight.").Is(200)
+		kim.Open("/math/concepts/line").Sees("My lines", "Straight.")
+		kim.Open("/notes/new?ref=stmt:math/thm:nothing").Is(422)
+		kim.Open("/notes/new?ref=nothing").Is(404)
+
+		install(t, site, "2026.12.27", "2027.1.5",
+			`"labels": {"thm:lines-meet": "thm:one-point"}`, `"labels": {"thm:one-point": "thm:meet"}`,
+			`"L1/01-lines/02-meeting": "L1/01-lines/02-two-lines"`, `"L1/01-lines/02-two-lines": "L1/01-lines/02-pairs"`,
+			"thm:one-point", "thm:meet", "02-two-lines", "02-pairs")
+		kim.Open("/math/L1/01-lines/02-pairs").Sees("Not when they are parallel.", "On the section.", "A whole note.")
+		kim.Open("/math/item/thm:meet").Sees("Not when they are parallel.")
+
+		// A note goes away on the page where it is.
+		kim.Press("Delete").Is(200).Sees("This note is in the bin.")
+	})
+}

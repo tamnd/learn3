@@ -1,0 +1,30 @@
+/* The notes on the pages of the books. The words with a note have the colour of a marker, and all the rest looks as the page does. */
+:root { --marker: #fff1b8; }
+:root[data-theme="dark"] { --marker: #4d4117; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --marker: #4d4117; } }
+::highlight(notes) { background-color: var(--marker); }
+
+.margin { margin: 2.5rem 0; }
+.margin ul { margin: 0; padding: 0; list-style: none; }
+.margin li + li { margin-top: 1.75rem; }
+.margin h2, .margin .scrap { scroll-margin-top: 4.5rem; }
+.scrap > *, .slip > * { margin: 0 0 .5rem; }
+.scrap > :last-child, .slip > :last-child { margin-bottom: 0; }
+:is(.scrap, .slip) blockquote { padding: 0; color: var(--ink-3); background: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+:is(.scrap, .slip) .text > :last-child { margin-bottom: 0; }
+.does { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; font-size: .8125rem; }
+.does :is(a, button) { min-height: 1.75rem; padding: 0; background: none; color: var(--ink-3); font-size: inherit; font-weight: 400; line-height: 1.75rem; }
+.does :is(a, button):hover { color: var(--ink); background: none; text-decoration: none; }
+
+/* What opens at the words. It moves with the page. */
+.slip { position: absolute; inset: auto; z-index: 4; width: min(22rem, 100vw - 2 * var(--gutter)); max-height: 24rem; margin: 0; padding: 1rem; overflow-y: auto; border: 0; border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
+:root[data-theme="dark"] .slip { background: var(--fill); }
+.slip textarea { min-height: 5.5rem; max-height: 11rem; }
+:root[data-theme="dark"] .slip textarea { background: var(--fill-2); }
+.slip .bad { color: var(--bad); font-size: .8125rem; }
+.slip .row { justify-content: flex-end; }
+.write-note { width: auto; padding: .35rem .9rem; border-radius: 999px; font-size: .875rem; }
+.write-note:not(:popover-open) { display: none; }
+.write-note .icon { width: 1.125rem; height: 1.125rem; }
+.more button { min-height: 0; padding: 0; background: none; color: var(--ink-3); font-size: inherit; font-weight: 400; line-height: inherit; }
+.more button:hover { color: var(--ink); background: none; }

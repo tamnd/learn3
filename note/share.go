@@ -155,21 +155,16 @@ func (s *Service) Read(ctx context.Context, v access.Viewer, view doc.View, secr
 }
 
 func (s *Service) show(ctx context.Context, v access.Viewer, view doc.View, n row) (string, error) {
-	html := n.HTML
-	if n.HTMLVersion != doc.Version {
-		w, err := s.read(n.Body)
-		if err != nil {
-			return "", err
-		}
-		html = w.html
+	if err := s.renew(&n); err != nil {
+		return "", err
 	}
 	err := doc.Finish(ctx, func(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
 		if s.opt.Cards == nil {
 			return nil, nil
 		}
 		return s.opt.Cards(access.With(ctx, v), refs)
-	}, view, &html)
-	return html, err
+	}, view, &n.HTML)
+	return n.HTML, err
 }
 
 // Copy returns the card and the text of a note for a report to the moderators. A note without a link is private, so it does not exist for them.

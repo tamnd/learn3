@@ -367,7 +367,7 @@ func TestNextEdition(t *testing.T) {
 			t.Errorf("the new text is %.80q, %v", text, err)
 		}
 		names, err := w.Names(w.ctx, ref.Ref{Kind: ref.Statement, Key: "math/thm:meet"})
-		if got := fmt.Sprint(names); err != nil || got != "[stmt:math/thm:meet stmt:math/thm:one-point stmt:math/thm:lines-meet]" {
+		if got := fmt.Sprint(names); err != nil || got != "[stmt:math/thm:meet stmt:math/thm:lines-meet stmt:math/thm:one-point]" {
 			t.Errorf("the theorem has the names %s, %v", got, err)
 		}
 		// Somebody who has the old edition in the hand can go on with it.

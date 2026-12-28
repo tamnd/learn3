@@ -31,11 +31,7 @@ func (b *book) more(i *library.Item) (list []more) {
 }
 
 // marks returns the links for the items of a section, by label.
-func (a *Web) marks(r *http.Request, b *book, section string) (map[string]string, error) {
-	items, err := a.s.Items(r.Context(), b.Edition, section)
-	if err != nil {
-		return nil, err
-	}
+func (a *Web) marks(r *http.Request, b *book, items []library.Item) (map[string]string, error) {
 	out := map[string]string{}
 	for i := range items {
 		list := b.more(&items[i])
@@ -51,6 +47,14 @@ func (a *Web) marks(r *http.Request, b *book, section string) (map[string]string
 	return out, nil
 }
 
+func labels(items []library.Item) []string {
+	list := make([]string, len(items))
+	for i := range items {
+		list[i] = items[i].Label
+	}
+	return list
+}
+
 type itemData struct {
 	Volume  Link
 	Section Link
@@ -60,7 +64,7 @@ type itemData struct {
 	Answers []answer
 	Lean    []formal
 	Uses    []ref.Card
-	Write   string // the form for a post about it
+	Write   forms
 	Talk    talk
 	Rights  Rights
 }
@@ -92,7 +96,7 @@ func (a *Web) item(w http.ResponseWriter, r *http.Request, b *book) error {
 	none := func(string) string { return "" }
 	d := itemData{
 		Volume: b.volume(p.Volume), Section: b.section(p.Section, ""),
-		Text: b.alone(library.Block(text, label), i.Section, none), In: in, Write: a.write(r, me), Rights: b.rights(),
+		Text: b.alone(library.Block(text, label), i.Section, none), In: in, Write: a.forms(r, me), Rights: b.rights(),
 	}
 	d.Section.URL += "#" + label
 	for _, kind := range i.Answers {
