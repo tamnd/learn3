@@ -53,6 +53,7 @@ func TestHTML(t *testing.T) {
 		{"markdown", "a *b* **c** `d<e` ~~f~~", "<p>a <em>b</em> <strong>c</strong> <code>d&lt;e</code> <del>f</del></p>", doc.Page, 0},
 		{"new line in a page", "a\nb", "<p>a\nb</p>", doc.Page, 0},
 		{"new line in a post", "a\nb", "<p>a<br>\nb</p>", doc.Post, 0},
+		{"heading levels", "### One\n\n## Two\n\n#### Three\n\n### Four", "<h2 id=\"h-one\">One</h2>\n<h2 id=\"h-two\">Two</h2>\n<h3 id=\"h-three\">Three</h3>\n<h3 id=\"h-four\">Four</h3>", doc.Page, 0},
 		{"heading", "# One\n\n## One", "<h2 id=\"h-one\">One</h2>\n<h3 id=\"h-one.2\">One</h3>", doc.Page, 0},
 		{"heading in a post is text", "# One", "<p># One</p>", doc.Post, 0},
 		{"lists", "3. a\n4. b", "<ol start=\"3\">\n<li>a</li>\n<li>b</li>\n</ol>", doc.Post, 0},

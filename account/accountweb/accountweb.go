@@ -40,6 +40,9 @@ type Options struct {
 	// Lists says that the site has the page /people/{handle}/lists, as listweb does.
 	Lists bool
 
+	// Feed says that the site has a feed for each person with the address /@{handle}/atom.xml, as blogweb does.
+	Feed bool
+
 	// Report says that the site has the page /report for a person, and /moderation/closed for a person whose account a moderator closed, as moderateweb does.
 	Report bool
 
@@ -235,6 +238,7 @@ type personData struct {
 	account.Profile
 	Lists  bool
 	Report bool
+	Feed   string // the address of the feed
 	More   template.HTML
 }
 
@@ -255,6 +259,9 @@ func (a *Web) person(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	d := personData{Profile: p, Lists: a.opt.Lists, Report: a.opt.Report}
+	if a.opt.Feed {
+		d.Feed = "/@" + p.Handle + "/atom.xml"
+	}
 	if a.opt.More != nil && !p.Blocked {
 		if d.More, err = a.opt.More(r, p.ID); err != nil {
 			return err

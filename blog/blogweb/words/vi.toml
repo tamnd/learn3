@@ -90,6 +90,7 @@ order_hint = "Người đọc chỉ thấy những bài đã đăng. Loạt bài
 up = "Đưa lên"
 down = "Đưa xuống"
 out = "Bỏ khỏi loạt bài"
+feed = "Nguồn tin cho trình đọc (Atom)"
 
 [count]
 other = "{0} bài viết"

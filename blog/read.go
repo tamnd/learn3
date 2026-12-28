@@ -49,14 +49,44 @@ func (s *Service) read(ctx context.Context, v access.Viewer, where string, args 
 	if err != nil {
 		return Article{}, err
 	}
+	s.renew(&a)
+	out := a.article(author)
+	return out, s.around(ctx, v, a, &out)
+}
+
+// renew makes the HTML again when it is from an old version of the program.
+func (s *Service) renew(a *public) {
 	if a.HTMLVersion != doc.Version {
-		// It is from an old version of the program.
 		d := s.parse(a.Body)
 		a.HTML, _ = s.html.Render(d)
 		a.Heading, a.Start = s.heading(a.Title), s.html.Start(d, startLength)
 	}
-	out := a.article(author)
-	return out, s.around(ctx, v, a, &out)
+}
+
+// Whole puts the texts into the articles of a list, which come without them. It is for a feed.
+func (s *Service) Whole(ctx context.Context, articles []Article) error {
+	ids := make([]id.ID, len(articles))
+	for i, a := range articles {
+		ids[i] = a.ID
+	}
+	texts := map[id.ID]public{}
+	err := s.db.Read(ctx, func(tx *db.Tx) error {
+		for a, err := range tx.Rows[public](selected+revision+joined+"t.id {{in ids}}", db.List(ids)) {
+			if err != nil {
+				return err
+			}
+			texts[a.ID] = a
+		}
+		return nil
+	})
+	for i := range articles {
+		a := &articles[i]
+		if text, ok := texts[a.ID]; ok {
+			s.renew(&text)
+			a.Text, a.HTML, a.Heading, a.Start = text.Body, text.HTML, text.Heading, text.Start
+		}
+	}
+	return err
 }
 
 // All returns the articles that everybody can see. Before is zero for the first part, and then it is Next of the part before.

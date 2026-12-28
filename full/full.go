@@ -223,7 +223,7 @@ func New(opt Options) (*Site, error) {
 		return nil, err
 	}
 	accountWeb, err := accountweb.New(accounts, accountAPI, shell, accountweb.Options{
-		Cards: cards, Export: true, Scopes: func() []string { return app.Scopes() }, Lists: true, Report: true, Home: "/feed",
+		Cards: cards, Export: true, Feed: true, Scopes: func() []string { return app.Scopes() }, Lists: true, Report: true, Home: "/feed",
 		More: func(r *http.Request, person id.ID) (template.HTML, error) {
 			list, err := articles.By(r.Context(), access.From(r.Context()), person, 0)
 			if err != nil {

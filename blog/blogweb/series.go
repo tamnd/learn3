@@ -16,6 +16,7 @@ type set struct {
 	blog.Series
 	Mine    bool
 	Address string // with the name of the site
+	Feed    string
 }
 
 // series shows the series with the address of the request.
@@ -37,7 +38,7 @@ func (a *Web) series(w http.ResponseWriter, r *http.Request, handle string) erro
 	if err := a.s.Finish(r.Context(), viewer(r), a.view(r), all...); err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "series", set{x, viewer(r).User == x.Author.ID, httpx.Site(r, a.opt.URL) + x.URL})
+	return a.web.Show(w, r, "series", set{x, viewer(r).User == x.Author.ID, httpx.Site(r, a.opt.URL) + x.URL, "/articles/" + atomFile + "?series=" + x.ID.String()})
 }
 
 func (a *Web) arrangement(r *http.Request) (blog.Arrangement, error) {

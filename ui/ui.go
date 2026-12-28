@@ -174,6 +174,9 @@ func sub(files fs.FS, dir string) fs.FS {
 	return s
 }
 
+// Site returns the name of the site.
+func (u *UI) Site() string { return u.opt.Name }
+
 // Name returns "ui".
 func (u *UI) Name() string { return "ui" }
 

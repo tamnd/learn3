@@ -1,4 +1,5 @@
 {{define "head"}}{{$a := .Data}}{{template "sheets"}}
+{{template "feeds" $a.Feed}}
 <link rel="canonical" href="{{$a.Main}}">
 <meta name="description" content="{{$a.Words}}">
 <meta property="og:type" content="article">
