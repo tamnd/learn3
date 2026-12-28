@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.4.1 (2026-12-28)
+
+Work on exercises, and what you know. You can try an exercise, compare your solution with the one of the book and say how it went. learn3 shows which sections you read and what you know of each concept, with the reasons.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - Work on the exercises of a book. You write a solution or work on paper, compare it with the solution of the book, and say how it went. A hint comes before the solution. The page `/practice` has the exercises that you began and the ones to look at again. Only you see what you write.
