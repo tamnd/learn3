@@ -1,0 +1,29 @@
+{{define "head"}}{{template "deck" .Data.Reader}}
+<script type="module" src="{{asset "review.js"}}"></script>{{end}}
+{{define "title"}}{{t "cards"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<div class="row title"><h1>{{t "cards"}}</h1> <a class="button" href="/review/cards">{{t "all_cards"}}</a></div>
+{{if $d.Cards}}<p class="quiet"><span data-left="{{$d.All}}">{{t "count" $d.All}}</span>{{if $d.Minutes}} · {{t "takes" $d.Minutes}}{{end}}</p>
+<div class="deck" data-person="{{$d.Person}}" data-zone="{{$d.Zone}}"{{if $d.More}} data-more{{end}}>
+{{range $i, $c := $d.Cards}}<form class="flash" method="post" action="/review"{{if $i}} hidden{{end}} data-state="{{.State}}">
+<input type="hidden" name="card" value="{{.ID}}"><input type="hidden" name="count" value="{{.Reps}}">{{if $d.More}}<input type="hidden" name="more" value="yes">{{end}}
+{{template "asks" .Source}}
+<div class="text{{if not .Note}} book{{end}}"{{with .Lang}} lang="{{.}}"{{end}}>{{.Front}}</div>
+<details><summary class="button main">{{t "show"}}</summary>
+<div class="text{{if not .Note}} book{{end}}"{{with .Lang}} lang="{{.}}"{{end}}>{{.Back}}</div>
+{{if .URL}}<p class="quiet"><a href="{{.URL}}">{{if .Note}}{{t "in_note" .Title}}{{else}}{{t "in_book"}}{{end}}</a></p>{{end}}
+<fieldset><legend>{{t "knew"}}</legend>
+<div class="grades"><button name="grade" value="again">{{t "again"}}</button> <button name="grade" value="hard">{{t "hard"}}</button> <button name="grade" value="good">{{t "good"}}</button> <button name="grade" value="easy">{{t "easy"}}</button></div></fieldset>
+</details>
+</form>
+{{end}}</div>
+<p class="hint keys" hidden>{{t "keys"}}</p>
+<p class="hint lost" role="status" hidden>{{t "lost"}}</p>
+{{else if $d.None}}<p class="empty">{{t "no_cards"}}</p>
+<p><a class="button" href="/library">{{t "to_books"}}</a></p>
+{{else if $d.Rest}}<p class="empty">{{t "enough"}} {{t "wait" $d.Rest}}</p>
+<p><a class="button" href="/review?more">{{t "go_on"}}</a></p>
+{{else}}<p class="empty">{{t "done"}}{{if not $d.Next.IsZero}} {{t "next"}} {{date $d.Next}}.{{end}}</p>
+{{end}}
+<form class="undo" method="post" action="/review/undo"{{if not $d.Undo}} hidden{{end}}><button>{{t "undo"}}</button></form>
+{{end}}

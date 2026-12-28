@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Cards with the schedule FSRS-6. They come from the checks, the definitions and the theorems of a book, and from your notes. You set the minutes for one day. A session goes on when the network is away for a short time, and it works with the keys 1 to 4.
+
 ## 0.4.1 (2026-12-28)
 
 Work on exercises, and what you know. You can try an exercise, compare your solution with the one of the book and say how it went. learn3 shows which sections you read and what you know of each concept, with the reasons.

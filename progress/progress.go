@@ -267,7 +267,43 @@ func (s *Service) Remove(ctx context.Context, v access.Viewer, evidence id.ID) e
 
 // Subscribe learns from the results of exercises.
 func (s *Service) Subscribe(b *event.Bus) {
-	b.On("progress", []string{"practice.done", "practice.deleted", "account.erased"}, s.hear)
+	b.On("progress", []string{"practice.done", "practice.deleted", "review.done", "review.deleted", "account.erased"}, s.hear)
+}
+
+// fact reads the result of an exercise or the answer to a card from an event. The second result is false when there is none.
+func fact(e event.Event) (f Fact, ok bool, err error) {
+	if len(e.About) == 0 {
+		return f, false, nil
+	}
+	f = Fact{Source: e.Object, About: e.About[0], At: e.At}
+	switch e.Kind {
+	case "practice.done":
+		d, err := e.Decode[struct {
+			Verdict string `json:"verdict"`
+			Hint    bool   `json:"hint"`
+			Looked  bool   `json:"looked"`
+		}]()
+		if err != nil {
+			return f, false, err
+		}
+		f.Kind = Exercise
+		f.Score, ok = map[string]float64{"right": Right, "part": InPart, "wrong": Wrong}[d.Verdict]
+		if d.Hint {
+			f.Score = min(f.Score, WithHint)
+		}
+		return f, ok && !d.Looked, nil
+	case "review.done":
+		d, err := e.Decode[struct {
+			Grade string `json:"grade"`
+		}]()
+		if err != nil {
+			return f, false, err
+		}
+		f.Kind = Card
+		f.Score, ok = map[string]float64{"again": Wrong, "hard": WithHint, "good": Right, "easy": Right}[d.Grade]
+		return f, ok, nil
+	}
+	return f, false, nil
 }
 
 // hear gets an event. A second time gives the same rows.
@@ -276,27 +312,24 @@ func (s *Service) hear(ctx context.Context, e event.Event) error {
 		// The result of an exercise can come here after the data of the person is gone, so delete it once more.
 		return s.db.Write(ctx, func(tx *db.Tx) error { return s.Erase(tx, e.Author) })
 	}
+	f, ok, err := fact(e)
+	if err != nil {
+		return err
+	}
 	var ties []Tie
-	var f Fact
-	if e.Kind == "practice.done" && len(e.About) > 0 {
-		d, err := e.Decode[struct {
-			Verdict string `json:"verdict"`
-			Hint    bool   `json:"hint"`
-			Looked  bool   `json:"looked"`
-		}]()
+	switch {
+	case !ok:
+	case f.About.Kind == ref.Concept:
+		now, err := s.opt.Current(ctx, f.About)
 		if err != nil {
 			return err
 		}
-		f = Fact{Kind: Exercise, Source: e.Object, About: e.About[0], At: e.At}
-		score, ok := map[string]float64{"right": Right, "part": InPart, "wrong": Wrong}[d.Verdict]
-		if d.Hint {
-			score = min(score, WithHint)
+		if c, there := now[f.About]; there {
+			ties = []Tie{{c, Direct}}
 		}
-		f.Score = score
-		if ok && !d.Looked {
-			if ties, err = s.opt.Ties(ctx, f.About); err != nil && errs.KindOf(err) != errs.NotFound {
-				return err
-			}
+	default:
+		if ties, err = s.opt.Ties(ctx, f.About); err != nil && errs.KindOf(err) != errs.NotFound {
+			return err
 		}
 	}
 	return s.db.Write(ctx, func(tx *db.Tx) error {

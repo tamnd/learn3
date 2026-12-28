@@ -57,6 +57,9 @@ import (
 	"github.com/tamnd/learn3/react/reactapi"
 	"github.com/tamnd/learn3/react/reactweb"
 	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/review"
+	"github.com/tamnd/learn3/review/reviewapi"
+	"github.com/tamnd/learn3/review/reviewweb"
 	"github.com/tamnd/learn3/tag"
 	"github.com/tamnd/learn3/tag/tagapi"
 	"github.com/tamnd/learn3/tag/tagweb"
@@ -118,11 +121,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "note", "blog", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "note", "blog", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"react": {"post", "blog"}, "tag": {"post", "blog"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}}
+var needs = map[string][]string{"react": {"post", "blog"}, "tag": {"post", "blog"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -150,7 +153,7 @@ func New(opt Options) (*Site, error) {
 	}
 	if opt.Single && len(opt.Features) == 0 {
 		// One person has nobody to write to.
-		opt.Features = []string{"account", "library", "practice", "progress", "note"}
+		opt.Features = []string{"account", "library", "practice", "progress", "review", "note"}
 	}
 	has := func(name string) bool { return len(opt.Features) == 0 || slices.Contains(opt.Features, name) }
 	if opt.Log == nil {
@@ -264,6 +267,19 @@ func New(opt Options) (*Site, error) {
 			return nil, err
 		}
 		things[ref.Note], things[note.SharedKind], tagged = notes, notes, append(tagged, ref.Note)
+	}
+	var deck *review.Service
+	if has("review") {
+		o := review.Options{Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed}
+		if content != nil {
+			o.Faces, o.Names, o.Current = faces(content), olds, current(content)
+		}
+		if notes != nil {
+			o.Note = sides(notes)
+		}
+		if deck, err = review.New(opt.DB, o); err != nil {
+			return nil, err
+		}
 	}
 	var articles *blog.Service
 	if has("blog") {
@@ -466,6 +482,17 @@ func New(opt Options) (*Site, error) {
 		}
 		features = append(features, tags, tagapi.New(tags), tagWeb)
 	}
+	var deckWeb *reviewweb.Web
+	if has("review") {
+		o := reviewweb.Options{}
+		if content != nil {
+			o.Questions, o.Reader = questions(content), "reader.css"
+		}
+		if deckWeb, err = reviewweb.New(deck, shell, o); err != nil {
+			return nil, err
+		}
+		features = append(features, deck, reviewapi.New(deck), deckWeb)
+	}
 	if has("library") {
 		on := libraryweb.Options{Note: newNote, Posts: postsAbout}
 		if postsAbout != nil {
@@ -473,6 +500,9 @@ func New(opt Options) (*Site, error) {
 		}
 		if has("note") {
 			on.Notes = noteWeb.Margin
+		}
+		if deckWeb != nil {
+			on.Card = deckWeb.Button
 		}
 		if has("blog") {
 			on.Articles = blogWeb.About
@@ -491,6 +521,9 @@ func New(opt Options) (*Site, error) {
 				return nil, err
 			}
 			on.Finish, on.Finished, on.State = progressWeb.Finish, progressWeb.Finished, progressWeb.State
+			if deckWeb != nil {
+				on.Finish = finish(progressWeb, deckWeb)
+			}
 			features = append(features, known, progressapi.New(known), progressWeb)
 		}
 		contentWeb, err := libraryweb.New(content, shell, on)

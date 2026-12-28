@@ -1,9 +1,11 @@
 package note
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/id"
 )
 
 func TestExtract(t *testing.T) {
@@ -46,4 +48,31 @@ func TestQuoteMarkdown(t *testing.T) {
 			t.Errorf("%q gives %q", in, got)
 		}
 	}
+}
+
+func TestCards(t *testing.T) {
+	each(t, func(w *world) {
+		n := w.create("On rank", "Text.\n\n::: card\nWhat?\n---\nThat.\n:::\n\n::: card\nNot ready\n:::\n\n::: card\nAnd?\n\n---\n\nThis.\n:::\n")
+		count := func(person, note id.ID, want ...string) {
+			w.t.Helper()
+			list, err := w.Cards(w.ctx, person, note)
+			if err != nil {
+				w.t.Fatal(err)
+			}
+			var got []string
+			for _, b := range list {
+				front, back := b.Sides()
+				got = append(got, front+" "+back)
+			}
+			if !slices.Equal(got, want) {
+				w.t.Errorf("the cards are %q, want %q", got, want)
+			}
+		}
+		count(kim.User, n.ID, "What? That.", "And? This.")
+		count(lan.User, n.ID)
+		if err := w.Delete(w.ctx, kim, n.ID); err != nil {
+			w.t.Fatal(err)
+		}
+		count(kim.User, n.ID)
+	})
 }

@@ -137,6 +137,7 @@ learn3 serve
 | `library` | The content of the packs | `account` |
 | `practice` | The work on exercises: a try, a hint, the solution and the result | `library` |
 | `progress` | What a person read, and what they know of each concept | `library` |
+| `review` | Cards from the books and from notes, and the day on which each card comes back | `library`, `note` |
 | `note` | Notes and the daily log | `account` |
 | `blog` | Articles, series and feeds | `account` |
 | `moderate` | Reports and the work of the moderators | `account` |

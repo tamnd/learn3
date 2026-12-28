@@ -17,6 +17,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"syscall"
+	_ "time/tzdata" // the cards need the time zones of people, and a small image has no files with them
 )
 
 // version is set by the release build.

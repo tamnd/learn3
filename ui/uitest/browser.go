@@ -402,11 +402,11 @@ func problems(page *html.Node) (list []string) {
 		}
 		switch n.DataAtom {
 		case atom.Input, atom.Textarea, atom.Select:
-			if attr(n, "type") != "hidden" && !labels[attr(n, "id")] && parent(n, atom.Label) == nil && attr(n, "aria-label") == "" {
+			if attr(n, "type") != "hidden" && !labels[attr(n, "id")] && parent(n, atom.Label) == nil && attr(n, "aria-label")+attr(n, "aria-labelledby") == "" {
 				list = append(list, "the field "+attr(n, "name")+" has no label")
 			}
 		case atom.A, atom.Button, atom.Summary:
-			if words(n) == "" && attr(n, "aria-label") == "" {
+			if words(n) == "" && attr(n, "aria-label") == "" && !has(n, "hidden") {
 				list = append(list, "an element "+n.Data+" has no text")
 			}
 		case atom.Img:
@@ -485,22 +485,32 @@ func raw(n *html.Node) string {
 	return b.String()
 }
 
-// words returns the text of an element, and of the pictures in it, with one space between words.
+// words returns the text of an element, and of the pictures in it, with one space between words. It leaves out the parts that only a script shows.
 func words(n *html.Node) string {
 	if n == nil {
 		return ""
 	}
 	var b strings.Builder
-	for c := range n.Descendants() {
-		if c.Type == html.TextNode && c.Parent.DataAtom != atom.Script && c.Parent.DataAtom != atom.Style && c.Parent.Data != "annotation" {
-			b.WriteString(c.Data)
+	var add func(n *html.Node)
+	add = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			if n.DataAtom == atom.Script || n.DataAtom == atom.Style || n.Data == "annotation" || has(n, "hidden") {
+				return
+			}
+			if slices.Contains([]atom.Atom{atom.P, atom.Li, atom.Br, atom.Label, atom.Option, atom.H1, atom.H2, atom.Title, atom.Button}, n.DataAtom) {
+				b.WriteByte(' ')
+			}
+			if n.DataAtom == atom.Img {
+				b.WriteString(" " + attr(n, "alt") + " ")
+			}
 		}
-		if c.DataAtom == atom.Img {
-			b.WriteString(" " + attr(c, "alt") + " ")
+		if n.Type == html.TextNode {
+			b.WriteString(n.Data)
 		}
-		if c.Type == html.ElementNode && slices.Contains([]atom.Atom{atom.P, atom.Li, atom.Br, atom.Label, atom.Option, atom.H1, atom.H2, atom.Title, atom.Button}, c.DataAtom) {
-			b.WriteByte(' ')
+		for c := range n.ChildNodes() {
+			add(c)
 		}
 	}
+	add(n)
 	return strings.Join(strings.Fields(b.String()), " ")
 }

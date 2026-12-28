@@ -88,6 +88,7 @@ type itemData struct {
 	Text    template.HTML
 	In      string
 	Work    template.HTML // the place of the viewer, with the answers in it
+	Card    template.HTML // where the viewer makes a card
 	Answers []answer
 	Lean    []formal
 	Uses    []ref.Card
@@ -135,6 +136,11 @@ func (a *Web) item(w http.ResponseWriter, r *http.Request, b *book) error {
 	}
 	if a.opt.Practice != nil && me.Kind == ref.Exercise && !r.URL.Query().Has("before") {
 		if d.Work, err = a.work(r, me, d.Answers); err != nil {
+			return err
+		}
+	}
+	if a.opt.Card != nil && !r.URL.Query().Has("before") {
+		if d.Card, err = a.opt.Card(r, me); err != nil {
 			return err
 		}
 	}

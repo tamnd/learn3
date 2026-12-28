@@ -337,3 +337,22 @@ func TestCopy(t *testing.T) {
 		t.Errorf("the copy is %q", got)
 	}
 }
+
+func TestSides(t *testing.T) {
+	for in, want := range map[string][2]string{
+		"What?\n---\nThat.\n":                     {"What?", "That."},
+		"What?\n\n  -----  \n\nThat.\n---\nMore.": {"What?", "That.\n---\nMore."},
+		"No answer":                                   {"No answer", ""},
+		"---\nNo question":                            {"", "No question"},
+		"```\n---\n```\nWhat?\n---\nThat.":            {"```\n---\n```\nWhat?", "That."},
+		"$$\n---\nx\n$$\n---\nThat.":                  {"$$\n---\nx\n$$", "That."},
+		"$$x$$\n---\nThat.":                           {"$$x$$", "That."},
+		"- a\n- b\n---\n--\nThat.":                    {"- a\n- b", "--\nThat."},
+		"| a | b |\n| --- | --- |\n| 1 | 2 |\n---\n2": {"| a | b |\n| --- | --- |\n| 1 | 2 |", "2"},
+	} {
+		front, back := doc.Block{Source: in}.Sides()
+		if front != want[0] || back != want[1] {
+			t.Errorf("%q gives %q and %q", in, front, back)
+		}
+	}
+}

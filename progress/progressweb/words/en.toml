@@ -31,6 +31,8 @@ right = "right"
 with_hint = "right with the hint"
 in_part = "right in part"
 wrong = "not right"
+card = "card"
+hardly = "you hardly knew it"
 remove = "Remove"
 rules = "Two exercises that you solve on two different days show that you can use it. One more after three weeks shows that you still know it."
 

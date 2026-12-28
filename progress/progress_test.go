@@ -314,3 +314,31 @@ func TestAll(t *testing.T) {
 		w.state(lan, height, Practised, 1)
 	})
 }
+
+// The answer to a card about a concept is direct evidence, and an answer that the person takes back is none.
+func TestCards(t *testing.T) {
+	each(t, func(w *world) {
+		send := func(kind string, card int, about ref.Ref, details map[string]any) {
+			w.send(event.Event{Kind: kind, Actor: kim.User, Object: ref.Of(ref.Flashcard, id.ID(card)), About: []ref.Ref{about}, Author: kim.User, At: w.now}, details)
+		}
+		send("review.done", 1, rank, map[string]any{"grade": "good"})
+		c := w.state(kim, rank, Met, 1)
+		if e := c.Evidence[0]; e.Kind != Card || e.About != rank || e.Score != Right || e.Weight != Direct {
+			t.Errorf("the reason is %+v", e)
+		}
+		// The next answer to the card takes the place of the first.
+		w.now = w.now.Add(24 * time.Hour)
+		send("review.done", 1, rank, map[string]any{"grade": "again"})
+		if c = w.state(kim, rank, Met, 1); c.Evidence[0].Score != Wrong {
+			t.Errorf("the reason is %+v", c.Evidence[0])
+		}
+		send("review.deleted", 1, rank, nil)
+		w.state(kim, rank, Fresh, 0)
+
+		send("review.done", 2, ref.Ref{Kind: ref.Exercise, Key: "math/exr:both"}, map[string]any{"grade": "hard"})
+		if c = w.state(kim, line, Met, 1); c.Evidence[0].Weight != Near || c.Evidence[0].Score != WithHint {
+			t.Errorf("the reason from a check is %+v", c.Evidence[0])
+		}
+		send("review.done", 3, ref.Ref{Kind: ref.Concept, Key: "math/nothing"}, map[string]any{"grade": "good"})
+	})
+}
