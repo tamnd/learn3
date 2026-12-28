@@ -455,6 +455,15 @@ func (s *Service) Read(ctx context.Context, v access.Viewer, topic, last id.ID) 
 	return s.reads(ctx, v, Signal{Channel: t.Space, Topic: t.ID, Message: last}, "VALUES (?, ?, ?)", v.User, t.ID, last)
 }
 
+// HasRead reports whether a person read a topic up to a message, for work that does not come from a request of the person.
+func (s *Service) HasRead(ctx context.Context, person, topic, message id.ID) (yes bool, err error) {
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		yes, err = tx.One[bool]("SELECT EXISTS (SELECT 1 FROM chat_read WHERE person = ? AND topic = ? AND last >= ?)", person, topic, message)
+		return err
+	})
+	return yes, err
+}
+
 // ReadAll says that the viewer read all topics of a space.
 func (s *Service) ReadAll(ctx context.Context, v access.Viewer, space id.ID) error {
 	p, err := s.place(ctx, v, space)
@@ -466,9 +475,14 @@ func (s *Service) ReadAll(ctx context.Context, v access.Viewer, space id.ID) err
 
 func (s *Service) reads(ctx context.Context, v access.Viewer, what Signal, from string, args ...any) error {
 	return s.db.Write(ctx, func(tx *db.Tx) error {
-		n, err := tx.Exec("INSERT INTO chat_read (person, topic, last) "+from+" ON CONFLICT (person, topic) DO UPDATE SET last = excluded.last WHERE chat_read.last < excluded.last", args...)
-		if err != nil || n == 0 {
+		marks, err := tx.All[Mark]("INSERT INTO chat_read (person, topic, last) "+from+" ON CONFLICT (person, topic) DO UPDATE SET last = excluded.last WHERE chat_read.last < excluded.last RETURNING topic, last", args...)
+		if err != nil || len(marks) == 0 {
 			return err
+		}
+		if s.opt.Read != nil {
+			if err := s.opt.Read(tx, v.User, marks); err != nil {
+				return err
+			}
 		}
 		return live.Send(tx, live.Signal{Person: v.User, Kind: ReadKind, Data: what})
 	})

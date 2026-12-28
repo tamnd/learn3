@@ -195,6 +195,8 @@ A new edition of the books is written next to the old one, in small transactions
 
 `notify` keeps one row for each person and each thing that happened to them. The row has the kind of the news, the references of the things, and the person who did it. It has no title and no text. The page asks the features for the cards of the things with the rights of the reader, and it joins the rows that belong together. A thing that the reader cannot open has no card, so its row is not shown.
 
+A chat is different, because a person often reads a message at the moment when it comes. So `full` asks the chat if the person read it already, and the push message waits for the next run of the job. When a person reads a topic, the chat calls the function `Read` of its options in the same transaction, and `full` gives this to `Passed` of `notify`.
+
 `notify` does not know the other features. `full` gives it a list of events and a function that says whom an event is for. Each piece of news has a name, and a unique index lets a person get it one time. So an event that comes two times, or an edit of a text, makes no second line.
 
 A row also says if it waits for the digest or for a letter at once. A job looks each two minutes for the people whose letter is due, and it makes one letter from all rows of a person. The rows change after the mail queue took the letter. When a person saw a row on the page, it does not wait any more.

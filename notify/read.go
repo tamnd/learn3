@@ -10,6 +10,7 @@ import (
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/live"
 	"github.com/tamnd/learn3/ref"
 )
 
@@ -174,6 +175,30 @@ func (s *Service) Seen(ctx context.Context, v access.Viewer, until id.ID) error 
 		return errSignIn
 	}
 	return s.change(ctx, v.User, "UPDATE notify_item SET seen = 1, mail = 0 WHERE person = ? AND id <= ? AND seen = 0 AND shown = 1", v.User, until)
+}
+
+// Passed says that a person read the parts of some things, each one up to a part with an id. The lines about these parts are not new any more. A feature with a chat calls it in the transaction that keeps what the person read.
+func (s *Service) Passed(tx *db.Tx, person id.ID, upto map[ref.Ref]id.ID) error {
+	var about []string
+	for r := range upto {
+		about = append(about, r.String())
+	}
+	var saw []id.ID
+	for r, err := range tx.Rows[row](columns+"WHERE person = ? AND seen = 0 AND about {{in texts}}", person, db.List(about)) {
+		if err != nil {
+			return err
+		}
+		if x, ok := r.Object.ID(); ok && x <= upto[r.About] {
+			saw = append(saw, r.ID)
+		}
+	}
+	if len(saw) == 0 {
+		return nil
+	}
+	if _, err := tx.Exec("UPDATE notify_item SET seen = 1, mail = 0 WHERE id {{in ids}}", db.List(saw)); err != nil {
+		return err
+	}
+	return live.Send(tx, live.Signal{Person: person, Kind: Signal})
 }
 
 // Visit says that the viewer opened some things themselves. The lines about them are not new any more. It returns the number of the new things that are left. The keys are the ids of the things, as they are in an address, and an unknown one does nothing.

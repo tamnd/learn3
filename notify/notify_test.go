@@ -656,3 +656,60 @@ func TestSignals(t *testing.T) {
 		}
 	})
 }
+
+// TestPassed is about the news of a chat: what a person read there is not new.
+func TestPassed(t *testing.T) {
+	each(t, func(w *world) {
+		topic, other := ref.Of(ref.Topic, id.ID(200)), ref.Of(ref.Topic, id.ID(201))
+		says := func(p id.ID, about ref.Ref, m id.ID, seen bool) {
+			t.Helper()
+			w.ok(w.tell(w.ctx, News{Person: p, What: Replied, Actor: minh, About: about, Object: ref.Of(ref.Message, m), Wait: true, Seen: seen}, w.now))
+		}
+		passed := func(p id.ID, upto map[ref.Ref]id.ID) {
+			t.Helper()
+			w.ok(w.d.Write(w.ctx, func(tx *db.Tx) error { return w.Passed(tx, p, upto) }))
+		}
+		says(kim, topic, 11, false)
+		says(kim, topic, 12, false)
+		says(kim, other, 13, false)
+		says(lan, topic, 11, false)
+		w.tells(Answered, lan, question)
+		w.counts(kim, 4)
+		passed(kim, map[ref.Ref]id.ID{topic: 11})
+		w.counts(kim, 3)
+		passed(kim, map[ref.Ref]id.ID{topic: 10, question: 0})
+		w.counts(kim, 3)
+		passed(kim, nil)
+		passed(kim, map[ref.Ref]id.ID{topic: 12, other: 20})
+		w.counts(kim, 1)
+		w.counts(lan, 1)
+
+		// A person who has the page open read the message already.
+		says(kim, topic, 14, true)
+		w.counts(kim, 1)
+		w.reads(kim, "replied minh x3", "answered lan *", "replied minh")
+
+		// Only what is new goes into the letter.
+		w.now = w.now.Add(24 * time.Hour)
+		w.ok(w.post(w.ctx))
+		for _, m := range w.box.Take() {
+			if strings.Contains(m.Text, "replied to you") != (m.To == "lan@example.org") {
+				t.Errorf("the letter to %s is %q", m.To, m.Text)
+			}
+		}
+	})
+}
+
+// TestWithout leaves out a topic that the site has no news for.
+func TestWithout(t *testing.T) {
+	each(t, func(w *world) {
+		w.opt.Without = []Topic{Groups}
+		x, err := w.Settings(w.ctx, as(kim))
+		w.ok(err)
+		if _, ok := x.Topics[Groups]; ok || slices.Contains(w.Topics(), Groups) || len(x.Topics) != len(Topics())-1 {
+			t.Errorf("the topics are %v and %v", x.Topics, w.Topics())
+		}
+		_, err = w.Set(w.ctx, as(kim), Change{Topics: map[Topic]Channel{Groups: {}}})
+		w.kind(errs.Invalid, err)
+	})
+}

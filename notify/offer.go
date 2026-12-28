@@ -15,7 +15,9 @@ import (
 
 // Topics returns the topics of this site, in the order of the settings.
 func (s *Service) Topics() []Topic {
-	return slices.DeleteFunc(Topics(), func(t Topic) bool { return t == Questions && s.opt.Offer == nil })
+	return slices.DeleteFunc(Topics(), func(t Topic) bool {
+		return t == Questions && s.opt.Offer == nil || slices.Contains(s.opt.Without, t)
+	})
 }
 
 // offerDue returns the last moment at which a person got a question, or could get one. It is one hour before the quiet hours end, so the question is in the digest of that morning, and a push message comes together with all others.

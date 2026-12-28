@@ -6,10 +6,11 @@ The page `/notifications` tells you what other people did that has to do with yo
 
 | Topic | You hear of it when | On the page | By mail | Push |
 | --- | --- | --- | --- | --- |
-| Replies and mentions | Somebody answers your question, replies to you, comments on your text, quotes your post, or writes your name as `@kim` | Yes | In the digest | Yes |
+| Replies and mentions | Somebody answers your question, replies to you, comments on your text, quotes your post, or writes your name as `@kim`, also in a chat | Yes | In the digest | Yes |
 | Proofs and reports | Somebody checks your proof, your readers agree or disagree about it, somebody agrees or disagrees with your check, or an editor sorts your report of an error | Yes | In the digest | Yes |
 | Thanks | Somebody says that your text helped, or marks your answer as the solution | Yes | No | No |
 | Followers | Somebody follows you, asks to follow you, or accepts you as a follower | Yes | No | No |
+| Your groups | Somebody asks to join a group that you look after, accepts you into a group, changes your roles, gives you the group, or deletes a message of yours | Yes | In the digest | No |
 | Tags that you follow | Somebody writes for everybody about a tag or a concept that you follow | Yes | In the digest | No |
 | A question for you | There is an open question that you can perhaps answer, at most one a day | No | No | No |
 | Decisions of moderators | A moderator decides something about you or about a text of yours | Always | At once | Always |
@@ -21,6 +22,8 @@ The question of the day is one from the list [Questions for you](discussion.md#q
 Things that belong together are one line: "Lan, Minh and 2 others answered your question". The new followers of one day are one line. One text gives you one line, also when it is an answer to you and has your name in it. An edit of a text gives a line only to a person whose name is new in it.
 
 When you open the list, all lines in it are seen. When you open the question or the post itself, the lines about it are seen too.
+
+A message in a chat gives you a line only when it answers a message of yours or has your name in it. When you read it in the chat, the line is not new any more. A line about a deleted message of yours says the topic, and it does not say who deleted it. The owner of a group, the co-owners and the people with a role that can accept others hear of a request to join.
 
 The number at the bell of an open page changes a moment after something is new, and also when you see the news in another window.
 
@@ -43,15 +46,16 @@ You get mail when the site has a mail server and your account has an address. Th
 
 The quiet hours are from 22:00 to 07:00 until you change them. The browser tells learn3 your time zone when you open the list or the settings.
 
-A letter goes through the computers of others. So it has the names of people as `@kim`, and the title of a question or an exercise, but no text of a post, an answer or a comment. Each letter has a link that stops all these letters. It works without a sign-in, and most mail programs show it as a button.
+A letter goes through the computers of others. So it has the names of people as `@kim`, and the title of a question or an exercise, but no text of a post, a message, an answer or a comment. Each letter has a link that stops all these letters. It works without a sign-in, and most mail programs show it as a button.
 
 ## Push notifications
 
-A push notification comes to your phone or computer at once, also when no page of the site is open. Open `/notifications/settings` and press "Turn on for this device". The browser asks if it can show notifications. Then a first message comes, so you see that it works. Do this on each device where you want them.
+A push notification comes to your phone or computer, also when no page of the site is open. Open `/notifications/settings` and press "Turn on for this device". The browser asks if it can show notifications. Then a first message comes, so you see that it works. Do this on each device where you want them.
 
 On an iPhone or iPad, add the site to the home screen first, and open it from there. Safari gives push notifications only to such a site.
 
-- A message says what happened, as "@lan answered your question", with the title of the question or the exercise. It has no text of a post, an answer or a comment, because other people can see a locked phone. When you press it, the page opens.
+- A message says what happened, as "@lan answered your question", with the title of the question, the exercise or the topic. It has no text of a post, a message, an answer or a comment, because other people can see a locked phone. When you press it, the page opens.
+- For a message in a chat, it comes up to two minutes later, and only when you did not read the message until then.
 - In your quiet hours no message comes. When they end, you get what you did not see on the site. When there are more than three things, one message has their number.
 - A new message about the same question takes the place of the old one.
 - A message waits at most one day for a device that is off.

@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - Edit, delete and move a message in a channel, with a history of its texts. A topic can get another name, and it can have the mark "Done". Open pages show each change at once.
+- Notifications about the chat and about groups. The bell tells you when somebody answers your message or writes your name in a channel, and the line is not new any more when you read the message there. The people who look after a group hear of requests to join, and a member hears of a new role. The settings have the topic "Your groups".
 
 ## 0.6.2 (2026-12-28)
 

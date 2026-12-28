@@ -58,6 +58,8 @@ When you delete a role, the people who have it lose its rights at once, and the 
 
 Each member can press "What I can do" in the menu of the group. The page has one line for each right and says where it comes from: from a role, or because each member has it. A person who may give roles sees the same lines about every other member, so they can find out why somebody can or cannot do something. The owner and the co-owners can do everything, and the page says this in one sentence.
 
+The people who can accept others get a [notification](notifications.md) when somebody asks to join. You get one when somebody accepts you, changes your roles, gives you the group or deletes a message of yours.
+
 The page "What happened" shows what the people who run the group did: who accepted, removed or invited people, and who gave or changed a role. Only people who may change roles see it. When somebody deletes their account, their name goes away from it.
 
 ## Channels and topics
@@ -82,7 +84,7 @@ The button with three dots next to a message has what you can do with it. On a c
 
 A person with the right "Delete the texts of others" can delete each message. Nobody can edit the message of another person.
 
-The button with three dots at the top of a topic has "Rename" for a person who can move messages. When the channel has a topic with the new name already, the messages go there. The old address of a topic still works after that. "Mark as done" is for the person who started the topic and for a person with the right "Mark the topics of others as done". A topic that is done has the mark "Done" in the list, and people can still write in it. The topic of the day is never done, but you can give it a name.
+The button with three dots at the top of a topic has "Rename" for a person who can move messages. When the channel has a topic with the new name already, the messages go there. The old address of a topic still works after that, also in the notifications. "Mark as done" is for the person who started the topic and for a person with the right "Mark the topics of others as done". A topic that is done has the mark "Done" in the list, and people can still write in it. The topic of the day is never done, but you can give it a name.
 
 Everybody can read the open channels of an open group, but only members can write. A person whom you blocked or muted can still write in a group. You then see a short line in its place and not the message.
 

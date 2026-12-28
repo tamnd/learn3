@@ -300,3 +300,24 @@ func TestPushFullQueue(t *testing.T) {
 		w.reads(kim, "answered lan *")
 	})
 }
+
+// TestPushOfChat waits a moment, because the person perhaps reads the message on an open page.
+func TestPushOfChat(t *testing.T) {
+	each(t, func(w *world) {
+		w.signs(kim, 7, "Firefox")
+		w.gets("7: Push notifications are on | News from Study room comes to this device. | /notifications")
+		topic := ref.Of(ref.Topic, id.ID(200))
+		says := func(m id.ID) {
+			t.Helper()
+			w.ok(w.tell(w.ctx, News{Person: kim, What: Replied, Actor: lan, About: topic, Object: ref.Of(ref.Message, m), Wait: true}, w.now))
+			w.gets()
+		}
+		says(11)
+		w.ok(w.d.Write(w.ctx, func(tx *db.Tx) error { return w.Passed(tx, kim, map[ref.Ref]id.ID{topic: 11}) }))
+		w.ok(w.pushAll(w.ctx))
+		w.gets()
+		says(12)
+		w.ok(w.pushAll(w.ctx))
+		w.gets("7: @lan replied to you | The " + topic.String() + " | /" + ref.Of(ref.Message, id.ID(12)).Key)
+	})
+}

@@ -255,6 +255,15 @@ func (s *Service) names[T any](ctx context.Context, rows []T, of func(T) id.ID) 
 	return s.opt.People.People(ctx, ids)
 }
 
+// Able returns the owner, the co-owners and the members with a role that has some rights. A right that all members have is not a reason to be in the list.
+func (s *Service) Able(ctx context.Context, group id.ID, r Rights) (out []id.ID, err error) {
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		out, err = tx.All[id.ID]("SELECT owner FROM group_group WHERE id = ? UNION SELECT person FROM group_member WHERE grp = ? AND co = 1 UNION SELECT m.person FROM group_member_role m JOIN group_role r ON r.id = m.role WHERE m.grp = ? AND r.rights & ? = ?", group, group, group, r, r)
+		return err
+	})
+	return out, err
+}
+
 // Answer lets a person who waits into the group, or refuses them. The person can ask again. It needs the right Accept.
 func (s *Service) Answer(ctx context.Context, v access.Viewer, group, person id.ID, yes bool) error {
 	if err := s.begin(ctx, v, false); err != nil {
