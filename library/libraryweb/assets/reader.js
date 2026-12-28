@@ -15,7 +15,7 @@ for (const look of document.querySelectorAll('form[action="/look"]')) {
 // A hint, a solution or a statement in Lean opens below its block. The link leads to the page of the item, and this takes the part from there.
 const open = new WeakMap(); // from a link to its part
 document.addEventListener("click", async (e) => {
-  const link = e.target.closest?.(".more a");
+  const link = e.target.closest?.(".more a:not(.try)");
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   let part = open.get(link);

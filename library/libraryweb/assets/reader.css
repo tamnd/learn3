@@ -38,6 +38,7 @@ h1 .number, h2 .number { font-weight: 400; }
 .more a:hover, .more a[aria-expanded="true"] { color: var(--ink); }
 .text.book .head:has(+ .more) { padding-right: 5rem; }
 .text.book .head:has(+ .more > :nth-child(2)) { padding-right: 9rem; }
+.text.book .head:has(+ .more > .try) { padding-right: 8rem; }
 .answer { margin-top: 1rem; }
 .answer > :first-child { margin-top: 0; }
 .answer > :last-child { margin-bottom: 0; }

@@ -5,3 +5,6 @@ texts = "Bài đăng và bài viết"
 posts = "Bài đăng"
 articles = "Bài viết"
 nothing_here = "Ở đây chưa có gì."
+
+[errors]
+"there is no such exercise" = "không có bài tập này"

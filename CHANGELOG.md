@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Work on the exercises of a book. You write a solution or work on paper, compare it with the solution of the book, and say how it went. A hint comes before the solution. The page `/practice` has the exercises that you began and the ones to look at again. Only you see what you write.
+
 ## 0.4.0 (2026-12-28)
 
 Articles, and learn3 for one person. You can write articles with drafts, series, corrections, translations and feeds. `learn3 serve --single` runs the library and your notes on your own computer, with no account and no settings file. `--features` takes only the parts that you want, for example a small blog. This version closes the milestone for writing.

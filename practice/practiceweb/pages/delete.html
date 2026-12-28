@@ -1,0 +1,6 @@
+{{define "title"}}{{t "delete_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "delete_title"}}</h1>
+<p>{{with $d.Card.Heading}}<b>{{.}}</b>, {{end}}{{date $d.At}}. {{t "delete_text"}}</p>
+<form class="actions" method="post" action="/practice/{{$d.ID}}/delete"><button class="bad">{{t "delete"}}</button> <a class="button" href="{{with $d.Card.URL}}{{.}}#work{{else}}/practice{{end}}">{{t "keep"}}</a></form>
+{{end}}

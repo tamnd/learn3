@@ -16,25 +16,51 @@ import (
 // more is a link at the head of an item to something that the text does not show: a hint, a solution, an answer or the statement in Lean.
 type more struct {
 	URL  string
-	Kind string // hint, solution, answer or lean
+	Kind string // hint, solution, answer, lean or work
+	Text string // of the link to the work of the viewer
 }
 
-func (b *book) more(i *library.Item) (list []more) {
+// Item returns the address of the page of a theorem or an exercise.
+func Item(item ref.Ref) string {
+	subject, label, _ := strings.Cut(item.Key, "/")
+	return "/" + subject + "/item/" + url.PathEscape(label)
+}
+
+func (b *book) more(i *library.Item, try string) (list []more) {
 	page := b.url("item/" + url.PathEscape(i.Label))
-	for _, kind := range i.Answers {
-		list = append(list, more{page + "#" + kind, kind})
+	if try != "" {
+		list = append(list, more{page + "#work", "work", try})
+	} else {
+		for _, kind := range i.Answers {
+			list = append(list, more{page + "#" + kind, kind, ""})
+		}
 	}
 	if len(i.Formal) > 0 {
-		list = append(list, more{page + "#lean", "lean"})
+		list = append(list, more{page + "#lean", "lean", ""})
 	}
 	return list
 }
 
 // marks returns the links for the items of a section, by label.
 func (a *Web) marks(r *http.Request, b *book, items []library.Item) (map[string]string, error) {
-	out := map[string]string{}
+	out, tries := map[string]string{}, map[ref.Ref]string{}
+	if a.opt.Tries != nil {
+		var exercises []ref.Ref
+		for i := range items {
+			if x, _ := doc.Label(items[i].Label, b.Info.Subject); x.Kind == ref.Exercise {
+				exercises = append(exercises, x)
+			}
+		}
+		if len(exercises) > 0 {
+			var err error
+			if tries, err = a.opt.Tries(r, exercises...); err != nil {
+				return nil, err
+			}
+		}
+	}
 	for i := range items {
-		list := b.more(&items[i])
+		me, _ := doc.Label(items[i].Label, b.Info.Subject)
+		list := b.more(&items[i], tries[me])
 		if len(list) == 0 {
 			continue
 		}
@@ -61,6 +87,7 @@ type itemData struct {
 	Name    string
 	Text    template.HTML
 	In      string
+	Work    template.HTML // the place of the viewer, with the answers in it
 	Answers []answer
 	Lean    []formal
 	Uses    []ref.Card
@@ -106,6 +133,11 @@ func (a *Web) item(w http.ResponseWriter, r *http.Request, b *book) error {
 		}
 		d.Answers = append(d.Answers, answer{kind, template.HTML(library.Marks(text, none)), in}) //nolint:gosec // library makes this HTML from the tokens that a pack can have
 	}
+	if a.opt.Practice != nil && me.Kind == ref.Exercise && !r.URL.Query().Has("before") {
+		if d.Work, err = a.work(r, me, d.Answers); err != nil {
+			return err
+		}
+	}
 	for _, l := range i.Formal {
 		d.Lean = append(d.Lean, formal{l, leanURL(b.Info.Lean, l)})
 	}
@@ -132,6 +164,23 @@ func (a *Web) item(w http.ResponseWriter, r *http.Request, b *book) error {
 		return err
 	}
 	return a.web.Show(w, r, "item", d)
+}
+
+// work returns the place where the viewer works on an exercise. The short answer to a question counts as its solution.
+func (a *Web) work(r *http.Request, exercise ref.Ref, answers []answer) (template.HTML, error) {
+	var hint, solution template.HTML
+	for _, x := range answers {
+		part, err := a.web.Part(r, "answer", x)
+		if err != nil {
+			return "", err
+		}
+		if x.Kind == pack.Hint {
+			hint += part
+		} else {
+			solution += part
+		}
+	}
+	return a.opt.Practice(r, exercise, hint, solution)
 }
 
 // leanURL is the address of a statement in the source of the Lean library, or empty when the pack does not name it.

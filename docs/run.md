@@ -6,7 +6,7 @@
 learn3 serve --single
 ```
 
-Then open http://127.0.0.1:4330. You have the library and your notes. There is no sign-in and no settings file. The first start makes the folder `data` with the database, and an account with the name `learner`, which you can change in the settings. A later version changes the database at its first start, and makes a backup before.
+Then open http://127.0.0.1:4330. You have the library, your work on exercises and your notes. There is no sign-in and no settings file. The first start makes the folder `data` with the database, and an account with the name `learner`, which you can change in the settings. A later version changes the database at its first start, and makes a backup before.
 
 Each program on your computer can read and change your notes, so do not use `--single` on a computer that you share. The server does not listen on an address that other computers can reach, and it refuses a request that came through a proxy. A page of another site cannot read your notes.
 
@@ -135,6 +135,7 @@ learn3 serve
 | `list` | Lists of people with a timeline | `post` |
 | `tag` | A page for each tag, and the posts about a theorem | `post` or `blog` |
 | `library` | The content of the packs | `account` |
+| `practice` | The work on exercises: a try, a hint, the solution and the result | `library` |
 | `note` | Notes and the daily log | `account` |
 | `blog` | Articles, series and feeds | `account` |
 | `moderate` | Reports and the work of the moderators | `account` |
