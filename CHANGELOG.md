@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.5.0 (2026-12-28)
+
+Learn with a goal. Choose what you want to understand, and learn3 makes a path to it from the graph of the concepts. The page Today shows the next step, the cards for now and the open exercises. The timeline "Near your study" has posts about what you study now, and each one says why it is there.
+
+Run `learn3 migrate` after the update, because this version has new tables. The states of the concepts and the times of the cards follow rules that we chose. We did not test yet with many learners how good these rules are. [How learn3 follows your study](https://github.com/tamnd/learn3/blob/main/docs/study.md) has all of them.
+
 ### Added
 
 - Paths. Choose a concept, a section or a book, and learn3 puts everything that it needs into an order, without the things that you know. A short check with at most 20 questions makes the path shorter. You can also make a path by hand, change it and share it, and other people can make a copy.
