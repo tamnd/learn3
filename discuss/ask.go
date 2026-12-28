@@ -56,12 +56,12 @@ func (s *Service) Ask(ctx context.Context, v access.Viewer, n Draft) (Thread, er
 	return s.publish(ctx, v, t, Details{}, nil)
 }
 
-// publish writes a new question or a new report. More writes the rest of it.
+// publish writes a new question, a new report or a new proof. More writes the rest of it.
 func (s *Service) publish(ctx context.Context, v access.Viewer, t thread, det Details, more func(tx *db.Tx, x id.ID) error) (_ Thread, err error) {
 	t.ID = s.opt.IDs.Next()
 	t.Author, t.Audience, t.Active, t.Version = v.User, access.Everybody, t.ID, 1
 	var body, tried *doc.Doc
-	t.HTML, body = s.render(t.Body)
+	t.HTML, body = s.draw(t.Kind, t.Body)
 	t.TriedHTML, tried = s.render(t.Tried)
 	t.HTMLVersion = doc.Version
 	if det.Mentions, err = s.mentions(ctx, v.User, body, tried); err != nil {
@@ -107,7 +107,7 @@ func (s *Service) About(ctx context.Context, v access.Viewer, about ref.Ref) (*r
 	return &c, nil
 }
 
-// Change has the new texts of a question. A field that is nil stays as it is. A report has only the text.
+// Change has the new texts of a question. A field that is nil stays as it is. A report has only the text, and a proof has no title.
 type Change struct {
 	Title   *string `json:"title"`
 	Text    *string `json:"text"`
@@ -115,7 +115,7 @@ type Change struct {
 	Version int     `json:"version"` // the version that the asker saw
 }
 
-// Change changes a question or a report. The old texts stay in the history, which everybody who sees the question can read.
+// Change changes a question, a report or a proof. A proof with a new text needs a new check. The old texts stay in the history, which everybody who sees the question can read.
 func (s *Service) Change(ctx context.Context, v access.Viewer, thread id.ID, n Change) (Thread, error) {
 	old, err := s.myThread(ctx, v, thread)
 	if err != nil {
@@ -125,8 +125,12 @@ func (s *Service) Change(ctx context.Context, v access.Viewer, thread id.ID, n C
 		return Thread{}, err
 	}
 	t := old
-	if t.Kind == Erratum {
+	most := MaxText
+	switch t.Kind {
+	case Erratum:
 		n.Title, n.Tried = nil, nil
+	case Proof:
+		n.Title, most = nil, MaxProof
 	}
 	if n.Title != nil {
 		if t.Title, err = title(*n.Title); err != nil {
@@ -134,7 +138,7 @@ func (s *Service) Change(ctx context.Context, v access.Viewer, thread id.ID, n C
 		}
 	}
 	if n.Text != nil {
-		if t.Body, err = text("text", *n.Text, MaxText); err != nil {
+		if t.Body, err = text("text", *n.Text, most); err != nil {
 			return Thread{}, err
 		}
 	}
@@ -149,6 +153,9 @@ func (s *Service) Change(ctx context.Context, v access.Viewer, thread id.ID, n C
 		}
 		t.Title = caption(t.About, t.Body)
 	}
+	if t.Kind == Proof && t.Body == "" {
+		return Thread{}, errNoProof
+	}
 	switch {
 	case t.Title == old.Title && t.Body == old.Body && t.Tried == old.Tried:
 		return s.showThread(ctx, v, t)
@@ -156,7 +163,7 @@ func (s *Service) Change(ctx context.Context, v access.Viewer, thread id.ID, n C
 		return Thread{}, errChanged
 	}
 	var body, tried *doc.Doc
-	t.HTML, body = s.render(t.Body)
+	t.HTML, body = s.draw(t.Kind, t.Body)
 	t.TriedHTML, tried = s.render(t.Tried)
 	t.HTMLVersion, t.Edited = doc.Version, s.now()
 	t.Version++
@@ -179,6 +186,12 @@ func (s *Service) Change(ctx context.Context, v access.Viewer, thread id.ID, n C
 		if old.Kind == Erratum {
 			old.Title = "" // it comes from the text
 		}
+		if t.Kind == Proof && t.Body != old.Body {
+			if err := again(tx, t); err != nil {
+				return err
+			}
+			t.Marked = 0
+		}
 		if err := keep(tx, old.ID, old.Version, old.Title, old.Body, old.Tried, old.Edited); err != nil {
 			return err
 		}
@@ -199,7 +212,7 @@ func keep(tx *db.Tx, thing id.ID, n int, title, body, tried string, at time.Time
 	return err
 }
 
-// Delete deletes a question or a report and its history. When somebody answered it, the answers stay, below a place with no text and no name.
+// Delete deletes a question, a report or a proof, and its history. When somebody answered it, the answers stay, below a place with no text and no name.
 func (s *Service) Delete(ctx context.Context, v access.Viewer, thread id.ID) error {
 	t, err := s.myThread(ctx, v, thread)
 	if err != nil {
@@ -223,16 +236,19 @@ func (s *Service) removeThread(tx *db.Tx, actor id.ID, t thread) error {
 	if _, err := tx.Exec(noErratum+" WHERE thread = ?", t.ID); err != nil {
 		return err
 	}
+	if err := s.dropProof(tx, actor, t); err != nil {
+		return err
+	}
 	if err := sweep(tx, t.ID); err != nil {
 		return err
 	}
 	return s.asked(tx, "thread.deleted", actor, t, Details{})
 }
 
-// Mark marks the answer that solved the question. Only the asker can do it, also for an answer of their own. Zero takes the mark away.
+// Mark marks the answer that solved the question. Only the asker can do it, also for an answer of their own. The author of a proof can mark a check that found a fault, and this says that they agree. Zero takes the mark away.
 func (s *Service) Mark(ctx context.Context, v access.Viewer, thread, answer id.ID) error {
 	t, err := s.myThread(ctx, v, thread)
-	if err == nil && t.Kind != Question {
+	if err == nil && t.Kind != Question && t.Kind != Proof {
 		err = errNoText
 	}
 	if err != nil || t.Marked == answer {
@@ -246,6 +262,11 @@ func (s *Service) Mark(ctx context.Context, v access.Viewer, thread, answer id.I
 		if c.Thread != t.ID || c.ReplyTo != 0 || c.Hidden {
 			return errNoText
 		}
+		if t.Kind == Proof {
+			if err := s.agrees(ctx, answer); err != nil {
+				return err
+			}
+		}
 	}
 	if err := s.opt.Pace.Person(v.User, 1); err != nil {
 		return err
@@ -255,10 +276,15 @@ func (s *Service) Mark(ctx context.Context, v access.Viewer, thread, answer id.I
 			return err
 		}
 		// Somebody can delete the answer while the mark is on its way. Then count takes it away again.
-		if err := count(tx, t.ID); err != nil || answer == 0 {
+		if err := count(tx, t.ID); err != nil {
 			return err
 		}
-		return s.said(tx, "comment.marked", v.User, t, c, Details{})
+		if answer != 0 {
+			if err := s.said(tx, "comment.marked", v.User, t, c, Details{}); err != nil {
+				return err
+			}
+		}
+		return s.settle(tx, t.ID)
 	})
 }
 
@@ -279,7 +305,7 @@ func threadRow(tx *db.Tx, x id.ID) (thread, error) {
 	return list[0], nil
 }
 
-// place returns a question, a report or a room that the viewer can open. It can be hidden or deleted, and then only its answers are there to read.
+// place returns a question, a report, a proof or a room that the viewer can open. It can be hidden or deleted, and then only its answers are there to read.
 func (s *Service) place(ctx context.Context, v access.Viewer, x id.ID) (t thread, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		t, err = threadRow(tx, x)
@@ -313,7 +339,7 @@ func (s *Service) blocks(ctx context.Context, v access.Viewer, author id.ID) (bo
 	return s.opt.People.Blocks(ctx, v.User, author)
 }
 
-// myThread returns a question or a report that the viewer wrote.
+// myThread returns a question, a report or a proof that the viewer wrote.
 func (s *Service) myThread(ctx context.Context, v access.Viewer, x id.ID) (thread, error) {
 	t, err := s.place(ctx, v, x)
 	switch {
@@ -322,7 +348,7 @@ func (s *Service) myThread(ctx context.Context, v access.Viewer, x id.ID) (threa
 	case !t.Deleted.IsZero():
 		return thread{}, errGone
 	case !v.SignedIn() || t.Author != v.User:
-		if t.Kind == Erratum {
+		if t.Kind == Erratum || t.Kind == Proof {
 			return thread{}, errNotAuthor
 		}
 		return thread{}, errNotMine

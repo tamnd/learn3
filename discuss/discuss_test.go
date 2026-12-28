@@ -82,6 +82,7 @@ type world struct {
 	helped map[ref.Ref]int
 	away   bool // the article is not public any more
 	book   map[ref.Ref]Passage
+	work   map[id.ID]Attempt
 }
 
 func each(t *testing.T, fn func(w *world)) {
@@ -99,8 +100,15 @@ func each(t *testing.T, fn func(w *world)) {
 				}
 				return out, err
 			},
-			Places:    w.places,
-			Passage:   func(_ context.Context, x ref.Ref, _ string) (Passage, error) { return w.book[x], nil },
+			Places:  w.places,
+			Passage: func(_ context.Context, x ref.Ref, _ string) (Passage, error) { return w.book[x], nil },
+			Attempt: func(_ context.Context, x id.ID) (Attempt, error) {
+				a, ok := w.work[x]
+				if !ok {
+					return a, errGone
+				}
+				return a, nil
+			},
 			Helped:    func(context.Context, []ref.Ref) (map[ref.Ref]int, error) { return w.helped, nil },
 			Subject:   "math",
 			Now:       func() time.Time { return w.now },
@@ -397,7 +405,7 @@ func TestDelete(t *testing.T) {
 func (w *world) empty() {
 	w.t.Helper()
 	w.ok(w.d.Read(w.t.Context(), func(tx *db.Tx) error {
-		for _, table := range []string{"discuss_thread", "discuss_comment", "discuss_version", "discuss_erratum"} {
+		for _, table := range []string{"discuss_thread", "discuss_comment", "discuss_version", "discuss_erratum", "discuss_proof", "discuss_check", "discuss_remark"} {
 			n, err := tx.One[int]("SELECT COUNT(*) FROM " + table)
 			if err != nil {
 				return err

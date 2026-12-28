@@ -3,7 +3,7 @@
 <h1>{{t "history_title"}}</h1>
 <ol class="entries">
 {{range $i, $v := $d.Versions}}<li><article class="entry">
-<header class="head">{{template "by" $d.Author}} <span class="quiet">{{ago $v.At}}</span>{{if not $i}} <span class="mark">{{t "version_now"}}</span>{{end}}</header>
+<header class="head">{{template "by" $d.Author}} <span class="quiet">{{ago $v.At}}</span>{{if not $i}} <span class="mark">{{t "version_now"}}</span>{{end}}{{with $v.Verdict}} <span class="mark">{{template "verdict" .}}</span>{{end}}</header>
 {{with $v.Heading}}<p{{with $d.Lang}} lang="{{.}}"{{end}}><b>{{doc .}}</b></p>{{end}}
 <div class="text"{{with $d.Lang}} lang="{{.}}"{{end}}>{{doc $v.HTML}}</div>
 {{with $v.TriedHTML}}<details class="told"><summary>{{t "tried_so_far"}}</summary><div class="text"{{with $d.Lang}} lang="{{.}}"{{end}}>{{doc .}}</div></details>{{end}}

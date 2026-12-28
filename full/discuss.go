@@ -14,6 +14,7 @@ import (
 	"github.com/tamnd/learn3/discuss/discussweb"
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/library"
 	"github.com/tamnd/learn3/note"
 	"github.com/tamnd/learn3/practice"
@@ -190,6 +191,20 @@ func work(exercises *practice.Service) func(r *http.Request, exercise ref.Ref) (
 			}
 		}
 		return "", err
+	}
+}
+
+// attempt returns the work of the viewer on an exercise, for a check by other people. The text is empty when the work is not finished, and when the person looked at the solution first.
+func attempt(exercises *practice.Service) func(ctx context.Context, x id.ID) (discuss.Attempt, error) {
+	return func(ctx context.Context, x id.ID) (discuss.Attempt, error) {
+		a, err := exercises.Get(ctx, access.From(ctx), x)
+		if err != nil {
+			return discuss.Attempt{}, err
+		}
+		if a.Finished.IsZero() || a.Looked {
+			a.Text = ""
+		}
+		return discuss.Attempt{Exercise: a.Exercise, Text: a.Text, Hint: a.Hint}, nil
 	}
 }
 

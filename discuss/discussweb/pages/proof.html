@@ -1,0 +1,26 @@
+{{define "title"}}{{with .Data.Question}}{{if .Card}}{{t "proof_of" .Card.Heading}}{{else}}{{t "proof"}}{{end}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$q := $d.Question}}
+{{template "said" .}}
+<h1>{{template "called" $q}}</h1>
+{{with $q.Card}}{{template "card" .}}{{end}}
+{{with $q.Proof}}<p class="quiet facts"><span class="mark{{if or (eq .Verdict "correct") (eq .Verdict "gap")}} best{{end}}">{{template "standing" .}}</span>{{if .Hint}} <span>{{t "read_hint"}}</span>{{end}}</p>{{end}}
+{{if $d.Closed}}<details class="told"{{if $d.Open}} open{{end}}><summary>{{t "closed_proof"}}</summary>
+{{template "about_proof" .}}</details>{{else}}{{template "about_proof" .}}{{end}}
+{{end}}
+{{define "about_proof"}}{{$d := .Data}}
+{{template "question" $d.Question}}
+{{if $d.Question.Proof}}<div class="row title"><h2 id="checks">{{t "checks"}}</h2>{{with $d.Check}}<a class="button" href="{{.}}">{{if $d.Did}}{{t "edit_check"}}{{else if $d.Again}}{{t "check_again"}}{{else}}{{t "check_it"}}{{end}}</a>{{end}}</div>
+{{if $d.Checks}}<ol class="entries">
+{{range $d.Checks}}<li id="c{{.ID}}">{{template "answer" .}}</li>
+{{end}}</ol>
+{{else if not $d.Prev}}<p class="quiet">{{t "nothing_checked"}}</p>{{end}}{{end}}
+{{if $d.Old}}<details class="told"{{if $d.OldOpen}} open{{end}}><summary>{{t "old_checks"}}</summary>
+<ol class="entries">
+{{range $d.Old}}<li id="c{{.ID}}">{{template "answer" .}}</li>
+{{end}}</ol></details>{{end}}
+<h2 id="comments">{{t "comments"}}</h2>
+{{with $d.Prev}}<nav class="older"><a href="{{.}}#comments">{{t "comments_before"}}</a></nav>{{end}}
+{{template "said_here" .}}
+{{with $d.Next}}<nav class="older"><a href="{{.}}#comments">{{t "more_comments"}}</a></nav>{{end}}
+{{template "write_here" .}}
+{{end}}

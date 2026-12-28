@@ -1,4 +1,4 @@
-// Package discussapi has the JSON routes of questions, comments, talks and reports of errors.
+// Package discussapi has the JSON routes of questions, comments, talks, reports of errors and checks of proofs.
 package discussapi
 
 import (
@@ -44,7 +44,7 @@ func (a *API) Name() string { return "discuss.api" }
 // Routes adds the routes.
 func (a *API) Routes(m *httpx.Mux) {
 	read, write := httpx.Scope(Read), httpx.Scope(Write)
-	m.JSON[listReq, httpx.List[discuss.Thread]]("GET /api/v1/threads", a.list, read, httpx.Summary("The questions, the one with the newest text first. With about, the questions about one thing, as exercise:math/exr:rank. With open, only the ones without a marked answer. With talks, the talks about the prompts of a text instead. With errors, the reports of errors in the books instead, and open then means the unfinished ones"))
+	m.JSON[listReq, httpx.List[discuss.Thread]]("GET /api/v1/threads", a.list, read, httpx.Summary("The questions, the one with the newest text first. With about, the questions about one thing, as exercise:math/exr:rank. With open, only the ones without a marked answer. With talks, the talks about the prompts of a text instead. With errors, the reports of errors in the books instead, and open then means the unfinished ones. With proofs, the proofs that people gave to others instead, and open then means the ones that need a check"))
 	m.JSON[discuss.Draft, discuss.Thread]("POST /api/v1/threads", a.ask, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Ask a question"))
 	m.JSON[threadReq, discuss.Thread]("GET /api/v1/threads/{id}", a.get, read, httpx.Summary("One question, without its answers"))
 	m.JSON[changeReq, discuss.Thread]("PATCH /api/v1/threads/{id}", a.change, write, httpx.Summary("Change a question. The old text stays in its history"))
@@ -52,7 +52,7 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[threadReq, httpx.List[discuss.Version]]("GET /api/v1/threads/{id}/versions", a.versions, read, httpx.Summary("All texts that a question had, the oldest first"))
 	m.JSON[talkReq, discuss.Talk]("GET /api/v1/threads/{id}/comments", a.talk, read, httpx.Summary("A question with a page of its answers and their replies, in the order of the page"))
 	m.JSON[sayReq, discuss.Comment]("POST /api/v1/threads/{id}/comments", a.say, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Answer a question, or reply to an answer"))
-	m.JSON[markReq, discuss.Thread]("PUT /api/v1/threads/{id}/answer", a.mark, write, httpx.Summary("Mark the answer that solved your question"))
+	m.JSON[markReq, discuss.Thread]("PUT /api/v1/threads/{id}/answer", a.mark, write, httpx.Summary("Mark the answer that solved your question. On a proof, agree with a check that found a fault"))
 	m.JSON[threadReq, httpx.None]("DELETE /api/v1/threads/{id}/answer", a.unmark, write, httpx.Summary("Take the mark away from the answer"))
 	m.JSON[threadReq, discuss.Comment]("GET /api/v1/comments/{id}", a.comment, read, httpx.Summary("One answer or reply"))
 	m.JSON[editReq, discuss.Comment]("PATCH /api/v1/comments/{id}", a.edit, write, httpx.Summary("Change an answer or a reply. The old text stays in its history"))
@@ -64,6 +64,8 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[discuss.Fault, discuss.Thread]("POST /api/v1/errors", a.report, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Report an error in a section, a statement or an exercise of a book. The report is a thread, so the routes of threads read, change and delete it"))
 	m.JSON[sortReq, discuss.Thread]("PATCH /api/v1/errors/{id}", a.sort, write, httpx.Summary("Change the state of a report, as an editor. An API token does not have this right"))
 	m.JSON[rightReq, discuss.Thread]("PUT /api/v1/errors/{id}/right", a.right, write, httpx.Summary("Say if a changed text is right now, as the person who sent the report"))
+	m.JSON[discuss.Submission, discuss.Thread]("POST /api/v1/proofs", a.submit, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Give the proof of one of your finished attempts to other people for a check. The proof is a thread, so the routes of threads read, change and delete it"))
+	m.JSON[checkReq, discuss.Comment]("PUT /api/v1/threads/{id}/check", a.check, write, httpx.Cost(3), httpx.Summary("Write your check of a proof: a verdict (correct, gap, wrong or unsure), and remarks on its steps. A second time, it takes the place of your first one"))
 }
 
 type threadReq struct {
@@ -75,12 +77,13 @@ type listReq struct {
 	Open   bool    `query:"open" json:"-"`
 	Talks  bool    `query:"talks" json:"-"`
 	Errors bool    `query:"errors" json:"-"`
+	Proofs bool    `query:"proofs" json:"-"`
 	By     string  `query:"by" json:"-"`
 	Before id.ID   `query:"before" json:"-"`
 }
 
 func (a *API) list(ctx context.Context, r listReq) (l httpx.List[discuss.Thread], err error) {
-	q := discuss.Query{Open: r.Open, Talks: r.Talks, Errors: r.Errors, Before: r.Before}
+	q := discuss.Query{Open: r.Open, Talks: r.Talks, Errors: r.Errors, Proofs: r.Proofs, Before: r.Before}
 	if !r.About.IsZero() {
 		q.About = []ref.Ref{r.About}
 		if a.opt.Names != nil {
@@ -292,4 +295,19 @@ type rightReq struct {
 func (a *API) right(ctx context.Context, r rightReq) (discuss.Thread, error) {
 	t, err := a.s.Right(ctx, access.From(ctx), r.ID, r.Right)
 	return a.one(ctx, t, err)
+}
+
+func (a *API) submit(ctx context.Context, n discuss.Submission) (discuss.Thread, error) {
+	t, err := a.s.Submit(ctx, access.From(ctx), n)
+	return a.one(ctx, t, err)
+}
+
+type checkReq struct {
+	threadReq
+	discuss.Checking
+}
+
+func (a *API) check(ctx context.Context, r checkReq) (discuss.Comment, error) {
+	c, err := a.s.Check(ctx, access.From(ctx), r.ID, r.Checking)
+	return a.said(ctx, c, err)
 }

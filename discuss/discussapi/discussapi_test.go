@@ -19,6 +19,7 @@ import (
 	"github.com/tamnd/learn3/db/dbtest"
 	"github.com/tamnd/learn3/discuss"
 	"github.com/tamnd/learn3/discuss/discussapi"
+	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/pace"
@@ -67,6 +68,14 @@ func passage(_ context.Context, thing ref.Ref, _ string) (discuss.Passage, error
 	return discuss.Passage{Edition: "1", Lang: "en", Text: "Find the rank of $A$.", Sum: thing.Key}, nil
 }
 
+// attempt says that each person has one finished work, whose id is the one of the person.
+func attempt(ctx context.Context, x id.ID) (discuss.Attempt, error) {
+	if access.From(ctx).User != x {
+		return discuss.Attempt{}, errs.New(errs.NotFound, "there is no such attempt")
+	}
+	return discuss.Attempt{Exercise: ref.Ref{Kind: ref.Exercise, Key: "math/exr:rank"}, Text: "Take a row.\n\nIt is *zero*.", Hint: true}, nil
+}
+
 type site struct {
 	t   *testing.T
 	url string
@@ -82,7 +91,7 @@ func each(t *testing.T, fn func(s *site)) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		questions, err := discuss.New(d, discuss.Options{IDs: ids, People: people, Cards: cards, Places: places, Passage: passage, Subject: "math", Newcomers: &discuss.Newcomers{}, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
+		questions, err := discuss.New(d, discuss.Options{IDs: ids, People: people, Cards: cards, Places: places, Passage: passage, Attempt: attempt, Subject: "math", Newcomers: &discuss.Newcomers{}, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,6 +134,23 @@ type answer struct {
 		Edition string `json:"edition"`
 		Quote   string `json:"quote"`
 	} `json:"error"`
+	Proof struct {
+		Stage   string   `json:"stage"`
+		Verdict string   `json:"verdict"`
+		Version int      `json:"version"`
+		Hint    bool     `json:"hint"`
+		Steps   []string `json:"steps"`
+	} `json:"proof"`
+	Check struct {
+		Verdict   string `json:"verdict"`
+		Version   int    `json:"version"`
+		Confirmed bool   `json:"confirmed"`
+		Remarks   []struct {
+			Step int    `json:"step"`
+			Text string `json:"text"`
+			HTML string `json:"html"`
+		} `json:"remarks"`
+	} `json:"check"`
 }
 
 // do sends a request, checks the status, and returns the answer.
@@ -323,5 +349,50 @@ func TestErrors(t *testing.T) {
 		}
 		q := s.do(kim, "POST /threads", `{"title":"Why?"}`, 201)
 		s.do(kim, "PATCH /errors/"+q.ID, `{"state":"fixed"}`, 404)
+	})
+}
+
+func TestProofs(t *testing.T) {
+	each(t, func(s *site) {
+		kim, lan := s.signUp("kim"), s.signUp("lan")
+		me := s.do(kim, "GET /account", "", 200).ID
+		s.do("", "POST /proofs", `{"attempt":"`+me+`"}`, 401)
+		s.do(lan, "POST /proofs", `{"attempt":"`+me+`"}`, 404)
+		p := s.do(kim, "POST /proofs", `{"attempt":"`+me+`","tried":"Is the *row* right?","lang":"en"}`, 201)
+		if p.Kind != "proof" || p.About != "exercise:math/exr:rank" || p.Tried != "Is the *row* right?" || p.Proof.Stage != "waiting" || p.Proof.Version != 1 || !p.Proof.Hint || strings.Join(p.Proof.Steps, "|") != "<p>Take a row.</p>\n|<p>It is <em>zero</em>.</p>\n" {
+			t.Errorf("the proof is %+v", p)
+		}
+		s.do(kim, "POST /proofs", `{"attempt":"`+me+`"}`, 409)
+
+		if l := s.do("", "GET /threads", "", 200); len(l.Items) != 0 {
+			t.Errorf("the questions have %d proofs", len(l.Items))
+		}
+		if l := s.do("", "GET /threads?proofs=true&open=true", "", 200); len(l.Items) != 1 || l.Items[0].ID != p.ID {
+			t.Errorf("the proofs that wait are %+v", l.Items)
+		}
+
+		route := "PUT /threads/" + p.ID + "/check"
+		s.do(kim, route, `{"verdict":"correct","proof":1}`, 403)
+		if a := s.do(lan, route, `{"verdict":"right","proof":1}`, 422); a.Field != "verdict" {
+			t.Errorf("the field is %q", a.Field)
+		}
+		s.do(lan, route, `{"verdict":"correct","proof":2}`, 409)
+		c := s.do(lan, route, `{"verdict":"wrong","proof":1,"remarks":[{"step":2,"text":"Why?"}]}`, 200)
+		if c.Check.Verdict != "wrong" || c.Check.Version != 1 || c.Check.Confirmed || len(c.Check.Remarks) != 1 || c.Check.Remarks[0].Step != 2 || c.Check.Remarks[0].HTML != "<p>Why?</p>\n" {
+			t.Errorf("the check is %+v", c)
+		}
+		s.do(lan, "PATCH /comments/"+c.ID, `{"text":"New","version":1}`, 422)
+
+		s.do(kim, "PUT /threads/"+p.ID+"/answer", `{"answer":"`+c.ID+`"}`, 200)
+		if c := s.do("", "GET /comments/"+c.ID, "", 200); !c.Check.Confirmed {
+			t.Error("the author agrees, and the check is not confirmed")
+		}
+		if l := s.do("", "GET /threads?proofs=true&open=true", "", 200); len(l.Items) != 0 {
+			t.Errorf("a checked proof still waits: %+v", l.Items)
+		}
+		p = s.do(kim, "PATCH /threads/"+p.ID, `{"text":"Take *two* rows.","version":1}`, 200)
+		if p.Proof.Stage != "waiting" || p.Proof.Version != 2 || len(p.Proof.Steps) != 1 {
+			t.Errorf("the new proof is %+v", p)
+		}
 	})
 }

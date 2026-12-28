@@ -1,4 +1,4 @@
-// Package discussweb has the pages of questions, the comments under a thing and the talks about prompts: the lists, a page with its texts, and the forms.
+// Package discussweb has the pages of questions, the comments under a thing, the talks about prompts, the reports of errors and the checks of proofs: the lists, a page with its texts, and the forms.
 package discussweb
 
 import (
@@ -44,6 +44,9 @@ type Options struct {
 	// Source says where the source of a thing in a book is. It is the zero value when nobody can write an issue there. With it, the site takes reports of errors in books.
 	Source func(ctx context.Context, thing ref.Ref) (Source, error)
 
+	// Proofs says that people can give their proofs to other people for a check. The options of the service need Attempt then.
+	Proofs bool
+
 	// URL is the address of the site for the links that people copy.
 	URL string
 
@@ -86,6 +89,13 @@ func (a *Web) Routes(m *httpx.Mux) {
 		m.Page("POST /questions/errors", a.fault, httpx.Member(), httpx.Cost(3), httpx.MaxBody(maxBody))
 		m.Page("POST /threads/{id}/sort", a.sort, httpx.Member())
 		m.Page("POST /threads/{id}/right", a.right, httpx.Member())
+	}
+	if a.opt.Proofs {
+		m.Page("GET /questions/proofs", a.proofs)
+		m.Page("GET /questions/proofs/new", a.givePage, httpx.Member())
+		m.Page("POST /questions/proofs", a.give, httpx.Member(), httpx.Cost(3), httpx.MaxBody(maxBody))
+		m.Page("GET /threads/{id}/check", a.checkPage, httpx.Member())
+		m.Page("POST /threads/{id}/check", a.check, httpx.Member(), httpx.Cost(3), httpx.MaxBody(maxBody))
 	}
 
 	m.Page("GET /talk", keyed(a.room))
@@ -158,10 +168,11 @@ func to(w http.ResponseWriter, r *http.Request, address string) error {
 
 // questions is a page with a list.
 type questions struct {
-	Tab     string // all, open, yours, talks or errors
+	Tab     string // all, open, yours, talks, errors or proofs
 	Talks   bool   // there is a list of the talks
 	Errors  bool   // there is a list of the errors in the books
-	Every   bool   // the list of the errors has the finished reports too
+	Proofs  bool   // there is a list of the proofs
+	Every   bool   // the list has the finished reports or the checked proofs too
 	Other   string // the address of the list with them, or without them
 	About   *ref.Card
 	Query   string // the parameter "about" for the links to the other lists
@@ -180,7 +191,7 @@ func (a *Web) open(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Web) yours(w http.ResponseWriter, r *http.Request) error {
-	return a.list(w, r, "yours", discuss.Query{By: viewer(r).User, Both: a.opt.Source != nil})
+	return a.list(w, r, "yours", discuss.Query{By: viewer(r).User, All: true})
 }
 
 func (a *Web) talks(w http.ResponseWriter, r *http.Request) error {
@@ -195,7 +206,7 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request, tab string, q discuss
 	if err != nil {
 		return err
 	}
-	d := questions{Tab: tab, Talks: a.opt.Talks, Errors: a.opt.Source != nil, Before: q.Before != 0, Ask: ask(about)}
+	d := questions{Tab: tab, Talks: a.opt.Talks, Errors: a.opt.Source != nil, Proofs: a.opt.Proofs, Before: q.Before != 0, Ask: ask(about)}
 	more := url.Values{}
 	if !about.IsZero() {
 		if d.About, err = a.s.About(r.Context(), viewer(r), about); err != nil {
@@ -207,13 +218,13 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request, tab string, q discuss
 		more.Set("about", about.String())
 		d.Query = "?" + more.Encode()
 	}
-	if q.Errors {
+	if q.Errors || q.Proofs {
 		d.Every, d.Ask, d.Other = !q.Open, "", add(r.URL.Path+d.Query, url.Values{"all": {"1"}})
 		if d.Every {
 			d.Other = r.URL.Path + d.Query
 			more.Set("all", "1")
 		}
-		if !about.IsZero() {
+		if q.Errors && !about.IsZero() {
 			d.Ask = tell(about, "")
 		}
 	}
@@ -305,6 +316,7 @@ type menu struct {
 type question struct {
 	discuss.Thread
 	text
+	Steps []step // only on the page of a proof
 }
 
 // Menu returns the menu of the question.
@@ -316,7 +328,7 @@ type answer struct {
 	text
 	Asker  bool // the person who asked, or who sent the report, wrote it
 	Error  bool // it is a comment on a report of an error
-	Writer bool // the author of the thing that the comments are under wrote it
+	Writer bool // the author of the proof, or of the thing that the comments are under, wrote it
 	Closed bool // it has the solution of an exercise that the viewer did not finish
 	Open   bool // the address leads into the closed part
 	Marks  bool // the viewer can mark it, or take the mark away
@@ -378,12 +390,19 @@ func (a *Web) talk(w http.ResponseWriter, r *http.Request) error {
 	if t.Thread.Kind.Room() {
 		return to(w, r, page(t.Thread.URL(), t.Page))
 	}
-	if t.Thread.Kind == discuss.Erratum {
+	switch t.Thread.Kind {
+	case discuss.Erratum:
 		d, err := a.erratum(r, t)
 		if err != nil {
 			return err
 		}
 		return a.web.Show(w, r, "erratum", d)
+	case discuss.Proof:
+		d, err := a.proof(r, t, open)
+		if err != nil {
+			return err
+		}
+		return a.web.Show(w, r, "proof", d)
 	}
 	d, err := a.texts(r, t, open)
 	if err != nil {
@@ -401,7 +420,7 @@ func (a *Web) texts(r *http.Request, t discuss.Talk, open id.ID) (d talk, err er
 	if err != nil {
 		return d, err
 	}
-	d = talk{Question: question{t.Thread, a.text(r, t.Thread.Author.ID)}, Page: t.Page, Pages: t.Pages}
+	d = talk{Question: question{Thread: t.Thread, text: a.text(r, t.Thread.Author.ID)}, Page: t.Page, Pages: t.Pages}
 	for _, s := range t.Answers {
 		one := a.answer(r, t.Thread, s.Comment, closed)
 		one.Open = open == one.ID
@@ -449,7 +468,12 @@ func (a *Web) answer(r *http.Request, t discuss.Thread, c discuss.Comment, close
 		one.Member = one.Member && !t.Closed
 		one.Report = one.Report && !t.Private
 	}
-	one.Marks = t.Kind == discuss.Question && c.ReplyTo == 0 && !c.Removed && !c.Hidden && one.Member && !t.Removed && t.Author.ID == viewer(r).User
+	marks := t.Kind == discuss.Question && c.ReplyTo == 0
+	if t.Kind == discuss.Proof {
+		one.Writer, one.Asker = one.Asker, false
+		marks = c.Check != nil && !c.Check.Old && (c.Check.Verdict == discuss.Gap || c.Check.Verdict == discuss.Wrong)
+	}
+	one.Marks = marks && !c.Removed && !c.Hidden && one.Member && !t.Removed && t.Author.ID == viewer(r).User
 	return one
 }
 
@@ -524,8 +548,8 @@ func (a *Web) place(r *http.Request, x id.ID, done ...string) (string, error) {
 	if err != nil && errs.KindOf(err) != errs.NotFound {
 		return "", err
 	}
-	if t.Kind == discuss.Erratum && t.About.Kind == ref.Exercise {
-		// The page has all texts of such a report in a closed part.
+	if (t.Kind == discuss.Erratum || t.Kind == discuss.Proof) && t.About.Kind == ref.Exercise {
+		// The page has all texts of such a report or a proof in a closed part.
 		q.Set("open", x.String())
 	} else if c.ReplyTo != 0 {
 		above, err := a.s.Comment(r.Context(), viewer(r), c.ReplyTo)
@@ -560,7 +584,7 @@ func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error) {
 	d := struct {
 		Question question
 		Answer   *answer
-	}{Question: question{t, text{Only: true}}}
+	}{Question: question{Thread: t, text: text{Only: true}}}
 	if c != nil {
 		d.Answer = &answer{Comment: *c, text: text{Only: true}}
 	}

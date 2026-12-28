@@ -1,6 +1,7 @@
 package discuss
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/tamnd/learn3/access"
@@ -173,7 +174,7 @@ type Edit struct {
 	Version int    `json:"version"` // the version that the author saw
 }
 
-// Edit changes an answer or a reply. The old text stays in the history. A change of what it gives makes no version.
+// Edit changes an answer or a reply. A check changes with Check. The old text stays in the history. A change of what it gives makes no version.
 func (s *Service) Edit(ctx context.Context, v access.Viewer, x id.ID, n Edit) (Comment, error) {
 	old, t, err := s.myComment(ctx, v, x)
 	if err != nil {
@@ -181,6 +182,11 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, x id.ID, n Edit) (C
 	}
 	if err := s.mayWrite(ctx, v); err != nil {
 		return Comment{}, err
+	}
+	if t.Kind == Proof {
+		if _, was, err := s.mine(ctx, v, t.ID); err != nil || was.Comment == x {
+			return Comment{}, cmp.Or(err, errAsCheck)
+		}
 	}
 	c := old
 	if n.Gives != nil {
@@ -260,10 +266,16 @@ func (s *Service) removeComment(tx *db.Tx, actor id.ID, t thread, c comment) err
 	if _, err := tx.Exec("DELETE FROM discuss_version WHERE thing = ?", c.ID); err != nil {
 		return err
 	}
+	if err := s.dropCheck(tx, actor, t, c); err != nil {
+		return err
+	}
 	if err := sweep(tx, c.Thread); err != nil {
 		return err
 	}
-	return s.said(tx, "comment.deleted", actor, t, c, Details{})
+	if err := s.said(tx, "comment.deleted", actor, t, c, Details{}); err != nil {
+		return err
+	}
+	return s.settle(tx, c.Thread)
 }
 
 // commentRow reads an answer or a reply that is not deleted. There is no filter for a viewer.

@@ -1,4 +1,4 @@
-// Package discuss has the questions of learners, the comments under a thing, the talks about the prompts of a text, and the reports of errors in a book. A question can be about a thing, as an exercise, and it has answers, replies to them, and one answer that the asker marks.
+// Package discuss has the questions of learners, the comments under a thing, the talks about the prompts of a text, the reports of errors in a book, and the proofs that other people check. A question can be about a thing, as an exercise, and it has answers, replies to them, and one answer that the asker marks.
 //
 // A talk has two levels. An answer belongs to the question, and a reply belongs to an answer. A reply to a reply is in the same list, so nobody has to follow a tree.
 package discuss
@@ -39,6 +39,9 @@ type Options struct {
 
 	// Passage returns the text of a thing in the current edition of its book, for a report of an error. Without it, there are no reports.
 	Passage func(ctx context.Context, thing ref.Ref, lang string) (Passage, error)
+
+	// Attempt returns the work of the viewer of the context on an exercise, for a proof that other people check. Without it, there are no checks of proofs.
+	Attempt func(ctx context.Context, attempt id.ID) (Attempt, error)
 
 	// Helped says how many people an answer helped. Answers that helped more people come first. Without it, the oldest one is the first.
 	Helped func(ctx context.Context, answers []ref.Ref) (map[ref.Ref]int, error)
@@ -142,7 +145,7 @@ type Thread struct {
 	Heading   string        `json:"title_html"`
 	Text      string        `json:"text"`
 	HTML      string        `json:"html"`
-	Tried     string        `json:"tried,omitzero"` // what the asker tried
+	Tried     string        `json:"tried,omitzero"` // what the asker tried, or what the readers of a proof must look at
 	TriedHTML string        `json:"tried_html,omitzero"`
 	Lang      string        `json:"lang,omitzero"`
 
@@ -157,6 +160,7 @@ type Thread struct {
 	Owner   id.ID     `json:"owner,omitzero"`   // the author of the thing, for a room
 	Closed  bool      `json:"closed,omitzero"`  // nobody can write in the room now
 	Error   *Report   `json:"error,omitzero"`   // for a report of an error in a book
+	Proof   *Standing `json:"proof,omitzero"`   // for a proof that other people check
 	Private bool      `json:"private,omitzero"` // not everybody can open the thing that the room is under, as a shared note
 }
 
@@ -190,6 +194,7 @@ type Comment struct {
 	Edited  time.Time `json:"edited,omitzero"`
 	Removed bool      `json:"removed,omitzero"` // only the replies are left
 	Hidden  bool      `json:"hidden,omitzero"`  // as in Thread
+	Check   *Check    `json:"check,omitzero"`   // for the check of a proof
 }
 
 type thread struct {
@@ -327,7 +332,7 @@ func (s *Service) mentions(ctx context.Context, author id.ID, docs ...*doc.Doc) 
 	return list, nil
 }
 
-// Details is the data of the events: thread.created, thread.edited and thread.deleted for a question or a report, thread.sorted and thread.revised for a report, and comment.created, comment.edited, comment.deleted and comment.marked for an answer or a reply.
+// Details is the data of the events: thread.created, thread.edited and thread.deleted for a question, a report or a proof, thread.sorted and thread.revised for a report, proof.checked for a proof with a new verdict, comment.created, comment.edited, comment.deleted and comment.marked for an answer, a check or a reply, and check.confirmed for a check that is confirmed, or that is not confirmed any more.
 type Details struct {
 	Kind         Kind    `json:"kind,omitzero"`
 	Thread       id.ID   `json:"thread,omitzero"`
@@ -337,6 +342,11 @@ type Details struct {
 	Mentions     []id.ID `json:"mentions,omitzero"`      // people in the text. An edit has all of them, not only the new ones
 	State        State   `json:"state,omitzero"`         // the new state of a report
 	Edition      string  `json:"edition,omitzero"`       // the edition that changed the text of a report
+	Stage        Stage   `json:"stage,omitzero"`         // the new stage of a proof
+	Verdict      Verdict `json:"verdict,omitzero"`       // the verdict of a check, or of all checks of a proof. It is empty when they do not agree, and when the proof was deleted
+	Version      int     `json:"version,omitzero"`       // the version of the proof that has the verdict
+	Hint         bool    `json:"hint,omitzero"`          // the author of the proof read a hint
+	Confirmed    bool    `json:"confirmed,omitzero"`     // the check is confirmed now
 }
 
 // about returns the things and the tags in texts, and more things. Each one is there once.

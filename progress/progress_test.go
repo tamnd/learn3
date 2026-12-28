@@ -364,3 +364,37 @@ func TestCards(t *testing.T) {
 		wrong(1, height, line)
 	})
 }
+
+func TestPeers(t *testing.T) {
+	each(t, func(w *world) {
+		send := func(kind string, object ref.Ref, details map[string]any) {
+			w.now = w.now.Add(24 * time.Hour)
+			w.send(event.Event{Kind: kind, Actor: 9, Object: object, About: []ref.Ref{{Kind: ref.Exercise, Key: "math/exr:rank"}}, Author: kim.User, At: w.now}, details)
+		}
+		wrote := w.now
+		proof, check := ref.Of(ref.Thread, id.At(wrote)), ref.Of(ref.Comment, id.At(wrote.Add(time.Hour)))
+		for _, c := range []struct {
+			verdict string
+			version int
+			hint    bool
+			want    float64
+		}{{"correct", 1, false, Right}, {"gap", 1, false, WithGap}, {"correct", 1, true, WithHint}, {"correct", 2, false, WithHint}, {"gap", 2, true, WithGap}} {
+			send("proof.checked", proof, map[string]any{"verdict": c.verdict, "version": c.version, "hint": c.hint})
+			if e := w.state(kim, rank, Practised, 1).Evidence[0]; e.Kind != Peer || e.Score != c.want || !e.At.Equal(wrote) {
+				t.Errorf("%+v gives %+v", c, e)
+			}
+		}
+		send("proof.checked", proof, map[string]any{"verdict": "wrong", "version": 2})
+		w.state(kim, rank, Fresh, 0)
+		send("proof.checked", proof, map[string]any{"verdict": "correct", "version": 1})
+		send("proof.checked", proof, nil)
+		w.state(kim, rank, Fresh, 0)
+
+		send("check.confirmed", check, map[string]any{"confirmed": true})
+		if e := w.state(kim, rank, Practised, 1).Evidence[0]; e.Kind != Peer || e.Score != InPart {
+			t.Errorf("a check gives %+v", e)
+		}
+		send("check.confirmed", check, map[string]any{})
+		w.state(kim, rank, Fresh, 0)
+	})
+}

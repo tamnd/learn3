@@ -53,12 +53,14 @@ const (
 	Said     Kind = "said"     // the words of the person about themselves
 	Exercise Kind = "exercise" // the result of an exercise
 	Card     Kind = "card"     // the answer to a card
+	Peer     Kind = "peer"     // the verdict of other people on a proof of the person, or a check of the person that others agree with
 )
 
 // The scores. An exercise or a card can have each number between them.
 const (
 	Wrong    = 0.0
 	InPart   = 0.5
+	WithGap  = 0.7  // a proof with a small gap
 	WithHint = 0.75 // right, but the person opened the hint
 	Right    = 1.0
 )
@@ -94,7 +96,7 @@ type Fact struct {
 //   - Known: at least two exercises that are right, with a weight of 1.5 together and 10 hours between two of them. The last exercise is not wrong.
 //   - Solid: Known, and an exercise or a card is right 21 days later or after that.
 //
-// An exercise counts one time, also when the person did it more often. A wrong result moves Known and Solid back to Practised. Time alone changes nothing.
+// The verdict of other people on a proof counts as a result of its exercise, and it never lowers a state. An exercise counts one time, also when the person did it more often. A wrong result moves Known and Solid back to Practised. Time alone changes nothing.
 func Judge(facts []Fact) (state State, since time.Time) {
 	facts = slices.Clone(facts)
 	slices.SortStableFunc(facts, func(a, b Fact) int { return a.At.Compare(b.At) })
@@ -116,7 +118,7 @@ func Judge(facts []Fact) (state State, since time.Time) {
 			if state > Practised {
 				state, since = Practised, f.At
 			}
-		case f.Kind == Exercise:
+		case f.Kind == Exercise, f.Kind == Peer && f.Score > Wrong:
 			if tried.add(f); tried.weight() >= practisedFrom {
 				reach(Practised, f.At)
 			}
