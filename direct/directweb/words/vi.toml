@@ -39,6 +39,7 @@ stay = "Ở lại"
 done_left = "Bạn đã rời cuộc trò chuyện."
 done_deleted = "Cuộc trò chuyện đã được xóa ở phía bạn."
 done_refused = "Bạn đã từ chối yêu cầu."
+more_settings = "Cho thấy khi tôi ở đây và khi tôi viết"
 
 [errors]
 "sign in to write to a person" = "hãy đăng nhập để viết cho một người"

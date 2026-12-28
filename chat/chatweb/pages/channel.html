@@ -2,7 +2,7 @@
 {{define "title"}}{{.Data.Place.Name}}{{end}}
 {{define "main"}}{{$d := .Data}}
 {{template "said" .}}<header class="who"><div class="names"><h1>{{$d.Place.Name}}</h1>
-<p class="quiet facts"><a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a></p></div>
+<p class="quiet facts"><a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a>{{template "near" $d}}</p></div>
 {{if $d.News}}<form method="post" action="{{$d.URL}}/read"><button>{{t "read_all"}}</button></form>{{end}}
 {{with $d.About}}<a class="button round" href="{{.}}" aria-label="{{t "about"}}" title="{{t "about"}}">{{icon "settings"}}</a>{{end}}</header>
 {{with $d.Place.About}}<p>{{.}}</p>{{end}}

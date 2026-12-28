@@ -2,7 +2,7 @@
 {{define "title"}}{{template "heading" .Data.Topic}}{{end}}
 {{define "main"}}{{$d := .Data}}
 {{template "said" .}}<header class="who"><div class="names"><h1>{{with $d.Topic.Card}}<a href="{{.URL}}">{{.Heading}}</a>{{else}}{{template "heading" $d.Topic}}{{end}}</h1>
-<p class="quiet facts">{{if not $d.Place.Direct}}<a href="{{$d.URL}}">{{$d.Place.Name}}</a> {{end}}<a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a>{{if not $d.Topic.Resolved.IsZero}} <span class="mark">{{t "resolved"}}</span>{{end}}</p></div>
+<p class="quiet facts">{{if not $d.Place.Direct}}<a href="{{$d.URL}}">{{$d.Place.Name}}</a> {{end}}<a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a>{{if not $d.Topic.Resolved.IsZero}} <span class="mark">{{t "resolved"}}</span>{{end}}{{template "near" $d}}</p></div>
 {{if $d.May.Any}}<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
 {{if $d.May.Name}}<li><a href="{{$d.Topic.URL}}/name">{{icon "edit"}} {{t "rename"}}</a></li>
 {{end}}{{if $d.May.Done}}<li><form method="post" action="{{$d.Topic.URL}}/done">{{if $d.Topic.Resolved.IsZero}}<button name="done" value="yes">{{icon "check"}} {{t "resolve"}}</button>{{else}}<button>{{icon "history"}} {{t "reopen"}}</button>{{end}}</form></li>
@@ -15,5 +15,5 @@
 {{if $d.Newer}}<nav class="older"><a href="?after={{$d.Newer}}">{{t "newer_messages"}}</a></nav>{{end}}
 <div class="bottom"{{if not $d.New}} id="new"{{end}}></div>
 <div class="stuck"><p class="jump" hidden><a class="button" href="{{$d.Topic.URL}}#new">{{t "new_messages"}}</a></p>
-{{template "write" .}}</div>
+{{template "write" .}}{{template "writes" $d}}</div>
 {{end}}

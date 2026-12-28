@@ -322,6 +322,12 @@ func TestTell(t *testing.T) {
 		if text := <-got; text != "it's here" || len(got) > 0 {
 			t.Errorf("heard %q, and %d more", text, len(got))
 		}
+		if err := errors.Join(d.Tell(ctx, name+" other", "no"), d.Tell(ctx, name, "at once")); err != nil {
+			t.Fatal(err)
+		}
+		if text := <-got; text != "at once" || len(got) > 0 {
+			t.Errorf("heard %q, and %d more", text, len(got))
+		}
 		stop()
 		if err := <-end; !errors.Is(err, context.Canceled) {
 			t.Errorf("Hear ends with %v", err)

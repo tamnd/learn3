@@ -34,6 +34,9 @@ type Options struct {
 
 	// Places returns the pages of some channels. A channel without one is not in the list on the page of its group. Without this function there is no list.
 	Places func(ctx context.Context, v access.Viewer, channels []group.Channel) (map[id.ID]Place, error)
+
+	// Settings has the address of the page where a member sets a kind of channel for themselves, by the name of the kind.
+	Settings map[string]string
 }
 
 // Place is the page of a channel.

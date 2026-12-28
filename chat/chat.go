@@ -20,6 +20,7 @@ import (
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/live"
 	"github.com/tamnd/learn3/pace"
 	"github.com/tamnd/learn3/ref"
 )
@@ -33,6 +34,7 @@ const (
 	MaxName   = 80   // characters in the name of a topic
 	MaxNonce  = 64   // bytes in the word that a client makes for a message
 	MaxUnread = 99   // the largest number of unread messages that the service counts
+	MaxHere   = 200  // people in a group that shows who is there and who writes
 )
 
 const (
@@ -124,6 +126,12 @@ type Options struct {
 	// Deleted hears that messages of a conversation went away, with the newest one that is left, or zero. It is in the same transaction too.
 	Deleted func(tx *db.Tx, space, last id.ID) error
 
+	// Live returns the hub that knows who has a chat open. Without it, nobody sees who is there and who writes.
+	Live func() *live.Hub
+
+	// Crowd returns how many people a channel is for. When there are more than MaxHere, nobody sees who is there. Without it, only conversations show it.
+	Crowd func(ctx context.Context, v access.Viewer, channel id.ID) (int, error)
+
 	// Pace is the speed of a person. A message uses 1. The default is 30 in a minute, and 30 at once.
 	Pace *pace.Limiter
 
@@ -146,6 +154,7 @@ type Service struct {
 	opt     Options
 	profile doc.Profile
 	html    doc.Renderer
+	typing  *pace.Limiter // for the signals that a person writes
 }
 
 // New returns the service.
@@ -165,7 +174,7 @@ func New(d *db.DB, opt Options) (*Service, error) {
 			return nil, err
 		}
 	}
-	return &Service{db: d, opt: opt, profile: doc.Message.In(opt.Subject), html: doc.Renderer{Math: opt.Math}}, nil
+	return &Service{db: d, opt: opt, profile: doc.Message.In(opt.Subject), html: doc.Renderer{Math: opt.Math}, typing: &pace.Limiter{PerMinute: 30, Burst: 10}}, nil
 }
 
 // Name returns "chat".
