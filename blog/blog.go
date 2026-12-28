@@ -501,6 +501,11 @@ func (s *Service) explain(ctx context.Context, a *row, list []ref.Ref) error {
 	return nil
 }
 
+// Details is the data of the events article.created, article.edited and article.deleted.
+type Details struct {
+	Published id.ID `json:"published"` // the time of the first publishing
+}
+
 func (s *Service) event(tx *db.Tx, kind string, a row, about []ref.Ref) error {
-	return event.Append(tx, event.Event{Kind: kind, Actor: a.Author, Object: ref.Of(ref.Article, a.ID), About: about, Author: a.Author, Audience: a.Audience, At: s.now()}, nil)
+	return event.Append(tx, event.Event{Kind: kind, Actor: a.Author, Object: ref.Of(ref.Article, a.ID), About: about, Author: a.Author, Audience: a.Audience, At: s.now()}, Details{a.Published})
 }

@@ -234,6 +234,8 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 .head .menu > summary { padding: .35rem; border-radius: 50%; color: var(--ink-3); }
 .head .menu > summary:hover { background: var(--fill); color: var(--ink); }
 .menu li a.bad { color: var(--bad); }
+.why { margin: 0 0 .25rem 3.25rem; color: var(--ink-3); font-size: .8125rem; }
+.why a { color: inherit; font-weight: 600; }
 .entry > .answers { margin-bottom: .1rem; }
 .entry .text > p { margin-bottom: .65em; }
 .entry .text > :last-child, .quoted .text > :last-child { margin-bottom: 0; }

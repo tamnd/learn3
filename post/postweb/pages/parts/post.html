@@ -65,7 +65,7 @@
 
 {{define "posts"}}{{if .Posts}}<ol class="entries">
 {{range .Posts}}{{if .Seen}}<li class="seen">{{t "seen"}}</li>
-{{end}}<li>{{template "post" .}}</li>
+{{end}}<li>{{with .Why}}<p class="why">{{.}}</p>{{end}}{{if .Other}}{{.Other}}{{else}}{{template "post" .}}{{end}}</li>
 {{end}}</ol>{{end}}
 {{template "older" .Next}}{{end}}
 

@@ -401,6 +401,11 @@ func TestLists(t *testing.T) {
 			t.Errorf("the articles of kim are %+v, %v", l, err)
 		}
 
+		draft := w.create("Not ready", "One.")
+		if some, err := w.Some(w.ctx, kim, []id.ID{draft.ID, a.ID}); err != nil || len(some) != 1 || some[0].ID != a.ID {
+			t.Errorf("some articles are %+v, %v", some, err)
+		}
+
 		w.blocked = true
 		w.is("all for lan", w.titles(w.All(w.ctx, lan, 0)), "Kernel")
 		_, err = w.Read(w.ctx, lan, a.ID)
@@ -525,6 +530,17 @@ func TestModerators(t *testing.T) {
 		_, err = w.Get(w.ctx, kim, a.ID)
 		w.kind(err, errs.NotFound)
 		w.is("the events", w.events(), "created2 edited0 edited0 edited2 deleted0")
+
+		// Each event has the time when the article came out, so that a list of another feature keeps its order.
+		type one struct{ Data string }
+		var list []one
+		do(func(tx *db.Tx) (err error) {
+			list, err = tx.All[one]("SELECT DISTINCT data FROM event")
+			return err
+		})
+		if want := fmt.Sprintf(`{"published":"%v"}`, id.At(a.Published)); len(list) != 1 || list[0].Data != want {
+			t.Errorf("the events have %v, want %s", list, want)
+		}
 	})
 }
 

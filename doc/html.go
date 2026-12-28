@@ -392,7 +392,9 @@ func (w *writer) code(lang, code string) {
 func itoa(n int) string { return strconv.Itoa(n) }
 
 // Marks returns the references that a stored text needs, each one once. A page collects them from all its texts and asks for the cards once.
-func Marks(stored string) []ref.Ref {
+func Marks(stored string) []ref.Ref { return marked(stored, refOpen, spoilerOpen) }
+
+func marked(stored string, kinds ...string) []ref.Ref {
 	var out []ref.Ref
 	seen := map[ref.Ref]bool{}
 	for {
@@ -401,7 +403,7 @@ func Marks(stored string) []ref.Ref {
 			return out
 		}
 		stored = stored[i:]
-		for _, open := range []string{refOpen, spoilerOpen} {
+		for _, open := range kinds {
 			rest, ok := strings.CutPrefix(stored, open)
 			if !ok {
 				continue
@@ -452,6 +454,8 @@ type View struct {
 	Cards map[ref.Ref]ref.Card
 	// Open says whether the viewer has finished an exercise, and then its spoilers are open.
 	Open func(ref.Ref) bool
+	// Opened is Open for a program that must look for the answer. Finish asks it once for all spoilers of its texts that name an exercise.
+	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
 	// Word gives the word for the kind of a block, as "theorem", and for "hidden" and "solution", in the language of the page. Without it the words are English.
 	Word func(kind string) string
 }
@@ -519,6 +523,19 @@ func Finish(ctx context.Context, look ref.Lookup, v View, texts ...*string) erro
 			return err
 		}
 		v.Cards = cards
+	}
+	if v.Opened != nil {
+		var exercises []ref.Ref
+		for _, t := range texts {
+			exercises = append(exercises, marked(*t, spoilerOpen)...)
+		}
+		if len(exercises) > 0 {
+			open, err := v.Opened(ctx, exercises)
+			if err != nil {
+				return err
+			}
+			v.Open = func(r ref.Ref) bool { return open[r] }
+		}
 	}
 	for _, t := range texts {
 		*t = Fill(*t, v)

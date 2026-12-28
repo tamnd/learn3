@@ -2,6 +2,7 @@
 package noteweb
 
 import (
+	"context"
 	"embed"
 	"encoding/json/v2"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/note"
+	"github.com/tamnd/learn3/ref"
 	"github.com/tamnd/learn3/ui"
 )
 
@@ -38,6 +40,9 @@ type Options struct {
 
 	// Post and Article are the addresses of the forms for a new post and a new article, as "/posts/new". Then a note has buttons that begin one with its text: the form gets the id of the note in "from".
 	Post, Article string
+
+	// Opened says which exercises the viewer finished. A hidden text with the solution of such an exercise is open.
+	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
 
 	// Report shows the button that reports a note to the moderators.
 	Report bool
@@ -90,7 +95,9 @@ func (a *Web) Routes(m *httpx.Mux) {
 
 func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
 
-func (a *Web) view(r *http.Request) doc.View { return doc.View{Word: a.u.Word(r)} }
+func (a *Web) view(r *http.Request) doc.View {
+	return doc.View{Word: a.u.Word(r), Opened: a.opt.Opened}
+}
 
 // number reads an id from an address. A broken one is a page that does not exist.
 func number(s string) (id.ID, error) {

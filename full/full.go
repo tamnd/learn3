@@ -386,12 +386,28 @@ func New(opt Options) (*Site, error) {
 		}
 	}
 
+	// A text that gives a solution away is open for a person who finished the exercise.
+	var opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+	if has("practice") {
+		opened = func(ctx context.Context, x []ref.Ref) (map[ref.Ref]bool, error) {
+			return exercises.Opened(ctx, access.From(ctx), x...)
+		}
+	}
+	// The timeline Near your study. The pages of the articles come later than this function, and before the first request.
+	var blogWeb *blogweb.Web
+	var nearby func(r *http.Request, before id.ID) (postweb.Near, error)
+	if has("tag") && has("library") && (has("path") || has("progress")) {
+		nearby = func(r *http.Request, before id.ID) (postweb.Near, error) {
+			return near{ways{content, known, exercises}, pages, tags, cards, paths, blogWeb, time.Now}.find(r, before)
+		}
+	}
+
 	// The posts with a tag, or about a theorem. A post can have an old name of the theorem.
 	var about func(thing ref.Ref) post.Find
 	var postsAbout func(r *http.Request, thing ref.Ref) (template.HTML, error)
 	var postWeb *postweb.Web
 	if has("post") {
-		if postWeb, err = postweb.New(posts, shell, postweb.Options{React: reactor, Starts: starts, Begin: begin, Report: report}); err != nil {
+		if postWeb, err = postweb.New(posts, shell, postweb.Options{React: reactor, Starts: starts, Begin: begin, Opened: opened, Near: nearby, Report: report}); err != nil {
 			return nil, err
 		}
 		show[ref.Post] = postWeb.Inspect
@@ -420,9 +436,8 @@ func New(opt Options) (*Site, error) {
 		}
 		features = append(features, posts, postapi.New(posts, api), postWeb)
 	}
-	var blogWeb *blogweb.Web
 	if has("blog") {
-		if blogWeb, err = blogweb.New(articles, shell, blogweb.Options{URL: opt.URL, React: reactor, Write: newPost, Begin: begin, Report: report}); err != nil {
+		if blogWeb, err = blogweb.New(articles, shell, blogweb.Options{URL: opt.URL, React: reactor, Write: newPost, Begin: begin, Opened: opened, Report: report}); err != nil {
 			return nil, err
 		}
 		show[ref.Article] = blogWeb.Inspect
@@ -430,7 +445,7 @@ func New(opt Options) (*Site, error) {
 	}
 	var noteWeb *noteweb.Web
 	if has("note") {
-		if noteWeb, err = noteweb.New(notes, shell, noteweb.Options{URL: opt.URL, Post: newPost, Article: newArticle, Report: report}); err != nil {
+		if noteWeb, err = noteweb.New(notes, shell, noteweb.Options{URL: opt.URL, Post: newPost, Article: newArticle, Opened: opened, Report: report}); err != nil {
 			return nil, err
 		}
 		show[ref.Note] = noteWeb.Inspect

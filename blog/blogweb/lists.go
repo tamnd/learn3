@@ -150,6 +150,28 @@ func (a *Web) Tagged(r *http.Request, tag ref.Ref) (template.HTML, error) {
 	return a.web.Part(r, "list", d)
 }
 
+// Some returns the public articles among some ids as HTML, each one alone, for a list with things of other features.
+func (a *Web) Some(r *http.Request, articles []id.ID) (map[id.ID]template.HTML, error) {
+	list, err := a.s.Some(r.Context(), viewer(r), articles)
+	if err != nil {
+		return nil, err
+	}
+	all := make([]*blog.Article, len(list))
+	for i := range list {
+		all[i] = &list[i]
+	}
+	if err := a.s.Finish(r.Context(), viewer(r), a.view(r), all...); err != nil {
+		return nil, err
+	}
+	out := map[id.ID]template.HTML{}
+	for _, x := range list {
+		if out[x.ID], err = a.web.Part(r, "single", x); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
 // some is the number of articles on the page of a concept.
 const some = 5
 

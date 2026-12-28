@@ -356,3 +356,29 @@ func TestSides(t *testing.T) {
 		}
 	}
 }
+
+// A person who finished an exercise sees the solutions of it without a click. One question is enough for all texts.
+func TestOpened(t *testing.T) {
+	var texts [2]string
+	for i, s := range []string{"::: spoiler exr:a\nb\n:::\n\n::: spoiler exr:c\nd\n:::", "::: spoiler exr:a\ne\n:::"} {
+		d, _ := doc.Parse(s, doc.Post.In("math"))
+		texts[i], _ = (&doc.Renderer{}).Render(d)
+	}
+	plain, asked := "<p>a</p>", 0
+	v := doc.View{Word: func(k string) string { return k }, Opened: func(_ context.Context, list []ref.Ref) (map[ref.Ref]bool, error) {
+		asked++
+		if len(list) < 2 {
+			t.Errorf("the question has %v", list)
+		}
+		return map[ref.Ref]bool{{Kind: ref.Exercise, Key: "math/exr:a"}: true}, nil
+	}}
+	if err := doc.Finish(t.Context(), nil, v, &texts[0], &texts[1], &plain); err != nil {
+		t.Fatal(err)
+	}
+	if a, b := strings.Count(texts[0], " open>"), strings.Count(texts[1], " open>"); a != 1 || b != 1 || asked != 1 {
+		t.Errorf("%d and %d texts are open after %d questions", a, b, asked)
+	}
+	if err := doc.Finish(t.Context(), nil, v, &plain); err != nil || asked != 1 {
+		t.Errorf("a page without a hidden text asked, or gave %v", err)
+	}
+}
