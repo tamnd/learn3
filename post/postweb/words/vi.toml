@@ -1,6 +1,8 @@
 feed = "Bảng tin"
 following = "Đang theo dõi"
 everybody = "Mọi người"
+near = "Gần bài học"
+near_rule = "Ở đây có các bài đăng và bài viết công khai về bước tiếp theo trong các lộ trình của bạn, về các khái niệm mà những bước đó cần, và về các khái niệm mà bạn làm sai trong 14 ngày qua. Nếu bạn chưa có lộ trình, mục tiếp theo của cuốn sách bạn đọc gần nhất là bước của bạn. Bài mới nhất ở trên cùng, và mỗi người có nhiều nhất hai bài trên một trang."
 write_post = "Viết một bài..."
 write_reply = "Viết câu trả lời..."
 publish = "Đăng"

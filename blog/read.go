@@ -134,6 +134,12 @@ func (s *Service) About(ctx context.Context, v access.Viewer, thing ref.Ref, bef
 	return s.list(ctx, v, before, "t.aud = 2 AND t.id IN (SELECT article FROM blog_about WHERE kind = ? AND name {{in texts}})", string(thing.Kind), db.List(keys))
 }
 
+// Some returns the public articles among some ids, at most PageSize of them.
+func (s *Service) Some(ctx context.Context, v access.Viewer, articles []id.ID) ([]Article, error) {
+	l, err := s.list(ctx, v, 0, "t.aud = 2 AND t.id {{in ids}}", db.List(articles))
+	return l.Articles, err
+}
+
 // Writer returns the person with a handle.
 func (s *Service) Writer(ctx context.Context, handle string) (access.Person, error) {
 	found, err := s.opt.People.Handles(ctx, []string{handle})

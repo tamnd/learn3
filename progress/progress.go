@@ -429,6 +429,29 @@ func (s *Service) All(ctx context.Context, v access.Viewer) ([]Concept, error) {
 	return out, nil
 }
 
+// Wrong returns the concepts of the exercises and cards that a person had wrong since a time, the last one first. A later good result does not take a concept away.
+func (s *Service) Wrong(ctx context.Context, v access.Viewer, since time.Time) ([]ref.Ref, error) {
+	if !v.SignedIn() {
+		return nil, errSignIn
+	}
+	list, err := s.rows(ctx, "person = ? AND at >= ? AND score = ? AND kind IN (?, ?) ORDER BY at DESC, id DESC", v.User, since, Wrong, string(Exercise), string(Card))
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	refs := make([]ref.Ref, len(list))
+	for i, x := range list {
+		refs[i] = x.Concept
+	}
+	now, err := s.opt.Current(ctx, refs...)
+	var out []ref.Ref
+	for _, r := range refs {
+		if x, ok := now[r]; ok && !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	return out, err
+}
+
 // judge sorts the rows by concept. The names lead to the concept of each name.
 func judge(list []row, names map[ref.Ref]ref.Ref) map[ref.Ref]Concept {
 	out := map[ref.Ref]Concept{}

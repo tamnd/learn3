@@ -39,8 +39,27 @@ type Options struct {
 	// Begin returns the first text of a new post from another thing, as a note of the viewer. The address of the form names the thing in "from". Without it, a new post is empty.
 	Begin func(r *http.Request, from string) (title, text string, err error)
 
+	// Opened says which exercises the viewer finished. A hidden text with the solution of such an exercise is open.
+	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+
+	// Near finds things about what a member studies now. Then the feed has the timeline Near your study.
+	Near func(r *http.Request, before id.ID) (Near, error)
+
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool
+}
+
+// Near is a page of the timeline Near your study, the newest thing first.
+type Near struct {
+	Things []Thing
+	Next   id.ID // the parameter "before" of the next page, or zero
+}
+
+// Thing is a post, or a thing of another feature with its HTML.
+type Thing struct {
+	Post  id.ID
+	Other template.HTML
+	Why   template.HTML // why it is there, in one line
 }
 
 // Web is the feature with the pages.
@@ -67,6 +86,9 @@ func (a *Web) Name() string { return "post.web" }
 func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /feed", a.following)
 	m.Page("GET /feed/all", a.public)
+	if a.opt.Near != nil {
+		m.Page("GET /feed/near", a.near, httpx.Member())
+	}
 
 	m.Page("GET /posts/new", a.newPage, httpx.Member())
 	if a.s.Pictures() != nil {
@@ -87,7 +109,9 @@ func (a *Web) Routes(m *httpx.Mux) {
 
 func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
 
-func (a *Web) view(r *http.Request) doc.View { return doc.View{Word: a.u.Word(r)} }
+func (a *Web) view(r *http.Request) doc.View {
+	return doc.View{Word: a.u.Word(r), Opened: a.opt.Opened}
+}
 
 // number reads an id from an address. A broken one is a page that does not exist.
 func number(s string) (id.ID, error) {
@@ -114,6 +138,8 @@ type item struct {
 	Seen   bool          // the first one that the viewer saw on the last visit
 	Back   string        // the page and the place in it, for a form in the post
 	Start  template.HTML // the first words of the thing on the card
+	Why    template.HTML // why the post is in the timeline Near your study
+	Other  template.HTML // a thing of another feature in this place. Then there is no post
 
 	Reactions template.HTML
 }
@@ -212,11 +238,12 @@ func (a *Web) one(r *http.Request, x id.ID) (*item, error) {
 }
 
 type feed struct {
-	Following bool
-	Posts     []item
-	Before    bool // this is not the first page
-	Next      string
-	Form      draft
+	Tab    string // following, everybody or near
+	Near   bool   // the feed has the tab with this name
+	Posts  []item
+	Before bool // this is not the first page
+	Next   string
+	Form   draft
 }
 
 func (a *Web) feed(w http.ResponseWriter, r *http.Request, following bool, list func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error)) error {
@@ -228,7 +255,10 @@ func (a *Web) feed(w http.ResponseWriter, r *http.Request, following bool, list 
 	if err != nil {
 		return err
 	}
-	d := feed{Following: following, Before: before != 0, Form: a.blank()}
+	d := feed{Tab: "everybody", Near: a.opt.Near != nil, Before: before != 0, Form: a.blank()}
+	if following {
+		d.Tab = "following"
+	}
 	if d.Posts, err = a.items(r, page.Posts); err != nil {
 		return err
 	}
@@ -262,6 +292,45 @@ func (a *Web) following(w http.ResponseWriter, r *http.Request) error {
 
 func (a *Web) public(w http.ResponseWriter, r *http.Request) error {
 	return a.feed(w, r, false, a.s.Public)
+}
+
+// near shows the posts and other things about what a member studies now.
+func (a *Web) near(w http.ResponseWriter, r *http.Request) error {
+	before, err := number(r.URL.Query().Get("before"))
+	if err != nil {
+		return err
+	}
+	found, err := a.opt.Near(r, before)
+	if err != nil {
+		return err
+	}
+	var ids []id.ID
+	for _, t := range found.Things {
+		if t.Post != 0 {
+			ids = append(ids, t.Post)
+		}
+	}
+	page, err := a.s.Found(r.Context(), viewer(r), func(context.Context, access.Viewer, id.ID) ([]id.ID, id.ID, error) { return ids, 0, nil }, 0)
+	if err != nil {
+		return err
+	}
+	posts, err := a.items(r, page.Posts)
+	if err != nil {
+		return err
+	}
+	d := feed{Tab: "near", Near: true, Before: before != 0, Form: a.blank()}
+	for _, t := range found.Things {
+		if t.Other != "" {
+			d.Posts = append(d.Posts, item{Other: t.Other, Why: t.Why})
+		} else if i := slices.IndexFunc(posts, func(p item) bool { return p.ID == t.Post }); i >= 0 {
+			posts[i].Lone, posts[i].Why = true, t.Why
+			d.Posts = append(d.Posts, posts[i])
+		}
+	}
+	if found.Next != 0 {
+		d.Next = found.Next.String()
+	}
+	return a.web.Show(w, r, "feed", d)
 }
 
 // Of returns the posts of one person as HTML, for the page of the person. The page is at the address of the request, which can have the parameter "before".

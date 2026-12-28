@@ -17,9 +17,14 @@
 
 {{define "words"}}{{with .Summary}}<span class="start">{{.}}</span>{{else}}{{with .Start}}<span class="start">{{doc .}}</span>{{end}}{{end}}{{end}}
 
+{{define "entry"}}<article class="entry"><header class="head">{{template "by" .Author}} <span class="quiet">{{short .Published}}</span></header>
+<a class="thing story" href="{{.URL}}" lang="{{.Lang}}"><b>{{doc .Heading}}</b>{{template "words" .}}</a></article>{{end}}
+
+{{define "single"}}<link rel="stylesheet" href="{{asset "articles.css"}}">
+{{template "entry" .}}{{end}}
+
 {{define "entries"}}<ol class="entries">
-{{range .Articles}}<li><article class="entry"><header class="head">{{template "by" .Author}} <span class="quiet">{{short .Published}}</span></header>
-<a class="thing story" href="{{.URL}}" lang="{{.Lang}}"><b>{{doc .Heading}}</b>{{template "words" .}}</a></article></li>
+{{range .Articles}}<li>{{template "entry" .}}</li>
 {{end}}</ol>{{end}}
 
 {{define "list"}}<link rel="stylesheet" href="{{asset "articles.css"}}">

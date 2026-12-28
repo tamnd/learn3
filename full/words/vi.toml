@@ -11,6 +11,9 @@ today_done = "Không còn gì đợi bạn. Hôm nay bạn đã xong."
 today_new = "Bạn muốn học gì? Hãy tạo một lộ trình đến mục tiêu, hoặc mở một cuốn sách. Sau đó trang này sẽ cho bạn thấy bước tiếp theo và các thẻ nhớ quay lại."
 today_path = "Lộ trình mới"
 today_library = "Đến thư viện"
+near_step = "Về {0}, trong {1}"
+near_need = "Về {0}, mà bước tiếp theo của bạn trong {1} cần đến"
+near_wrong = "Về {0}, mà bạn đã sai trong một bài tập hoặc một thẻ nhớ"
 
 [errors]
 "there is no such exercise" = "không có bài tập này"

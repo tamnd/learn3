@@ -113,7 +113,7 @@ func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error {
 		return err
 	}
 	// Other features keep a copy of the audience. The event brings the new one to them.
-	return s.event(tx, "article.edited", row{ID: a.ID, Author: a.Author, Audience: a.Audience}, s.mentions(a.fields))
+	return s.event(tx, "article.edited", row{ID: a.ID, Author: a.Author, Audience: a.Audience, Published: a.Published}, s.mentions(a.fields))
 }
 
 // Remove deletes an article for a moderator.
@@ -122,7 +122,7 @@ func (s *Service) Remove(tx *db.Tx, object ref.Ref) error {
 	if err != nil {
 		return err
 	}
-	return s.remove(tx, row{ID: a.ID, Author: a.Author, Live: true})
+	return s.remove(tx, row{ID: a.ID, Author: a.Author, Live: true, Published: a.Published})
 }
 
 // file returns a text as a Markdown file.

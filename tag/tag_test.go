@@ -50,7 +50,7 @@ func (w *world) Blocks(context.Context, id.ID, id.ID) (bool, error)          { r
 func each(t *testing.T, fn func(w *world)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := &world{t: t, d: d, ctx: t.Context(), bus: event.NewBus(d, slog.New(slog.DiscardHandler)), now: time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC), hidden: map[id.ID][]id.ID{}}
-		s, err := New(d, Options{People: w, Things: []ref.Kind{ref.Post, ref.Note}, Now: func() time.Time { return w.now }})
+		s, err := New(d, Options{People: w, Things: []ref.Kind{ref.Post, ref.Note, ref.Article}, Now: func() time.Time { return w.now }})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,6 +70,12 @@ func (w *world) ok(err error) {
 // says writes an event about a thing that was made some days ago, with references as "tag:knots stmt:math/thm:rank". It returns the id.
 func (w *world) says(kind string, thing ref.Kind, days, n int, author id.ID, aud access.Audience, about string) id.ID {
 	w.t.Helper()
+	return w.sends(kind, thing, days, n, author, aud, about, nil)
+}
+
+// sends is says with the data of the event.
+func (w *world) sends(kind string, thing ref.Kind, days, n int, author id.ID, aud access.Audience, about string, details any) id.ID {
+	w.t.Helper()
 	x := id.At(w.now.AddDate(0, 0, -days)) + id.ID(n)
 	e := event.Event{Kind: string(thing) + "." + kind, Actor: author, Author: author, Object: ref.Of(thing, x), Audience: aud}
 	for s := range strings.FieldsSeq(about) {
@@ -77,7 +83,7 @@ func (w *world) says(kind string, thing ref.Kind, days, n int, author id.ID, aud
 		w.ok(err)
 		e.About = append(e.About, r)
 	}
-	w.ok(w.d.Write(w.ctx, func(tx *db.Tx) error { return event.Append(tx, e, nil) }))
+	w.ok(w.d.Write(w.ctx, func(tx *db.Tx) error { return event.Append(tx, e, details) }))
 	w.ok(w.bus.Drain(w.ctx))
 	return x
 }
@@ -189,4 +195,69 @@ func TestCards(t *testing.T) {
 	if _, err := Read("12"); errs.KindOf(err) != errs.NotFound {
 		t.Errorf("the error is %v", err)
 	}
+}
+
+func TestPublic(t *testing.T) {
+	each(t, func(w *world) {
+		all, about := access.Everybody, []ref.Ref{{Kind: ref.Concept, Key: "math/rank"}, {Kind: ref.Section, Key: "math/A1/rank"}}
+		has := func(v access.Viewer, want ...id.ID) []Use {
+			w.t.Helper()
+			list, next, err := w.Public(w.ctx, v, about, []ref.Kind{ref.Post, ref.Article}, 0)
+			w.ok(err)
+			var got []id.ID
+			for _, u := range list {
+				x, _ := u.Thing.ID()
+				got = append(got, x)
+			}
+			if !slices.Equal(got, want) || next != 0 {
+				w.t.Fatalf("the list has %v and next %v, want %v", got, next, want)
+			}
+			return list
+		}
+		has(access.Viewer{})
+		a := w.says("created", ref.Post, 5, 1, kim, all, "concept:math/rank section:math/A1/rank tag:knots")
+		b := w.says("created", ref.Post, 4, 1, kim, all, "concept:math/rank")
+		c := w.says("created", ref.Post, 3, 1, lan, all, "section:math/A1/rank")
+		w.says("created", ref.Post, 2, 1, lan, access.In(lan), "concept:math/rank")
+		w.says("created", ref.Post, 2, 2, lan, all, "concept:math/kernel")
+		w.says("created", ref.Note, 2, 3, lan, all, "concept:math/rank")
+		if list := has(access.Viewer{User: minh}, c, b, a); len(list[2].About) != 2 || list[2].Author != kim {
+			w.t.Errorf("the first post is %+v", list[2])
+		}
+		has(access.Viewer{User: lan, Spaces: []id.ID{lan}}, b, a)
+
+		// The place of an article is the time when it came out. A person has at most two things on a page.
+		d := w.sends("created", ref.Article, 9, 1, kim, all, "concept:math/rank", map[string]any{"published": id.At(w.now.AddDate(0, 0, -1))})
+		has(access.Viewer{User: minh}, d, c, b)
+		w.sends("edited", ref.Article, 9, 1, kim, all, "concept:math/rank", map[string]any{"published": id.At(w.now.AddDate(0, 0, -8))})
+		has(access.Viewer{User: minh}, c, b, a)
+		w.hidden[minh] = []id.ID{kim}
+		has(access.Viewer{User: minh}, c)
+	})
+}
+
+// The next page has what the first one did not show from other people, and it does not come back to a person whose things it skipped.
+func TestPublicPages(t *testing.T) {
+	each(t, func(w *world) {
+		for i := range publicPage + 5 {
+			for n := range 3 {
+				w.says("created", ref.Post, i+1, 10-n, id.ID(100+i), access.Everybody, "concept:math/rank")
+			}
+		}
+		about, seen, before := []ref.Ref{{Kind: ref.Concept, Key: "math/rank"}}, map[ref.Ref]bool{}, id.ID(0)
+		for page, want := range []int{publicPage, publicPage, 10} {
+			list, next, err := w.Public(w.ctx, access.Viewer{}, about, []ref.Kind{ref.Post}, before)
+			w.ok(err)
+			if len(list) != want || (next == 0) != (page == 2) {
+				w.t.Fatalf("page %d has %d things and next %v", page+1, len(list), next)
+			}
+			for _, u := range list {
+				if seen[u.Thing] {
+					w.t.Errorf("%s is there two times", u.Thing)
+				}
+				seen[u.Thing] = true
+			}
+			before = next
+		}
+	})
 }

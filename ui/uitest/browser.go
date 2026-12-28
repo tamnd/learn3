@@ -193,6 +193,16 @@ func (b *Browser) Data(name string) string {
 	return ""
 }
 
+// Has says if the page has an element of this kind with the attribute, as a details that is open.
+func (b *Browser) Has(kind, name string) bool {
+	for n := range b.page.Descendants() {
+		if n.Type == html.ElementNode && n.Data == kind && has(n, name) {
+			return true
+		}
+	}
+	return false
+}
+
 func (b *Browser) address(path string) string {
 	base, err := url.Parse(b.base)
 	if err != nil {

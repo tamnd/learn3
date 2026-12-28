@@ -332,6 +332,20 @@ func TestCards(t *testing.T) {
 		if c = w.state(kim, rank, Met, 1); c.Evidence[0].Score != Wrong {
 			t.Errorf("the reason is %+v", c.Evidence[0])
 		}
+		wrong := func(days int, want ...ref.Ref) {
+			t.Helper()
+			got, err := w.Wrong(w.ctx, kim, w.now.AddDate(0, 0, -days))
+			w.ok(err)
+			if !slices.Equal(got, want) {
+				t.Errorf("in %d days %v were wrong, want %v", days, got, want)
+			}
+		}
+		w.now = w.now.AddDate(0, 0, 3)
+		wrong(2)
+		wrong(4, rank)
+		if _, err := w.Wrong(w.ctx, access.Viewer{}, w.now); errs.KindOf(err) != errs.SignIn {
+			t.Errorf("a visitor gets %v", err)
+		}
 		send("review.deleted", 1, rank, nil)
 		w.state(kim, rank, Fresh, 0)
 
@@ -340,5 +354,13 @@ func TestCards(t *testing.T) {
 			t.Errorf("the reason from a check is %+v", c.Evidence[0])
 		}
 		send("review.done", 3, ref.Ref{Kind: ref.Concept, Key: "math/nothing"}, map[string]any{"grade": "good"})
+
+		// The last one is first, and a concept has its name of today.
+		send("review.done", 4, line, map[string]any{"grade": "again"})
+		w.now = w.now.Add(time.Hour)
+		w.done(kim, 9, "rank", "wrong", false, false)
+		wrong(1, rank, line)
+		w.renamed = true
+		wrong(1, height, line)
 	})
 }

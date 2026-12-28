@@ -1,6 +1,8 @@
 feed = "Feed"
 following = "Following"
 everybody = "Everybody"
+near = "Near your study"
+near_rule = "Here are the public posts and articles about the next steps of your paths, about the concepts that these steps need, and about the concepts that you had wrong in the last 14 days. If you have no path, the next section of the book that you read last is your step. The newest is first, and each person has at most two on a page."
 write_post = "Write a post..."
 write_reply = "Write a reply..."
 publish = "Post"

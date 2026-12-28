@@ -2,6 +2,7 @@
 package blogweb
 
 import (
+	"context"
 	"embed"
 	"encoding/json/v2"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
 	"github.com/tamnd/learn3/ui"
 )
 
@@ -34,6 +36,9 @@ type Options struct {
 
 	// Begin returns the first text of a new article from another thing, as a note of the viewer. The address of the form names the thing in "from". Without it, a new article is empty.
 	Begin func(r *http.Request, from string) (title, text string, err error)
+
+	// Opened says which exercises the viewer finished. A hidden text with the solution of such an exercise is open.
+	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
 
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool
@@ -88,7 +93,9 @@ func (a *Web) Routes(m *httpx.Mux) {
 
 func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
 
-func (a *Web) view(r *http.Request) doc.View { return doc.View{Word: a.u.Word(r)} }
+func (a *Web) view(r *http.Request) doc.View {
+	return doc.View{Word: a.u.Word(r), Opened: a.opt.Opened}
+}
 
 func missing() error { return errs.New(errs.NotFound, "this page does not exist") }
 

@@ -3,3 +3,5 @@
 <li><a href="?show=articles"{{if .Articles}} aria-current="page"{{end}}>{{t "articles"}}</a></li>
 </ul></nav>
 {{if .List}}{{.List}}{{else}}<p class="end">{{t "nothing_here"}}</p>{{end}}{{end}}
+
+{{define "why"}}{{if eq .Word "near_wrong"}}{{t .Word .About}}{{else}}{{t .Word .About .In}}{{end}}{{end}}
