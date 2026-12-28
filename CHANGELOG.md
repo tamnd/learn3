@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Channels with threads. In such a channel the members of a group ask questions and mark the answer that helps them, or start a discussion with comments in the order of time. The person who makes a channel chooses between messages and threads. A new class and a new community have the channel "Questions". People who look after the group can delete texts, and can close a thread and open it again. A program uses the parameter `channel` of `/api/v1/threads`. Run `learn3 migrate` after the update.
+
 ## 0.6.3 (2026-12-29)
 
 Messages between people, and more for the chat. You can write to one person or to a few people outside of a group, and a first message from a person whom you do not know waits as a request. In a channel you can edit, move and delete messages, and the bell tells you when somebody answers you or writes your name.

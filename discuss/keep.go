@@ -8,6 +8,7 @@ import (
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/archive"
 	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/ref"
 )
@@ -37,10 +38,12 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 		Kind       Kind
 		About      ref.Ref
 		Place      int
+		Thread     id.ID
+		Channel    id.ID
 	}
-	const about = ", t.title, t.kind, t.about, t.place FROM discuss_"
+	const about = ", t.title, t.kind, t.about, t.place, t.id AS thread, t.channel FROM discuss_"
 	filter, more := v.Where("t")
-	filter = " AND t.kind IN ('question', 'erratum', 'proof') AND t.hidden = 0 AND NOT (t.author {{in ids}}) AND " + filter
+	filter = " AND t.kind IN ('question', 'discussion', 'erratum', 'proof') AND t.hidden = 0 AND NOT (t.author {{in ids}}) AND (t.channel <> 0 OR " + filter + ")"
 	asked, said := []row{}, []row{}
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		if list := ids[ref.Thread]; list != nil {
@@ -71,6 +74,23 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 		_, ok := places[Spot{r.About, r.Place}]
 		return r.Kind.Room() && !ok
 	})
+	// And the channel says who can see its threads.
+	forums := map[id.ID]Forum{}
+	for _, r := range slices.Concat(asked, said) {
+		if _, ok := forums[r.Channel]; ok || r.Channel == 0 {
+			continue
+		}
+		f, err := s.Forum(ctx, v, r.Channel)
+		if err != nil && errs.KindOf(err) != errs.NotFound {
+			return nil, err
+		}
+		forums[r.Channel] = f
+	}
+	closed := func(r row) bool {
+		f := forums[r.Channel]
+		return r.Channel != 0 && (!f.Rights.Read || r.Thread <= f.floor())
+	}
+	asked, said = slices.DeleteFunc(asked, closed), slices.DeleteFunc(said, closed)
 	var people []id.ID
 	for _, r := range slices.Concat(asked, said) {
 		people = append(people, r.Author)
@@ -111,7 +131,7 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	return out, nil
 }
 
-// Export writes the questions, the reports of errors, the proofs, the answers, the checks, the comments and the replies of a person, with their old texts.
+// Export writes the questions, the other threads of channels, the reports of errors, the proofs, the answers, the checks, the comments and the replies of a person, with their old texts.
 func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error {
 	type old struct {
 		Title string    `json:"title,omitzero"`
@@ -130,6 +150,9 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Edited time.Time `json:"edited,omitzero"`
 		Hidden bool      `json:"hidden,omitzero"` // by a moderator
 		Before []old     `json:"before,omitzero"`
+
+		Channel id.ID `json:"channel,omitzero"` // the channel of a group
+		Kind    Kind  `json:"kind,omitzero"`    // discussion for a thread that is not a question
 	}
 	type report struct {
 		ID      id.ID     `json:"id"`
@@ -219,7 +242,11 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 				proven = append(proven, proof{t.ID, t.ID.Time(), t.About, p.Attempt, t.Body, t.Tried, p.Stage, p.Verdict, t.Edited, t.Hidden, texts[t.ID]})
 				continue
 			}
-			questions = append(questions, question{t.ID, t.ID.Time(), t.About, t.Title, t.Body, t.Tried, t.Marked, t.Edited, t.Hidden, texts[t.ID]})
+			kind := t.Kind
+			if kind == Question {
+				kind = ""
+			}
+			questions = append(questions, question{t.ID, t.ID.Time(), t.About, t.Title, t.Body, t.Tried, t.Marked, t.Edited, t.Hidden, texts[t.ID], t.Channel, kind})
 		}
 		rooms := map[id.ID]Spot{}
 		for t, err := range tx.Rows[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.kind IN ('comments', 'talk') AND t.id IN (SELECT thread FROM discuss_comment WHERE author = ?)", person) {

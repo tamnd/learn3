@@ -85,6 +85,7 @@ type world struct {
 	work   map[id.ID]Attempt
 	ties   map[ref.Ref][]ref.Ref // the concepts of the things
 	knows  map[id.ID][]ref.Ref
+	forums map[[2]id.ID]Forum // by channel and person
 }
 
 func each(t *testing.T, fn func(w *world)) {
@@ -116,6 +117,9 @@ func each(t *testing.T, fn func(w *world)) {
 					out = append(out, w.ties[x]...)
 				}
 				return out, nil
+			},
+			Forums: func(_ context.Context, v access.Viewer, channel id.ID) (Forum, error) {
+				return w.forums[[2]id.ID{channel, v.User}], nil
 			},
 			Known:     func(_ context.Context, v access.Viewer) ([]ref.Ref, error) { return w.knows[v.User], nil },
 			Helped:    func(context.Context, []ref.Ref) (map[ref.Ref]int, error) { return w.helped, nil },
@@ -153,8 +157,14 @@ func (w *world) fails(kind errs.Kind, err error) {
 // ask asks a question, one minute after the last text.
 func (w *world) ask(person id.ID, title string, about ref.Ref) Thread {
 	w.t.Helper()
+	return w.start(person, Draft{Title: title, Text: "Why?", About: about})
+}
+
+// start publishes a thread, one minute after the last text.
+func (w *world) start(person id.ID, n Draft) Thread {
+	w.t.Helper()
 	w.now = w.now.Add(time.Minute)
-	t, err := w.Ask(w.t.Context(), as(person), Draft{Title: title, Text: "Why?", About: about})
+	t, err := w.Ask(w.t.Context(), as(person), n)
 	w.ok(err)
 	return t
 }

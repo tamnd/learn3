@@ -357,6 +357,11 @@ func New(opt Options) (*Site, error) {
 			y := helper{content, known}
 			o.Concepts, o.Known = y.concepts, y.known
 		}
+		if has("group") {
+			o.Forums = func(ctx context.Context, v access.Viewer, channel id.ID) (discuss.Forum, error) {
+				return board(groups)(ctx, v, channel)
+			}
+		}
 		if questions, err = discuss.New(opt.DB, o); err != nil {
 			return nil, err
 		}
@@ -373,10 +378,15 @@ func New(opt Options) (*Site, error) {
 	}
 	if has("group") {
 		o := group.Options{People: accounts, MayWrite: mayWrite, IDs: ids, Pace: speed}
+		var moves []func(*db.Tx, id.ID, access.Audience) error
 		if has("chat") {
 			o.Kinds = append(o.Kinds, talks)
-			o.Shift = func(tx *db.Tx, channel id.ID, to access.Audience) error { return talk.Shift(tx, channel, to) }
+			moves = append(moves, func(tx *db.Tx, channel id.ID, to access.Audience) error { return talk.Shift(tx, channel, to) })
 		}
+		if questions != nil {
+			o.Kinds, moves = append(o.Kinds, forums), append(moves, questions.Shift)
+		}
+		o.Shift = shifts(moves...)
 		if groups, err = group.New(opt.DB, o); err != nil {
 			return nil, err
 		}
@@ -663,6 +673,12 @@ func New(opt Options) (*Site, error) {
 		if o.Near = content != nil && known != nil; o.Near && bell != nil {
 			o.Wishes = notify.SettingsPath
 		}
+		if groups != nil {
+			o.Above = func(ctx context.Context, v access.Viewer, f discuss.Forum) (ref.Card, error) {
+				return groupOf(ctx, groups, v, f.ID)
+			}
+			o.Aside = func(f discuss.Forum) string { return groupweb.AboutChannel(f.ID) }
+		}
 		if discussWeb, err = discussweb.New(questions, shell, o); err != nil {
 			return nil, err
 		}
@@ -833,6 +849,9 @@ func New(opt Options) (*Site, error) {
 		o := groupweb.Options{Find: accounts.Find, URL: opt.URL, Report: report}
 		if has("chat") {
 			o.Places = doors(talk)
+		}
+		if questions != nil {
+			o.Places = boards(o.Places)
 		}
 		groupWeb, err := groupweb.New(groups, shell, o)
 		if err != nil {

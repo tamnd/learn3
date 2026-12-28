@@ -20,7 +20,7 @@ func (s *Service) Texts(ctx context.Context, kind ref.Kind, from, to id.ID, limi
 		Hidden            bool
 		Title, Body, Lang string
 	}
-	query := "SELECT t.id, t.author, t.aud, t.aud_id, t.hidden, t.title, t.body, t.lang FROM discuss_thread t WHERE t.id >= ? AND t.id <= ? AND t.deleted = 0 AND t.kind IN ('question', 'erratum') ORDER BY t.id LIMIT ?"
+	query := "SELECT t.id, t.author, t.aud, t.aud_id, t.hidden, t.title, t.body, t.lang FROM discuss_thread t WHERE t.id >= ? AND t.id <= ? AND t.deleted = 0 AND t.kind IN ('question', 'discussion', 'erratum') ORDER BY t.id LIMIT ?"
 	if kind == ref.Comment {
 		query = `SELECT c.id, c.author, t.aud, t.aud_id, c.hidden, '' AS title, c.body, c.lang FROM discuss_comment c JOIN discuss_thread t ON t.id = c.thread
 			WHERE c.id >= ? AND c.id <= ? AND c.deleted = 0 AND t.kind <> 'proof' AND c.gives <> 'solution'

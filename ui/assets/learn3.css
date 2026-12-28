@@ -144,9 +144,10 @@ main { max-width: var(--measure); margin: 0 auto; }
 /* Forms */
 button, input, select, textarea { font: inherit; color: inherit; }
 label { display: block; }
-form.stack > label, form.stack > fieldset { margin: 1.25rem 0 .4rem; font-weight: 500; }
+form.stack > label, form.stack > fieldset, .tried > label { margin: 1.25rem 0 .4rem; font-weight: 500; }
 form.stack > fieldset > legend { padding: 0; margin-bottom: .4rem; }
 form.stack .check { font-weight: 400; }
+form.stack:has([value="discussion"]:checked) > .tried { display: none; }
 input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), textarea { display: block; width: 100%; padding: .7rem .9rem; background: var(--fill); border: 0; border-radius: var(--round); }
 input[type="file"] { color: var(--ink-3); font-size: .875rem; border-radius: 999px; }
 input[type="file"]::file-selector-button { min-height: 2.25rem; margin-right: .75rem; padding: .35rem 1rem; background: var(--fill); border: 0; border-radius: 999px; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
@@ -248,6 +249,7 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 
 /* What people write: a post, a reply, a comment. The picture is at the left, and all the rest has one edge. */
 .entries { list-style: none; margin: 1.75rem 0 0; padding: 0; }
+.asked ~ .quiet { margin-top: 1.75rem; }
 .entries > li + li { margin-top: 1.5rem; }
 .entries > li:has(> .here) { margin-block: 2.5rem; }
 .entry { position: relative; padding-left: 3.25rem; min-height: 2.5rem; scroll-margin-top: 1rem; }

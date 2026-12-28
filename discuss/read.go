@@ -43,6 +43,8 @@ type Query struct {
 	Proofs bool      // the proofs that other people check, and no questions. Open means the ones that need a reader
 	Near   bool      // the open questions that the viewer can perhaps answer, the oldest one first. Before is the last one of the page before, and the other fields have no meaning then
 	All    bool      // the questions, the reports and the proofs. Open has no meaning then
+
+	Channel id.ID // the threads of one channel, and Talks to All have no meaning then. Without it, no thread of a channel is there
 }
 
 // List is a page of questions, the one with the newest text first.
@@ -58,6 +60,9 @@ func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, err
 	}
 	if q.Before <= 0 {
 		q.Before = math.MaxInt64
+	}
+	if q.Channel != 0 {
+		return s.forumPage(ctx, v, q)
 	}
 	where, args := "t.active < ?", []any{q.Before}
 	if q.By != 0 {
@@ -93,11 +98,7 @@ func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, err
 	if err != nil {
 		return List{}, err
 	}
-	var next id.ID
-	if len(list) > pageSize {
-		list = list[:pageSize]
-		next = list[pageSize-1].Active
-	}
+	list, next := cut(list)
 	if q.Talks {
 		if list, err = s.enterAll(ctx, v, list); err != nil {
 			return List{}, err
@@ -105,6 +106,14 @@ func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, err
 	}
 	out, err := s.threads(ctx, v, list)
 	return List{out, next}, err
+}
+
+// cut takes the threads of one page from the ones that a query found, and returns where the next page starts.
+func cut(list []thread) ([]thread, id.ID) {
+	if len(list) <= pageSize {
+		return list, 0
+	}
+	return list[:pageSize], list[pageSize-1].Active
 }
 
 // Named returns the newest questions about some things, or with their names in the text, for a box on the page of a thing. The ones in the language of the viewer come first.
@@ -156,7 +165,7 @@ func words(refs []ref.Ref) []string {
 	return out
 }
 
-// list reads threads for a list. The kind is a condition in SQL. A hidden question is only there for its author.
+// list reads threads for a list. The kind is a condition in SQL. A hidden question is only there for its author. The threads of channels are not there, because only the channel says who can read them.
 func (s *Service) list(ctx context.Context, v access.Viewer, kind, where string, args ...any) (list []thread, err error) {
 	hidden, err := s.hidden(ctx, v)
 	if err != nil {
@@ -165,7 +174,7 @@ func (s *Service) list(ctx context.Context, v access.Viewer, kind, where string,
 	filter, more := v.Where("t")
 	all := slices.Concat([]any{v.User, db.List(hidden)}, more, args)
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		list, err = tx.All[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.kind "+kind+" AND t.deleted = 0 AND (t.hidden = 0 OR t.author = ?) AND NOT (t.author {{in ids}}) AND "+filter+" AND "+where, all...)
+		list, err = tx.All[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.kind "+kind+" AND t.channel = 0 AND t.deleted = 0 AND (t.hidden = 0 OR t.author = ?) AND NOT (t.author {{in ids}}) AND "+filter+" AND "+where, all...)
 		return err
 	})
 	return list, err
@@ -178,6 +187,14 @@ func (s *Service) hidden(ctx context.Context, v access.Viewer) ([]id.ID, error) 
 	}
 	list, err := s.opt.People.Hidden(ctx, v.User)
 	return append([]id.ID{}, list...), err
+}
+
+// unseen returns the people whose texts are not on a page for the viewer. A person who looks after a channel sees all texts in it.
+func (s *Service) unseen(ctx context.Context, v access.Viewer, f *Forum) ([]id.ID, error) {
+	if f != nil && f.Rights.Delete {
+		return []id.ID{}, nil
+	}
+	return s.hidden(ctx, v)
 }
 
 // Answer is an answer with all its replies, the oldest one first.
@@ -216,7 +233,7 @@ func (s *Service) Talk(ctx context.Context, v access.Viewer, x id.ID, page int) 
 }
 
 func (s *Service) talk(ctx context.Context, v access.Viewer, t thread, page int) (Talk, error) {
-	hidden, err := s.hidden(ctx, v)
+	hidden, err := s.unseen(ctx, v, t.forum)
 	if err != nil {
 		return Talk{}, err
 	}
@@ -321,7 +338,7 @@ func (s *Service) Locate(ctx context.Context, v access.Viewer, x id.ID) (address
 	if err != nil {
 		return "", 0, err
 	}
-	hidden, err := s.hidden(ctx, v)
+	hidden, err := s.unseen(ctx, v, t.forum)
 	if err != nil {
 		return "", 0, err
 	}
@@ -372,7 +389,7 @@ func (s *Service) threads(ctx context.Context, v access.Viewer, rows []thread) (
 	}
 	out := make([]Thread, len(rows))
 	for i, t := range rows {
-		o := Thread{ID: t.ID, Kind: t.Kind, About: t.About, N: t.Place, Answers: t.Answers, Marked: t.Marked, Active: t.Active, Hidden: t.Hidden}
+		o := Thread{ID: t.ID, Kind: t.Kind, About: t.About, N: t.Place, Answers: t.Answers, Marked: t.Marked, Active: t.Active, Hidden: t.Hidden, Closed: t.Closed, Channel: t.Channel, May: t.may()}
 		if t.ID != 0 {
 			o.At = t.ID.Time()
 		}
@@ -385,7 +402,7 @@ func (s *Service) threads(ctx context.Context, v access.Viewer, rows []thread) (
 		person, ok := persons[t.Author]
 		switch {
 		case t.Kind.Room():
-			o.Title, o.Heading, o.HTML, o.Card, o.Owner, o.Closed, o.Private = t.Title, html.EscapeString(t.Title), t.HTML, t.card, t.owner, t.Closed, t.Audience != access.Everybody
+			o.Title, o.Heading, o.HTML, o.Card, o.Owner, o.Private = t.Title, html.EscapeString(t.Title), t.HTML, t.card, t.owner, t.Audience != access.Everybody
 		case !ok || !t.Deleted.IsZero():
 			o.Removed = true
 		case !t.Hidden || t.Author == v.User:

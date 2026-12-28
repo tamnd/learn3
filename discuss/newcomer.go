@@ -9,7 +9,7 @@ import (
 	"github.com/tamnd/learn3/id"
 )
 
-// Newcomers has the limits for new accounts. A person is new for some days and until some answers or questions stayed up for one day. A text does not count while a moderator hides it. The zero value has no limits.
+// Newcomers has the limits for new accounts. The texts in the channels of groups have no limit, and they do not count, because a group looks after its own members. A person is new for some days and until some answers or questions stayed up for one day. A text does not count while a moderator hides it. The zero value has no limits.
 type Newcomers struct {
 	Days      int // the age of the account
 	Stayed    int // the number of texts that stayed up
@@ -28,19 +28,23 @@ func (s *Service) newcomer(tx *db.Tx, v access.Viewer, answer bool) error {
 	if v.Staff || *n == (Newcomers{}) {
 		return nil
 	}
+	const up = " AND id < ? AND deleted = 0 AND hidden = 0"
+	public := [2]string{
+		"WHERE author = ? AND channel = 0",
+		"WHERE author = ? AND NOT EXISTS (SELECT 1 FROM discuss_thread t WHERE t.id = discuss_comment.thread AND t.channel <> 0)",
+	}
 	yesterday := id.At(s.now().Add(-day))
 	if s.now().Sub(v.User.Time()) >= time.Duration(n.Days)*day {
-		const up = "WHERE author = ? AND id < ? AND deleted = 0 AND hidden = 0"
-		stayed, err := tx.One[int]("SELECT COUNT(*) FROM (SELECT id FROM discuss_thread "+up+" UNION ALL SELECT id FROM discuss_comment "+up+" LIMIT ?) x", v.User, yesterday, v.User, yesterday, n.Stayed)
+		stayed, err := tx.One[int]("SELECT COUNT(*) FROM (SELECT id FROM discuss_thread "+public[0]+up+" UNION ALL SELECT id FROM discuss_comment "+public[1]+up+" LIMIT ?) x", v.User, yesterday, v.User, yesterday, n.Stayed)
 		if err != nil || stayed >= n.Stayed {
 			return err
 		}
 	}
-	table, most := "discuss_thread", n.Questions
+	from, most := "discuss_thread "+public[0], n.Questions
 	if answer {
-		table, most = "discuss_comment", n.Answers
+		from, most = "discuss_comment "+public[1], n.Answers
 	}
-	wrote, err := tx.One[int]("SELECT COUNT(*) FROM "+table+" WHERE author = ? AND id >= ?", v.User, yesterday)
+	wrote, err := tx.One[int]("SELECT COUNT(*) FROM "+from+" AND id >= ?", v.User, yesterday)
 	switch {
 	case err != nil || wrote < most:
 		return err

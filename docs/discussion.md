@@ -55,6 +55,8 @@ When an article becomes a draft again, or when a note has no link any more, othe
 
 A talk belongs to the place of the prompt in the list. When a new edition of a book puts another prompt in that place, the old comments are below the new prompt.
 
+A group can have channels for its own questions and discussions. [groups.md](groups.md#questions-and-discussions) says how they work and who can read them.
+
 ## Errors in the books
 
 When you find an error in a book, select the words and press "Report an error". The page of each section, theorem and exercise has the same link at its end. The form shows the reports about the same text that still wait, so you can add a comment there instead of a second report. You need an account to report an error. Everybody can read the reports, and the page `/questions/errors` has the ones that wait.
@@ -136,4 +138,4 @@ The export of your data has all your questions, answers and their old texts. Whe
 | Questions, reports and proofs of a new person in one day | 5 |
 | Answers, checks, comments and replies of a new person in one day | 20 |
 
-A person is new for three days, and until three of their texts stayed up for one day.
+A person is new for three days, and until three of their texts stayed up for one day. The two limits for a new person do not count for the channels of a group, and the texts there do not count as texts that stayed up.

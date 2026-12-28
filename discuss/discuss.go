@@ -1,4 +1,4 @@
-// Package discuss has the questions of learners, the comments under a thing, the talks about the prompts of a text, the reports of errors in a book, and the proofs that other people check. A question can be about a thing, as an exercise, and it has answers, replies to them, and one answer that the asker marks.
+// Package discuss has the questions of learners, the threads of a channel, the comments under a thing, the talks about the prompts of a text, the reports of errors in a book, and the proofs that other people check. A question can be about a thing, as an exercise, and it has answers, replies to them, and one answer that the asker marks.
 //
 // A talk has two levels. An answer belongs to the question, and a reply belongs to an answer. A reply to a reply is in the same list, so nobody has to follow a tree.
 package discuss
@@ -54,6 +54,9 @@ type Options struct {
 
 	// Known returns the concepts that the viewer knows, each one with all its names.
 	Known func(ctx context.Context, v access.Viewer) ([]ref.Ref, error)
+
+	// Forums returns a channel with threads as the viewer sees it. A channel that is not there, that has no threads, or that the viewer cannot see, is the zero Forum. Without it, there are only threads that everybody can read. The program needs the event bus for it.
+	Forums func(ctx context.Context, v access.Viewer, channel id.ID) (Forum, error)
 
 	// Subject is the subject of a label in a text that does not name one, as "math".
 	Subject string
@@ -167,10 +170,12 @@ type Thread struct {
 	Removed bool      `json:"removed,omitzero"` // only the answers are left
 	Hidden  bool      `json:"hidden,omitzero"`  // a moderator hid it. Its author still sees it, and other people see a place with no text
 	Owner   id.ID     `json:"owner,omitzero"`   // the author of the thing, for a room
-	Closed  bool      `json:"closed,omitzero"`  // nobody can write in the room now
+	Closed  bool      `json:"closed,omitzero"`  // nobody can write a new answer or comment
 	Error   *Report   `json:"error,omitzero"`   // for a report of an error in a book
 	Proof   *Standing `json:"proof,omitzero"`   // for a proof that other people check
 	Private bool      `json:"private,omitzero"` // not everybody can open the thing that the room is under, as a shared note
+	Channel id.ID     `json:"channel,omitzero"` // the channel of a group that the thread is in. Without it, everybody can read the thread
+	May     *May      `json:"may,omitzero"`     // what the viewer can do, for a thread in a channel
 }
 
 // URL returns the address of the page.
@@ -213,6 +218,7 @@ type thread struct {
 	Kind        Kind
 	About       ref.Ref
 	Place       int
+	Channel     id.ID
 	Closed      bool
 	Title       string
 	Body        string
@@ -231,9 +237,10 @@ type thread struct {
 
 	owner id.ID     // the author of the thing, for a room
 	card  *ref.Card // the thing, for a room
+	forum *Forum    // what the viewer can do in the channel, after inForum
 }
 
-const threads = "t.id, t.author, t.aud, t.aud_id, t.kind, t.about, t.place, t.closed, t.title, t.body, t.tried, t.html, t.tried_html, t.html_v, t.lang, t.marked, t.answers, t.active, t.version, t.edited, t.hidden, t.deleted"
+const threads = "t.id, t.author, t.aud, t.aud_id, t.kind, t.about, t.place, t.channel, t.closed, t.title, t.body, t.tried, t.html, t.tried_html, t.html_v, t.lang, t.marked, t.answers, t.active, t.version, t.edited, t.hidden, t.deleted"
 
 type comment struct {
 	ID          id.ID
@@ -341,7 +348,7 @@ func (s *Service) mentions(ctx context.Context, author id.ID, docs ...*doc.Doc) 
 	return list, nil
 }
 
-// Details is the data of the events: thread.created, thread.edited and thread.deleted for a question, a report or a proof, thread.sorted and thread.revised for a report, proof.checked for a proof with a new verdict, comment.created, comment.edited, comment.deleted and comment.marked for an answer, a check or a reply, and check.confirmed for a check that is confirmed, or that is not confirmed any more.
+// Details is the data of the events: thread.created, thread.edited and thread.deleted for a question, a report or a proof, thread.sorted and thread.revised for a report, proof.checked for a proof with a new verdict, comment.created, comment.edited, comment.deleted and comment.marked for an answer, a check or a reply, and check.confirmed for a check that is confirmed, or that is not confirmed any more. The event forum.shifted is only for this package.
 type Details struct {
 	Kind         Kind    `json:"kind,omitzero"`
 	Thread       id.ID   `json:"thread,omitzero"`

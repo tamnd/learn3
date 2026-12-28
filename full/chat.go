@@ -96,12 +96,7 @@ func above(groups *group.Service) func(context.Context, access.Viewer, chat.Plac
 		if p.Direct() {
 			return ref.Card{URL: directweb.Page}, nil
 		}
-		c, err := groups.Channel(ctx, v, p.ID)
-		if err != nil {
-			return ref.Card{}, err
-		}
-		g, err := groups.Get(ctx, v, c.Group)
-		return ref.Card{Ref: ref.Of(ref.Group, c.Group), Title: g.Name, URL: group.URL(c.Group)}, err
+		return groupOf(ctx, groups, v, p.ID)
 	}
 }
 
