@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.6.3 (2026-12-29)
+
+Messages between people, and more for the chat. You can write to one person or to a few people outside of a group, and a first message from a person whom you do not know waits as a request. In a channel you can edit, move and delete messages, and the bell tells you when somebody answers you or writes your name.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - Edit, delete and move a message in a channel, with a history of its texts. A topic can get another name, and it can have the mark "Done". Open pages show each change at once.
