@@ -9,8 +9,11 @@
 {{define "editor"}}<div class="editor" data-profile="{{.Profile}}" data-max="{{.Max}}">
 <textarea id="{{.Name}}" name="{{.Name}}" rows="1" aria-label="{{.Label}}" placeholder="{{.Label}}" {{wrong .View .Name}}>
 {{.Text}}</textarea>
-<section class="preview" aria-label="{{t "preview"}}"{{if not .Preview}} hidden{{end}}><div class="text">{{doc .Preview}}</div></section>
+{{template "offers" .}}<section class="preview" aria-label="{{t "preview"}}"{{if not .Preview}} hidden{{end}}><div class="text">{{doc .Preview}}</div></section>
 </div>{{end}}
+
+{{define "offers"}}{{with concepts}}<section class="offers" data-from="{{.}}" aria-label="{{t "write_offer"}}" aria-live="polite"><ul></ul></section>
+{{end}}{{end}}
 
 {{define "card"}}<a class="card" href="{{.URL}}"><b>{{.Heading}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a>{{end}}
 

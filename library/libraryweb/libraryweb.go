@@ -61,6 +61,9 @@ type Options struct {
 	// Articles returns a section with the articles that explain a concept as HTML, empty when there are none. Without it, the page of a concept has no articles.
 	Articles func(r *http.Request, concept ref.Ref) (template.HTML, error)
 
+	// Close returns a section with the texts about the concepts next to a concept, as HTML, empty when there are none. The page of a concept shows it. Without it, there is no such section.
+	Close func(r *http.Request, concept ref.Ref, near []ref.Ref) (template.HTML, error)
+
 	// Questions returns a section with the questions about a thing and the link to ask one, as HTML. For a section of a book it has the questions about the things in the section too. Without it, the pages have no questions.
 	Questions func(r *http.Request, about ref.Ref) (template.HTML, error)
 
@@ -164,6 +167,7 @@ type talk struct {
 	Notes     template.HTML
 	Articles  template.HTML
 	Questions template.HTML
+	Close     template.HTML // about the concepts next to this one
 	Posts     template.HTML
 	Older     bool // this is not the first page, so it shows only the posts
 }

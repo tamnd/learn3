@@ -120,6 +120,15 @@ func (a *Web) concept(w http.ResponseWriter, r *http.Request, b *book, id string
 	if d.Talk, err = a.talk(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}); err != nil {
 		return err
 	}
+	if a.opt.Close != nil && !d.Talk.Older {
+		var near []ref.Ref
+		for _, x := range slices.Concat(b.Graph.Needs(id), b.Graph.Opens(id)) {
+			near = append(near, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + x})
+		}
+		if d.Talk.Close, err = a.opt.Close(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}, near); err != nil {
+			return err
+		}
+	}
 	if a.opt.Card != nil && !d.Talk.Older {
 		if d.Card, err = a.opt.Card(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}); err != nil {
 			return err

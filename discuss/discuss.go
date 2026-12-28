@@ -46,6 +46,9 @@ type Options struct {
 	// Helped says how many people an answer helped. Answers that helped more people come first. Without it, the oldest one is the first.
 	Helped func(ctx context.Context, answers []ref.Ref) (map[ref.Ref]int, error)
 
+	// Mentions returns the threads whose texts name one of some things, the newest ones first. Then a list about a thing has the questions that only name it too. Without it, the list has the questions that somebody asked about the thing.
+	Mentions func(ctx context.Context, v access.Viewer, things []ref.Ref) ([]id.ID, error)
+
 	// Subject is the subject of a label in a text that does not name one, as "math".
 	Subject string
 

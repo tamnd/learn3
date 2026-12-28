@@ -13,10 +13,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Reports of errors in the books. Select the words with the error and press "Report an error", or use the link at the end of the page. An editor sorts the reports at `/questions/errors` and can open a prepared issue for the repository of the book. When a new edition changes the text, the report asks if it is right now. A program uses `/api/v1/errors`.
 - The role "editor", for a person who sorts the reports of errors. `learn3 user role` gives it.
 - Checks of proofs. After an exercise, press "Ask other people to check it". Other people write remarks on the steps of the proof and say if it is correct, has a gap or has an error. The page `/questions/proofs` has the proofs that wait for a reader. The verdict counts for what you know of a concept, and a check that others agree with counts for its reader. A program uses `/api/v1/proofs`.
+- One page for a concept, whatever word you write. `[[determinant]]`, `[[determinants]]` and `[[định thức]]` lead to the same concept, and its page has the posts, the articles and the questions about it. The part "Close to this" has texts about the concepts next to it.
+- The editor offers concepts. Write `[[` and the start of a term, in any language of the books, with or without its accents. After a tag with the name of a concept, the editor offers the concept too.
+- The page of a tag has the questions with it, and the page `/tags` has the concepts that people wrote about. A program uses `GET /api/v1/tags`, `/api/v1/concepts` and `/api/v1/concepts/find`.
 
 ### Fixed
 
 - `learn3 pack` and `learn3 user` work in the folder of a site for one person. They asked for `learn3 migrate`, because that site does not have the tables of all features.
+- The preview of a note or an article does not cover the line that you write.
 
 ## 0.5.0 (2026-12-28)
 

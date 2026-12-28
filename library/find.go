@@ -114,7 +114,7 @@ func refOf(n name, subject string) ref.Ref {
 	return r
 }
 
-// Names returns a reference and the ones with the old names of the same thing. So a page can find the texts from the time before a new name. An old name that has a new thing in the current edition is not there.
+// Names returns a reference and the ones with the old names of the same thing. So a page can find the texts from the time before a new name. An old name that has a new thing in the current edition is not there. For a concept, its terms in all languages are names too.
 func (s *Service) Names(ctx context.Context, r ref.Ref) ([]ref.Ref, error) {
 	all, err := s.Olds(ctx, r)
 	delete(all, r)
@@ -148,6 +148,9 @@ func (s *Service) Olds(ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Re
 				return err
 			}
 			f := finder{s: s, tx: tx, e: e, items: map[string]*pack.Item{}}
+			if err := f.words(last, out); err != nil {
+				return err
+			}
 			for range longest {
 				if last, err = f.olds(last, out); err != nil {
 					return err
@@ -159,6 +162,32 @@ func (s *Service) Olds(ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Re
 		}
 		return nil
 	})
+}
+
+// words adds the terms of the concepts. A word that was the name of another concept before still means that one.
+func (f *finder) words(names map[name]ref.Ref, out map[ref.Ref]ref.Ref) error {
+	means, all := map[string]ref.Ref{}, []string{}
+	for n, r := range names {
+		if c := f.e.Concept(n.name); n.kind == ConceptName && c != nil {
+			for _, w := range f.e.words(c) {
+				means[w], all = r, append(all, w)
+			}
+		}
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	before, err := f.tx.All[string]("SELECT name FROM library_moved WHERE subject = ? AND kind = ? AND name {{in texts}}", f.e.Info.Subject, string(ConceptName), db.List(all))
+	if err != nil {
+		return err
+	}
+	for w, r := range means {
+		x := refOf(name{ConceptName, w}, f.e.Info.Subject)
+		if _, known := out[x]; !known && !slices.Contains(before, w) {
+			out[x] = r
+		}
+	}
+	return nil
 }
 
 // olds goes one step back: from names to the names that they had before.
@@ -255,6 +284,12 @@ func (f *finder) one(n name) (Found, bool, error) {
 			return Found{}, false, err
 		}
 		n.name = to
+	}
+	if n.kind == ConceptName {
+		if id := f.e.term(n.name); id != "" {
+			found, ok := f.card(name{ConceptName, id})
+			return found, ok, nil
+		}
 	}
 	return f.gone(first, n)
 }

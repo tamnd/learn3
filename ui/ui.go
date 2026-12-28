@@ -72,6 +72,9 @@ type Options struct {
 	// Notice returns a message for the start of each page, as moderateweb.Web.Notice does. It is empty for most requests.
 	Notice func(r *http.Request) (template.HTML, error)
 
+	// Concepts is the address of the JSON route that finds the concepts of the books by their names, as tagapi has it. Then a field for a text offers the concept while a person writes its name after "[[" or "#". Without it, there is no offer.
+	Concepts string
+
 	// Insecure leaves out the mark Secure on cookies. It is for a test on your own computer.
 	Insecure bool
 
@@ -376,6 +379,8 @@ func (u *UI) funcs(w *words) template.FuncMap {
 		"doc": func(s string) template.HTML { return template.HTML(s) }, //nolint:gosec // doc escapes all texts of people
 		// editor is the dot for the template "editor": a field for a long text, with a preview.
 		"editor": func(v *View, label string, e Editor) editor { return editor{v, label, e} },
+		// concepts is the address where the script of an editor finds concepts, or empty.
+		"concepts": func() string { return u.opt.Concepts },
 		// wrong marks the input field that an error is about.
 		"wrong": func(v *View, field string) template.HTMLAttr {
 			if v.Problem != nil && v.Problem.Field == field {

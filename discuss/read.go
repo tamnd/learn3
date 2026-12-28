@@ -60,7 +60,11 @@ func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, err
 		where, args = where+" AND t.author = ?", append(args, q.By)
 	}
 	if q.About != nil {
-		where, args = where+" AND t.about {{in texts}}", append(args, db.List(words(q.About)))
+		about, more, err := s.named(ctx, v, q)
+		if err != nil {
+			return List{}, err
+		}
+		where, args = where+" AND "+about, append(args, more...)
 	}
 	kind := "= 'question'"
 	switch {
@@ -99,12 +103,41 @@ func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, err
 	return List{out, next}, err
 }
 
-// Named returns the newest questions about some things, for a box on the page of a thing. The ones in the language of the viewer come first.
+// Named returns the newest questions about some things, or with their names in the text, for a box on the page of a thing. The ones in the language of the viewer come first.
 func (s *Service) Named(ctx context.Context, v access.Viewer, things []ref.Ref, limit int) ([]Thread, error) {
 	if len(things) == 0 {
 		return nil, nil
 	}
-	list, err := s.list(ctx, v, "= 'question'", "t.about {{in texts}} ORDER BY CASE WHEN t.lang = ? THEN 0 ELSE 1 END, t.active DESC LIMIT ?", db.List(words(things)), v.Lang, min(limit, mostNamed))
+	about, args, err := s.named(ctx, v, Query{About: things})
+	if err != nil {
+		return nil, err
+	}
+	list, err := s.list(ctx, v, "= 'question'", about+" ORDER BY CASE WHEN t.lang = ? THEN 0 ELSE 1 END, t.active DESC LIMIT ?", append(args, v.Lang, min(limit, mostNamed))...)
+	if err != nil {
+		return nil, err
+	}
+	return s.threads(ctx, v, list)
+}
+
+// named is the condition in SQL for the threads about some things. A question can also name the thing in its text. A report and a proof are about one thing only.
+func (s *Service) named(ctx context.Context, v access.Viewer, q Query) (where string, args []any, err error) {
+	where, args = "t.about {{in texts}}", []any{db.List(words(q.About))}
+	if s.opt.Mentions == nil || q.Talks || q.Errors || q.Proofs || q.All {
+		return where, args, nil
+	}
+	list, err := s.opt.Mentions(ctx, v, q.About)
+	if len(list) > 0 {
+		where, args = "("+where+" OR t.id {{in ids}})", append(args, db.List(list))
+	}
+	return where, args, err
+}
+
+// Some returns the questions, reports and proofs with these ids that the viewer can read, the newest one first.
+func (s *Service) Some(ctx context.Context, v access.Viewer, ids []id.ID) ([]Thread, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	list, err := s.list(ctx, v, "IN ('question', 'erratum', 'proof')", "t.id {{in ids}} ORDER BY t.id DESC", db.List(ids))
 	if err != nil {
 		return nil, err
 	}

@@ -335,7 +335,7 @@ func TestTags(t *testing.T) {
 			t.Errorf("another form of the tag is at %s", visitor.URL)
 		}
 		visitor.Open("/tags").Is(200).Sees("#knots 2 people", "#topology 1 person")
-		visitor.Open("/tags/algebra").Is(200).Sees("There is no post with this tag")
+		visitor.Open("/tags/algebra").Is(200).Sees("There is nothing with this tag")
 		visitor.Open("/tags/12").Is(404).Sees("A tag is one word")
 		lan.Open("/tags/knots").Sees("For my followers").Click("Write a post").Is(200)
 		if got := lan.Value("text"); got != "#knots " {

@@ -1,8 +1,11 @@
 tags = "Thẻ"
-order = "Các thẻ trong 30 ngày qua. Thẻ được dùng gần đây nhất đứng đầu."
+order = "Những gì mọi người viết đến trong 30 ngày qua, mới nhất đứng đầu."
+concepts = "Khái niệm"
+free_tags = "Các thẻ khác"
+a_concept = "Sách có một khái niệm mang tên này. Các bài có liên kết đến khái niệm nằm ở trang riêng của nó."
 no_tags = "Không ai dùng thẻ trong 30 ngày qua. Hãy viết một từ có dấu # trong bài, như #topology, để tạo thẻ."
 write_with_it = "Viết bài"
-no_posts = "Không có bài nào có thẻ này mà bạn đọc được."
+no_texts = "Không có gì có thẻ này mà bạn đọc được."
 
 [used_by]
 other = "{0} người"

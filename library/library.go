@@ -107,7 +107,8 @@ type Edition struct {
 	defines  map[string][]string // the concepts of a section by its path
 
 	once  sync.Once
-	names []goal // for Search, made at the first call
+	names []goal            // for Search, made at the first call
+	terms map[string]string // the concept that each word means, made with the names. It is empty for a word of two concepts
 }
 
 // Place is a section with the parts of the book around it.

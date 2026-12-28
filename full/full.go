@@ -132,7 +132,7 @@ func Parts() []string {
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"react": {"post", "blog", "discuss"}, "tag": {"post", "blog"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}}
+var needs = map[string][]string{"react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -303,6 +303,7 @@ func New(opt Options) (*Site, error) {
 	// The answers that helped more people come first, and the reactions know the number.
 	var reactions *react.Service
 	var questions *discuss.Service
+	var tags *tag.Service
 	if has("discuss") {
 		o := discuss.Options{People: accounts, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed, Newcomers: newAskers, MayWrite: mayWrite, Places: rooms{articles, notes, content}.places}
 		if content != nil {
@@ -316,10 +317,16 @@ func New(opt Options) (*Site, error) {
 				return helped(ctx, reactions, answers)
 			}
 		}
+		if has("tag") {
+			o.Mentions = func(ctx context.Context, v access.Viewer, things []ref.Ref) ([]id.ID, error) {
+				list, _, err := tags.Objects(ctx, v, things, ref.Thread, 0)
+				return list, err
+			}
+		}
 		if questions, err = discuss.New(opt.DB, o); err != nil {
 			return nil, err
 		}
-		things[ref.Thread], things[ref.Comment] = questions, questions
+		things[ref.Thread], things[ref.Comment], tagged = questions, questions, append(tagged, ref.Thread)
 	}
 	var paths *path.Service
 	if has("path") {
@@ -335,9 +342,13 @@ func New(opt Options) (*Site, error) {
 			return nil, err
 		}
 	}
-	var tags *tag.Service
+	book := terms{content}
 	if has("tag") {
-		if tags, err = tag.New(opt.DB, tag.Options{People: accounts, Things: tagged}); err != nil {
+		o := tag.Options{People: accounts, Things: tagged}
+		if content != nil {
+			o.Cards, o.Linked = book.cards, []ref.Kind{ref.Article}
+		}
+		if tags, err = tag.New(opt.DB, o); err != nil {
 			return nil, err
 		}
 	}
@@ -358,6 +369,9 @@ func New(opt Options) (*Site, error) {
 	}
 	if has("moderate") {
 		look.Notice = func(r *http.Request) (template.HTML, error) { return moderateWeb.Notice(r) }
+	}
+	if has("tag") && content != nil {
+		look.Concepts = "/api/v1/concepts/find"
 	}
 	shell, err := ui.New(look)
 	if err != nil {
@@ -429,8 +443,17 @@ func New(opt Options) (*Site, error) {
 		}
 	}
 
-	// The posts with a tag, or about a theorem. A post can have an old name of the theorem.
-	var about func(thing ref.Ref) post.Find
+	// The posts and the questions with a tag, or about a theorem. A text can have an old name of the theorem.
+	uses := func(thing ref.Ref, kind ref.Kind) func(ctx context.Context, v access.Viewer, before id.ID) ([]id.ID, id.ID, error) {
+		return func(ctx context.Context, v access.Viewer, before id.ID) ([]id.ID, id.ID, error) {
+			all, err := names(ctx, thing)
+			if err != nil {
+				return nil, 0, err
+			}
+			return tags.Objects(ctx, v, all, kind, before)
+		}
+	}
+	about := func(thing ref.Ref) post.Find { return uses(thing, ref.Post) }
 	var postsAbout func(r *http.Request, thing ref.Ref) (template.HTML, error)
 	var postWeb *postweb.Web
 	if has("post") {
@@ -443,15 +466,6 @@ func New(opt Options) (*Site, error) {
 			api.List = lists.Members
 		}
 		if has("tag") {
-			about = func(thing ref.Ref) post.Find {
-				return func(ctx context.Context, v access.Viewer, before id.ID) ([]id.ID, id.ID, error) {
-					all, err := names(ctx, thing)
-					if err != nil {
-						return nil, 0, err
-					}
-					return tags.Objects(ctx, v, all, ref.Post, before)
-				}
-			}
 			postsAbout = func(r *http.Request, thing ref.Ref) (template.HTML, error) {
 				return postWeb.About(r, thing, about(thing))
 			}
@@ -540,18 +554,17 @@ func New(opt Options) (*Site, error) {
 	}
 	if has("post") || has("blog") {
 		accountOptions.More = func(r *http.Request, person id.ID) (template.HTML, error) {
-			t := tabs{web: pages}
+			var t tabs
 			if has("post") {
-				t.posts = func() (template.HTML, error) { return postWeb.Of(r, person) }
+				t = append(t, tab{key: "posts", show: func() (template.HTML, error) { return postWeb.Of(r, person) }})
 			}
 			if has("blog") {
-				list, err := articles.By(r.Context(), access.From(r.Context()), person, 0)
-				if err != nil {
-					return "", err
-				}
-				t.has, t.articles = len(list.Articles) > 0, func() (template.HTML, error) { return blogWeb.Of(r, person) }
+				t = append(t, tab{key: "articles", show: func() (template.HTML, error) { return blogWeb.Of(r, person) }, has: func() (bool, error) {
+					list, err := articles.By(r.Context(), access.From(r.Context()), person, 0)
+					return len(list.Articles) > 0, err
+				}})
 			}
-			return t.show(r)
+			return t.show(r, pages)
 		}
 	}
 	accountWeb, err := accountweb.New(accounts, accountAPI, shell, accountOptions)
@@ -560,24 +573,35 @@ func New(opt Options) (*Site, error) {
 	}
 	features = append(features, accountWeb)
 	if has("tag") {
-		tagWeb, err := tagweb.New(tags, shell, tagweb.Options{Write: newPost, Posts: func(r *http.Request, x ref.Ref) (template.HTML, error) {
-			t := tabs{web: pages}
+		o := tagweb.Options{Write: newPost, Texts: func(r *http.Request, x ref.Ref) (template.HTML, error) {
+			var t tabs
 			if has("post") {
-				t.posts = func() (template.HTML, error) { return postWeb.Found(r, about(x)) }
+				t = append(t, tab{key: "posts", show: func() (template.HTML, error) { return postWeb.Found(r, about(x)) }})
 			}
 			if has("blog") {
-				list, err := articles.About(r.Context(), access.From(r.Context()), x, 0)
-				if err != nil {
-					return "", err
-				}
-				t.has, t.articles = len(list.Articles) > 0, func() (template.HTML, error) { return blogWeb.Tagged(r, x) }
+				t = append(t, tab{key: "articles", show: func() (template.HTML, error) { return blogWeb.Tagged(r, x) }, has: func() (bool, error) {
+					list, err := articles.About(r.Context(), access.From(r.Context()), x, 0)
+					return len(list.Articles) > 0, err
+				}})
 			}
-			return t.show(r)
-		}})
+			if has("discuss") {
+				find := uses(x, ref.Thread)
+				t = append(t, tab{key: "questions", show: func() (template.HTML, error) { return discussWeb.Tagged(r, find) }, has: func() (bool, error) {
+					list, _, err := find(r.Context(), access.From(r.Context()), 0)
+					return len(list) > 0, err
+				}})
+			}
+			return t.show(r, pages)
+		}}
+		api := tagapi.Options{Subject: subject}
+		if content != nil {
+			o.Concepts, api.Find = book.called, book.find
+		}
+		tagWeb, err := tagweb.New(tags, shell, o)
 		if err != nil {
 			return nil, err
 		}
-		features = append(features, tags, tagapi.New(tags), tagWeb)
+		features = append(features, tags, tagapi.New(tags, api), tagWeb)
 	}
 	day := today{web: pages}
 	var deckWeb *reviewweb.Web
@@ -619,6 +643,9 @@ func New(opt Options) (*Site, error) {
 		}
 		if has("blog") {
 			on.Articles = blogWeb.About
+		}
+		if has("tag") {
+			on.Close = book.close(tags, tagged, cards, accounts.People, pages)
 		}
 		if has("discuss") {
 			on.Questions, on.Talks, on.Errors = discussWeb.Box, discussWeb.Prompts, discussWeb.Errors
@@ -678,40 +705,62 @@ func New(opt Options) (*Site, error) {
 	return &Site{app, accounts, content, questions}, nil
 }
 
-// tabs joins the posts and the articles of a person or a tag. Both lists have pages, so a page shows only one of them. When there are no articles, there are only the posts.
-type tabs struct {
-	web             *ui.Web
-	has             bool                          // there are articles
-	posts, articles func() (template.HTML, error) // nil when the site does not have the feature
+// tab is a list of the texts of a person, or of the texts with a tag.
+type tab struct {
+	key  string                        // its name in the address: posts, articles or questions
+	has  func() (bool, error)          // whether it has something. The first tab does not need it
+	show func() (template.HTML, error) // the list
 }
 
-func (t tabs) show(r *http.Request) (template.HTML, error) {
+// tabs joins such lists. Each list has pages, so a page shows only one of them. The first tab is always there, and the others when they have something. One tab alone has no bar.
+type tabs []tab
+
+func (t tabs) show(r *http.Request, web *ui.Web) (template.HTML, error) {
 	show := r.URL.Query().Get("show")
-	switch {
-	case t.posts == nil:
-		return t.articles()
-	case t.articles == nil, !t.has && show != "articles":
-		return t.posts()
+	at := 0
+	var shown tabs
+	for i, x := range t {
+		has := i == 0 || x.key == show
+		if !has {
+			var err error
+			if has, err = x.has(); err != nil {
+				return "", err
+			}
+		}
+		if has {
+			if x.key == show {
+				at = len(shown)
+			}
+			shown = append(shown, x)
+		}
+	}
+	if len(shown) == 0 {
+		return "", nil
+	}
+	if len(shown) == 1 {
+		return shown[0].show()
+	}
+	list, err := shown[at].show()
+	if err != nil {
+		return "", err
+	}
+	list = template.HTML(strings.TrimSpace(string(list))) //nolint:gosec // it is the HTML of the other feature
+	if list == "" && show == "" && !r.URL.Query().Has("before") {
+		// A person who writes only articles has them on the page at once.
+		at = 1
+		if list, err = shown[at].show(); err != nil {
+			return "", err
+		}
 	}
 	d := struct {
-		Articles bool
-		List     template.HTML
-	}{Articles: show == "articles"}
-	var err error
-	if !d.Articles {
-		if d.List, err = t.posts(); err != nil {
-			return "", err
-		}
-		d.List = template.HTML(strings.TrimSpace(string(d.List))) //nolint:gosec // it is the HTML of the other feature
-		// A person who writes only articles has them on the page at once.
-		d.Articles = d.List == "" && show == "" && !r.URL.Query().Has("before")
+		Keys []string
+		Here string
+		List template.HTML
+	}{Here: shown[at].key, List: list}
+	for _, x := range shown {
+		d.Keys = append(d.Keys, x.key)
 	}
-	if d.Articles {
-		if d.List, err = t.articles(); err != nil {
-			return "", err
-		}
-	}
-	return t.web.Part(r, "tabs", d)
+	return web.Part(r, "tabs", d)
 }
 
 // subject is the subject of a reference that does not name one.

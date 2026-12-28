@@ -25,6 +25,11 @@
 .writing ::placeholder { color: var(--ink-3); opacity: 1; }
 .writing .preview { position: sticky; bottom: 1rem; max-height: 40vh; padding: .85rem 1.1rem; background: var(--fill); border-radius: 16px; box-shadow: 0 0 0 .5rem var(--paper); }
 .writing .preview .block { padding: 0; }
+.writing { position: relative; }
+.writing .offers:has(button) { position: absolute; left: 0; z-index: 1; width: min(100%, 26rem); margin: 0; }
+.writing .offers:has(button) + .preview { display: none; }
+/* The line that a person writes stays above the preview. */
+html:has(.writing .preview:not([hidden])) { scroll-padding-bottom: 9rem; }
 .other pre { max-height: 50vh; margin: 0 0 1.5rem; padding: .85rem 1.1rem; overflow-y: auto; background: var(--fill); border-radius: var(--round); font-family: inherit; font-size: 1rem; line-height: 1.6; white-space: pre-wrap; }
 .help { color: var(--ink-3); font-size: .8125rem; }
 .help h2 { margin: 0 0 .75rem; font-size: .8125rem; color: var(--ink-2); }

@@ -2,6 +2,7 @@ package tag
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -47,10 +48,24 @@ func (w *world) Handles(context.Context, []string) (map[string]id.ID, error) { r
 func (w *world) Hidden(_ context.Context, p id.ID) ([]id.ID, error)          { return w.hidden[p], nil }
 func (w *world) Blocks(context.Context, id.ID, id.ID) (bool, error)          { return false, nil }
 
+// cards knows two concepts. The second one has an old name and a term in another language.
+func (w *world) cards(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
+	out := map[ref.Ref]ref.Card{}
+	for _, r := range refs {
+		switch r.Key {
+		case "math/line":
+			out[r] = ref.Card{Ref: r, Title: "line", URL: "/line"}
+		case "math/rank", "math/old-rank", "math/hạng":
+			out[r] = ref.Card{Ref: ref.Ref{Kind: ref.Concept, Key: "math/rank"}, Title: "rank " + access.From(ctx).Lang, URL: "/rank"}
+		}
+	}
+	return out, nil
+}
+
 func each(t *testing.T, fn func(w *world)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := &world{t: t, d: d, ctx: t.Context(), bus: event.NewBus(d, slog.New(slog.DiscardHandler)), now: time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC), hidden: map[id.ID][]id.ID{}}
-		s, err := New(d, Options{People: w, Things: []ref.Kind{ref.Post, ref.Note, ref.Article}, Now: func() time.Time { return w.now }})
+		s, err := New(d, Options{People: w, Things: []ref.Kind{ref.Post, ref.Note, ref.Article, ref.Thread}, Cards: w.cards, Now: func() time.Time { return w.now }})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -182,6 +197,59 @@ func TestRecent(t *testing.T) {
 		check(kim, "rings* algebra* knots*") // one post has both, so the names decide
 		w.gone = minh
 		check(0, "knots** algebra*")
+	})
+}
+
+func TestConcepts(t *testing.T) {
+	each(t, func(w *world) {
+		all := access.Everybody
+		w.says("created", ref.Post, 40, 1, kim, all, "concept:math/line")
+		w.says("created", ref.Post, 9, 1, kim, all, "concept:math/rank tag:knots")
+		w.says("created", ref.Thread, 8, 1, lan, all, "concept:math/hạng")
+		w.says("created", ref.Post, 7, 1, kim, all, "concept:math/old-rank concept:math/none")
+		w.says("created", ref.Post, 1, 1, lan, access.In(lan), "concept:math/line")
+		is := func(v access.Viewer, want string) {
+			w.t.Helper()
+			list, err := w.Concepts(w.ctx, v)
+			w.ok(err)
+			got := []string{}
+			for _, c := range list {
+				got = append(got, fmt.Sprintf("%s %s %s %d %s", c.Ref, c.Title, c.URL, c.People, c.Last.Format("01-02")))
+			}
+			if s := strings.Join(got, ", "); s != want {
+				w.t.Errorf("the concepts are %q, want %q", s, want)
+			}
+		}
+		is(access.Viewer{Lang: "vi"}, "concept:math/rank rank vi /rank 2 12-26")
+		w.says("created", ref.Article, 2, 1, minh, all, "concept:math/line")
+		is(access.Viewer{Lang: "en"}, "concept:math/line line /line 1 12-31, concept:math/rank rank en /rank 2 12-26")
+		w.hidden[minh] = []id.ID{kim}
+		is(access.Viewer{User: minh, Lang: "en"}, "concept:math/line line /line 1 12-31, concept:math/rank rank en /rank 1 12-25")
+		w.opt.Linked = []ref.Kind{ref.Article}
+		is(access.Viewer{Lang: "en"}, "concept:math/rank rank en /rank 2 12-26")
+
+		tags, err := w.Recent(w.ctx, access.Viewer{})
+		if err != nil || len(tags) != 1 || tags[0].Name != "knots" {
+			w.t.Errorf("the free tags are %v %v", tags, err)
+		}
+	})
+}
+
+// The questions came after the first reader of the events. The site finds the ones that were there before.
+func TestEarlierQuestions(t *testing.T) {
+	each(t, func(w *world) {
+		before, err := New(w.d, Options{People: w, Things: []ref.Kind{ref.Post}})
+		w.ok(err)
+		now := w.bus
+		w.bus = event.NewBus(w.d, slog.New(slog.DiscardHandler))
+		before.Subscribe(w.bus)
+		post := w.says("created", ref.Post, 2, 1, kim, access.Everybody, "tag:knots")
+		thread := w.says("created", ref.Thread, 1, 1, kim, access.Everybody, "tag:knots")
+		w.has(access.Viewer{}, "tag:knots", ref.Post, post)
+		w.has(access.Viewer{}, "tag:knots", ref.Thread)
+		w.ok(now.Drain(w.ctx))
+		w.has(access.Viewer{}, "tag:knots", ref.Post, post)
+		w.has(access.Viewer{}, "tag:knots", ref.Thread, thread)
 	})
 }
 

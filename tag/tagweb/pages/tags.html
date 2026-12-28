@@ -1,8 +1,13 @@
 {{define "title"}}{{t "tags"}}{{end}}
-{{define "main"}}
+{{define "main"}}{{$d := .Data}}
 <h1>{{t "tags"}}</h1>
-{{with .Data}}<p class="quiet">{{t "order"}}</p>
+{{if or $d.Tags $d.Concepts}}<p class="quiet">{{t "order"}}</p>{{else}}<p class="end">{{t "no_tags"}}</p>{{end}}
+{{with $d.Concepts}}<h2>{{t "concepts"}}</h2>
 <ul class="rows">
+{{range .}}<li><a class="thing" href="{{.URL}}"><b>{{.Heading}}</b> <span class="quiet facts"><span>{{t "used_by" .People}}</span> <span>{{short .Last}}</span></span></a></li>
+{{end}}</ul>{{end}}
+{{if and $d.Tags $d.Concepts}}<h2>{{t "free_tags"}}</h2>{{end}}
+{{with $d.Tags}}<ul class="rows">
 {{range .}}<li><a class="thing" href="/tags/{{.Name}}"><b>#{{.Name}}</b> <span class="quiet facts"><span>{{t "used_by" .People}}</span> <span>{{short .Last}}</span></span></a></li>
-{{end}}</ul>{{else}}<p class="end">{{t "no_tags"}}</p>{{end}}
+{{end}}</ul>{{end}}
 {{end}}
