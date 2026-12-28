@@ -83,7 +83,7 @@ func packs(ctx context.Context, args []string, env func(string) string, stdin io
 		return err
 	}
 	defer site.Close()
-	if err := ready(ctx, site); err != nil {
+	if err := ready(ctx, site, "library"); err != nil {
 		return err
 	}
 	if site.Library == nil {

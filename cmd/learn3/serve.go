@@ -196,9 +196,9 @@ func prepare(ctx context.Context, s settings, site *site, at net.Addr, log *slog
 	return nil
 }
 
-// ready returns an error when the database needs migrations.
-func ready(ctx context.Context, site *site) error {
-	if err := site.App.Ready(ctx); err != nil {
+// ready returns an error when the database needs migrations. A command gives the names of the features that it works with, because a site of learn3 serve --single does not have the tables of all features.
+func ready(ctx context.Context, site *site, features ...string) error {
+	if err := site.App.Ready(ctx, features...); err != nil {
 		return fmt.Errorf("%w. Run learn3 migrate with the same settings", err)
 	}
 	return nil

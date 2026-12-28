@@ -19,6 +19,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -197,9 +198,15 @@ func (a *App) Migrate(ctx context.Context) ([]db.Applied, error) {
 	return a.cfg.DB.Migrate(ctx, a.sets...)
 }
 
-// Ready returns an error when the app cannot do its work, because the database does not answer or a migration has not run.
-func (a *App) Ready(ctx context.Context) error {
-	list, err := a.cfg.DB.Pending(ctx, a.sets...)
+// Ready returns an error when the app cannot do its work, because the database does not answer or a migration has not run. With names, it looks only at the tables of these features and at the ones that all features share.
+func (a *App) Ready(ctx context.Context, features ...string) error {
+	sets := a.sets
+	if len(features) > 0 {
+		sets = slices.DeleteFunc(slices.Clone(sets), func(s db.Set) bool {
+			return !slices.Contains(features, s.Feature) && slices.ContainsFunc(a.features, func(f Feature) bool { return f.Name() == s.Feature })
+		})
+	}
+	list, err := a.cfg.DB.Pending(ctx, sets...)
 	if err != nil {
 		return err
 	}

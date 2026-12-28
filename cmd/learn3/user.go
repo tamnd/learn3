@@ -65,7 +65,7 @@ func user(ctx context.Context, args []string, env func(string) string, stdin io.
 		return err
 	}
 	defer site.Close()
-	if err := ready(ctx, site); err != nil {
+	if err := ready(ctx, site, "account"); err != nil {
 		return err
 	}
 	accounts := site.Accounts
