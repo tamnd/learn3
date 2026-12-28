@@ -4,6 +4,9 @@
 const full = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: "long", timeStyle: "short" });
 for (const t of document.querySelectorAll("time[datetime]")) t.title = full.format(new Date(t.dateTime));
 
+// Where the hour matters, as for the versions of a text, a time shows the clock of the reader.
+for (const t of document.querySelectorAll("[data-clock] time")) t.textContent = new Date(t.dateTime).toLocaleString(document.documentElement.lang, { dateStyle: "medium", timeStyle: t.closest("[data-clock]").dataset.clock || "medium" });
+
 // The two choices at the end of the page work at once, so the button is not necessary.
 const look = document.querySelector('.foot form[action="/look"]');
 if (look) {

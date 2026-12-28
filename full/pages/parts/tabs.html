@@ -1,0 +1,5 @@
+{{define "tabs"}}<nav class="tabs" aria-label="{{t "texts"}}"><ul>
+<li><a href="?show=posts"{{if not .Articles}} aria-current="page"{{end}}>{{t "posts"}}</a></li>
+<li><a href="?show=articles"{{if .Articles}} aria-current="page"{{end}}>{{t "articles"}}</a></li>
+</ul></nav>
+{{if .List}}{{.List}}{{else}}<p class="end">{{t "nothing_here"}}</p>{{end}}{{end}}

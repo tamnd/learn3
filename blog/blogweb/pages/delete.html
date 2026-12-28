@@ -1,0 +1,7 @@
+{{define "title"}}{{t "delete_title"}}{{end}}
+{{define "main"}}{{$a := .Data}}
+<h1>{{t "delete_title"}}</h1>
+<p>{{t "delete_text"}}</p>
+<p class="quoted"><b>{{if $a.Heading}}{{doc $a.Heading}}{{else}}{{t "no_title"}}{{end}}</b></p>
+<form class="actions" method="post" action="/articles/{{$a.ID}}/delete"><button class="bad">{{t "delete"}}</button> <a class="button" href="/articles/{{$a.ID}}">{{t "keep"}}</a></form>
+{{end}}

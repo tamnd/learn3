@@ -1,0 +1,20 @@
+{{define "head"}}{{template "sheets"}}{{end}}
+{{define "title"}}{{or .Data.Title (t "no_title")}}{{end}}
+{{define "main"}}{{$a := .Data}}
+{{if $a.Hidden}}<p class="done">{{t "hidden_mine"}} <a href="/moderation">{{t "why_hidden"}}</a></p>{{end}}
+<article>
+<div class="tools"><span class="quiet">{{if eq $a.State "draft"}}{{t "draft_line"}}
+{{- else if eq $a.State "scheduled"}}{{t "goes_out"}} <span data-clock="short">{{date $a.Due}}</span> <span class="utc">{{$a.Due.UTC.Format "15:04"}} UTC</span>
+{{- else if $a.Changed}}{{t "changed_line"}}
+{{- else}}{{t "public_line"}}{{end}}</span>
+<a class="button" href="/articles/{{$a.ID}}/edit">{{t "edit"}}</a>
+<a class="button{{if or $a.Changed (ne $a.State "published")}} main{{end}}" href="/articles/{{$a.ID}}/publish">{{if and (eq $a.State "published") (not $a.Changed)}}{{t "details"}}{{else}}{{t "publish"}}{{end}}</a>
+<details class="menu round"><summary aria-label="{{t "more"}}">{{icon "more"}}</summary><ul>
+{{with $a.URL}}<li><a href="{{.}}">{{icon "articles"}}{{t "public_page"}}</a></li>{{end}}
+{{if ne $a.State "draft"}}<li><form method="post" action="/articles/{{$a.ID}}/unpublish"><button>{{icon "close"}}{{if eq $a.State "scheduled"}}{{t "not_at_all"}}{{else}}{{t "unpublish"}}{{end}}</button></form></li>{{end}}
+<li><a class="bad" href="/articles/{{$a.ID}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>
+</ul></details></div>
+<h1 class="headline" lang="{{$a.Lang}}">{{if $a.Heading}}{{doc $a.Heading}}{{else}}{{t "no_title"}}{{end}}</h1>
+{{if $a.HTML}}<div class="text paper" lang="{{$a.Lang}}">{{doc $a.HTML}}</div>{{else}}<p class="quiet">{{t "no_text"}}</p>{{end}}
+</article>
+{{end}}

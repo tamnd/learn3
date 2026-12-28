@@ -143,7 +143,7 @@ input:focus-visible, textarea:focus-visible { outline-offset: -2px; background: 
 input[type="checkbox"], input[type="radio"] { accent-color: var(--strong); width: 1.05rem; height: 1.05rem; margin: 0; }
 textarea { min-height: 7rem; resize: vertical; field-sizing: content; max-height: 70vh; }
 [aria-invalid="true"]:not(:focus-visible) { outline: 2px solid var(--bad); outline-offset: -2px; }
-select { background: var(--fill); border: 0; border-radius: 8px; padding: .3rem .4rem; }
+select { max-width: 100%; background: var(--fill); border: 0; border-radius: 8px; padding: .3rem .4rem; }
 fieldset { border: 0; padding: 0; margin: 0; }
 button, .button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.25rem; padding: .35rem 1rem; background: var(--fill); border: 0; border-radius: 999px; color: var(--ink); font-weight: 600; font-size: .9375rem; line-height: 1.25; cursor: pointer; }
 button:hover, .button:hover { background: var(--fill-2); text-decoration: none; }
@@ -372,7 +372,7 @@ button:disabled { opacity: .4; cursor: default; }
 .text > :last-child { margin-bottom: 0; }
 .text + p { margin-top: 1em; }
 .text math { font-size: 1.1em; }
-.text h1, .text h2, .text h3 { margin: 1.5em 0 .5em; }
+.text :is(h1, h2, h3, h4, h5, h6) { margin: 1.5em 0 .5em; }
 .text blockquote { margin: 0 0 1em; padding-left: 1.25rem; color: var(--ink-3); }
 .text pre { padding: .85rem 1rem; background: var(--fill); border-radius: var(--round); overflow-x: auto; }
 .text .display { margin: 0 0 1em; padding: .1rem 0; overflow-x: auto; overflow-y: hidden; }

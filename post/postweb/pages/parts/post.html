@@ -1,5 +1,3 @@
-{{define "by"}}{{if .Handle}}<a class="by" href="/@{{.Handle}}">{{template "avatar" .}}<b>{{.Name}}</b> <span class="quiet">@{{.Handle}}</span></a>{{if .Bot}} <span class="mark">{{t "bot"}}</span>{{end}}{{else}}<span class="by quiet">{{template "avatar" .}}{{t "nobody"}}</span>{{end}}{{end}}
-
 {{define "quoted"}}<div class="quoted">{{if .Hidden}}<p class="quiet">{{t "quote_hidden"}}</p>{{else}}
 <p class="head"><b>{{.Author.Name}}</b> <span class="quiet">@{{.Author.Handle}}</span> <a class="quiet" href="/posts/{{.ID}}#p{{.ID}}">{{short .At}}</a></p>
 {{with .HTML}}<div class="text">{{doc .}}</div>{{end}}

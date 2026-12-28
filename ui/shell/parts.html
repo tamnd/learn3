@@ -13,3 +13,20 @@
 </div>{{end}}
 
 {{define "card"}}<a class="card" href="{{.URL}}"><b>{{.Heading}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a>{{end}}
+
+{{define "by"}}{{if .Handle}}<a class="by" href="/@{{.Handle}}">{{template "avatar" .}}<b>{{.Name}}</b> <span class="quiet">@{{.Handle}}</span></a>{{if .Bot}} <span class="mark">{{t "bot"}}</span>{{end}}{{else}}<span class="by quiet">{{template "avatar" .}}{{t "nobody"}}</span>{{end}}{{end}}
+
+{{define "write_says"}}data-person="{{.Viewer.User}}"{{if .Problem}} data-unsaved{{end}} data-saving="{{t "write_saving"}}" data-saved="{{t "write_saved"}}" data-lost="{{t "write_lost"}}" data-found="{{t "write_found"}}"{{end}}
+
+{{define "write_help"}}<section class="help"><h2>{{t "write_help"}}</h2>
+<dl>
+<dt><code>[[{{t "write_name"}}]]</code></dt><dd>{{.}}</dd>
+<dt><code>$x^2 + 1$</code></dt><dd>{{t "write_math"}}</dd>
+<dt><code>#{{t "write_tag_name"}}</code></dt><dd>{{t "write_tag"}}</dd>
+<dt><code>## {{t "write_head_name"}}</code></dt><dd>{{t "write_head"}}</dd>
+<dt><code>- {{t "write_item"}}</code></dt><dd>{{t "write_list"}}</dd>
+</dl></section>{{end}}
+
+{{define "write_other"}}<section class="other"><h2>{{t "write_other"}}</h2>
+<pre tabindex="0">{{.}}</pre></section>
+<h2>{{t "write_yours"}}</h2>{{end}}
