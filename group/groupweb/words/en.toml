@@ -229,6 +229,7 @@ first_announcements = "Announcements"
 first_questions = "Questions"
 first_off_topic = "Off topic"
 my_settings = "Your settings"
+webhooks = "Webhooks"
 
 [people]
 one = "{0} member"

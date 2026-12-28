@@ -277,7 +277,7 @@ func (s *Service) shorts(ctx context.Context, ids []id.ID, n int, floor id.ID, h
 	for _, r := range rows {
 		authors = append(authors, r.Author)
 	}
-	persons, err := s.opt.People.People(ctx, authors)
+	persons, err := s.authors(ctx, authors)
 	if err != nil {
 		return nil, err
 	}
@@ -390,7 +390,7 @@ func (s *Service) messages(ctx context.Context, v access.Viewer, p Place, rows [
 		}
 	}
 	slices.Sort(authors)
-	persons, err := s.opt.People.People(ctx, slices.Compact(authors))
+	persons, err := s.authors(ctx, slices.Compact(authors))
 	if err != nil {
 		return nil, err
 	}

@@ -27,6 +27,7 @@ type channelData struct {
 	Why     []reason // what the viewer or another member can do in the channel
 
 	Settings string // the page where the viewer sets this kind of channel for themselves
+	Hooks    string // the page with the webhooks
 }
 
 func (d channelData) At() string { return channelURL(d.Channel.ID) }
@@ -48,6 +49,9 @@ func (a *Web) oneChannel(r *http.Request, need group.Rights) (d channelData, err
 	}
 	if d.Member {
 		d.Settings = a.opt.Settings[d.Channel.Kind]
+	}
+	if a.opt.Hooks != nil && d.MayChange() {
+		d.Hooks = a.opt.Hooks(d.Channel)
 	}
 	if need != 0 && (!d.Member || !d.Rights.Has(need)) {
 		err = errRight

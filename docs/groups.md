@@ -90,6 +90,16 @@ The button with three dots at the top of a topic has "Rename" for a person who c
 
 Everybody can read the open channels of an open group, but only members can write. A person whom you blocked or muted can still write in a group. You then see a short line in its place and not the message.
 
+## Webhooks
+
+A webhook is a secret address where a program writes messages to a channel. The program needs no account. For example, a script can write a line in "Talk" when you put new exercises on your site.
+
+A member with the right "Make and change channels" can make one, in a channel with messages. Open the page "About this channel" and then "Webhooks", and give the webhook a name. The page then shows the address one time only, with a command that you can try. Everybody who has the address can write in the channel with it, so give it only to the program. When you lose it, delete the webhook and make a new one.
+
+The messages show the name of the webhook and the mark "bot". They stand in topics and count as unread like all other messages, and you can answer them. A webhook calls nobody: a user name in its message sends no notification. A person with the right "Delete the texts of others" can delete its messages.
+
+The webhook belongs to the channel. It still works when the person who made it leaves the group. While a moderator of the site stops the texts of this person, the webhook cannot write too. When you delete the webhook, the address stops at once and the messages stay. When you delete the channel, its webhooks go away with it.
+
 ## Questions and discussions
 
 A channel with threads is for longer texts that people find again later. Press "New thread", and choose what you start:
@@ -203,6 +213,9 @@ Each person who can see a group can report it, except its owner. A moderator of 
 | People with a rule of their own in one channel | 50 |
 | Name of a topic | 80 characters |
 | One message | 8000 characters |
+| Webhooks of one channel | 10 |
+| Name of a webhook | 40 characters |
+| Messages of one webhook | 30 in a minute |
 | Messages in one move to another topic | 1000 |
 | Notes and articles on one shelf | 1000 |
 | Plans in one channel | 1 |
@@ -218,6 +231,8 @@ Each person who can see a group can report it, except its owner. A moderator of 
 The routes begin with `/api/v1/groups`, and the file `/api/v1/openapi.json` of a site has all of them. A token needs `groups:read` to read, and `groups:write` to make and change groups and to join them. [run.md](run.md) shows how to leave this feature out.
 
 A program can also use the channels of a group and write in them. The routes for channels begin with `/api/v1/groups/{id}/channels` and `/api/v1/channels`. The routes for messages begin with `/api/v1/chat`, `/api/v1/topics` and `/api/v1/messages`, and a token needs `chat:read` and `chat:write` for them. The [conversations between people](messages.md#for-a-program) use the same routes for messages, with two more scopes. Send a `nonce` with each message: when the network breaks and you send the message again, it is there only one time. To change a message, send the `version` that you read: when the message has another one now, the answer is 409. An API token cannot use the live stream of the pages. To get the new messages, ask again with `after` and the id of the last message that you have.
+
+A program with the address of a webhook needs no token. It sends `POST` to the address with a body such as `{"text": "The new exercises are here", "topic": "Exercises"}`. `topic` is the name of a topic, and without it the message goes to the topic of the day. A `nonce` works as for other messages. The answer 201 has the ids of the message and of its topic. The answer 404 says that the webhook does not exist any more, and 429 that the program must wait. A field that the site does not know gives 422, so the messages of a program that was made for the webhooks of another chat need a change first. `GET` and `POST /api/v1/chat/{id}/hooks` list and make the webhooks of a channel, and `DELETE /api/v1/hooks/{id}` deletes one. These routes need a token with `chat:read` and `chat:write`.
 
 The threads of a channel use the routes of the questions, which begin with `/api/v1/threads`. Give the id of the channel as `channel` to list its threads or to start one, and send `kind` as `question` or `discussion`. `PUT /api/v1/threads/{id}/closed` closes a thread and opens it again. A token needs `threads:read` and `threads:write`.
 

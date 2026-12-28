@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - Who is here and who writes. The top of a chat has the names of the others who have it open now, and below the form you see who writes a message. The server keeps this only in memory. Each person can switch it off for themselves, and a group with more than 200 members does not have it. Run `learn3 migrate` after the update.
+- Webhooks that write to a channel. A person who can change the channels of a group makes a secret address for a channel with messages, and a program without an account writes there. The messages have the name of the webhook and the mark "bot". A program uses `/api/v1/chat/{id}/hooks` to list and make them. Run `learn3 migrate` after the update.
 
 ## 0.6.5 (2026-12-29)
 

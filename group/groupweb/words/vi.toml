@@ -229,6 +229,7 @@ first_announcements = "Thông báo"
 first_questions = "Hỏi đáp"
 first_off_topic = "Chuyện ngoài lề"
 my_settings = "Cài đặt của bạn"
+webhooks = "Webhook"
 
 [people]
 other = "{0} thành viên"

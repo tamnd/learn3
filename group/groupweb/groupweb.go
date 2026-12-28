@@ -37,6 +37,9 @@ type Options struct {
 
 	// Settings has the address of the page where a member sets a kind of channel for themselves, by the name of the kind.
 	Settings map[string]string
+
+	// Hooks returns the address of the page with the webhooks of a channel, or nothing for a kind of channel that has none. Only a person who can manage the channel sees the link.
+	Hooks func(c group.Channel) string
 }
 
 // Place is the page of a channel.

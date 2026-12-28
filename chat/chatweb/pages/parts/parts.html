@@ -1,6 +1,8 @@
 {{define "files"}}<link rel="stylesheet" href="{{asset "chat.css"}}">
 <script type="module" src="{{asset "chat.js"}}"></script>{{end}}
 
+{{define "author"}}{{if or .Handle .Bot}}{{.Name}}{{else}}{{t "nobody"}}{{end}}{{end}}
+
 {{define "near"}}{{if .Near}} <span id="here" data-chat="{{.Place.ID}}" data-me="{{.Near}}"></span>{{end}}{{end}}
 
 {{define "here"}}{{if .Names}}<span data-names="{{.All}}">{{if .More}}{{t "here_more" .More .Names}}{{else}}{{t "here_now" .Names}}{{end}}</span>{{end}}{{end}}
@@ -11,12 +13,12 @@
 
 {{define "said"}}{{if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "delete"}}<p class="hide" role="status">{{t "done_delete"}}</p>{{else if eq .Done "move"}}<p class="hide" role="status">{{t "done_move"}}</p>{{else if eq .Done "name"}}<p class="hide" role="status">{{t "done_name"}}</p>{{else if eq .Done "done"}}<p class="hide" role="status">{{t "done_done"}}</p>{{else if eq .Done "open"}}<p class="hide" role="status">{{t "done_open"}}</p>{{end}}{{end}}
 
-{{define "what"}}<div class="quoted"><p class="head"><b>{{.Author.Name}}</b> <span class="quiet">@{{.Author.Handle}}</span> <span class="quiet">{{short .At}}</span></p>
+{{define "what"}}<div class="quoted"><p class="head"><b>{{.Author.Name}}</b> {{with .Author.Handle}}<span class="quiet">@{{.}}</span> {{end}}<span class="quiet">{{short .At}}</span></p>
 <div class="text">{{doc .HTML}}</div></div>{{end}}
 
 {{define "topics"}}{{if .Topics}}<ul class="news">
 {{range .Topics}}<li><a href="{{.URL}}#new">{{with .Last}}{{template "avatar" .Author}}{{end}}
-<span class="says"><b class="title">{{template "heading" .}}</b> {{if not .Resolved.IsZero}}<span class="mark">{{t "resolved"}}</span> {{end}}{{with .Last}}<span class="quiet title">{{if .Removed}}{{t "removed"}}{{else if .Hidden}}{{t "hidden"}}{{else}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}}: {{.Text}}{{end}}</span>{{end}}</span>
+<span class="says"><b class="title">{{template "heading" .}}</b> {{if not .Resolved.IsZero}}<span class="mark">{{t "resolved"}}</span> {{end}}{{with .Last}}<span class="quiet title">{{if .Removed}}{{t "removed"}}{{else if .Hidden}}{{t "hidden"}}{{else}}{{template "author" .Author}}: {{.Text}}{{end}}</span>{{end}}</span>
 <span class="aside quiet">{{with .Last}}{{short .At}}{{end}}{{template "badge" .Unread}}</span></a></li>
 {{end}}</ul>
 {{else}}<p class="empty">{{t "no_messages"}}</p>{{end}}
@@ -30,7 +32,7 @@
 {{define "message"}}<li class="msg{{if .Joined}} joined{{end}}" id="m{{.ID}}" data-at="{{.At.UnixMilli}}"{{if .Named}} data-by="{{.Author.ID}}"{{end}}{{with .Reply}} data-reply="{{.ID}}"{{end}}>
 {{if not .There}}<p class="quiet">{{if .Removed}}{{t "removed"}}{{else}}{{t "hidden"}}{{end}}</p>{{else}}
 <p class="head">{{template "by" .Author}} <a class="quiet" href="/topics/{{.Topic}}?at={{.ID}}#m{{.ID}}">{{short .At}}</a></p>
-{{with .Reply}}<p class="replied"><a href="/topics/{{if .Topic}}{{.Topic}}{{else}}{{$.Topic}}{{end}}?at={{.ID}}#m{{.ID}}">{{icon "reply"}} <span class="hide">{{t "answers"}}</span> {{if .Removed}}{{t "removed"}}{{else if .Hidden}}{{t "hidden"}}{{else}}<b>{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}}</b> {{.Text}}{{end}}</a></p>{{end}}
+{{with .Reply}}<p class="replied"><a href="/topics/{{if .Topic}}{{.Topic}}{{else}}{{$.Topic}}{{end}}?at={{.ID}}#m{{.ID}}">{{icon "reply"}} <span class="hide">{{t "answers"}}</span> {{if .Removed}}{{t "removed"}}{{else if .Hidden}}{{t "hidden"}}{{else}}<b>{{template "author" .Author}}</b> {{.Text}}{{end}}</a></p>{{end}}
 <div class="text">{{doc .HTML}}</div>
 {{if not .Edited.IsZero}}<p class="edited"><a href="/messages/{{.ID}}/history">{{t "edited"}}</a></p>{{end}}
 {{if .May.Any}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>

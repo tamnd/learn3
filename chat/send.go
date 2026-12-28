@@ -114,14 +114,23 @@ func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draf
 	if err != nil {
 		return Message{}, err
 	}
-	text, html, parsed, err := s.clean(d.Text)
+	m, err := s.send(ctx, v, p, v.User, d, nil)
 	if err != nil {
 		return Message{}, err
 	}
-	if len(d.Nonce) > MaxNonce || !utf8.ValidString(d.Nonce) || strings.ContainsRune(d.Nonce, 0) {
-		return Message{}, errs.Field("nonce", "the nonce is a word of at most %d bytes", MaxNonce)
+	return s.show(ctx, v, p, m)
+}
+
+// send writes a message of a person, or of a webhook. For a webhook, the viewer is a visitor. First runs at the start of the transaction, and its error stops the message.
+func (s *Service) send(ctx context.Context, v access.Viewer, p Place, author id.ID, d Draft, first func(tx *db.Tx) error) (m messageRow, err error) {
+	text, html, parsed, err := s.clean(d.Text)
+	if err != nil {
+		return m, err
 	}
-	m := messageRow{ID: s.opt.IDs.Next(), Space: space, Author: v.User, Reply: d.Reply, Body: text, HTML: html, HTMLVersion: doc.Version, Version: 1}
+	if len(d.Nonce) > MaxNonce || !utf8.ValidString(d.Nonce) || strings.ContainsRune(d.Nonce, 0) {
+		return m, errs.Field("nonce", "the nonce is a word of at most %d bytes", MaxNonce)
+	}
+	m = messageRow{ID: s.opt.IDs.Next(), Space: p.ID, Author: author, Reply: d.Reply, Body: text, HTML: html, HTMLVersion: doc.Version, Version: 1}
 	if d.Nonce == "" {
 		d.Nonce = m.ID.String()
 	}
@@ -130,26 +139,33 @@ func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draf
 		old, err = sent(tx, m, d.Nonce)
 		return err
 	}); err != nil {
-		return Message{}, err
+		return m, err
 	}
 	if len(old) > 0 {
-		return s.show(ctx, v, p, old[0])
+		return old[0], nil
 	}
 	if !p.Rights.Write {
-		return Message{}, p.silent() // after the look at the nonce: the first message of a conversation takes the right away until somebody accepts, and a program can send that message again
+		return m, p.silent() // after the look at the nonce: the first message of a conversation takes the right away until somebody accepts, and a program can send that message again
 	}
 	to, err := s.target(ctx, v, p, d)
 	if err != nil {
-		return Message{}, err
+		return m, err
 	}
-	mentions, err := s.mentions(ctx, v.User, parsed)
-	if err != nil {
-		return Message{}, err
+	var mentions []id.ID
+	if v.User == author { // a webhook calls nobody
+		if mentions, err = s.mentions(ctx, author, parsed); err != nil {
+			return m, err
+		}
 	}
-	if err := s.opt.Pace.Person(v.User, 1); err != nil {
-		return Message{}, err
+	if err := s.opt.Pace.Person(author, 1); err != nil {
+		return m, err
 	}
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
+		if first != nil {
+			if err := first(tx); err != nil {
+				return err
+			}
+		}
 		// The client can send the same message two times at the same moment.
 		if old, err = sent(tx, m, d.Nonce); err != nil || len(old) > 0 {
 			return err
@@ -157,12 +173,12 @@ func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draf
 		if err := hold(tx, p); err != nil {
 			return err
 		}
-		t, err := s.enter(tx, v.User, p, to)
+		t, err := s.enter(tx, author, p, to)
 		if err != nil {
 			return err
 		}
 		m.Topic = t.ID
-		det := Details{Space: space, Topic: t.ID, Reply: m.Reply, Mentions: mentions}
+		det := Details{Space: p.ID, Topic: t.ID, Reply: m.Reply, Mentions: mentions}
 		if m.Reply != 0 {
 			det.ReplyAuthor, err = tx.One[id.ID]("SELECT author FROM chat_message WHERE id = ? AND topic = ? AND id > ? AND deleted = 0", m.Reply, t.ID, p.floor())
 			if errs.KindOf(err) == errs.NotFound {
@@ -179,24 +195,24 @@ func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draf
 		if _, err := tx.Exec("UPDATE chat_topic SET messages = messages + 1, last = CASE WHEN last < ? THEN ? ELSE last END, moved = 0 WHERE id = ?", m.ID, m.ID, t.ID); err != nil {
 			return err
 		}
-		e := event.Event{Kind: "message.created", Actor: v.User, Object: ref.Of(ref.Message, m.ID), Author: v.User, Audience: p.Audience, At: s.now(), About: about(parsed, t.About)}
+		e := event.Event{Kind: "message.created", Actor: author, Object: ref.Of(ref.Message, m.ID), Author: author, Audience: p.Audience, At: s.now(), About: about(parsed, t.About)}
 		if err := event.Append(tx, e, det); err != nil {
 			return err
 		}
 		if s.opt.Sent != nil && p.Direct() {
-			if err := s.opt.Sent(tx, space, v.User, m.ID); err != nil {
+			if err := s.opt.Sent(tx, p.ID, author, m.ID); err != nil {
 				return err
 			}
 		}
-		return signal(tx, p, SignalKind, Signal{space, t.ID, m.ID})
+		return signal(tx, p, SignalKind, Signal{p.ID, t.ID, m.ID})
 	})
 	if err != nil {
-		return Message{}, err
+		return m, err
 	}
 	if len(old) > 0 {
 		m = old[0]
 	}
-	return s.show(ctx, v, p, m)
+	return m, nil
 }
 
 // signal tells the open pages of everybody in a space.

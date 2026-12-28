@@ -49,6 +49,47 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[moveReq, chat.Message]("POST /api/v1/messages/{id}/move", a.move, write, httpx.Summary("Move a message to the topic with an id, with a name, or about a thing of the library. With what as later, all messages after it go too, and with all, the whole topic goes. When no topic has the name, the whole topic only gets a new name"))
 	m.JSON[spaceReq, chat.Topic]("PUT /api/v1/topics/{id}/done", a.settle(true), write, httpx.Summary("Mark a topic as done"))
 	m.JSON[spaceReq, chat.Topic]("DELETE /api/v1/topics/{id}/done", a.settle(false), write, httpx.Summary("Open a topic again that was done"))
+	m.JSON[spaceReq, httpx.List[chat.Hook]]("GET /api/v1/chat/{id}/hooks", a.hooks, read, httpx.Summary("The webhooks of a channel, for a person who can manage the channel"))
+	m.JSON[hookReq, Hook]("POST /api/v1/chat/{id}/hooks", a.newHook, write, httpx.Status(http.StatusCreated), httpx.Summary("Make a webhook. The answer has the path of its secret address, which you cannot see again"))
+	m.JSON[spaceReq, httpx.None]("DELETE /api/v1/hooks/{id}", a.deleteHook, write, httpx.Summary("Delete a webhook. Its address stops at once, and its messages stay"))
+	m.JSON[postReq, chat.Posted]("POST "+HookPath+"{secret}", a.post, httpx.Open(), httpx.Status(http.StatusCreated), httpx.Summary("Write a message to a channel with the secret address of a webhook. It needs no account and no token. The topic is a name, and without it the message goes to the topic of the day"))
+}
+
+// HookPath is the beginning of the address of a webhook. The secret comes after it.
+const HookPath = "/api/v1/hooks/"
+
+// Hook is a new webhook.
+type Hook struct {
+	chat.Hook
+	Path string `json:"path"` // the secret address, without the one of the site
+}
+
+func (a *API) hooks(ctx context.Context, r spaceReq) (l httpx.List[chat.Hook], err error) {
+	l.Items, err = a.s.Hooks(ctx, access.From(ctx), r.ID)
+	return l, err
+}
+
+type hookReq struct {
+	spaceReq
+	Name string `json:"name"`
+}
+
+func (a *API) newHook(ctx context.Context, r hookReq) (Hook, error) {
+	h, secret, err := a.s.NewHook(ctx, access.From(ctx), r.ID, r.Name)
+	return Hook{h, HookPath + secret}, err
+}
+
+func (a *API) deleteHook(ctx context.Context, r spaceReq) (httpx.None, error) {
+	return httpx.None{}, a.s.DeleteHook(ctx, access.From(ctx), r.ID)
+}
+
+type postReq struct {
+	Secret string `path:"secret" json:"-"`
+	chat.Post
+}
+
+func (a *API) post(ctx context.Context, r postReq) (chat.Posted, error) {
+	return a.s.ByHook(ctx, r.Secret, r.Post)
 }
 
 // Page is a part of the messages, the oldest one first.

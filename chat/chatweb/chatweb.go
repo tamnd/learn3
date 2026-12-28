@@ -32,6 +32,9 @@ type Options struct {
 	// About returns the address of the page about a channel or a conversation, which tells a member what they can do there. Without it there is no link.
 	About func(p chat.Place) string
 
+	// URL is the address of the site, as "https://learn.example.org". It is in the address of a new webhook. When it is empty, that one has the address that the browser used.
+	URL string
+
 	// Opened says which exercises the viewer finished. A solution of another exercise is closed, and a click opens it.
 	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
 }
@@ -75,6 +78,10 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("POST /chat/{id}/here", a.here, member)
 	m.Page("GET /chat/settings", a.settings, member)
 	m.Page("POST /chat/settings", a.set, member)
+	m.Page("GET /chat/{id}/hooks", a.hooks, member)
+	m.Page("POST /chat/{id}/hooks", a.newHook, member)
+	m.Page("GET /chat/{id}/hooks/{hook}/delete", a.unhookPage, member)
+	m.Page("POST /chat/{id}/hooks/{hook}/delete", a.unhook, member)
 	m.Page("GET /messages/{id}/edit", a.editPage, member)
 	m.Page("POST /messages/{id}/edit", a.edit, member)
 	m.Page("GET /messages/{id}/delete", a.deletePage, member)

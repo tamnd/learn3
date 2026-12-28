@@ -27,7 +27,9 @@ type crowd struct{}
 func (crowd) People(_ context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
 	out := map[id.ID]access.Person{}
 	for _, i := range ids {
-		out[i] = access.Person{ID: i, Handle: "p" + strconv.Itoa(int(i))}
+		if i < 10 { // a larger number is a webhook
+			out[i] = access.Person{ID: i, Handle: "p" + strconv.Itoa(int(i))}
+		}
 	}
 	return out, nil
 }
@@ -46,7 +48,13 @@ type item struct {
 	Version  int    `json:"version"`
 	Resolved string `json:"resolved"`
 	Older    string `json:"older"`
-	Items    []item `json:"items"`
+	Path     string `json:"path"`
+	Message  string `json:"message"`
+	Author   struct {
+		Name string `json:"name"`
+		Bot  bool   `json:"bot"`
+	} `json:"author"`
+	Items []item `json:"items"`
 }
 
 // TestAPI lets p1 and p2 talk in the channel 7. p3 is not in it.
@@ -56,7 +64,7 @@ func TestAPI(t *testing.T) {
 			if space != 7 || v.User == 0 || v.User > 2 {
 				return chat.Place{}, nil
 			}
-			return chat.Place{ID: space, Name: "Talk", Audience: access.In(space), Rights: chat.Rights{Read: true, History: true, Write: true, Start: v.User == 1, Delete: v.User == 1}, Since: 1}, nil
+			return chat.Place{ID: space, Name: "Talk", Audience: access.In(space), Rights: chat.Rights{Read: true, History: true, Write: true, Start: v.User == 1, Delete: v.User == 1, Hooks: v.User == 1}, Since: 1}, nil
 		}})
 		if err != nil {
 			t.Fatal(err)
@@ -178,5 +186,29 @@ func TestAPI(t *testing.T) {
 		do(1, "DELETE /messages/"+b.ID, "", 204)
 		do(2, "GET /messages/"+b.ID, "", 404)
 		do(1, "GET /chat/unread?"+strings.Repeat("channel=1&", 51), "", 422)
-	}, event.Migrations, db.Set{Feature: "chat", FS: (*chat.Service)(nil).Migrations()})
+
+		// A program without an account writes with the secret address of a webhook.
+		h := do(1, "POST "+space+"/hooks", `{"name":"Builds"}`, 201)
+		do(2, "POST "+space+"/hooks", `{"name":"Mine"}`, 403)
+		do(3, "GET "+space+"/hooks", "", 404)
+		do(0, "GET "+space+"/hooks", "", 401)
+		if l := do(1, "GET "+space+"/hooks", "", 200).Items; len(l) != 1 || l[0].Name != "Builds" || l[0].Path != "" {
+			t.Errorf("the webhooks are %+v", l)
+		}
+		address, ok := strings.CutPrefix(h.Path, "/api/v1")
+		if !ok {
+			t.Fatalf("the address is %q", h.Path)
+		}
+		said := do(0, "POST "+address, `{"text":"All is well","topic":"Server"}`, 201)
+		if x := do(2, "GET /messages/"+said.Message, "", 200); x.Text != "All is well" || x.Author.Name != "Builds" || !x.Author.Bot || x.Topic != said.Topic {
+			t.Errorf("the message of the program is %+v", x)
+		}
+		do(0, "POST "+address, `{"text":""}`, 422)
+		do(0, "POST /hooks/wrong", `{"text":"Hello"}`, 404)
+		do(0, "DELETE /hooks/"+h.ID, "", 401)
+		do(2, "DELETE /hooks/"+h.ID, "", 403)
+		do(3, "DELETE /hooks/"+h.ID, "", 404)
+		do(1, "DELETE /hooks/"+h.ID, "", 204)
+		do(0, "POST "+address, `{"text":"Hello"}`, 404)
+	}, event.Migrations, access.Migrations, db.Set{Feature: "chat", FS: (*chat.Service)(nil).Migrations()})
 }
