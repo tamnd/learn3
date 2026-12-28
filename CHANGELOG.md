@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 - `learn3 pack` and `learn3 user` work in the folder of a site for one person. They asked for `learn3 migrate`, because that site does not have the tables of all features.
 - The preview of a note or an article does not cover the line that you write.
+- A reply, a mention or a list between two people who block each other gives the correct answer. Before, the site gave an error.
 
 ## 0.5.0 (2026-12-28)
 
