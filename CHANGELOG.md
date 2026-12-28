@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.3.0 (2026-12-28)
+
+The books and the posts come together. A post can be about a theorem, an exercise, a section, a concept or a volume, and it shows a card with the first words. The page of a theorem, an exercise and a concept shows the posts about it. Each volume and each concept has a map. This version closes the milestone for reading.
+
+We installed all 108 volumes of Math 3.0 that have text from one pack, in 1 minute 46 seconds, and compared 200 sections with the public site. [The measurements](https://github.com/tamnd/learn3/blob/main/docs/measurements.md#the-books) have the details. There is no public pack to download yet. Run `learn3 migrate` after the update, and install your pack again to get the new dots in the formulas of the books.
+
 ### Added
 
 - Each volume has a map of its concepts, chapter by chapter, at `/math/map/` and its code. Each concept has a map too, with two steps of what it needs and what it opens. The server draws the picture, so it works without a script, and there is one picture for a wide window and one for a phone.
