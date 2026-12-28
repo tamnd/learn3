@@ -2,9 +2,8 @@ package note
 
 import (
 	"context"
-	"encoding/json/v2"
+	"io"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/tamnd/learn3/access"
@@ -106,27 +105,34 @@ func purge(tx *db.Tx, query string, arg any) error {
 	return nil
 }
 
-// Export writes each note as a Markdown file with its title and its times at the top, and all old versions in one JSON file. The notes in the bin are in their own folder.
+// Export writes each note as a Markdown file, as File has it, and all old versions in one JSON file. The notes in the bin are in their own folder. Import reads the same files.
 func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error {
-	type old struct {
-		Note id.ID `json:"note"`
-		Version
-	}
-	versions, used := []old{}, map[string]bool{}
+	versions, used, names := []oldVersion{}, map[string]bool{}, map[id.ID][]string{}
 	err := s.db.Read(ctx, func(tx *db.Tx) error {
+		type name struct {
+			Note id.ID
+			Name string
+		}
+		for n, err := range tx.Rows[name]("SELECT note, name FROM note_name WHERE author = ? ORDER BY name", person) {
+			if err != nil {
+				return err
+			}
+			names[n.Note] = append(names[n.Note], n.Name)
+		}
 		for n, err := range tx.Rows[row]("SELECT "+columns+" FROM note_note t WHERE t.author = ? ORDER BY t.id", person) {
 			if err != nil {
 				return err
 			}
-			name := n.Slug
+			base := n.Slug
 			if !n.Deleted.IsZero() {
-				name = "bin/" + name
+				base = "bin/" + base
 			}
-			if used[name] {
-				name += "-" + n.ID.String()
+			name := base + ".md"
+			for i := 2; used[name]; i++ {
+				name = base + "-" + strconv.Itoa(i) + ".md"
 			}
 			used[name] = true
-			if err := f.Text(name+".md", s.file(n)); err != nil {
+			if err := f.Text(name, s.file(n, name, names[n.ID]).String()); err != nil {
 				return err
 			}
 		}
@@ -138,53 +144,41 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			if err != nil {
 				return err
 			}
-			versions = append(versions, old{o.Note, o.public()})
+			versions = append(versions, oldVersion{o.Note, o.public()})
 		}
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	return f.JSON("versions.json", versions)
+	return f.JSON(versionsFile, versions)
 }
 
-// file writes a note as a Markdown file with a front matter in YAML.
-func (s *Service) file(n row) string {
-	var b strings.Builder
-	line := func(key, value string) { b.WriteString(key + ": " + value + "\n") }
-	quote := func(s string) string {
-		// A string in JSON is a string in YAML too.
-		q, _ := json.Marshal(s)
-		return string(q)
+// Zip writes the zip file with the notes of the viewer. It is the folder of the notes in the export of all data.
+func (s *Service) Zip(ctx context.Context, v access.Viewer, w io.Writer) error {
+	if !v.SignedIn() {
+		return errs.New(errs.SignIn, "sign in to see your notes")
 	}
-	b.WriteString("---\n")
-	line("title", quote(n.Title))
-	line("id", quote(n.ID.String()))
-	line("created", n.ID.Time().UTC().Format(time.RFC3339))
-	line("saved", n.Saved.Time().UTC().Format(time.RFC3339))
-	if n.Pinned {
-		line("pinned", strconv.FormatBool(n.Pinned))
+	if err := s.opt.Pace.Person(v.User, importPace); err != nil {
+		return err
 	}
+	a := archive.New(w)
+	if err := s.Export(ctx, v.User, a.Folder("note")); err != nil {
+		return err
+	}
+	return a.Close("learn3")
+}
+
+// file returns the file of a note.
+func (s *Service) file(n row, path string, names []string) File {
 	d, _ := doc.Parse(n.Body, s.profile)
-	if tags := d.Tags(); len(tags) > 0 {
-		for i, t := range tags {
-			tags[i] = quote(t)
-		}
-		line("tags", "["+strings.Join(tags, ", ")+"]")
-	}
-	if p := n.place(); p != nil {
-		line("about", quote(p.Ref.String()))
-		for _, part := range [][2]string{{"quote", p.Quote}, {"before", p.Before}, {"after", p.After}, {"lang", p.Lang}} {
-			if part[1] != "" {
-				line(part[0], quote(part[1]))
-			}
+	f := File{Path: path, Title: n.Title, ID: n.ID, Created: n.at(), Saved: n.Saved.Time(), Deleted: n.Deleted, Pinned: n.Pinned, Margin: n.Kind == Margin, Tags: d.Tags(), Place: n.place(), Front: n.Front, Text: n.Body}
+	for _, name := range names {
+		if name != n.Slug {
+			f.Aliases = append(f.Aliases, name)
 		}
 	}
-	b.WriteString("---\n\n" + n.Body)
-	if !strings.HasSuffix(n.Body, "\n") {
-		b.WriteString("\n")
-	}
-	return b.String()
+	return f
 }
 
 // Erase deletes the notes of a person.

@@ -1,0 +1,21 @@
+{{define "head"}}{{template "papers"}}{{end}}
+{{define "title"}}{{t "files"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1 class="hide">{{t "files"}}</h1>
+<div class="row places">{{template "places" "files"}}</div>
+{{template "problem" .}}
+{{with $d.Result}}<div class="done" role="status"><p>{{t "came_in" .Added}}{{if .There}} {{t "were_there" .There}}{{end}}{{if .Other}} {{t "left_out" .Other}}{{end}}</p>
+{{if $d.Skipped}}<p>{{t "not_in" (len .Skipped)}}</p>
+<ul>
+{{range $d.Skipped}}<li><b>{{.Path}}</b><br>{{.Problem}}</li>
+{{end}}</ul>{{if $d.More}}<p>{{t "not_named" $d.More}}</p>{{end}}{{end}}</div>
+{{end}}<h2 id="in">{{t "bring_in"}}</h2>
+<p>{{t "bring_in_text"}}</p>
+<form method="post" action="/notes/files" enctype="multipart/form-data">
+<p><input type="file" name="files" accept=".md,.markdown,.zip" multiple required aria-labelledby="in" {{wrong $ "files"}}></p>
+<p><button class="main">{{t "bring_in_now"}}</button></p>
+</form>
+<h2>{{t "take_out"}}</h2>
+<p>{{t "take_out_text"}}</p>
+<p><a class="button" href="/notes/files/notes.zip" download>{{t "take_out_now"}}</a></p>
+{{end}}

@@ -429,6 +429,38 @@ func TestThin(t *testing.T) {
 	})
 }
 
+// export returns the files with the notes of kim.
+func (w *world) export() map[string]string {
+	w.t.Helper()
+	files := map[string]string{}
+	for _, f := range w.zip().File {
+		r, err := f.Open()
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		text, _ := io.ReadAll(r)
+		files[f.Name] = string(text)
+	}
+	return files
+}
+
+func (w *world) zip() *zip.Reader {
+	w.t.Helper()
+	var b bytes.Buffer
+	a := archive.New(&b)
+	if err := w.Export(w.ctx, kim.User, a.Folder("note")); err != nil {
+		w.t.Fatal(err)
+	}
+	if err := a.Close("test"); err != nil {
+		w.t.Fatal(err)
+	}
+	z, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return z
+}
+
 func TestKeep(t *testing.T) {
 	each(t, func(w *world) {
 		n := w.create("Hạng của ma trận", "Xem [[kernel]]. #đại-số")
@@ -440,28 +472,8 @@ func TestKeep(t *testing.T) {
 		if _, err := w.Create(w.ctx, lan, Draft{Title: "Mine"}); err != nil {
 			t.Fatal(err)
 		}
-		var b bytes.Buffer
-		a := archive.New(&b)
-		if err := w.Export(w.ctx, kim.User, a.Folder("note")); err != nil {
-			t.Fatal(err)
-		}
-		if err := a.Close("test"); err != nil {
-			t.Fatal(err)
-		}
-		z, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		files := map[string]string{}
-		for _, f := range z.File {
-			r, err := f.Open()
-			if err != nil {
-				t.Fatal(err)
-			}
-			text, _ := io.ReadAll(r)
-			files[f.Name] = string(text)
-		}
-		want := "---\ntitle: \"Hạng của ma trận\"\nid: \"" + n.ID.String() + "\"\ncreated: 2027-03-01T09:00:01Z\nsaved: 2027-03-01T09:00:02Z\ntags: [\"đại-số\"]\n---\n\nXem [[image]]. #đại-số\n"
+		files := w.export()
+		want := "---\ntitle: \"Hạng của ma trận\"\nlearn3: \"" + n.ID.String() + "\"\ncreated: 2027-03-01T09:00:01Z\nsaved: 2027-03-01T09:00:02Z\ntags: [\"đại-số\"]\n---\n\nXem [[image]]. #đại-số\n"
 		if got := files["note/hạng-của-ma-trận.md"]; got != want {
 			t.Errorf("the file is %q, want %q", got, want)
 		}

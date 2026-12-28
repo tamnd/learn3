@@ -81,9 +81,31 @@ changed = "Nội dung đã thay đổi từ khi bạn viết ghi chú này."
 show = "Xem chỗ này"
 open = "Mở"
 remove = "Xoá"
+files = "Tệp"
+bring_in = "Đưa ghi chú vào"
+bring_in_text = "Hãy chọn các tệp Markdown, hoặc một tệp zip chứa cả thư mục, như một vault của Obsidian. Liên kết giữa các ghi chú, thẻ và ngày tháng được giữ nguyên. Các ghi chú bạn đang có không bao giờ bị thay đổi."
+bring_in_now = "Đưa vào"
+take_out = "Lấy ghi chú ra"
+take_out_text = "Bạn nhận một tệp zip, trong đó mỗi ghi chú là một tệp Markdown, kèm mọi bản cũ. Các chương trình khác đọc được những ghi chú này, và một trang learn3 khác nhận lại được chúng."
+take_out_now = "Tải về"
 
 [link_days]
 other = "trong {0} ngày"
+
+[came_in]
+other = "Đã đưa vào {0} ghi chú."
+
+[were_there]
+other = "{0} ghi chú đã có sẵn ở đây."
+
+[left_out]
+other = "{0} tệp không phải ghi chú."
+
+[not_in]
+other = "{0} tệp không đưa vào được:"
+
+[not_named]
+other = "Và {0} tệp nữa."
 
 [errors]
 "sign in to see your notes" = "hãy đăng nhập để xem ghi chú của bạn"
@@ -107,3 +129,8 @@ other = "trong {0} ngày"
 "a quote has at most %d characters, and this one has %d" = "một đoạn trích có nhiều nhất %d kí tự, đoạn này có %d"
 "the place of this note is not correct" = "chỗ của ghi chú này không đúng"
 "there is no such place to write a note on" = "không có chỗ này để viết ghi chú"
+"this zip file is broken" = "tệp zip này bị hỏng"
+"these files have more than %d MB of text. Send them in parts" = "các tệp này có hơn %d MB nội dung. Hãy gửi thành nhiều phần"
+"these are more than %d files. Send them in parts" = "có hơn %d tệp. Hãy gửi thành nhiều phần"
+"there is no Markdown file in this" = "ở đây không có tệp Markdown nào"
+"the lines at the top of a file have at most %d characters" = "các dòng ở đầu một tệp có nhiều nhất %d kí tự"

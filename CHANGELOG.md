@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- The page `/notes/files` gives all notes as one zip file with a Markdown file for each note, and brings notes in from a file or from a folder in a zip file. An import never changes a note that is there.
+
 ## 0.3.1 (2026-12-28)
 
 Notes. Each person has notes in Markdown with formulas, with links between notes and to the concepts of the books, and with a page for each day. The notes are private. You can share one note with a link, and you can write notes beside the text of a book.

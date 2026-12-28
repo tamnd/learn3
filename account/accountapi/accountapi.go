@@ -465,11 +465,7 @@ func (a *API) export(w http.ResponseWriter, r *http.Request) error {
 	if err := a.opt.Export(r.Context(), access.From(r.Context()).User, &b); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="learn3.zip"`)
-	w.Header().Set("Cache-Control", "private, no-store")
-	_, err := w.Write(b.Bytes())
-	return err
+	return httpx.Zip(w, "learn3.zip", b.Bytes())
 }
 
 type listReq struct {
