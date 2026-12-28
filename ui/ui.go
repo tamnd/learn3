@@ -66,6 +66,9 @@ type Options struct {
 	// SignOut is the address that ends the session, "/signout" when empty. It takes a POST.
 	SignOut string
 
+	// Single is for a site of one person without a sign-in. There is no button "Sign out".
+	Single bool
+
 	// Notice returns a message for the start of each page, as moderateweb.Web.Notice does. It is empty for most requests.
 	Notice func(r *http.Request) (template.HTML, error)
 
@@ -409,6 +412,7 @@ type View struct {
 	Path    string // the address of this page, with its query
 	SignIn  string
 	SignOut string
+	Single  bool // the site has one person and no sign-in
 	Nav     []NavItem
 	Menu    []NavItem
 	Foot    []NavItem
@@ -507,7 +511,7 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 		return fmt.Errorf("ui: %s has no page %s", web.name, page)
 	}
 	v := &View{
-		Site: u.opt.Name, Viewer: access.From(r.Context()), Lang: lang, Theme: theme(r), Path: r.URL.RequestURI(), SignIn: u.opt.SignIn, SignOut: u.opt.SignOut,
+		Site: u.opt.Name, Viewer: access.From(r.Context()), Lang: lang, Theme: theme(r), Path: r.URL.RequestURI(), SignIn: u.opt.SignIn, SignOut: u.opt.SignOut, Single: u.opt.Single,
 		Done: r.URL.Query().Get("done"), Problem: p, Data: data,
 	}
 	for _, l := range u.langs {

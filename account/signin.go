@@ -416,6 +416,34 @@ func (s *Service) Open(ctx context.Context, token string) (v access.Viewer, err 
 	return s.spaces(ctx, v)
 }
 
+// Sole returns what the only person of a site may read, for a site without a sign-in. With no account it returns an error of the kind NotFound, and with more than one an error of the kind Conflict, because then nobody knows who asks.
+func (s *Service) Sole(ctx context.Context) (v access.Viewer, err error) {
+	type row struct {
+		ID   id.ID
+		Lang string
+		Role Role
+	}
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		list, err := tx.All[row]("SELECT id, lang, role FROM account_user WHERE " + visible + " ORDER BY id LIMIT 2")
+		if err != nil {
+			return err
+		}
+		switch len(list) {
+		case 0:
+			return errs.New(errs.NotFound, "this site has no account")
+		case 2:
+			return errs.New(errs.Conflict, "this site has accounts of more than one person")
+		}
+		v = access.Viewer{User: list[0].ID, Staff: list[0].Role >= Moderator, Lang: list[0].Lang}
+		v.Spaces, err = circles(tx, v.User)
+		return err
+	})
+	if err != nil {
+		return access.Viewer{}, err
+	}
+	return s.spaces(ctx, v)
+}
+
 // spaces adds the spaces of other features to a viewer.
 func (s *Service) spaces(ctx context.Context, v access.Viewer) (access.Viewer, error) {
 	if s.opt.Spaces == nil {

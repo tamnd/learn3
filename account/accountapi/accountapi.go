@@ -6,7 +6,9 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -33,6 +35,9 @@ type Options struct {
 
 	// Cards fills the references in the text of a profile. Give it App.Cards.
 	Cards ref.Lookup
+
+	// Single is for one person on their own computer. Each request without the header Authorization has the rights of the only account, see account.Service.Sole. Then the server answers only programs on the same computer that use a name of this computer, as localhost or 127.0.0.1. A page of another site cannot get in with a name of its own that leads here.
+	Single bool
 
 	// Export writes all data of a person. Give it App.Export. Without it, the route does not exist.
 	Export func(ctx context.Context, person id.ID, w io.Writer) error
@@ -85,12 +90,18 @@ func bearer(r *http.Request) (string, bool) {
 
 // Authenticate is for httpx.Options. It takes the cookie of the site, or a session or an API token in the header Authorization. A cookie that is too old makes a visitor, so that the person can still read public pages. A wrong header is an error, because a program must know it.
 func (a *API) Authenticate(r *http.Request) (access.Viewer, error) {
+	if a.opt.Single && !here(r) {
+		return access.Viewer{}, errs.New(errs.Denied, "this site is only for the person at this computer")
+	}
 	token, header := bearer(r)
 	if header {
 		if strings.HasPrefix(token, account.TokenPrefix) {
 			return a.s.OpenToken(r.Context(), token)
 		}
 		return a.s.Open(r.Context(), token)
+	}
+	if a.opt.Single {
+		return a.s.Sole(r.Context())
 	}
 	token = a.Session(r)
 	if token == "" {
@@ -101,6 +112,23 @@ func (a *API) Authenticate(r *http.Request) (access.Viewer, error) {
 		return access.Viewer{}, nil
 	}
 	return v, err
+}
+
+// here says that a request comes from a program on this computer, and that it asks for a name of this computer. A request that came through a proxy is not from here.
+func here(r *http.Request) bool {
+	from, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil || !from.Addr().Unmap().IsLoopback() || r.Header.Get("Forwarded") != "" || r.Header.Get("X-Forwarded-For") != "" {
+		return false
+	}
+	name := r.Host
+	if h, _, err := net.SplitHostPort(name); err == nil {
+		name = h
+	}
+	if strings.EqualFold(name, "localhost") {
+		return true
+	}
+	ip, err := netip.ParseAddr(strings.Trim(name, "[]"))
+	return err == nil && ip.Unmap().IsLoopback()
 }
 
 // Routes adds the routes.

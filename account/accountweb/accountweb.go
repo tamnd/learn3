@@ -49,6 +49,9 @@ type Options struct {
 	// More returns HTML for the end of the page of a person, as the posts of the person. The address of the page can have parameters for it.
 	More func(r *http.Request, person id.ID) (template.HTML, error)
 
+	// Single is for a site of one person without a sign-in, see accountapi.Options.Single. Then there are only the profile and the API tokens in the settings, and no pages for a password, for invites or for other people.
+	Single bool
+
 	// Home is where a person goes after the sign-in, "/" when empty.
 	Home string
 }
@@ -82,6 +85,20 @@ func (a *Web) Name() string { return "account.web" }
 
 // Routes adds the pages.
 func (a *Web) Routes(m *httpx.Mux) {
+	m.Page("GET /{handle}", a.person)
+	m.Page("GET /settings", a.profilePage, httpx.Member())
+	m.Page("POST /settings", a.profile)
+	if a.s.Pictures() {
+		m.Page("POST /settings/picture", a.setPicture, httpx.Cost(3), httpx.MaxBody(blob.MaxPicture+1<<20))
+		m.Page("POST /settings/picture/remove", a.removePicture)
+	}
+	m.Page("GET /settings/tokens", a.tokensPage, httpx.Member())
+	m.Page("POST /settings/tokens", a.token)
+	m.Page("POST /settings/tokens/{id}/end", a.endToken)
+	if a.opt.Single {
+		return
+	}
+
 	m.Page("GET /signin", a.signInPage)
 	m.Page("POST /signin", a.signIn, httpx.Open(), httpx.Cost(5))
 	m.Page("POST /signout", a.signOut)
@@ -104,15 +121,7 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /invite/{code}", a.signUpPage)
 	m.Page("POST /signup", a.signUp, httpx.Open(), httpx.Cost(10))
 
-	m.Page("GET /{handle}", a.person)
 	m.Page("POST /people/{handle}", a.tie)
-
-	m.Page("GET /settings", a.profilePage, httpx.Member())
-	m.Page("POST /settings", a.profile)
-	if a.s.Pictures() {
-		m.Page("POST /settings/picture", a.setPicture, httpx.Cost(3), httpx.MaxBody(blob.MaxPicture+1<<20))
-		m.Page("POST /settings/picture/remove", a.removePicture)
-	}
 	m.Page("GET /settings/people", a.peoplePage, httpx.Member())
 	m.Page("GET /settings/security", a.securityPage, httpx.Member())
 	m.Page("POST /settings/password", a.password, httpx.Cost(5))
@@ -120,9 +129,6 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /settings/invites", a.invitesPage, httpx.Member())
 	m.Page("POST /settings/invites", a.invite)
 	m.Page("POST /settings/invites/{code}/end", a.endInvite)
-	m.Page("GET /settings/tokens", a.tokensPage, httpx.Member())
-	m.Page("POST /settings/tokens", a.token)
-	m.Page("POST /settings/tokens/{id}/end", a.endToken)
 	m.Page("GET /settings/leave", a.leavePage, httpx.Member())
 	m.Page("POST /settings/leave", a.leave, httpx.Cost(5))
 }

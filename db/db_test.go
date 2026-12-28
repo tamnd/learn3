@@ -225,6 +225,23 @@ func TestAWaitingWriteCanStop(t *testing.T) {
 	}
 }
 
+// The context can end after the last query and before the commit.
+func TestAStopBeforeTheCommit(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		for name, do := range map[string]func(context.Context, func(*db.Tx) error) error{"read": d.Read, "write": d.Write} {
+			ctx, cancel := context.WithCancel(t.Context())
+			err := do(ctx, func(tx *db.Tx) error {
+				cancel()
+				_ = tx.Raw().Rollback() // database/sql does this in another goroutine, at any time after the stop
+				return nil
+			})
+			if !errors.Is(err, context.Canceled) {
+				t.Errorf("%s: %v", name, err)
+			}
+		}
+	}, set)
+}
+
 func TestMigrate(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		done, err := d.Migrate(t.Context(), set)

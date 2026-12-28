@@ -83,8 +83,11 @@ func packs(ctx context.Context, args []string, env func(string) string, stdin io
 		return err
 	}
 	defer site.Close()
-	if err := site.App.Ready(ctx); err != nil {
-		return fmt.Errorf("%w. Run learn3 migrate with the same settings", err)
+	if err := ready(ctx, site); err != nil {
+		return err
+	}
+	if site.Library == nil {
+		return errors.New("this site has no library. Add library to the setting features")
 	}
 	accept := func(c library.Change) bool { return acceptChange(c, yes, stdin, stdout, stderr) }
 

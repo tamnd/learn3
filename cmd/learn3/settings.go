@@ -19,6 +19,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/tamnd/learn3/account"
+	"github.com/tamnd/learn3/full"
 	"github.com/tamnd/learn3/mail"
 )
 
@@ -42,11 +43,14 @@ type settings struct {
 	signUp   string
 	insecure bool
 	proxies  string
+	features string
+	parts    []string       // features as a list, empty for all
+	single   bool           // comes only from the command line
 	nets     []netip.Prefix // proxies as networks
 }
 
 // known has the names of all settings. A setting has one name: with -- it is a flag, in capital letters after LEARN3_ it is in the environment, and as it is it is in the settings file.
-var known = []string{"data", "database", "backups", "listen", "log", "name", "url", "smtp", "sender", "signup", "proxies", "insecure"}
+var known = []string{"data", "database", "backups", "listen", "log", "name", "url", "smtp", "sender", "signup", "proxies", "insecure", "features"}
 
 const settingsFile = "learn3.toml"
 
@@ -58,6 +62,7 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 	flags.StringVar(&s.file, "config", "", "the `file` with the settings, "+settingsFile+" when there is one")
 	flags.StringVar(&s.data, "data", "data", "the `folder` for all files of learn3")
 	flags.StringVar(&s.database, "database", "sqlite:learn3.db", "the `address` of the database, as sqlite:learn3.db in the data folder or postgres://user@host/name")
+	flags.StringVar(&s.features, "features", "", "the `names` of the features that the site has, with commas between them, as account,blog. Empty means all: "+strings.Join(full.Parts(), ", "))
 	server := slices.Contains([]string{"serve", "init", "backup", "doctor"}, command) // a backup has the settings of the server in it
 	if server {
 		flags.StringVar(&s.backups, "backups", "backups", "the `folder` for the backup of each night, in the data folder when it is not a full path. Empty means no backup")
@@ -70,6 +75,9 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 		flags.StringVar(&s.signUp, "signup", string(account.Invite), "`who` can make an account: invite, open or closed")
 		flags.StringVar(&s.proxies, "proxies", "", "the `addresses` of the proxies in front of the server, with commas between them")
 		flags.BoolVar(&s.insecure, "insecure", false, "let people sign in over plain HTTP, for a test on your own computer")
+	}
+	if command == "serve" {
+		flags.BoolVar(&s.single, "single", false, "run learn3 for one person at this computer, with no sign-in. It makes the tables and the account, and it does not listen on an address that other computers can reach")
 	}
 	var own []string // the settings that this command has
 	flags.VisitAll(func(f *flag.Flag) {
@@ -125,6 +133,10 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 		}
 	}
 
+	s.parts = parts(s.features)
+	if err := full.CheckParts(s.parts); err != nil {
+		return wrong("--features: %v", err)
+	}
 	if !server {
 		return s, nil
 	}
@@ -160,6 +172,9 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 			return wrong("--proxies has %q, which is not an address", text)
 		}
 		s.nets = append(s.nets, p)
+	}
+	if s.single && (s.url != "" || s.smtp != "" || len(s.nets) > 0) {
+		return wrong("--single is for one person at this computer, so it cannot go together with url, smtp or proxies")
 	}
 	return s, nil
 }
@@ -275,6 +290,8 @@ func (s settings) write(w io.Writer, secrets bool) error {
 			value = s.insecure
 		case "proxies":
 			value = append([]string{}, parts(s.proxies)...)
+		case "features":
+			value = append([]string{}, s.parts...)
 		case "database", "smtp":
 			if u, err := url.Parse(f.Value.String()); err == nil && u.User != nil && !secrets {
 				u.User = url.User(u.User.Username())

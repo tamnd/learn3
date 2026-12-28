@@ -127,7 +127,7 @@ func (d *DB) Read(ctx context.Context, fn func(*Tx) error) error {
 	if err := fn(&Tx{ctx: ctx, tx: t, db: d}); err != nil {
 		return err
 	}
-	return d.dialect.Translate(t.Commit())
+	return d.commit(ctx, t)
 }
 
 const maxTries = 12
@@ -178,10 +178,19 @@ func (d *DB) writeOnce(ctx context.Context, fn func(*Tx) error) ([]func(), error
 	if err := fn(tx); err != nil {
 		return nil, err
 	}
-	if err := t.Commit(); err != nil {
-		return nil, d.dialect.Translate(err)
+	if err := d.commit(ctx, t); err != nil {
+		return nil, err
 	}
 	return tx.after, nil
+}
+
+// commit gives the error of the context when the context ended the transaction. The package database/sql says only that the transaction is done, and then a normal stop looks like a fault.
+func (d *DB) commit(ctx context.Context, t *sql.Tx) error {
+	err := t.Commit()
+	if errors.Is(err, sql.ErrTxDone) && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return d.dialect.Translate(err)
 }
 
 // Changed returns a channel that closes at the next Notify with the same name.

@@ -1,6 +1,20 @@
 # Run the server
 
-## Start
+## For one person
+
+```sh
+learn3 serve --single
+```
+
+Then open http://127.0.0.1:4330. You have the library and your notes. There is no sign-in and no settings file. The first start makes the folder `data` with the database, and an account with the name `learner`, which you can change in the settings. A later version changes the database at its first start, and makes a backup before.
+
+Each program on your computer can read and change your notes, so do not use `--single` on a computer that you share. The server does not listen on an address that other computers can reach, and it refuses a request that came through a proxy. A page of another site cannot read your notes.
+
+To install the content of a subject, run `learn3 pack add` in the same folder while the server runs. See [Content](#content). With `--features` you can add other parts, for example `--features account,library,note,blog` to write articles. See [Only some features](#only-some-features).
+
+When more people come, stop the server and run `learn3 migrate`, which adds the tables of the other features. Give yourself a password with `learn3 user password learner`, start the server without `--single`, and read on here.
+
+## For more people
 
 ```sh
 learn3 init --owner kim --insecure
@@ -104,6 +118,31 @@ Do not give the password on the command line, because other users of the compute
 | `learn3 doctor` | Looks for problems and says how to correct them. With `--quiet` it shows only the problems |
 | `learn3 version` | Shows the version |
 
+## Only some features
+
+A site can leave features out. This is a small blog: only you have an account, and everybody can read the articles and take the feeds.
+
+```sh
+learn3 init --owner kim --features account,blog --signup closed --url https://blog.example.org
+learn3 serve
+```
+
+| Feature | What it is | It needs |
+| --- | --- | --- |
+| `account` | People, the sign-in and the settings | |
+| `post` | Posts, replies and the timeline | `account` |
+| `react` | Reactions below posts and articles | `post` or `blog` |
+| `list` | Lists of people with a timeline | `post` |
+| `tag` | A page for each tag, and the posts about a theorem | `post` or `blog` |
+| `library` | The content of the packs | `account` |
+| `note` | Notes and the daily log | `account` |
+| `blog` | Articles, series and feeds | `account` |
+| `moderate` | Reports and the work of the moderators | `account` |
+
+A feature that is not in the list has no tables, no pages and no routes. You can add one later: change the setting and run `learn3 migrate`. All commands must have the same setting, so put it into the settings file.
+
+Do not take a feature away when people have used it. Its tables stay, and then the export and the deletion of an account do not reach the data in them.
+
 ## Settings
 
 Each setting comes from the flag, or from the environment, or from the settings file, or from the default, in this order. A setting has the same name in all places: `--listen` is `LEARN3_LISTEN` in the environment and `listen` in the file.
@@ -122,6 +161,7 @@ Each setting comes from the flag, or from the environment, or from the settings 
 | `--sender` | `learn3@` and the name in `url` | The address that the mail comes from, as `Study room <learn3@example.org>` |
 | `--signup` | `invite` | Who can make an account: `invite`, `open` or `closed` |
 | `--proxies` | none | The addresses of the proxies in front of the server, as `127.0.0.1, 10.0.0.0/8` |
+| `--features` | all | The parts of learn3 that the site has. See [Only some features](#only-some-features) |
 | `--insecure` | `false` | Sign-in over plain HTTP, for a test on your own computer |
 
 A file looks like this:

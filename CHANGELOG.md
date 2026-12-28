@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Series put articles in an order, with links to the one before and the one after. An article can have corrections with their date, translations into other languages, and the address of the first copy on another site.
 - Atom and JSON feeds with the full text of the articles: for all articles, for each person, for each series and for each tag.
 - A note has the links "Make a post" and "Make an article". They fill the form with the text of the note, and nothing is public before you press the button.
+- `learn3 serve --single` is for one person on one computer. It has the library and the notes, with no account and no settings file. It answers only this computer.
+- `--features` takes only some parts of learn3, for example `account,blog` for a small blog. The other parts have no pages, no routes and no tables.
+
+### Fixed
+
+- A stop of `learn3 serve` in the middle of a transaction is a normal stop now. Before, the command could end with an error.
 
 ## 0.3.2 (2026-12-28)
 
