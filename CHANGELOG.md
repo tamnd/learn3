@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.6.6 (2026-12-29)
+
+A chat shows who else has it open and who writes a message, and a program can write messages to a channel of a group. The page about groups in the folder `docs` tells you how to switch the first off for yourself, and how to make a webhook.
+
+This version also repairs a fault of the versions 0.6.1 to 0.6.5. When some people opened pages of groups at the same moment, the site could stop for everybody until a restart. Update soon if your site has groups.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - Who is here and who writes. The top of a chat has the names of the others who have it open now, and below the form you see who writes a message. The server keeps this only in memory. Each person can switch it off for themselves, and a group with more than 200 members does not have it. Run `learn3 migrate` after the update.
