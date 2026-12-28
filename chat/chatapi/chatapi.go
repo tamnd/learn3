@@ -43,6 +43,12 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[pageReq, Page]("GET /api/v1/topics/{id}/messages", a.messages, read, httpx.Summary("The messages of one topic, as the ones of a channel"))
 	m.JSON[readReq, httpx.None]("POST /api/v1/topics/{id}/read", a.read, write, httpx.Summary("Say that you read a topic up to a message. It never goes back"))
 	m.JSON[spaceReq, chat.Message]("GET /api/v1/messages/{id}", a.get, read, httpx.Summary("One message"))
+	m.JSON[editReq, chat.Message]("PATCH /api/v1/messages/{id}", a.edit, write, httpx.Summary("Give your message a new text. Send the version that you changed. When the message has another one now, the answer is 409 and nothing changes"))
+	m.JSON[spaceReq, httpx.None]("DELETE /api/v1/messages/{id}", a.delete, write, httpx.Summary("Delete your message and its history, or the one of another person when you have the right for it"))
+	m.JSON[spaceReq, httpx.List[chat.Version]]("GET /api/v1/messages/{id}/versions", a.versions, read, httpx.Summary("All texts that a message had, the oldest first"))
+	m.JSON[moveReq, chat.Message]("POST /api/v1/messages/{id}/move", a.move, write, httpx.Summary("Move a message to the topic with an id, with a name, or about a thing of the library. With what as later, all messages after it go too, and with all, the whole topic goes. When no topic has the name, the whole topic only gets a new name"))
+	m.JSON[spaceReq, chat.Topic]("PUT /api/v1/topics/{id}/done", a.settle(true), write, httpx.Summary("Mark a topic as done"))
+	m.JSON[spaceReq, chat.Topic]("DELETE /api/v1/topics/{id}/done", a.settle(false), write, httpx.Summary("Open a topic again that was done"))
 }
 
 // Page is a part of the messages, the oldest one first.
@@ -162,6 +168,43 @@ func (a *API) send(ctx context.Context, r sendReq) (chat.Message, error) {
 func (a *API) get(ctx context.Context, r spaceReq) (chat.Message, error) {
 	m, err := a.s.Get(ctx, access.From(ctx), r.ID)
 	return a.one(ctx, m, err)
+}
+
+type editReq struct {
+	spaceReq
+	chat.Edit
+}
+
+func (a *API) edit(ctx context.Context, r editReq) (chat.Message, error) {
+	m, err := a.s.Edit(ctx, access.From(ctx), r.ID, r.Edit)
+	return a.one(ctx, m, err)
+}
+
+func (a *API) delete(ctx context.Context, r spaceReq) (httpx.None, error) {
+	return httpx.None{}, a.s.Delete(ctx, access.From(ctx), r.ID)
+}
+
+func (a *API) versions(ctx context.Context, r spaceReq) (l httpx.List[chat.Version], err error) {
+	if l.Items, err = a.s.Versions(ctx, access.From(ctx), r.ID); err != nil {
+		return l, err
+	}
+	return l, a.s.FinishVersions(ctx, doc.View{}, l.Items)
+}
+
+type moveReq struct {
+	spaceReq
+	chat.Move
+}
+
+func (a *API) move(ctx context.Context, r moveReq) (chat.Message, error) {
+	m, err := a.s.Move(ctx, access.From(ctx), r.ID, r.Move)
+	return a.one(ctx, m, err)
+}
+
+func (a *API) settle(done bool) func(context.Context, spaceReq) (chat.Topic, error) {
+	return func(ctx context.Context, r spaceReq) (chat.Topic, error) {
+		return a.s.Settle(ctx, access.From(ctx), r.ID, done)
+	}
 }
 
 func (a *API) readAll(ctx context.Context, r spaceReq) (httpx.None, error) {

@@ -1,8 +1,12 @@
 {{define "head"}}{{template "files"}}{{end}}
 {{define "title"}}{{template "heading" .Data.Topic}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<header class="who"><div class="names"><h1>{{with $d.Topic.Card}}<a href="{{.URL}}">{{.Heading}}</a>{{else}}{{template "heading" $d.Topic}}{{end}}</h1>
-<p class="quiet facts"><a href="{{$d.URL}}">{{$d.Place.Name}}</a> <a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a></p></div></header>
+{{template "said" .}}<header class="who"><div class="names"><h1>{{with $d.Topic.Card}}<a href="{{.URL}}">{{.Heading}}</a>{{else}}{{template "heading" $d.Topic}}{{end}}</h1>
+<p class="quiet facts"><a href="{{$d.URL}}">{{$d.Place.Name}}</a> <a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a>{{if not $d.Topic.Resolved.IsZero}} <span class="mark">{{t "resolved"}}</span>{{end}}</p></div>
+{{if $d.May.Any}}<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+{{if $d.May.Name}}<li><a href="{{$d.Topic.URL}}/name">{{icon "edit"}} {{t "rename"}}</a></li>
+{{end}}{{if $d.May.Done}}<li><form method="post" action="{{$d.Topic.URL}}/done">{{if $d.Topic.Resolved.IsZero}}<button name="done" value="yes">{{icon "check"}} {{t "resolve"}}</button>{{else}}<button>{{icon "history"}} {{t "reopen"}}</button>{{end}}</form></li>
+{{end}}</ul></details>{{end}}</header>
 {{if $d.Older}}<nav class="older"><a href="?before={{$d.Older}}">{{t "older_messages"}}</a></nav>{{end}}
 <section role="log" aria-label="{{t "messages"}}"><ol class="messages" data-topic="{{$d.Topic.ID}}"{{if not $d.Newer}} data-end{{end}}>
 {{template "messages" $d.Items}}</ol></section>

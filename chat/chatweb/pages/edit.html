@@ -1,0 +1,21 @@
+{{define "head"}}{{template "files"}}{{end}}
+{{define "title"}}{{t "edit_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "edit_title"}}</h1>
+<p class="quiet facts"><a href="{{$d.Topic.URL}}#new">{{template "heading" $d.Topic}}</a> <a href="{{$d.URL}}">{{$d.Place.Name}}</a></p>
+{{if $d.Changed}}<h2>{{t "edit_changed"}}</h2>
+{{template "what" $d.Message}}{{end}}
+{{with $d.Form}}<form class="compose" method="post" action="{{.To}}">
+{{template "avatar" $.Me}}
+<div class="paper">
+{{template "problem" $}}
+<input type="hidden" name="version" value="{{$d.Version}}">
+{{template "editor" (editor $ (t "write") .Editor)}}
+<div class="send"><span class="quiet">{{t "edit_hint"}}</span>
+<span class="count quiet" hidden></span>
+<noscript><button name="do" value="preview">{{t "show_preview"}}</button></noscript>
+<button class="main">{{t "save"}}</button></div>
+</div>
+</form>{{end}}
+<p class="actions"><a class="button" href="/messages/{{$d.Message.ID}}">{{t "back"}}</a></p>
+{{end}}

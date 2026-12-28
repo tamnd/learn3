@@ -1,0 +1,12 @@
+{{define "title"}}{{t "name_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "name_title"}}</h1>
+<p class="quiet facts"><a href="{{$d.Topic.URL}}#new">{{template "heading" $d.Topic}}</a> <a href="{{$d.URL}}">{{$d.Place.Name}}</a></p>
+{{template "problem" .}}
+<form class="stack" method="post" action="{{$d.Move.To}}">
+<label for="name">{{t "name"}}</label>
+<input id="name" name="name" value="{{$d.Move.Name}}" maxlength="80" autocomplete="off" required aria-describedby="hint" {{wrong . "name"}}>
+<p class="hint" id="hint">{{t "name_hint"}}</p>
+<div class="actions"><button class="main">{{t "save"}}</button> <a class="button" href="{{$d.Topic.URL}}#new">{{t "back"}}</a></div>
+</form>
+{{end}}

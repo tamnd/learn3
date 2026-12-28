@@ -23,6 +23,14 @@ const join = (row) => {
 };
 for (const row of document.querySelectorAll(".msg")) dress(row);
 
+// The menu of a message near the end of the window opens above its button.
+document.querySelector(".messages")?.addEventListener("toggle", ({ target }) => {
+  if (!target.open) return;
+  target.classList.remove("rise");
+  const { bottom, height } = target.querySelector("ul").getBoundingClientRect();
+  target.classList.toggle("rise", bottom > innerHeight && target.getBoundingClientRect().top > height);
+}, true);
+
 // Enter sends the message on a device with a keyboard. In an open formula or an open block of code it makes a new line.
 const form = document.querySelector("form.chat");
 const field = form?.elements.text;
@@ -63,7 +71,7 @@ if (topics) {
     if (again) look();
   };
   document.addEventListener("live", ({ detail: { kind, data } }) => {
-    if (kind === "ready" || kind === "chat.read" || (kind === "chat" && data.channel === topics.dataset.channel)) look();
+    if (kind === "ready" || kind === "chat.read" || ((kind === "chat" || kind === "chat.change") && data.channel === topics.dataset.channel)) look();
   });
 }
 
@@ -84,7 +92,7 @@ if (bottom?.id && location.hash === "#new" && performance.getEntriesByType("navi
 }
 
 if (list) {
-  const { topic } = list.dataset;
+  let { topic } = list.dataset;
   const jump = document.querySelector(".jump");
   let ended = "end" in list.dataset; // the page shows the newest message
 
@@ -137,8 +145,80 @@ if (list) {
     busy = false;
     if (again) look();
   };
+
+  // A message that changed comes again, or goes away when it is not there any more. The ones that answer it show its beginning, so they come again too.
+  const renew = async (id) => {
+    for (const old of document.querySelectorAll(`#m${id}, .msg[data-reply="${id}"]`)) {
+      const ask = new URLSearchParams({ only: old.id.slice(1) });
+      if (form) ask.set("answer", "1");
+      const answer = await fetch(`/topics/${topic}/since?${ask}`);
+      if (!answer.ok || answer.redirected || !old.isConnected) continue;
+      const made = document.createElement("template");
+      made.innerHTML = await answer.text();
+      const row = made.content.querySelector(".msg"), after = old.nextElementSibling;
+      if (row) {
+        old.replaceWith(row);
+        join(row);
+      } else {
+        old.remove();
+      }
+      if (after?.matches(".msg")) join(after);
+    }
+  };
+
+  // The topic has another name or other messages, or the page can have missed a change. So all of it comes again, and the text in the form stays.
+  const parts = (page) => {
+    const all = [...page.querySelector("main").children], log = all.findIndex((x) => x.matches("[role=log]"));
+    return [all.slice(0, log), all.slice(log + 1, all.findIndex((x) => x.matches(".bottom")))];
+  };
+  const reload = async () => {
+    const ask = new URLSearchParams(location.search);
+    ask.delete("done");
+    const answer = await fetch(`/topics/${topic}?${ask}`, { headers: { "X-Part": "1" } });
+    const page = new DOMParser().parseFromString(await answer.text(), "text/html");
+    const fresh = page.querySelector(".messages[data-topic]");
+    if (!fresh) {
+      if (answer.status < 500 && !field?.value) location.reload(); // the page then says what happened
+      return;
+    }
+    const stay = atEnd(), first = [...list.children].find((x) => x.getBoundingClientRect().bottom > 0 && x.id);
+    const top = first?.getBoundingClientRect().top;
+    const [above, below] = parts(document), [up, down] = parts(page), log = list.parentElement;
+    for (const x of [...above, ...below]) x.remove();
+    log.before(...up);
+    log.after(...down);
+    list.replaceChildren(...fresh.childNodes);
+    for (const row of list.querySelectorAll(".msg")) dress(row);
+    bottom.id = page.querySelector(".bottom").id;
+    document.title = page.title;
+    ended = "end" in fresh.dataset;
+    if (fresh.dataset.topic !== topic) {
+      topic = list.dataset.topic = fresh.dataset.topic;
+      history.replaceState(null, "", `/topics/${topic}`);
+      if (form) form.action = `/topics/${topic}`;
+    }
+    const same = first && document.getElementById(first.id);
+    if (stay && ended) toEnd();
+    else if (same) scrollBy({ top: same.getBoundingClientRect().top - top, behavior: "instant" });
+    look();
+  };
+
+  // One change after the other, so that an old answer does not replace a new one.
+  let changes = Promise.resolve();
+  const later = (change) => { changes = changes.then(change).catch(() => {}); };
+  let ready = false;
   document.addEventListener("live", ({ detail: { kind, data } }) => {
-    if (kind === "ready" || (kind === "chat" && data.topic === topic && !document.getElementById("m" + data.message))) look();
+    if (kind === "ready") {
+      if (ready) later(reload);
+      else look();
+      ready = true;
+    } else if (data?.topic !== topic) {
+      return;
+    } else if (kind === "chat" && !document.getElementById("m" + data.message)) {
+      look();
+    } else if (kind === "chat.change") {
+      later(data.message ? () => renew(data.message) : reload);
+    }
   });
   addEventListener("scroll", () => {
     if (jump.hidden || !ended || !atEnd()) return;
@@ -161,15 +241,18 @@ if (list) {
       return copy.textContent.trim().replace(/\s+/g, " ").slice(0, 200);
     };
     const answer = (row) => {
+      const stay = atEnd();
       reply.value = row ? row.id.slice(1) : "";
       answering.querySelector("b").textContent = row?.querySelector(".by b")?.textContent ?? "";
       answering.querySelector("p .quiet").textContent = row ? words(row.querySelector(".text")) : "";
       answering.hidden = !row;
+      if (stay) toEnd(); // the form is higher now
     };
     list.addEventListener("click", (e) => {
-      const link = e.target.closest(".reply");
+      const link = e.target.closest("[data-answer]");
       if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
+      link.closest("details")?.removeAttribute("open");
       answer(link.closest(".msg"));
       field.focus();
     });

@@ -44,6 +44,9 @@ func (s *Service) clear(ctx context.Context, e event.Event) error {
 	for {
 		var n int64
 		if err := s.db.Write(ctx, func(tx *db.Tx) (err error) {
+			if _, err := tx.Exec("DELETE FROM chat_version WHERE message IN (SELECT id FROM chat_message WHERE space = ? ORDER BY id LIMIT ?)", space, step); err != nil {
+				return err
+			}
 			n, err = tx.Exec("DELETE FROM chat_message WHERE id IN (SELECT id FROM chat_message WHERE space = ? ORDER BY id LIMIT ?)", space, step)
 			if err != nil || n == step {
 				return err
@@ -151,7 +154,7 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 		return nil, err
 	}
 	for _, m := range said {
-		if x := shorts[m.ID]; !x.Hidden {
+		if x := shorts[m.ID]; !x.Hidden && !x.Removed {
 			r := ref.Of(ref.Message, m.ID)
 			out[r] = ref.Card{Ref: r, Title: cmp.Or(x.Text, x.Author.Name), Subtitle: "@" + x.Author.Handle, URL: MessageURL(m.ID), Author: m.Author}
 		}
@@ -175,6 +178,11 @@ func (s *Service) things(ctx context.Context, v access.Viewer, topics []topicRow
 
 // Export writes the messages of a person. The texts of other people are not in it.
 func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error {
+	type old struct {
+		Message id.ID     `json:"-"`
+		Text    string    `json:"text" db:"body"`
+		At      time.Time `json:"at"`
+	}
 	type said struct {
 		ID      id.ID     `json:"id"`
 		At      time.Time `json:"at" db:"-"`
@@ -186,14 +194,22 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Reply   id.ID     `json:"reply,omitzero"`
 		Text    string    `json:"text" db:"body"`
 		Edited  time.Time `json:"edited,omitzero"`
+		Before  []old     `json:"before,omitzero" db:"-"`
 	}
 	list := []said{}
 	if err := s.db.Read(ctx, func(tx *db.Tx) error {
+		texts := map[id.ID][]old{}
+		for o, err := range tx.Rows[old]("SELECT v.message, v.body, v.at FROM chat_version v JOIN chat_message m ON m.id = v.message WHERE m.author = ? ORDER BY v.message, v.n", person) {
+			if err != nil {
+				return err
+			}
+			texts[o.Message] = append(texts[o.Message], o)
+		}
 		for m, err := range tx.Rows[said]("SELECT m.id, m.space, m.topic, t.name, t.about, t.day, m.reply, m.body, m.edited FROM chat_message m JOIN chat_topic t ON t.id = m.topic WHERE m.author = ? AND m.deleted = 0 ORDER BY m.id", person) {
 			if err != nil {
 				return err
 			}
-			m.At = m.ID.Time()
+			m.At, m.Before = m.ID.Time(), texts[m.ID]
 			list = append(list, m)
 		}
 		return nil
@@ -216,6 +232,7 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		sql  string
 		args []any
 	}{
+		{"DELETE FROM chat_version WHERE message IN (SELECT id FROM chat_message WHERE author = ?)", []any{person}},
 		{"DELETE FROM chat_message WHERE author = ? AND NOT EXISTS (SELECT 1 FROM chat_message a WHERE a.reply = chat_message.id AND a.author <> ? AND a.deleted = 0)", []any{person, person}},
 		{empty + " WHERE author = ?", []any{s.now(), person}},
 		{"UPDATE chat_topic SET author = 0 WHERE author = ?", []any{person}},

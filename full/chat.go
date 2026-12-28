@@ -14,7 +14,7 @@ import (
 )
 
 // talks is the kind of a channel with messages, and the rights that have an effect there.
-var talks = group.Kind{Name: "chat", Rights: group.View | group.History | group.Write | group.StartTopic}
+var talks = group.Kind{Name: "chat", Rights: group.View | group.History | group.Write | group.StartTopic | group.MoveTopics | group.Resolve | group.DeleteOthers}
 
 // room shows a channel of a group to the chat.
 func room(groups *group.Service) func(context.Context, access.Viewer, id.ID) (chat.Place, error) {
@@ -36,6 +36,9 @@ func room(groups *group.Service) func(context.Context, access.Viewer, id.ID) (ch
 				History: c.Rights.Has(group.History),
 				Write:   c.Rights.Has(group.Write),
 				Start:   c.Rights.Has(group.StartTopic),
+				Move:    c.Rights.Has(group.MoveTopics),
+				Resolve: c.Rights.Has(group.Resolve),
+				Delete:  c.Rights.Has(group.DeleteOthers),
 			},
 			Since: c.Since,
 		}, nil

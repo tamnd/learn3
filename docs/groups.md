@@ -74,6 +74,16 @@ Press Enter to send a message, and Shift+Enter to make a new line. In an open fo
 
 When the network breaks, the text stays in the form and the page tells you. Send it again when the network is back. When the first try did arrive, the message is still there only one time.
 
+The button with three dots next to a message has what you can do with it. On a computer it shows when the pointer is above the message.
+
+- "Edit" gives your message a new text. The word "Edited" then stands below it, and everybody who can read the message can press the word to see all its texts. When you changed the message on another device in the meantime, the page shows you the newer text first.
+- "Delete" takes your message and all its texts away for everybody. When somebody answered it, a short line stays in its place.
+- "Move" brings your message to another topic of the same channel. A person with the right "Move messages to another topic" can move the messages of others too, also a message with all after it, or all messages of the topic. A person who did not read a moved message still finds it as new.
+
+A person with the right "Delete the texts of others" can delete each message. Nobody can edit the message of another person.
+
+The button with three dots at the top of a topic has "Rename" for a person who can move messages. When the channel has a topic with the new name already, the messages go there. The old address of a topic still works after that. "Mark as done" is for the person who started the topic and for a person with the right "Mark the topics of others as done". A topic that is done has the mark "Done" in the list, and people can still write in it. The topic of the day is never done, but you can give it a name.
+
 Everybody can read the open channels of an open group, but only members can write. A person whom you blocked or muted can still write in a group. You then see a short line in its place and not the message.
 
 ## Who can do what in a channel
@@ -125,9 +135,10 @@ Each person who can see a group can report it, except its owner. A moderator of 
 | People with a rule of their own in one channel | 50 |
 | Name of a topic | 80 characters |
 | One message | 8000 characters |
+| Messages in one move to another topic | 1000 |
 
 ## For programs
 
 The routes begin with `/api/v1/groups`, and the file `/api/v1/openapi.json` of a site has all of them. A token needs `groups:read` to read, and `groups:write` to make and change groups and to join them. [run.md](run.md) shows how to leave this feature out.
 
-A program can also use the channels of a group and write in them. The routes for channels begin with `/api/v1/groups/{id}/channels` and `/api/v1/channels`. The routes for messages begin with `/api/v1/chat`, `/api/v1/topics` and `/api/v1/messages`, and a token needs `chat:read` and `chat:write` for them. Send a `nonce` with each message: when the network breaks and you send the message again, it is there only one time. An API token cannot use the live stream of the pages. To get the new messages, ask again with `after` and the id of the last message that you have.
+A program can also use the channels of a group and write in them. The routes for channels begin with `/api/v1/groups/{id}/channels` and `/api/v1/channels`. The routes for messages begin with `/api/v1/chat`, `/api/v1/topics` and `/api/v1/messages`, and a token needs `chat:read` and `chat:write` for them. Send a `nonce` with each message: when the network breaks and you send the message again, it is there only one time. To change a message, send the `version` that you read: when the message has another one now, the answer is 409. An API token cannot use the live stream of the pages. To get the new messages, ask again with `after` and the id of the last message that you have.

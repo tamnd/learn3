@@ -25,15 +25,19 @@ type Topic struct {
 	Messages int       `json:"messages"`
 	Unread   int       `json:"unread"` // up to MaxUnread, and one more means that there are more
 	Last     *Short    `json:"last,omitzero"`
+	Resolved time.Time `json:"resolved,omitzero"` // when somebody marked it as done
+	Mine     bool      `json:"mine,omitzero"`     // the viewer started it
 }
 
 // Short is the beginning of a message.
 type Short struct {
-	ID     id.ID         `json:"id"`
-	Author access.Person `json:"author,omitzero"`
-	Text   string        `json:"text,omitzero"`
-	At     time.Time     `json:"at"`
-	Hidden bool          `json:"hidden,omitzero"` // the viewer does not see this person, or the message is not there any more
+	ID      id.ID         `json:"id"`
+	Topic   id.ID         `json:"topic,omitzero"`
+	Author  access.Person `json:"author,omitzero"`
+	Text    string        `json:"text,omitzero"`
+	At      time.Time     `json:"at"`
+	Removed bool          `json:"removed,omitzero"` // somebody deleted the message
+	Hidden  bool          `json:"hidden,omitzero"`  // the viewer does not see this person, or not the messages of that time
 }
 
 // Message is a message as one viewer sees it.
@@ -63,10 +67,12 @@ type Range struct {
 	Before id.ID // older than this one
 	After  id.ID // newer than this one
 	At     id.ID // some before this one, this one and some after it
+	Only   id.ID // only this one, or nothing when it is not there any more
 }
 
 // Talk is a part of the messages, the oldest one first.
 type Talk struct {
+	Place    Place
 	Messages []Message
 	Older    id.ID // the field Before of the next call. It is zero when there are no older messages
 	Newer    id.ID // the field After of the next call. It is zero when there are no newer messages
@@ -75,7 +81,7 @@ type Talk struct {
 // visible is the condition for the messages that have a place in a list. A deleted one has it when somebody answered it.
 const visible = "m.id > ? AND (m.deleted = 0 OR EXISTS (SELECT 1 FROM chat_message a WHERE a.reply = m.id AND a.deleted = 0))"
 
-// unread is the condition for the messages of others that the viewer did not read. The table r is chat_read, and its row can be missing.
+// unread is the condition for the messages of others that the viewer did not read. The table r is chat_read, and its row can be missing. A message from before the viewer joined is never unread, also when a move put the row further back.
 const unread = "m.id > COALESCE(r.last, ?) AND m.id > ? AND m.deleted = 0 AND m.author <> ? AND NOT (m.author {{in ids}})"
 
 func (s *Service) hidden(ctx context.Context, v access.Viewer) ([]id.ID, error) {
@@ -154,10 +160,19 @@ func (s *Service) Topic(ctx context.Context, v access.Viewer, topic id.ID) (Topi
 	return list[0], nil
 }
 
-// find returns a topic that the viewer can see, with its space.
+// follow returns a topic, or the one that got all its messages.
+func follow(tx *db.Tx, x id.ID) (topicRow, error) {
+	t, err := topicOf(tx, x)
+	for err == nil && t.Moved != 0 {
+		t, err = topicOf(tx, t.Moved)
+	}
+	return t, err
+}
+
+// find returns a topic that the viewer can see, with its space. The id of a topic whose messages all moved gives the one where they are now.
 func (s *Service) find(ctx context.Context, v access.Viewer, topic id.ID) (p Place, t topicRow, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		t, err = tx.One[topicRow]("SELECT "+topicColumns+" FROM chat_topic t WHERE t.id = ?", topic)
+		t, err = follow(tx, topic)
 		return err
 	})
 	if err == nil {
@@ -174,7 +189,7 @@ func (s *Service) topics(ctx context.Context, v access.Viewer, p Place, rows []t
 	out := make([]Topic, len(rows))
 	var last []id.ID
 	for i, t := range rows {
-		out[i] = Topic{ID: t.ID, Channel: t.Space, Name: t.Name, About: t.About, Day: t.Day, Messages: t.Messages}
+		out[i] = Topic{ID: t.ID, Channel: t.Space, Name: t.Name, About: t.About, Day: t.Day, Messages: t.Messages, Resolved: t.Resolved, Mine: v.SignedIn() && t.Author == v.User}
 		last = append(last, t.Last)
 	}
 	hidden, err := s.hidden(ctx, v)
@@ -193,7 +208,7 @@ func (s *Service) topics(ctx context.Context, v access.Viewer, p Place, rows []t
 		}
 		if err := s.db.Read(ctx, func(tx *db.Tx) error {
 			for c, err := range tx.Rows[count]("SELECT t.id, (SELECT COUNT(*) FROM (SELECT 1 FROM chat_message m WHERE m.topic = t.id AND "+unread+" LIMIT ?) x) AS n FROM chat_topic t LEFT JOIN chat_read r ON r.topic = t.id AND r.person = ? WHERE t.id {{in ids}}",
-				p.from(), p.floor(), v.User, db.List(hidden), MaxUnread+1, v.User, db.List(ids)) {
+				p.from(), p.from(), v.User, db.List(hidden), MaxUnread+1, v.User, db.List(ids)) {
 				if err != nil {
 					return err
 				}
@@ -228,12 +243,13 @@ func (s *Service) shorts(ctx context.Context, ids []id.ID, floor id.ID, hidden [
 		return out, nil
 	}
 	type few struct {
-		ID, Author id.ID
-		Body       string
+		ID, Topic, Author id.ID
+		Body              string
+		Deleted           time.Time
 	}
 	var rows []few
 	if err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		rows, err = tx.All[few]("SELECT id, author, body FROM chat_message WHERE id {{in ids}} AND id > ? AND deleted = 0", db.List(ids), floor)
+		rows, err = tx.All[few]("SELECT id, topic, author, body, deleted FROM chat_message WHERE id {{in ids}} AND id > ?", db.List(ids), floor)
 		return err
 	}); err != nil {
 		return nil, err
@@ -250,8 +266,10 @@ func (s *Service) shorts(ctx context.Context, ids []id.ID, floor id.ID, hidden [
 		out[i] = &Short{ID: i, At: i.Time(), Hidden: true}
 	}
 	for _, r := range rows {
-		if person, ok := persons[r.Author]; ok && !slices.Contains(hidden, r.Author) {
-			out[r.ID] = &Short{ID: r.ID, At: r.ID.Time(), Author: person, Text: s.words(r.Body)}
+		if person, ok := persons[r.Author]; !ok || !r.Deleted.IsZero() {
+			*out[r.ID] = Short{ID: r.ID, At: r.ID.Time(), Removed: true}
+		} else if !slices.Contains(hidden, r.Author) {
+			out[r.ID] = &Short{ID: r.ID, At: r.ID.Time(), Topic: r.Topic, Author: person, Text: s.words(r.Body)}
 		}
 	}
 	return out, nil
@@ -259,11 +277,11 @@ func (s *Service) shorts(ctx context.Context, ids []id.ID, floor id.ID, hidden [
 
 // Messages returns messages of one topic.
 func (s *Service) Messages(ctx context.Context, v access.Viewer, topic id.ID, r Range) (Talk, error) {
-	p, _, err := s.find(ctx, v, topic)
+	p, t, err := s.find(ctx, v, topic)
 	if err != nil {
 		return Talk{}, err
 	}
-	return s.talk(ctx, v, p, "m.topic = ?", topic, r)
+	return s.talk(ctx, v, p, "m.topic = ?", t.ID, r)
 }
 
 // All returns messages of a space, from all its topics.
@@ -276,12 +294,15 @@ func (s *Service) All(ctx context.Context, v access.Viewer, space id.ID, r Range
 }
 
 func (s *Service) talk(ctx context.Context, v access.Viewer, p Place, where string, of id.ID, r Range) (out Talk, err error) {
+	out.Place = p
 	var before, after []messageRow
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		list := func(more, order string, n int, args ...any) ([]messageRow, error) {
 			return tx.All[messageRow]("SELECT "+messageColumns+" FROM chat_message m WHERE "+where+" AND "+visible+more+" ORDER BY m.id"+order+" LIMIT ?", append(append([]any{of, p.floor()}, args...), n+1)...)
 		}
 		switch {
+		case r.Only != 0:
+			after, err = list(" AND m.id = ?", "", 1, r.Only)
 		case r.After != 0:
 			after, err = list(" AND m.id > ?", "", pageSize, r.After)
 		case r.At != 0:
@@ -308,10 +329,10 @@ func (s *Service) talk(ctx context.Context, v access.Viewer, p Place, where stri
 	rows := slices.Concat(before, after)
 	if len(rows) > 0 {
 		// The caller came from the other side, so there is something.
-		if older || r.After != 0 {
+		if older || r.After != 0 && r.Only == 0 {
 			out.Older = rows[0].ID
 		}
-		if newer || r.Before != 0 && r.After == 0 && r.At == 0 {
+		if newer || r.Before != 0 && r.After == 0 && r.At == 0 && r.Only == 0 {
 			out.Newer = rows[len(rows)-1].ID
 		}
 	}
@@ -321,18 +342,7 @@ func (s *Service) talk(ctx context.Context, v access.Viewer, p Place, where stri
 
 // Get returns one message.
 func (s *Service) Get(ctx context.Context, v access.Viewer, x id.ID) (Message, error) {
-	var m messageRow
-	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		m, err = tx.One[messageRow]("SELECT "+messageColumns+" FROM chat_message m WHERE m.id = ? AND m.deleted = 0", x)
-		return err
-	})
-	var p Place
-	if err == nil {
-		p, err = s.place(ctx, v, m.Space)
-	}
-	if err == nil && m.ID <= p.floor() || errs.KindOf(err) == errs.NotFound {
-		err = errGone
-	}
+	p, m, err := s.load(ctx, v, x)
 	if err != nil {
 		return Message{}, err
 	}
@@ -419,7 +429,7 @@ func (s *Service) FirstUnread(ctx context.Context, v access.Viewer, topic id.ID)
 	}
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
 		list, err := tx.All[id.ID]("SELECT m.id FROM chat_message m LEFT JOIN chat_read r ON r.topic = m.topic AND r.person = ? WHERE m.topic = ? AND "+unread+" ORDER BY m.id LIMIT 1",
-			v.User, t.ID, p.from(), p.floor(), v.User, db.List(hidden))
+			v.User, t.ID, p.from(), p.from(), v.User, db.List(hidden))
 		if len(list) > 0 {
 			first = list[0]
 		}
@@ -437,12 +447,12 @@ func (s *Service) Read(ctx context.Context, v access.Viewer, topic, last id.ID) 
 	last = min(last, t.Last)
 	var seen []id.ID
 	if err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		seen, err = tx.All[id.ID]("SELECT last FROM chat_read WHERE person = ? AND topic = ?", v.User, topic)
+		seen, err = tx.All[id.ID]("SELECT last FROM chat_read WHERE person = ? AND topic = ?", v.User, t.ID)
 		return err
 	}); err != nil || len(seen) > 0 && seen[0] >= last {
 		return err // most visits change nothing, and they do not need the writer
 	}
-	return s.reads(ctx, v, Signal{Channel: t.Space, Topic: t.ID, Message: last}, "VALUES (?, ?, ?)", v.User, topic, last)
+	return s.reads(ctx, v, Signal{Channel: t.Space, Topic: t.ID, Message: last}, "VALUES (?, ?, ?)", v.User, t.ID, last)
 }
 
 // ReadAll says that the viewer read all topics of a space.
@@ -483,7 +493,7 @@ func (s *Service) Unread(ctx context.Context, v access.Viewer, spaces ...id.ID) 
 		if err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
 			// The second look at the newest message of the topic keeps the old topics out of the work.
 			n, err = tx.One[int]("SELECT COUNT(*) FROM (SELECT 1 FROM chat_topic t LEFT JOIN chat_read r ON r.topic = t.id AND r.person = ? JOIN chat_message m ON m.topic = t.id WHERE t.space = ? AND t.last > COALESCE(r.last, ?) AND "+unread+" LIMIT ?) x",
-				v.User, x, p.from(), p.from(), p.floor(), v.User, db.List(hidden), MaxUnread+1)
+				v.User, x, p.from(), p.from(), p.from(), v.User, db.List(hidden), MaxUnread+1)
 			return err
 		}); err != nil {
 			return nil, err

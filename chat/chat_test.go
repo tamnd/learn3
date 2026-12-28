@@ -729,6 +729,20 @@ func TestSignals(t *testing.T) {
 	w.ok(w.ReadAll(w.ctx, as(lan), talk))
 	w.say(kim, "Rank", "Again")
 	hears(fmt.Sprintf(`"kind":%q`, SignalKind))
+	if _, err := w.Edit(w.ctx, as(kim), m.ID, Edit{Text: "Hello all", Version: 1}); err != nil {
+		t.Error(err)
+	}
+	hears(fmt.Sprintf(`"kind":%q`, ChangeKind))
+	if _, err := w.Settle(w.ctx, as(kim), m.Topic, true); err != nil {
+		t.Error(err)
+	}
+	hears(fmt.Sprintf(`{"channel":"%v","topic":"%v"}`, talk, m.Topic))
+
+	// The empty place of a message goes away with its last answer, and the open pages hear of both.
+	answer := w.send(lan, Draft{Topic: m.Topic, Text: "Hi", Reply: m.ID})
+	w.ok(w.Delete(w.ctx, as(kim), m.ID))
+	w.ok(w.Delete(w.ctx, as(lan), answer.ID))
+	hears(SignalKind, fmt.Sprintf(`"message":"%v"`, m.ID), fmt.Sprintf(`"message":"%v"`, m.ID), fmt.Sprintf(`"message":"%v"`, answer.ID))
 	select {
 	case text := <-got:
 		t.Errorf("there is one more signal: %s", text)
