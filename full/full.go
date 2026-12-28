@@ -388,8 +388,13 @@ func New(opt Options) (*Site, error) {
 	var paths *path.Service
 	if has("path") {
 		y := ways{content, known, exercises}
-		paths, err = path.New(opt.DB, path.Options{People: accounts, Current: y.current(cards), Done: y.done, Way: y.way, MayWrite: mayWrite, IDs: ids, Pace: speed})
-		if err != nil {
+		o := path.Options{People: accounts, Current: y.current(cards), Done: y.done, Way: y.way, MayWrite: mayWrite, IDs: ids, Pace: speed}
+		if has("group") {
+			o.Channels = func(ctx context.Context, v access.Viewer, channel id.ID) (path.Channel, error) {
+				return schedule(ctx, groups, v, channel)
+			}
+		}
+		if paths, err = path.New(opt.DB, o); err != nil {
 			return nil, err
 		}
 		things[ref.Path] = paths
@@ -410,6 +415,9 @@ func New(opt Options) (*Site, error) {
 		if has("shelf") {
 			o.Kinds = append(o.Kinds, racks)
 			moves = append(moves, func(tx *db.Tx, channel id.ID, to access.Audience) error { return shared.Shift(tx, channel, to) })
+		}
+		if paths != nil {
+			o.Kinds, moves = append(o.Kinds, schedules), append(moves, paths.Shift)
 		}
 		o.Shift = shifts(moves...)
 		if groups, err = group.New(opt.DB, o); err != nil {
@@ -840,6 +848,9 @@ func New(opt Options) (*Site, error) {
 		if known != nil {
 			o.Ask, o.Say = y.ask, y.say
 		}
+		if groups != nil {
+			o.Aside = groupweb.AboutChannel
+		}
 		pathWeb, err := pathweb.New(paths, shell, o)
 		if err != nil {
 			return nil, err
@@ -913,6 +924,9 @@ func New(opt Options) (*Site, error) {
 		}
 		if posts != nil {
 			o.Places = placed(o.Places, bulletins.Name, postweb.NewsURL)
+		}
+		if paths != nil {
+			o.Places = placed(o.Places, schedules.Name, path.PlanURL)
 		}
 		groupWeb, err := groupweb.New(groups, shell, o)
 		if err != nil {

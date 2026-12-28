@@ -242,7 +242,7 @@ func TestGone(t *testing.T) {
 		_, err := w.Change(w.ctx, kim, p.ID, Change{Steps: new(append(p.Steps, Step{Ref: gone})), Version: 2})
 		w.kind(err, errs.Invalid)
 		// A copy does not have it.
-		c, err := w.Take(w.ctx, lan, p.ID)
+		c, err := w.Take(w.ctx, lan, p.ID, 0)
 		w.ok(err)
 		if got := steps(c); got != "1:rows" {
 			t.Errorf("the steps of the copy are %s", got)
@@ -257,7 +257,7 @@ func TestShare(t *testing.T) {
 			t.Helper()
 			_, err := w.Get(w.ctx, v, p.ID)
 			w.kind(err, errs.NotFound)
-			_, err = w.Take(w.ctx, lan, p.ID)
+			_, err = w.Take(w.ctx, lan, p.ID, 0)
 			w.kind(err, errs.NotFound)
 			if l, err := w.Public(w.ctx, v, 0, 0); err != nil || len(l.Paths) != 0 {
 				t.Errorf("a private path is in the list: %+v, %v", l, err)
@@ -290,7 +290,7 @@ func TestShare(t *testing.T) {
 		w.kind(err, errs.NotFound)
 		w.kind(w.Delete(w.ctx, lan, p.ID), errs.NotFound)
 
-		c, err := w.Take(w.ctx, lan, p.ID)
+		c, err := w.Take(w.ctx, lan, p.ID, 0)
 		w.ok(err)
 		if c.Source != p.ID || c.Public || c.Author.ID != lan.User || c.Steps[0].Due != "" || c.Steps[0].Note != "slowly" || c.Title != "Rank" || !slices.Equal(c.Goals, p.Goals) {
 			t.Errorf("the copy is %+v", c)

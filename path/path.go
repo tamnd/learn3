@@ -89,7 +89,10 @@ func (d Date) Time() time.Time {
 // Path is a way to a goal.
 type Path struct {
 	ID      id.ID         `json:"id"`
-	Author  access.Person `json:"author"`
+	Author  access.Person `json:"author,omitzero"`  // absent for the plan of a group
+	Channel id.ID         `json:"channel,omitzero"` // the channel of a group that the path is the plan of
+	Place   *Channel      `json:"-"`                // the same channel with its name. It is nil for a path of a person
+	May     May           `json:"may"`              // what the person who reads the path can do
 	Public  bool          `json:"public"`
 	Title   string        `json:"title"`
 	Why     string        `json:"why,omitzero"`
@@ -119,6 +122,9 @@ type Change struct {
 	Steps  *[]Step    `json:"steps,omitempty"` // all steps in the new order. A step that is not there leaves the path
 	Public *bool      `json:"public,omitempty"`
 	Away   *bool      `json:"away,omitempty"`
+
+	// Channel makes the new path the plan of a channel. A path cannot get another channel later.
+	Channel id.ID `json:"channel,omitzero"`
 
 	// Version is the version that the change starts from. When there is a later one, the change gives errs.Conflict. The number 0 takes the last version, and it is not good with Steps.
 	Version int `json:"version,omitzero"`
@@ -150,6 +156,9 @@ type Options struct {
 
 	// MayWrite returns an error for a person whom a moderator stopped. It is asked before a path is public. Without it, everybody may publish.
 	MayWrite func(ctx context.Context, v access.Viewer) error
+
+	// Channels returns a channel for a plan as a viewer sees it. A channel that does not exist has no rights. Without it, there are only the paths of people.
+	Channels func(ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
 
 	// Pace is the speed of a person. Each change uses 1. The default is 60 in a minute, and 120 at once.
 	Pace *pace.Limiter
@@ -233,9 +242,12 @@ type row struct {
 	Changed time.Time
 	Away    time.Time
 	Hidden  bool
+	Channel id.ID
+
+	place *Channel // it is only there after the service asked for the channel
 }
 
-const columns = "t.id, t.author, t.aud, t.aud_id, t.title, t.why, t.goals, t.steps, t.size, t.next, t.source, t.version, t.changed, t.away, t.hidden"
+const columns = "t.id, t.author, t.aud, t.aud_id, t.title, t.why, t.goals, t.steps, t.size, t.next, t.source, t.version, t.changed, t.away, t.hidden, t.channel"
 
 // kept is a step in the table.
 type kept struct {
@@ -267,7 +279,7 @@ func (a *row) keep(steps []Step) error {
 }
 
 func (a row) path(author access.Person) (Path, error) {
-	p := Path{ID: a.ID, Author: author, Public: a.Level == access.Public || a.Hidden, Title: a.Title, Why: a.Why, Goals: []ref.Ref{}, Size: a.Size, Source: a.Source, Version: a.Version, Changed: a.Changed, Away: a.Away, Hidden: a.Hidden}
+	p := Path{ID: a.ID, Author: author, Channel: a.Channel, Place: a.place, Public: a.Level == access.Public || a.Hidden, Title: a.Title, Why: a.Why, Goals: []ref.Ref{}, Size: a.Size, Source: a.Source, Version: a.Version, Changed: a.Changed, Away: a.Away, Hidden: a.Hidden}
 	return p, json.Unmarshal([]byte(a.Goals), &p.Goals)
 }
 
@@ -403,6 +415,13 @@ func (s *Service) make(ctx context.Context, v access.Viewer, c Change, source id
 		}
 	}
 	c.Steps = &steps
+	if c.Channel != 0 {
+		place, err := s.planner(ctx, v, c.Channel)
+		if err != nil {
+			return Path{}, err
+		}
+		a.Author, a.Channel, a.Audience, a.place = 0, place.ID, place.Audience, &place
+	}
 	if c.Title == nil {
 		c.Title = new("")
 	}
@@ -413,27 +432,52 @@ func (s *Service) make(ctx context.Context, v access.Viewer, c Change, source id
 		return Path{}, err
 	}
 	err := s.db.Write(ctx, func(tx *db.Tx) error {
-		n, err := tx.One[int]("SELECT COUNT(*) FROM path_path WHERE author = ?", v.User)
-		if err != nil {
+		if err := room(tx, a); err != nil {
 			return err
 		}
-		if n >= MaxPaths {
-			return errs.New(errs.Conflict, "you have %d paths, and that is the most. Delete one that you do not need", n)
-		}
-		if _, err := tx.Exec("INSERT INTO path_path (id, author, aud, aud_id, title, why, goals, steps, size, next, source, version, changed, away, hidden) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			a.ID, a.Author, a.Level, a.Space, a.Title, a.Why, a.Goals, a.Steps, a.Size, a.Next, a.Source, a.Version, a.Changed, a.Away, a.Hidden); err != nil {
+		if _, err := tx.Exec("INSERT INTO path_path (id, author, aud, aud_id, title, why, goals, steps, size, next, source, version, changed, away, hidden, channel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			a.ID, a.Author, a.Level, a.Space, a.Title, a.Why, a.Goals, a.Steps, a.Size, a.Next, a.Source, a.Version, a.Changed, a.Away, a.Hidden, a.Channel); err != nil {
 			return err
 		}
-		return s.event(tx, "path.made", a)
+		return s.event(tx, "path.made", a, v.User)
 	})
+	if err == nil && a.Channel != 0 {
+		err = s.settle(ctx, v, a)
+	}
 	if err != nil {
 		return Path{}, err
 	}
 	return s.Get(ctx, v, a.ID)
 }
 
+// room returns an error when there is no place for a new path.
+func room(tx *db.Tx, a row) error {
+	if a.Channel != 0 {
+		some, err := tx.One[bool]("SELECT EXISTS (SELECT 1 FROM path_path WHERE channel > 0 AND channel = ?)", a.Channel)
+		if err == nil && some {
+			err = errOnePlan
+		}
+		return err
+	}
+	n, err := tx.One[int]("SELECT COUNT(*) FROM path_path WHERE author = ?", a.Author)
+	if err == nil && n >= MaxPaths {
+		err = errs.New(errs.Conflict, "you have %d paths, and that is the most. Delete one that you do not need", n)
+	}
+	return err
+}
+
 // apply puts a change into a row.
 func (s *Service) apply(ctx context.Context, v access.Viewer, a *row, c Change) (err error) {
+	switch {
+	case a.Channel == 0:
+	case c.Public != nil && *c.Public:
+		return errs.Field("public", "the channel says who can read its plan")
+	case c.Away != nil && *c.Away:
+		return errs.Field("away", "nobody can put away the plan of a group. You can delete it")
+	}
+	if c.Channel != a.Channel && c.Channel != 0 {
+		return errs.Field("channel", "a path cannot go to another channel. Make a copy of it there")
+	}
 	title, why := a.Title, a.Why
 	if c.Title != nil {
 		title = *c.Title
@@ -465,8 +509,8 @@ func (s *Service) apply(ctx context.Context, v access.Viewer, a *row, c Change) 
 			return err
 		}
 	}
-	// The author cannot change who sees a path that a moderator hid.
-	if c.Public != nil && !a.Hidden {
+	// The author cannot change who sees a path that a moderator hid. For a plan, only Shift changes it.
+	if c.Public != nil && !a.Hidden && a.Channel == 0 {
 		if a.Audience = (access.Audience{}); *c.Public {
 			a.Audience = access.Everybody
 		}
@@ -476,42 +520,68 @@ func (s *Service) apply(ctx context.Context, v access.Viewer, a *row, c Change) 
 			a.Away = s.now()
 		}
 	}
-	// Everybody can read each word of a public path, so a person who may not write cannot change one.
-	if a.Level == access.Public && s.opt.MayWrite != nil {
+	// Other people read each word of a public path and of a plan, so a person who may not write cannot change one.
+	if (a.Level == access.Public || a.Channel != 0) && s.opt.MayWrite != nil {
 		return s.opt.MayWrite(ctx, v)
 	}
 	return nil
 }
 
-func (s *Service) event(tx *db.Tx, kind string, a row) error {
+// event tells the other features about a change. For the plan of a group, there is no author.
+func (s *Service) event(tx *db.Tx, kind string, a row, actor id.ID) error {
 	var about []ref.Ref
 	if err := json.Unmarshal([]byte(a.Goals), &about); err != nil {
 		return err
 	}
-	return event.Append(tx, event.Event{Kind: kind, Actor: a.Author, Object: ref.Of(ref.Path, a.ID), About: about, Author: a.Author, Audience: a.Audience, At: s.now()}, nil)
+	return event.Append(tx, event.Event{Kind: kind, Actor: actor, Object: ref.Of(ref.Path, a.ID), About: about, Author: a.Author, Audience: a.Audience, At: s.now()}, nil)
 }
 
-func mine(tx *db.Tx, v access.Viewer, path id.ID) (row, error) {
-	if !v.SignedIn() {
-		return row{}, errSignIn
-	}
-	a, err := tx.One[row]("SELECT "+columns+" FROM path_path t WHERE t.id = ? AND t.author = ?", path, v.User)
+// own reads a path of the viewer, or the plan of any group. For a plan, the caller has to ask the channel.
+func own(tx *db.Tx, v access.Viewer, path id.ID) (row, error) {
+	a, err := tx.One[row]("SELECT "+columns+" FROM path_path t WHERE t.id = ? AND (t.author = ? OR t.channel > 0)", path, v.User)
 	if errs.KindOf(err) == errs.NotFound {
 		err = errGone
 	}
 	return a, err
 }
 
-// Change changes a path of the viewer.
+// mine reads a path that the viewer has, on their own or with a group.
+func (s *Service) mine(ctx context.Context, v access.Viewer, path id.ID) (a row, err error) {
+	if !v.SignedIn() {
+		return a, errSignIn
+	}
+	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		a, err = own(tx, v, path)
+		return err
+	})
+	if err != nil {
+		return a, err
+	}
+	list, err := s.placed(ctx, v, []row{a})
+	if err == nil && len(list) == 0 {
+		err = errGone
+	}
+	if err != nil {
+		return a, err
+	}
+	return list[0], nil
+}
+
+// changeable reads a path that the viewer can change.
+func (s *Service) changeable(ctx context.Context, v access.Viewer, path id.ID) (row, error) {
+	a, err := s.mine(ctx, v, path)
+	if err == nil && !a.may(v).Edit {
+		err = errNoPlan
+	}
+	return a, err
+}
+
+// Change changes a path of the viewer, or the plan of a group where they can do that.
 func (s *Service) Change(ctx context.Context, v access.Viewer, path id.ID, c Change) (Path, error) {
 	if c.Steps != nil && c.Version == 0 {
 		return Path{}, errs.Field("version", "send the version of the path that you changed")
 	}
-	var a row
-	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		a, err = mine(tx, v, path)
-		return err
-	})
+	a, err := s.changeable(ctx, v, path)
 	if err != nil {
 		return Path{}, err
 	}
@@ -527,8 +597,8 @@ func (s *Service) Change(ctx context.Context, v access.Viewer, path id.ID, c Cha
 	}
 	a.Version, a.Changed = was+1, s.now()
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
-		// The hidden column can change without a new version, and it must be the same for the audience to be right.
-		n, err := tx.Exec("UPDATE path_path SET aud = ?, aud_id = ?, title = ?, why = ?, goals = ?, steps = ?, size = ?, next = ?, version = ?, changed = ?, away = ? WHERE id = ? AND version = ? AND hidden = ?",
+		// The hidden column can change without a new version, and it must be the same for the audience to be right. Only Shift changes the audience of a plan.
+		n, err := tx.Exec("UPDATE path_path SET aud = CASE WHEN channel > 0 THEN aud ELSE ? END, aud_id = CASE WHEN channel > 0 THEN aud_id ELSE ? END, title = ?, why = ?, goals = ?, steps = ?, size = ?, next = ?, version = ?, changed = ?, away = ? WHERE id = ? AND version = ? AND hidden = ?",
 			a.Level, a.Space, a.Title, a.Why, a.Goals, a.Steps, a.Size, a.Next, a.Version, a.Changed, a.Away, a.ID, was, a.Hidden)
 		if err != nil {
 			return err
@@ -536,7 +606,7 @@ func (s *Service) Change(ctx context.Context, v access.Viewer, path id.ID, c Cha
 		if n == 0 {
 			return errOther
 		}
-		return s.event(tx, "path.changed", a)
+		return s.event(tx, "path.changed", a, v.User)
 	})
 	if err != nil {
 		return Path{}, err
@@ -544,8 +614,8 @@ func (s *Service) Change(ctx context.Context, v access.Viewer, path id.ID, c Cha
 	return s.Get(ctx, v, path)
 }
 
-// Take makes a path of the viewer from one that they can read. The copy is private, it has no days, and it remembers where it comes from.
-func (s *Service) Take(ctx context.Context, v access.Viewer, path id.ID) (Path, error) {
+// Take makes a new path from one that the viewer can read, and the copy remembers where it comes from. With the channel 0 it is a private path of the viewer, and it has no days. Otherwise it is the plan of the channel, and it keeps the days when the viewer copies their own path.
+func (s *Service) Take(ctx context.Context, v access.Viewer, path, channel id.ID) (Path, error) {
 	if !v.SignedIn() {
 		return Path{}, errSignIn
 	}
@@ -565,16 +635,21 @@ func (s *Service) Take(ctx context.Context, v access.Viewer, path id.ID) (Path, 
 	gone := func(r ref.Ref) bool { _, ok := now[r]; return !ok && !r.IsZero() }
 	steps := slices.DeleteFunc(p.Steps, func(k Step) bool { return gone(k.Ref) })
 	for i := range steps {
-		steps[i].Due = ""
+		if channel == 0 || !p.Mine(v) {
+			steps[i].Due = ""
+		}
 	}
 	goals := slices.DeleteFunc(p.Goals, gone)
-	return s.make(ctx, v, Change{Title: &p.Title, Why: &p.Why, Goals: &goals, Steps: &steps}, p.ID)
+	return s.make(ctx, v, Change{Title: &p.Title, Why: &p.Why, Goals: &goals, Steps: &steps, Channel: channel}, p.ID)
 }
 
 // Tick says that the viewer did a step, or that they leave it out. With done false, it takes the tick away. A step that is done by its rule stays done.
 func (s *Service) Tick(ctx context.Context, v access.Viewer, path id.ID, step int, done bool) error {
+	if _, err := s.mine(ctx, v, path); err != nil {
+		return err
+	}
 	return s.db.Write(ctx, func(tx *db.Tx) error {
-		a, err := mine(tx, v, path)
+		a, err := own(tx, v, path)
 		if err != nil {
 			return err
 		}
@@ -594,24 +669,26 @@ func (s *Service) Tick(ctx context.Context, v access.Viewer, path id.ID, step in
 	})
 }
 
-// Delete deletes a path of the viewer. The copies that other people made stay.
+// Delete deletes a path of the viewer, or the plan of a group where they can change it. The copies that other people made stay.
 func (s *Service) Delete(ctx context.Context, v access.Viewer, path id.ID) error {
+	if _, err := s.changeable(ctx, v, path); err != nil {
+		return err
+	}
 	return s.db.Write(ctx, func(tx *db.Tx) error {
-		a, err := mine(tx, v, path)
+		a, err := own(tx, v, path)
 		if err != nil {
 			return err
 		}
-		return s.remove(tx, a)
+		return s.remove(tx, a, v.User)
 	})
 }
 
-func (s *Service) remove(tx *db.Tx, a row) error {
-	for _, q := range []string{"DELETE FROM path_path WHERE id = ?", "DELETE FROM path_tick WHERE path = ?"} {
-		if _, err := tx.Exec(q, a.ID); err != nil {
-			return err
-		}
+// remove deletes a path. The reader of the event path.deleted deletes the ticks, because the plan of a large group has many.
+func (s *Service) remove(tx *db.Tx, a row, actor id.ID) error {
+	if _, err := tx.Exec("DELETE FROM path_path WHERE id = ?", a.ID); err != nil {
+		return err
 	}
-	return s.event(tx, "path.deleted", a)
+	return s.event(tx, "path.deleted", a, actor)
 }
 
 // Way finds the steps for some goals, and does not store them.

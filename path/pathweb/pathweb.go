@@ -60,6 +60,9 @@ type Options struct {
 
 	// Report shows the link to the form that tells the moderators about a path.
 	Report bool
+
+	// Aside returns the address of the page about a channel. Without it, the page with the plan of a group has no such link.
+	Aside func(channel id.ID) string
 }
 
 // Web is the feature with the pages.
@@ -105,6 +108,10 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("POST /paths/{id}/add", a.add, member)
 	m.Page("GET /paths/{id}/steps/{step}", a.stepPage, member)
 	m.Page("POST /paths/{id}/steps/{step}", a.step, member)
+	m.Page("GET /paths/{id}/days", a.daysPage, member)
+	m.Page("POST /paths/{id}/days", a.days, member)
+	m.Page("GET /plan/{channel}", a.plan)
+	m.Page("POST /plan/{channel}", a.use, member)
 }
 
 func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
@@ -120,13 +127,35 @@ func (a *Web) open(r *http.Request) (path.Path, error) {
 	return a.s.Get(r.Context(), viewer(r), x)
 }
 
-// mine reads a path of the viewer.
-func (a *Web) mine(r *http.Request) (path.Path, error) {
+// change reads a path that the viewer can change: an own one, or the plan of a group.
+func (a *Web) change(r *http.Request) (one, error) {
 	p, err := a.open(r)
-	if err == nil && !p.Mine(viewer(r)) {
+	if err == nil && !p.May.Edit {
 		err = errPage
 	}
-	return p, err
+	return one{p}, err
+}
+
+// one is a path with the addresses of its pages.
+type one struct{ path.Path }
+
+// URL returns the start of the addresses for the changes.
+func (o one) URL() string { return path.URL(o.ID) }
+
+// Home returns the page that shows the path. For the plan of a group, it is the page of the channel.
+func (o one) Home() string {
+	if o.Channel != 0 {
+		return path.PlanURL(o.Channel)
+	}
+	return o.URL()
+}
+
+// PartOf returns the page of the group for a plan, and the list of the paths for all others.
+func (o one) PartOf() string {
+	if o.Place != nil {
+		return o.Place.Above.URL
+	}
+	return "/paths"
 }
 
 func to(w http.ResponseWriter, r *http.Request, address string) error {
@@ -205,9 +234,8 @@ func groups(lines []line, places map[ref.Ref]Place, next int) (out []group) {
 
 // row is a path in a list.
 type row struct {
-	path.Path
-	URL string
-	Go  *line // the next step
+	one
+	Go *line // the next step
 }
 
 type listData struct {
@@ -228,7 +256,7 @@ func (a *Web) rows(ctx context.Context, list []path.Path) ([]row, error) {
 	lines, _, err := a.lines(ctx, steps)
 	out := make([]row, len(list))
 	for i, p := range list {
-		out[i] = row{Path: p, URL: path.URL(p.ID)}
+		out[i] = row{one: one{p}}
 		if p.Next != nil && err == nil {
 			out[i].Go, lines = &lines[0], lines[1:]
 		}
@@ -263,7 +291,7 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 	}
 	for _, p := range list.Paths {
 		if !p.Mine(v) {
-			d.Others = append(d.Others, row{Path: p, URL: path.URL(p.ID)})
+			d.Others = append(d.Others, row{one: one{p}})
 		}
 	}
 	if list.Next != 0 {
@@ -272,13 +300,18 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 	return a.web.Show(w, r, "paths", d)
 }
 
-// Today returns the next step of each path of the viewer, and whether they have any path. The HTML is empty when no step waits.
+// Today returns the next step of each path of the viewer and of each plan in their groups, and whether they have any path. The HTML is empty when no step waits.
 func (a *Web) Today(r *http.Request) (template.HTML, bool, error) {
 	ctx, v := r.Context(), viewer(r)
 	list, err := a.s.Active(ctx, v)
 	if err != nil {
 		return "", false, err
 	}
+	plans, err := a.s.Plans(ctx, v)
+	if err != nil {
+		return "", false, err
+	}
+	list = append(list, plans...)
 	if len(list) == 0 {
 		all, err := a.s.Mine(ctx, v)
 		return "", len(all) > 0, err
@@ -295,28 +328,24 @@ func (a *Web) Today(r *http.Request) (template.HTML, bool, error) {
 }
 
 type shown struct {
-	path.Path
+	one
 	Mine   bool
-	URL    string
 	Go     *line
 	Groups []group
 	Source ref.Card // the path that this one is a copy of, when the viewer can read it
 	Report bool
 }
 
-func (a *Web) show(w http.ResponseWriter, r *http.Request) error {
-	p, err := a.open(r)
-	if err != nil {
-		return err
-	}
+// shown puts the steps of a path in groups, and finds the next one.
+func (a *Web) shown(r *http.Request, p path.Path) (shown, error) {
 	ctx, v := r.Context(), viewer(r)
+	d := shown{one: one{p}, Mine: p.Mine(v), Report: a.opt.Report && v.SignedIn() && !p.Mine(v)}
 	lines, places, err := a.lines(ctx, p.Steps)
 	if err != nil {
-		return err
+		return d, err
 	}
-	d := shown{Path: p, Mine: p.Mine(v), URL: path.URL(p.ID), Report: a.opt.Report && v.SignedIn() && !p.Mine(v)}
 	next := 0
-	if d.Mine && p.Next != nil {
+	if p.May.Tick && p.Next != nil {
 		next = p.Next.ID
 		for i := range lines {
 			if lines[i].ID == next {
@@ -329,9 +358,24 @@ func (a *Web) show(w http.ResponseWriter, r *http.Request) error {
 		x := ref.Of(ref.Path, p.Source)
 		cards, err := a.opt.Cards(ctx, []ref.Ref{x})
 		if err != nil {
-			return err
+			return d, err
 		}
 		d.Source = cards[x]
+	}
+	return d, nil
+}
+
+func (a *Web) show(w http.ResponseWriter, r *http.Request) error {
+	p, err := a.open(r)
+	if err != nil {
+		return err
+	}
+	if p.Channel != 0 {
+		return to(w, r, path.PlanURL(p.Channel))
+	}
+	d, err := a.shown(r, p)
+	if err != nil {
+		return err
 	}
 	return a.web.Show(w, r, "path", d)
 }
@@ -352,7 +396,10 @@ func (a *Web) tick(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	p, err := a.mine(r)
+	p, err := a.open(r)
+	if err == nil && !p.May.Tick {
+		err = errPage
+	}
 	if err != nil {
 		return err
 	}
@@ -364,11 +411,11 @@ func (a *Web) tick(w http.ResponseWriter, r *http.Request) error {
 	if back := f.Get("back"); back != "" {
 		return to(w, r, ui.Local(back, "/paths"))
 	}
-	return to(w, r, path.URL(p.ID)+place(step))
+	return to(w, r, one{p}.Home()+place(step))
 }
 
 func (a *Web) away(w http.ResponseWriter, r *http.Request) error {
-	p, err := a.mine(r)
+	p, err := a.change(r)
 	if err != nil {
 		return err
 	}
@@ -386,14 +433,14 @@ func (a *Web) take(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if p, err = a.s.Take(r.Context(), viewer(r), p.ID); err != nil {
+	if p, err = a.s.Take(r.Context(), viewer(r), p.ID, 0); err != nil {
 		return err
 	}
 	return to(w, r, path.URL(p.ID))
 }
 
 func (a *Web) sure(w http.ResponseWriter, r *http.Request) error {
-	p, err := a.mine(r)
+	p, err := a.change(r)
 	if err != nil {
 		return err
 	}
@@ -401,12 +448,15 @@ func (a *Web) sure(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *Web) delete(w http.ResponseWriter, r *http.Request) error {
-	p, err := a.mine(r)
+	p, err := a.change(r)
 	if err != nil {
 		return err
 	}
 	if err := a.s.Delete(r.Context(), viewer(r), p.ID); err != nil {
 		return err
+	}
+	if p.Channel != 0 {
+		return to(w, r, p.Home())
 	}
 	return to(w, r, "/paths")
 }

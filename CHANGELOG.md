@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Channels with a plan. A plan is a path for the whole group with a day for each step, and each member has their own ticks, which only they can see. The page of the plan shows the steps for this week, and the page Today shows the next step in the plans of your groups. A new study circle and a new class have the channel "Plan". A program uses `/api/v1/plans`, and the field `channel` of `/api/v1/paths`. Run `learn3 migrate` after the update.
+
 ## 0.6.4 (2026-12-29)
 
 Three new kinds of channels in a group. A group can have a channel for questions and discussions, a channel for the notes and articles of its members, and a channel for news. The page about groups in the folder `docs` tells you who can read and write in each kind.

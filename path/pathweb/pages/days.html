@@ -1,0 +1,18 @@
+{{define "title"}}{{t "set_days"}}{{end}}
+{{define "main"}}{{$x := .Data}}
+<p class="quiet"><a href="{{$x.URL}}/edit">{{$x.Title}}</a> · {{t "steps" $x.Size}}</p>
+<h1>{{t "set_days"}}</h1>
+<p>{{t "days_text"}}</p>
+{{template "problem" .}}
+<form class="stack" method="post" action="{{$x.URL}}/days" autocomplete="off">
+<input type="hidden" name="version" value="{{$x.Version}}">
+<label for="first">{{t "first_day"}}</label>
+<input id="first" name="first" type="date" value="{{$x.First}}" required {{wrong . "first"}}>
+<label for="few">{{t "few"}}</label>
+<input id="few" name="few" type="number" min="1" max="2000" value="{{$x.Few}}">
+<label for="from">{{t "from_step"}}</label>
+<input id="from" name="from" type="number" min="1" max="{{$x.Size}}" value="{{$x.From}}">
+<p class="hint">{{t "from_hint"}}</p>
+<div class="actions"><button class="main">{{t "give_days"}}</button>{{if $x.Dated}} <button name="do" value="clear" formnovalidate>{{t "clear_days"}}</button>{{end}}</div>
+</form>
+{{end}}

@@ -1,0 +1,40 @@
+{{define "head"}}{{template "sheets"}}{{end}}
+{{define "title"}}{{.Data.Name}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<header class="who"><div class="names"><h1>{{$d.Name}}</h1>
+<p class="quiet facts"><a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a></p></div>
+{{with $d.Aside}}<a class="button round" href="{{.}}" aria-label="{{t "about_channel"}}" title="{{t "about_channel"}}">{{icon "settings"}}</a>{{end}}</header>
+{{with $d.About}}<p>{{.}}</p>{{end}}
+{{template "problem" .}}
+{{with $d.Plan}}<h2>{{.Title}}</h2>
+{{with .Why}}<p class="said">{{.}}</p>{{end}}
+{{if .Hidden}}<p class="problem">{{t "hidden_plan"}}</p>{{end}}
+{{if and .Size .May.Tick}}{{template "bar" .}}
+<p class="quiet">{{if .Finished}}{{t "finished"}}{{else}}{{t "count" .Done .Size}}{{end}} · {{t "only_you"}}</p>{{end}}
+{{with .Go}}{{template "go" .}}{{end}}
+{{if .May.Edit}}<div class="actions"><a class="button" href="{{.URL}}/edit">{{t "change"}}</a> <a class="button" href="{{.URL}}/add">{{t "add"}}</a></div>{{end}}
+{{if $d.Week}}<h2 id="week">{{t "week"}}</h2>
+{{if .May.Tick}}<form method="post" action="{{.URL}}/tick"><input type="hidden" name="back" value="{{$d.URL}}#week">{{end}}
+<ol class="ticks">
+{{$tick := .May.Tick}}{{range $d.Week}}<li{{if .Done}} class="did"{{end}}>{{if $tick}}{{template "tick" .}}{{else}}{{template "seen" .}}{{end}}<div>{{template "name" .}}{{template "about" .}}</div></li>
+{{end}}</ol>
+{{if .May.Tick}}</form>{{end}}{{end}}
+{{if .Size}}<h2>{{t "the_steps"}}</h2>
+{{$own := .May.Tick}}{{if $own}}<form method="post" action="{{.URL}}/tick">{{end}}
+{{range .Groups}}{{if .Open}}{{if .Book.URL}}<h3>{{template "of_book" .}}</h3>{{end}}
+{{if $own}}{{template "own" .Lines}}{{else}}{{template "their" .Lines}}{{end}}
+{{else}}<details class="told book"><summary>{{template "of_book" .}}</summary>
+{{if $own}}{{template "own" .Lines}}{{else}}{{template "their" .Lines}}{{end}}</details>
+{{end}}{{end}}
+{{if $own}}</form>{{end}}{{else}}<p class="empty">{{t "no_plan_steps"}}</p>{{end}}
+{{if .May.Tick}}<form class="actions" method="post" action="{{.URL}}/copy"><button>{{t "copy"}}</button>{{if .May.Edit}} <a class="button bad" href="{{.URL}}/delete">{{t "delete"}}</a>{{end}}</form>{{end}}
+{{else}}<p class="empty">{{t "no_plan"}}</p>
+{{if $d.New}}<div class="actions"><a class="button main" href="{{$d.New}}">{{t "make_plan"}}</a></div>
+{{if $d.Own}}<h2>{{t "from_own"}}</h2>
+<form class="stack" method="post" action="{{$d.URL}}">
+<label for="path">{{t "own_path"}}</label>
+<select id="path" name="path">{{range $d.Own}}<option value="{{.ID}}"{{if eq (print .ID) $d.Path}} selected{{end}}>{{.Title}}</option>{{end}}</select>
+<p class="hint">{{t "own_hint"}}</p>
+<div class="actions"><button>{{t "use_own"}}</button></div>
+</form>{{end}}{{end}}{{end}}
+{{end}}

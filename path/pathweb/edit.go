@@ -13,18 +13,17 @@ import (
 )
 
 type editData struct {
-	path.Path
-	URL   string
+	one
 	Lines []line
 	Last  int // the place of the last step
 }
 
 func (a *Web) editData(r *http.Request) (d editData, err error) {
-	p, err := a.mine(r)
+	p, err := a.change(r)
 	if err != nil {
 		return d, err
 	}
-	d = editData{Path: p, URL: path.URL(p.ID), Last: len(p.Steps) - 1}
+	d = editData{one: p, Last: len(p.Steps) - 1}
 	d.Lines, _, err = a.lines(r.Context(), p.Steps)
 	return d, err
 }
@@ -51,8 +50,12 @@ func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	c := path.Change{Title: new(f.Get("title")), Why: new(unix(f.Get("why"))), Public: new(f.Get("public") != ""), Version: number(f.Get("version"))}
-	next := d.URL
+	c := path.Change{Title: new(f.Get("title")), Why: new(unix(f.Get("why"))), Version: number(f.Get("version"))}
+	public := f.Get("public") != ""
+	if d.Channel == 0 {
+		c.Public = &public
+	}
+	next := d.Home()
 	do, which, _ := strings.Cut(f.Get("do"), ":")
 	if i := find(d.Path, number(which)); i >= 0 {
 		steps := slices.Clone(d.Steps)
@@ -65,15 +68,15 @@ func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
 		}
 		if do == "out" {
 			steps = slices.Delete(steps, i, i+1)
-			next = d.URL + "/edit" + place(near(steps, i))
+			next = d.URL() + "/edit" + place(near(steps, i))
 		} else {
 			steps[i], steps[at] = steps[at], steps[i]
-			next = d.URL + "/edit" + place(d.Steps[i].ID)
+			next = d.URL() + "/edit" + place(d.Steps[i].ID)
 		}
 		c.Steps = &steps
 	}
 	if _, err := a.s.Change(r.Context(), viewer(r), d.ID, c); err != nil {
-		d.Title, d.Why, d.Public = *c.Title, *c.Why, *c.Public
+		d.Title, d.Why, d.Public = *c.Title, *c.Why, public
 		return a.web.Fail(w, r, "edit", d, err)
 	}
 	return to(w, r, next)
@@ -88,8 +91,7 @@ func near(steps []path.Step, i int) int {
 }
 
 type addData struct {
-	path.Path
-	URL    string
+	one
 	Search bool
 	Q      string
 	Found  []choice
@@ -97,11 +99,11 @@ type addData struct {
 }
 
 func (a *Web) addData(r *http.Request, q url.Values) (d addData, err error) {
-	p, err := a.mine(r)
+	p, err := a.change(r)
 	if err != nil {
 		return d, err
 	}
-	d = addData{Path: p, URL: path.URL(p.ID), Search: a.opt.Search != nil, Q: strings.TrimSpace(q.Get("q")), Note: q.Get("note")}
+	d = addData{one: p, Search: a.opt.Search != nil, Q: strings.TrimSpace(q.Get("q")), Note: q.Get("note")}
 	if !d.Search || d.Q == "" {
 		return d, nil
 	}
@@ -144,7 +146,7 @@ func (a *Web) add(w http.ResponseWriter, r *http.Request) error {
 	if _, err := a.s.Change(r.Context(), viewer(r), d.ID, path.Change{Steps: &steps, Version: d.Version}); err != nil {
 		return a.web.Fail(w, r, "add", d, err)
 	}
-	next := d.URL + "/add"
+	next := d.URL() + "/add"
 	if d.Q != "" {
 		next += "?q=" + url.QueryEscape(d.Q)
 	}
@@ -153,18 +155,20 @@ func (a *Web) add(w http.ResponseWriter, r *http.Request) error {
 
 type stepData struct {
 	line
-	Path  path.Path
-	URL   string      // of the path
+	Path  one
 	Rules []path.Rule // empty when there is nothing to choose
 	Place int         // from 1
 }
 
+// PartOf returns the page that the path belongs to.
+func (d stepData) PartOf() string { return d.Path.PartOf() }
+
 func (a *Web) stepData(r *http.Request) (d stepData, err error) {
-	p, err := a.mine(r)
+	p, err := a.change(r)
 	if err != nil {
 		return d, err
 	}
-	i := find(p, number(r.PathValue("step")))
+	i := find(p.Path, number(r.PathValue("step")))
 	if i < 0 {
 		return d, errPage
 	}
@@ -172,7 +176,7 @@ func (a *Web) stepData(r *http.Request) (d stepData, err error) {
 	if err != nil {
 		return d, err
 	}
-	d = stepData{line: lines[0], Path: p, URL: path.URL(p.ID), Place: i + 1}
+	d = stepData{line: lines[0], Path: p, Place: i + 1}
 	if !d.Ref.IsZero() {
 		if rules := path.Rules(d.Ref); len(rules) > 1 {
 			d.Rules = rules
@@ -211,5 +215,5 @@ func (a *Web) step(w http.ResponseWriter, r *http.Request) error {
 	if _, err := a.s.Change(r.Context(), viewer(r), d.Path.ID, path.Change{Steps: &steps, Version: number(f.Get("version"))}); err != nil {
 		return a.web.Fail(w, r, "step", d, err)
 	}
-	return to(w, r, d.URL+"/edit"+place(d.ID))
+	return to(w, r, d.Path.URL()+"/edit"+place(d.ID))
 }
