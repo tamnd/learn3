@@ -93,8 +93,11 @@ func (s *Service) inForum(ctx context.Context, v access.Viewer, t *thread) error
 	return nil
 }
 
-// may returns nil for a thread that is not in a channel.
+// may returns nil for a thread that is not in a channel, and for comments that everybody who reads them can answer.
 func (t thread) may() *May {
+	if t.quiet {
+		return &May{}
+	}
 	if t.forum == nil {
 		return nil
 	}
@@ -107,7 +110,7 @@ func (t thread) tends() bool { return t.forum != nil && t.forum.Rights.Delete }
 
 // silent returns an error for a viewer who can only read the channel of the thread.
 func (t thread) silent() error {
-	if t.forum != nil && !t.forum.Rights.Write {
+	if t.quiet || t.forum != nil && !t.forum.Rights.Write {
 		return errSilent
 	}
 	return nil

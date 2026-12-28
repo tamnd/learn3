@@ -20,6 +20,7 @@ import (
 	"github.com/tamnd/learn3/practice"
 	"github.com/tamnd/learn3/react"
 	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/shelf"
 )
 
 // The functions here give the other features to the questions.
@@ -72,6 +73,7 @@ type rooms struct {
 	articles *blog.Service
 	notes    *note.Service
 	content  *library.Service
+	shelf    *shelf.Service
 }
 
 // places finds the things that the viewer of the context can see.
@@ -92,6 +94,19 @@ func (x rooms) places(ctx context.Context, spots []discuss.Spot) (map[discuss.Sp
 				return nil, err
 			}
 			out[s] = discuss.Place{Card: c, Title: c.Title} // the audience is nobody, because only a link opens the note
+		case s.About.Kind == ref.Entry && s.N == 0 && x.shelf != nil:
+			number, ok := s.About.ID()
+			if !ok {
+				continue
+			}
+			e, on, err := x.shelf.Get(ctx, v, number)
+			if errs.KindOf(err) == errs.NotFound || err == nil && e.Thing.Kind != ref.Note {
+				continue // the comments about an article are on its own page
+			}
+			if err != nil {
+				return nil, err
+			}
+			out[s] = discuss.Place{Card: ref.Card{Ref: s.About, Title: e.Title, Subtitle: on.Group.Title, URL: e.URL, Author: e.By.ID}, Title: e.Title, Quiet: !on.Rights.Write}
 		case s.About.Kind == ref.Section && s.N > 0 && x.content != nil:
 			p, ok := pages[s.About]
 			if !ok {

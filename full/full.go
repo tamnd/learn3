@@ -38,6 +38,7 @@ import (
 	"github.com/tamnd/learn3/discuss/discussweb"
 	"github.com/tamnd/learn3/doc/docapi"
 	"github.com/tamnd/learn3/doc/mathml"
+	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/group"
 	"github.com/tamnd/learn3/group/groupapi"
 	"github.com/tamnd/learn3/group/groupweb"
@@ -81,6 +82,9 @@ import (
 	"github.com/tamnd/learn3/search"
 	"github.com/tamnd/learn3/search/searchapi"
 	"github.com/tamnd/learn3/search/searchweb"
+	"github.com/tamnd/learn3/shelf"
+	"github.com/tamnd/learn3/shelf/shelfapi"
+	"github.com/tamnd/learn3/shelf/shelfweb"
 	"github.com/tamnd/learn3/tag"
 	"github.com/tamnd/learn3/tag/tagapi"
 	"github.com/tamnd/learn3/tag/tagweb"
@@ -148,11 +152,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "group", "direct", "chat", "search", "notify", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "group", "shelf", "direct", "chat", "search", "notify", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"chat": {"group", "direct"}, "direct": {"chat"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
+var needs = map[string][]string{"chat": {"group", "direct"}, "direct": {"chat"}, "shelf": {"group"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -223,6 +227,7 @@ func New(opt Options) (*Site, error) {
 
 	// A person in a group can read what is in it.
 	var groups *group.Service
+	var shared *shelf.Service
 	var talk *chat.Service
 	var letters *direct.Service
 	var spaces func(ctx context.Context, person id.ID) ([]id.ID, error)
@@ -302,7 +307,12 @@ func New(opt Options) (*Site, error) {
 	}
 	var notes *note.Service
 	if has("note") {
-		if notes, err = note.New(opt.DB, note.Options{People: accounts, Cards: cards, Names: olds, Subject: subject, Math: math, IDs: ids, Pace: speed}); err != nil {
+		o := note.Options{People: accounts, Cards: cards, Names: olds, Subject: subject, Math: math, IDs: ids, Pace: speed}
+		if has("shelf") {
+			o.Lent = func(ctx context.Context, note ref.Ref) (bool, error) { return shared.Has(ctx, note) }
+			o.Withdraw = func(tx *db.Tx, note ref.Ref) error { return shared.Withdraw(tx, note) }
+		}
+		if notes, err = note.New(opt.DB, o); err != nil {
 			return nil, err
 		}
 		things[ref.Note], things[note.SharedKind], tagged = notes, notes, append(tagged, ref.Note)
@@ -335,7 +345,9 @@ func New(opt Options) (*Site, error) {
 	var questions *discuss.Service
 	var tags *tag.Service
 	if has("discuss") {
-		o := discuss.Options{People: accounts, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed, Newcomers: newAskers, MayWrite: mayWrite, Places: rooms{articles, notes, content}.places}
+		o := discuss.Options{People: accounts, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed, Newcomers: newAskers, MayWrite: mayWrite, Places: func(ctx context.Context, spots []discuss.Spot) (map[discuss.Spot]discuss.Place, error) {
+			return rooms{articles, notes, content, shared}.places(ctx, spots)
+		}}
 		if content != nil {
 			o.Passage = passage(content)
 		}
@@ -386,11 +398,34 @@ func New(opt Options) (*Site, error) {
 		if questions != nil {
 			o.Kinds, moves = append(o.Kinds, forums), append(moves, questions.Shift)
 		}
+		if has("shelf") {
+			o.Kinds = append(o.Kinds, racks)
+			moves = append(moves, func(tx *db.Tx, channel id.ID, to access.Audience) error { return shared.Shift(tx, channel, to) })
+		}
 		o.Shift = shifts(moves...)
 		if groups, err = group.New(opt.DB, o); err != nil {
 			return nil, err
 		}
 		things[ref.Group] = group.Moderated{Service: groups}
+	}
+	give := lender{groups, notes, articles}
+	if has("shelf") {
+		o := shelf.Options{
+			Shelves: give.rack, Open: give.open, Mine: give.mine, Cards: give.cards, Text: give.text, People: accounts, MayWrite: mayWrite, IDs: ids, Pace: speed,
+			Member: func(ctx context.Context, person, group id.ID) (bool, error) {
+				v, err := accounts.ViewerOf(ctx, person)
+				if errs.KindOf(err) == errs.NotFound {
+					return false, nil
+				}
+				return v.Member(group), err
+			},
+		}
+		if shared, err = shelf.New(opt.DB, o); err != nil {
+			return nil, err
+		}
+		if notes != nil {
+			things[ref.Entry] = lent{notes, shared}
+		}
 	}
 	var bell *notify.Service
 	if has("direct") {
@@ -628,12 +663,16 @@ func New(opt Options) (*Site, error) {
 		features = append(features, posts, postapi.New(posts, api), postWeb)
 	}
 	var discussWeb *discussweb.Web // the pages of the articles and the notes have a part of it
+	var shelfWeb *shelfweb.Web     // the page to share a note has a part of it
 	if has("blog") {
 		o := blogweb.Options{URL: opt.URL, React: reactor, Write: newPost, Begin: begin, Opened: opened, Report: report}
 		if has("discuss") {
 			o.Comments = func(r *http.Request, article ref.Ref) (template.HTML, error) {
 				return discussWeb.Comments(r, article, "")
 			}
+		}
+		if shared != nil {
+			o.Shelve = shelfweb.PutURL
 		}
 		if blogWeb, err = blogweb.New(articles, shell, o); err != nil {
 			return nil, err
@@ -651,6 +690,9 @@ func New(opt Options) (*Site, error) {
 			o.Comments = func(r *http.Request, note ref.Ref, secret string) (template.HTML, error) {
 				return discussWeb.Comments(r, note, secret)
 			}
+		}
+		if shared != nil {
+			o.Shelves = func(r *http.Request, note ref.Ref) (template.HTML, error) { return shelfWeb.Of(r, note) }
 		}
 		if noteWeb, err = noteweb.New(notes, shell, o); err != nil {
 			return nil, err
@@ -853,11 +895,24 @@ func New(opt Options) (*Site, error) {
 		if questions != nil {
 			o.Places = boards(o.Places)
 		}
+		if shared != nil {
+			o.Places = placed(o.Places, racks.Name, shelfweb.URL)
+		}
 		groupWeb, err := groupweb.New(groups, shell, o)
 		if err != nil {
 			return nil, err
 		}
 		features = append(features, groups, groupapi.New(groups, accounts.Find), groupWeb)
+	}
+	if shared != nil {
+		o := shelfweb.Options{Own: give.own, Card: give.card, Opened: opened, Report: report, Aside: groupweb.AboutChannel}
+		if questions != nil {
+			o.Comments = func(r *http.Request, entry ref.Ref) (template.HTML, error) { return discussWeb.Comments(r, entry, "") }
+		}
+		if shelfWeb, err = shelfweb.New(shared, shell, o); err != nil {
+			return nil, err
+		}
+		features = append(features, shared, shelfapi.New(shared, shelfapi.Options{Word: shell.WordIn, Opened: opened}), shelfWeb)
 	}
 	if letters != nil {
 		letterWeb, err := directweb.New(letters, shell, directweb.Options{Find: accounts.Find, Open: chatweb.URL, Max: chat.MaxText, Send: func(ctx context.Context, v access.Viewer, space id.ID, text, nonce string) error {

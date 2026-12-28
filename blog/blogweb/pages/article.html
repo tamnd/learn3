@@ -33,8 +33,9 @@
 {{range .}}{{template "card" .}}
 {{end}}</section>{{end}}
 <p class="quiet rights">{{if $a.Licence.URL}}<a href="{{$a.Licence.URL}}" rel="license">{{if eq $a.Licence "CC-BY-4.0"}}{{t "read_by"}}{{else}}{{t "read_by_sa"}}{{end}}</a>{{else}}{{t "reserved"}}{{end}}{{with $a.Canonical}} <span>{{t "first_at"}} <a href="{{.}}" rel="nofollow ugc">{{.}}</a></span>{{end}}</p>
-{{if or $a.Write $a.Reactions $a.Report}}<ul class="acts">
+{{if or $a.Write $a.Shelve $a.Reactions $a.Report}}<ul class="acts">
 {{with $a.Write}}<li><a href="{{.}}" aria-label="{{t "post_about"}}" title="{{t "post_about"}}">{{icon "reply"}}</a></li>{{end}}
+{{with $a.Shelve}}<li><a href="{{.}}" aria-label="{{t "shelve"}}" title="{{t "shelve"}}">{{icon "library"}}</a></li>{{end}}
 {{if $a.Report}}<li><a href="/report?object=article:{{$a.ID}}&amp;back={{$a.URL}}" aria-label="{{t "report"}}" title="{{t "report"}}">{{icon "report"}}</a></li>{{end}}
 {{$a.Reactions}}</ul>{{end}}
 </footer>

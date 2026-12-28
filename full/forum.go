@@ -9,7 +9,6 @@ import (
 	"github.com/tamnd/learn3/discuss/discussweb"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/group"
-	"github.com/tamnd/learn3/group/groupweb"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/ref"
 )
@@ -68,20 +67,4 @@ func shifts(all ...func(*db.Tx, id.ID, access.Audience) error) func(*db.Tx, id.I
 }
 
 // boards adds the pages of the channels with threads to the ones of the other channels.
-func boards(others func(context.Context, access.Viewer, []group.Channel) (map[id.ID]groupweb.Place, error)) func(context.Context, access.Viewer, []group.Channel) (map[id.ID]groupweb.Place, error) {
-	return func(ctx context.Context, v access.Viewer, list []group.Channel) (map[id.ID]groupweb.Place, error) {
-		out := map[id.ID]groupweb.Place{}
-		if others != nil {
-			var err error
-			if out, err = others(ctx, v, list); err != nil {
-				return nil, err
-			}
-		}
-		for _, c := range list {
-			if c.Kind == forums.Name {
-				out[c.ID] = groupweb.Place{URL: discussweb.ForumURL(c.ID)}
-			}
-		}
-		return out, nil
-	}
-}
+func boards(others places) places { return placed(others, forums.Name, discussweb.ForumURL) }

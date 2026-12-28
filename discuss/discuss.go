@@ -237,6 +237,7 @@ type thread struct {
 
 	owner id.ID     // the author of the thing, for a room
 	card  *ref.Card // the thing, for a room
+	quiet bool      // the viewer can only read, for a room
 	forum *Forum    // what the viewer can do in the channel, after inForum
 }
 

@@ -40,7 +40,7 @@ func (w *world) places(ctx context.Context, spots []Spot) (map[Spot]Place, error
 				Title: fmt.Sprintf("Prompt %d", s.N), HTML: fmt.Sprintf("<p>Prompt %d</p>", s.N), Names: []ref.Ref{section, before}, Audience: access.Everybody,
 			}
 		case s == Spot{About: note} && (v.User == lan || Key(ctx) == secret):
-			out[s] = Place{Card: ref.Card{Ref: note, Title: "My note", URL: "/notes/8", Author: lan}, Title: "My note"}
+			out[s] = Place{Card: ref.Card{Ref: note, Title: "My note", URL: "/notes/8", Author: lan}, Title: "My note", Quiet: w.quiet[v.User]}
 		}
 	}
 	return out, nil
@@ -301,5 +301,28 @@ func TestRoomErase(t *testing.T) {
 		w.ok(w.d.Write(ctx, func(tx *db.Tx) error { return w.Erase(tx, lan) }))
 		w.is(w.inRoom(thu, spot), "removed(r) three")
 		w.is(w.export(lan), w.export(thu))
+	})
+}
+
+// A person can have the right to read the comments and no right to write.
+func TestRoomQuiet(t *testing.T) {
+	each(t, func(w *world) {
+		n, open := Spot{About: note}, WithKey(w.t.Context(), secret)
+		s, err := w.SayIn(open, as(thu), n, Say{Text: "one"})
+		w.ok(err)
+		w.quiet = map[id.ID]bool{thu: true}
+		talk, err := w.Room(open, as(thu), n, 1)
+		w.ok(err)
+		w.is(shown(talk), "one")
+		if talk.Thread.May == nil || talk.Thread.May.Answer {
+			t.Error("a quiet person has the form")
+		}
+		_, err = w.SayIn(open, as(thu), n, Say{Text: "two"})
+		w.fails(errs.Denied, err)
+		_, err = w.SayIn(open, as(thu), n, Say{Text: "two", ReplyTo: s.ID})
+		w.fails(errs.Denied, err)
+		_, err = w.SayIn(open, as(minh), n, Say{Text: "three"})
+		w.ok(err)
+		w.is(w.inRoom(lan, n), "one three")
 	})
 }

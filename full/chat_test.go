@@ -82,7 +82,7 @@ func TestChat(t *testing.T) {
 		code := kim("POST "+at+"/invites", `{"uses":2}`, 201).Code
 		lan("POST "+at+"/join", `{"code":"`+code+`"}`, 200)
 		channels := kim("GET "+at+"/channels", "", 200).Items
-		if len(channels) != 1 || channels[0].Kind != "chat" || channels[0].Name != "Talk" {
+		if len(channels) != 2 || channels[0].Kind != "chat" || channels[0].Name != "Talk" || channels[1].Kind != "shelf" || channels[1].Name != "Notes" {
 			t.Fatalf("the circle has the channels %+v", channels)
 		}
 		talk := "/chat/" + channels[0].ID

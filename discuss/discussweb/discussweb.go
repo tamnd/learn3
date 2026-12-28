@@ -421,7 +421,7 @@ func (t *text) rule(may *discuss.May) {
 	if may == nil {
 		return
 	}
-	t.Member, t.Fixed, t.Owner = may.Answer, !may.Edit, may.Delete && !t.Mine
+	t.Member, t.Fixed, t.Owner = may.Answer, !may.Edit, t.Owner || may.Delete && !t.Mine
 }
 
 type talk struct {

@@ -1,0 +1,13 @@
+{{define "title"}}{{template "called" .Data.Title}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<article>
+<div class="row title">{{template "person" $d.Text.Author}}{{if or $d.Take $d.Report}}
+<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+{{if $d.Take}}<li><form method="post" action="/shelved/{{$d.Entry.ID}}/take"><button>{{icon "close"}}{{t "take"}}</button></form></li>{{end}}
+{{with $d.Report}}<li><a href="{{.}}">{{icon "report"}}{{t "report"}}</a></li>{{end}}</ul></details>{{end}}</div>
+<h1>{{template "called" $d.Title}}</h1>
+{{if $d.Text.HTML}}<div class="text">{{doc $d.Text.HTML}}</div>{{else}}<p class="quiet">{{t "no_text"}}</p>{{end}}
+<p class="quiet"><a href="{{$d.URL}}">{{$d.Name}}</a> · <a href="{{$d.Group.URL}}">{{$d.Group.Title}}</a> · {{t "saved"}} {{ago $d.Text.Saved}}</p>
+</article>
+{{$d.Comments}}
+{{end}}

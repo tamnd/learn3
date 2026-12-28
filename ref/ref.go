@@ -46,6 +46,8 @@ const (
 	// Conversation is one between some people, outside of all groups. Its messages have the kind Message too.
 	Conversation Kind = "conversation"
 	List         Kind = "list"
+	// Entry is a note or an article on the shelf of a group.
+	Entry Kind = "entry"
 )
 
 // Tag is a free tag. The key is the word.

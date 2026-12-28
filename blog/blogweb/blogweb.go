@@ -44,6 +44,9 @@ type Options struct {
 	// Comments returns the comments under an article and the form for a new one, as HTML. Without it, an article has no comments.
 	Comments func(r *http.Request, article ref.Ref) (template.HTML, error)
 
+	// Shelve returns the address of the form that puts an article on the shelf of a group. Without it, there is no link.
+	Shelve func(article ref.Ref) string
+
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool
 }
