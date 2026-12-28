@@ -39,7 +39,7 @@ func (s *Service) NewInvite(ctx context.Context, person id.ID, uses int) (l Invi
 		if err != nil {
 			return err
 		}
-		if role < Moderator {
+		if !role.staff() {
 			l.Uses = 1
 			n, err := tx.One[int]("SELECT COUNT(*) FROM account_invite WHERE author = ? AND made > ?", person, now.Add(-inviteTime))
 			if err != nil {

@@ -1,5 +1,9 @@
+{{define "called"}}{{if .Heading}}<span{{with .Lang}} lang="{{.}}"{{end}}>{{doc .Heading}}</span>{{else if ne .Kind "erratum"}}{{t "question"}}{{else if .Card}}{{t "error_in" .Card.Heading}}{{else}}{{t "error"}}{{end}}{{end}}
+
+{{define "sorted"}}{{$s := .}}{{if eq $s "accepted"}}{{t "sort_accepted"}}{{else if eq $s "fixed"}}{{t "sort_fixed"}}{{else if eq $s "declined"}}{{t "sort_declined"}}{{else}}{{t "sort_open"}}{{end}}{{end}}
+
 {{define "rows"}}<ul class="rows asks">
-{{range .}}<li><a class="thing" href="{{.URL}}"><b{{with .Lang}} lang="{{.}}"{{end}}>{{doc .Heading}}</b> <span class="quiet">{{if .Marked}}<span class="solved">{{icon "check"}}<span class="hide">{{t "solved"}}</span></span> {{end}}{{if eq .Kind "talk"}}{{t "comments_n" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{short .Active.Time}}{{else}}{{t "answers" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{end}}</span></a></li>
+{{range .}}<li><a class="thing" href="{{.URL}}"><b>{{template "called" .}}</b> <span class="quiet">{{if .Marked}}<span class="solved">{{icon "check"}}<span class="hide">{{t "solved"}}</span></span> {{end}}{{if eq .Kind "talk"}}{{t "comments_n" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{short .Active.Time}}{{else if .Error}}{{template "sorted" .Error.State}} · {{t "comments_n" .Answers}} · {{if .Heading}}{{with .Card}}{{.Heading}} · {{end}}{{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{else}}{{t "answers" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{end}}</span></a></li>
 {{end}}</ul>{{end}}
 
 {{define "box"}}{{$d := .Data}}{{if or $d.Threads .Viewer.SignedIn}}<section class="talk"><div class="row title"><h2 id="questions">{{t "questions"}}</h2>{{if .Viewer.SignedIn}}<a class="button" href="{{$d.Ask}}">{{t "ask"}}</a>{{end}}</div>
@@ -19,22 +23,25 @@
 {{define "hidden_mine"}}<p class="quiet">{{t "hidden_mine"}} <a href="/moderation">{{t "why_hidden"}}</a></p>{{end}}
 
 {{define "question"}}<article class="entry asked">
-{{if .Removed}}<p class="quiet">{{t "removed"}}</p>{{else if and .Hidden (not .Mine)}}<p class="quiet">{{t "hidden"}}</p>{{else}}
+{{if .Removed}}<p class="quiet">{{if .Error}}{{t "removed_answer"}}{{else}}{{t "removed"}}{{end}}</p>{{else if and .Hidden (not .Mine)}}<p class="quiet">{{if .Error}}{{t "hidden_answer"}}{{else}}{{t "hidden"}}{{end}}</p>{{else}}
 <header class="head">{{template "by" .Author}} <span class="quiet">{{short .At}}</span>
 {{- if not .Edited.IsZero}} <a class="quiet" href="{{.URL}}/history">{{t "edited"}}</a>{{end}}
 {{template "menu" .Menu}}</header>
 {{if .Hidden}}{{template "hidden_mine"}}{{end}}
+{{with .Error}}{{template "passage" .}}{{end}}
 {{template "words" .}}
 {{if .TriedHTML}}<details class="told"{{if .Only}} open{{end}}><summary>{{t "tried_so_far"}}</summary><div class="text"{{with .Lang}} lang="{{.}}"{{end}}>{{doc .TriedHTML}}</div></details>{{end}}
 {{if and .Reactions (not .Only)}}<ul class="acts">{{.Reactions}}</ul>{{end}}{{end}}
 </article>{{end}}
+
+{{define "passage"}}{{if .QuoteHTML}}<blockquote class="quoted text" lang="{{.Lang}}">{{doc .QuoteHTML}}</blockquote>{{end}}{{end}}
 
 {{define "answer"}}<article class="entry">
 {{if .Removed}}<p class="quiet">{{t "removed_answer"}}</p>{{else if and .Hidden (not .Mine)}}<p class="quiet">{{t "hidden_answer"}}</p>{{else}}
 <header class="head">{{template "by" .Author}} <a class="quiet" href="/comments/{{.ID}}{{.Key}}">{{short .At}}</a>
 {{- if not .Edited.IsZero}} <a class="quiet" href="/comments/{{.ID}}/history{{.Key}}">{{t "edited"}}</a>{{end}}
 {{- if and .Marked (not .Marks)}} <span class="mark best">{{t "the_answer"}}</span>{{end}}
-{{- if .Asker}} <span class="mark">{{t "asker"}}</span>{{else if .Writer}} <span class="mark">{{t "writer"}}</span>{{end}}
+{{- if .Asker}} <span class="mark">{{if .Error}}{{t "reporter"}}{{else}}{{t "asker"}}{{end}}</span>{{else if .Writer}} <span class="mark">{{t "writer"}}</span>{{end}}
 {{- if eq .Gives "hint"}} <span class="mark">{{t "hint"}}</span>{{else if eq .Gives "solution"}} <span class="mark">{{t "solution"}}</span>{{end}}
 {{template "menu" .Menu}}</header>
 {{if .Hidden}}{{template "hidden_mine"}}{{end}}
@@ -64,7 +71,7 @@
 </div>
 </form>{{end}}
 
-{{define "said"}}{{if eq .Done "ask"}}<p class="hide" role="status">{{t "done_ask"}}</p>{{else if eq .Done "say"}}<p class="hide" role="status">{{t "done_say"}}</p>{{else if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "mark"}}<p class="hide" role="status">{{t "done_mark"}}</p>{{else if eq .Done "unmark"}}<p class="hide" role="status">{{t "done_unmark"}}</p>{{else if eq .Done "close"}}<p class="done" role="status">{{t "done_close"}}</p>{{else if eq .Done "open"}}<p class="done" role="status">{{t "done_open"}}</p>{{else if eq .Done "delete"}}<p class="done" role="status">{{t "done_delete"}}</p>{{else if eq .Done "gone"}}<p class="done" role="status">{{t "done_gone"}}</p>{{end}}{{end}}
+{{define "said"}}{{if eq .Done "ask"}}<p class="hide" role="status">{{t "done_ask"}}</p>{{else if eq .Done "tell"}}<p class="done" role="status">{{t "done_tell"}}</p>{{else if eq .Done "sort"}}<p class="hide" role="status">{{t "done_sort"}}</p>{{else if eq .Done "say"}}<p class="hide" role="status">{{t "done_say"}}</p>{{else if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "mark"}}<p class="hide" role="status">{{t "done_mark"}}</p>{{else if eq .Done "unmark"}}<p class="hide" role="status">{{t "done_unmark"}}</p>{{else if eq .Done "close"}}<p class="done" role="status">{{t "done_close"}}</p>{{else if eq .Done "open"}}<p class="done" role="status">{{t "done_open"}}</p>{{else if eq .Done "delete"}}<p class="done" role="status">{{t "done_delete"}}</p>{{else if eq .Done "gone"}}<p class="done" role="status">{{t "done_gone"}}</p>{{end}}{{end}}
 
 {{define "said_here"}}{{$d := .Data}}{{if $d.Answers}}<ol class="entries">
 {{range $d.Answers}}<li id="c{{.ID}}">{{template "answer" .}}</li>
@@ -82,8 +89,10 @@
 {{with .Data.All}}<p><a href="{{.}}">{{t "more_comments"}}</a></p>{{end}}
 {{template "write_here" .}}</section>{{end}}
 
+{{define "errors"}}{{if or .Tell .List}}<p class="say">{{with .Tell}}<a href="{{.}}">{{t "tell"}}</a>{{end}}{{if and .Tell .List}} · {{end}}{{with .List}}<a href="{{.}}">{{t "waiting"}}</a>{{end}}</p>{{end}}{{end}}
+
 {{define "prompt"}}<p class="say"><a href="{{.URL}}" lang="{{.Lang}}">{{if .N}}{{t "comments_n" .N}}{{else}}{{t "talk_about"}}{{end}}</a></p>{{end}}
 
-{{define "inspect"}}<h2{{with .Question.Lang}} lang="{{.}}"{{end}}>{{if .Question.Heading}}{{doc .Question.Heading}}{{else}}{{t "comments"}}{{end}}</h2>
+{{define "inspect"}}<h2>{{if or .Question.Heading .Question.Error}}{{template "called" .Question}}{{else}}{{t "comments"}}{{end}}</h2>
 {{with .Question.Card}}{{template "card" .}}{{end}}
 {{if .Answer}}{{template "answer" .Answer}}{{else}}{{template "question" .Question}}{{end}}{{end}}

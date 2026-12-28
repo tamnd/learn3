@@ -48,6 +48,9 @@ type Options struct {
 	// Comments returns the comments under a note and the form for a new one, as HTML. The secret is the one of the link that a reader has, and the author needs none. Without it, a shared note has no comments.
 	Comments func(r *http.Request, note ref.Ref, secret string) (template.HTML, error)
 
+	// Error is the address of the form to report an error in a book, as "/questions/errors/new". A person who selects words of a book then sees a link to it, with the page in "about", and "block", "quote" and "lang". Without it, there is no link.
+	Error string
+
 	// Report shows the button that reports a note to the moderators.
 	Report bool
 }

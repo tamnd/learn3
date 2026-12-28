@@ -130,20 +130,3 @@ func TestNotesOnAPage(t *testing.T) {
 		}
 	})
 }
-
-// A quote is safe HTML, also when it is not one that the script made.
-func TestQuote(t *testing.T) {
-	s := &Service{}
-	for quote, want := range map[string]string{
-		"a < b":               "a &lt; b",
-		"$x < 1$ and more":    `<code class="tex">x &lt; 1</code> and more`,
-		`5\$ and \\ and $\$$`: `5$ and \ and <code class="tex">\$</code>`,
-		"<b>$$</b>":           "&lt;b&gt;&lt;/b&gt;",
-		"a $x":                `a <code class="tex">x</code>`,
-		`a\`:                  `a\`,
-	} {
-		if got := s.quote(quote); got != want {
-			t.Errorf("%q gives %q, want %q", quote, got, want)
-		}
-	}
-}

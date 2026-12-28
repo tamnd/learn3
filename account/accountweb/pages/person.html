@@ -4,7 +4,7 @@
 <header class="who">
 {{template "avatar" $p.Person}}
 <div class="names"><h1>{{$p.Name}}</h1>
-<p class="quiet">@{{$p.Handle}}{{if $p.Role}} <span class="mark">{{t "staff"}}</span>{{end}}{{if $p.Bot}} <span class="mark">{{t "bot"}}</span>{{end}}{{if $p.FollowsMe}} <span class="mark">{{t "follows_me"}}</span>{{end}}</p></div>
+<p class="quiet">@{{$p.Handle}}{{if $p.Role}} <span class="mark">{{if eq $p.Role.String "editor"}}{{t "is_editor"}}{{else}}{{t "staff"}}{{end}}</span>{{end}}{{if $p.Bot}} <span class="mark">{{t "bot"}}</span>{{end}}{{if $p.FollowsMe}} <span class="mark">{{t "follows_me"}}</span>{{end}}</p></div>
 {{if $p.Me}}<a class="button" href="/settings">{{t "edit_profile"}}</a>
 {{else if .Viewer.SignedIn}}
 <form method="post" action="/people/{{$p.Handle}}">

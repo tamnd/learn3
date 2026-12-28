@@ -4,7 +4,7 @@ const list = document.querySelector(".margin");
 const book = document.querySelector("article .text.book");
 const form = document.querySelector(".new-scrap");
 const slip = document.querySelector(".open-scrap");
-const pill = document.querySelector(".write-note");
+const pill = document.querySelector(".choose"); // what a person can do with the words that they selected
 const maxQuote = 1000, around = 40;
 
 // read makes one text from the words of the page, and says for each character where it is. A formula is its TeX between dollar signs, and it stays in one piece. So the text is the same when the page looks different.
@@ -251,6 +251,7 @@ if (pill && book && pill.showPopover) {
     problem.hidden = !words;
   };
   const text = form.elements.text;
+  const wrong = pill.querySelector(".tell"); // the site does not always have it
 
   document.addEventListener("selectionchange", () => {
     clearTimeout(timer);
@@ -259,12 +260,17 @@ if (pill && book && pill.showPopover) {
       const next = chosen();
       if (!next) return pill.hidePopover();
       choice = next;
+      if (wrong) {
+        const to = new URL(wrong.href);
+        for (const [name, value] of [["block", choice.block], ["quote", choice.quote], ["lang", book.lang]]) to.searchParams.set(name, value);
+        wrong.href = to;
+      }
       const rects = choice.range.getClientRects();
       at(pill, rects[rects.length - 1] ?? choice.range.getBoundingClientRect());
     }, 200);
   });
   pill.addEventListener("pointerdown", (e) => e.preventDefault()); // the words stay selected
-  pill.addEventListener("click", () => {
+  pill.querySelector(".write-note").addEventListener("click", () => {
     pill.hidePopover();
     const copy = choice.range.cloneContents();
     for (const x of copy.querySelectorAll(".more, .answer")) x.remove();

@@ -62,6 +62,11 @@ func places(ctx context.Context, spots []discuss.Spot) (map[discuss.Spot]discuss
 	return out, nil
 }
 
+// passage knows the text of each exercise.
+func passage(_ context.Context, thing ref.Ref, _ string) (discuss.Passage, error) {
+	return discuss.Passage{Edition: "1", Lang: "en", Text: "Find the rank of $A$.", Sum: thing.Key}, nil
+}
+
 type site struct {
 	t   *testing.T
 	url string
@@ -77,7 +82,7 @@ func each(t *testing.T, fn func(s *site)) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		questions, err := discuss.New(d, discuss.Options{IDs: ids, People: people, Cards: cards, Places: places, Subject: "math", Newcomers: &discuss.Newcomers{}, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
+		questions, err := discuss.New(d, discuss.Options{IDs: ids, People: people, Cards: cards, Places: places, Passage: passage, Subject: "math", Newcomers: &discuss.Newcomers{}, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -115,6 +120,11 @@ type answer struct {
 	Items   []answer `json:"items"`
 	Next    string   `json:"next"`
 	Thread  any      `json:"thread"`
+	Error   struct {
+		State   string `json:"state"`
+		Edition string `json:"edition"`
+		Quote   string `json:"quote"`
+	} `json:"error"`
 }
 
 // do sends a request, checks the status, and returns the answer.
@@ -280,5 +290,38 @@ func TestRooms(t *testing.T) {
 			t.Errorf("the room is %+v", a)
 		}
 		s.do(lan, "POST /talk", `{"about":"`+article+`","text":"More."}`, 201)
+	})
+}
+
+func TestErrors(t *testing.T) {
+	each(t, func(s *site) {
+		kim, lan := s.signUp("kim"), s.signUp("lan")
+		const fault = `{"about":"exercise:math/exr:rank","quote":"rank of $A$","lang":"en","text":"There is no $A$."}`
+		s.do("", "POST /errors", fault, 401)
+		if a := s.do(kim, "POST /errors", `{"about":"exercise:math/exr:rank","text":""}`, 422); a.Field != "text" {
+			t.Errorf("the field is %q", a.Field)
+		}
+		if a := s.do(kim, "POST /errors", `{"about":"user:1","text":"Wrong."}`, 422); a.Field != "about" {
+			t.Errorf("the field is %q", a.Field)
+		}
+		r := s.do(kim, "POST /errors", fault, 201)
+		if e := r.Error; r.Kind != "erratum" || e.State != "open" || e.Edition != "1" || e.Quote != "rank of $A$" || r.Card.URL != "/math/exr:rank" {
+			t.Errorf("the report is %+v", r)
+		}
+		for query, want := range map[string]int{"": 0, "?errors=true": 1, "?errors=true&open=true&about=exercise:math/exr:rank": 1, "?errors=true&by=lan": 0} {
+			if got := len(s.do("", "GET /threads"+query, "", 200).Items); got != want {
+				t.Errorf("%q has %d threads, want %d", query, got, want)
+			}
+		}
+		s.do(lan, "POST /threads/"+r.ID+"/comments", `{"text":"Yes."}`, 201)
+
+		// Nobody here is an editor, and nothing changed in the book.
+		s.do(kim, "PATCH /errors/"+r.ID, `{"state":"fixed"}`, 403)
+		s.do(lan, "PUT /errors/"+r.ID+"/right", `{"right":true}`, 403)
+		if a := s.do(kim, "PUT /errors/"+r.ID+"/right", `{"right":true}`, 200); a.Error.State != "open" {
+			t.Errorf("the report is %+v", a.Error)
+		}
+		q := s.do(kim, "POST /threads", `{"title":"Why?"}`, 201)
+		s.do(kim, "PATCH /errors/"+q.ID, `{"state":"fixed"}`, 404)
 	})
 }

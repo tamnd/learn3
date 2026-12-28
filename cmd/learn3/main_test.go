@@ -57,7 +57,7 @@ func TestCommandLine(t *testing.T) {
 		{[]string{"user", "fly", "kim"}, true, "learn3 user add"},
 		{[]string{"user", "add", "--role", "owner"}, true, "learn3 user add"},
 		{[]string{"user", "add", "kim", "--help"}, false, "-role"},
-		{[]string{"user", "role", "kim", "--role", "king"}, true, "member, moderator or owner"},
+		{[]string{"user", "role", "kim", "--role", "king"}, true, "member, editor, moderator or owner"},
 		{[]string{"user", "close", "kim"}, true, "--reason"},
 		{[]string{"pack"}, true, "learn3 pack check <file>"},
 		{[]string{"pack", "--help"}, false, "learn3 pack check <file>"},

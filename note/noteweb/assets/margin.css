@@ -23,8 +23,12 @@
 :root[data-theme="dark"] .slip textarea { background: var(--fill-2); }
 .slip .bad { color: var(--bad); font-size: .8125rem; }
 .slip .row { justify-content: flex-end; }
-.write-note { width: auto; padding: .35rem .9rem; border-radius: 999px; font-size: .875rem; }
-.write-note:not(:popover-open) { display: none; }
-.write-note .icon { width: 1.125rem; height: 1.125rem; }
+.choose { width: auto; padding: .2rem; border-radius: 999px; }
+.choose:popover-open { display: flex; }
+.choose :is(button, .button) { padding: .35rem .8rem; border-radius: 999px; background: none; font-size: .875rem; white-space: nowrap; }
+.choose :is(button, .button):hover { background: var(--fill); }
+:root[data-theme="dark"] .choose :is(button, .button):hover { background: var(--fill-2); }
+.choose > * { margin: 0; }
+.choose .icon { width: 1.125rem; height: 1.125rem; }
 .more button { min-height: 0; padding: 0; background: none; color: var(--ink-3); font-size: inherit; font-weight: 400; line-height: inherit; }
 .more button:hover { color: var(--ink); background: none; }

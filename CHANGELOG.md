@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Comments under articles and under notes that somebody shares with a link. The author can close the comments, open them again, and delete each of them. Only the people with a link can see the comments under a note.
 - Talks. Each prompt at the end of a chapter has a link to its own page, where people talk about it. The page `/questions/talks` has all of them. A program uses `GET`, `POST` and `PATCH /api/v1/talk` for comments and talks.
 - The card of a page as "Exercises" or "Summary" names its chapter.
+- Reports of errors in the books. Select the words with the error and press "Report an error", or use the link at the end of the page. An editor sorts the reports at `/questions/errors` and can open a prepared issue for the repository of the book. When a new edition changes the text, the report asks if it is right now. A program uses `/api/v1/errors`.
+- The role "editor", for a person who sorts the reports of errors. `learn3 user role` gives it.
 
 ### Fixed
 

@@ -45,30 +45,11 @@ func (s *Service) Extract(ctx context.Context, v access.Viewer, note id.ID) (Ext
 	if p := n.place(); p != nil {
 		c.About = p.Ref
 		if p.Quote != "" {
-			c.Text = "> " + markdown(p.Quote) + "\n\n" + c.Text
+			c.Text = "> " + doc.Unquote(p.Quote) + "\n\n" + c.Text
 		}
 	}
 	c.Text = strings.TrimSpace(c.Text)
 	return c, nil
-}
-
-// markdown makes Markdown from a quote. Its formulas stay, and its other signs have no meaning.
-func markdown(q string) string {
-	var b strings.Builder
-	formula := false
-	for i := 0; i < len(q); i++ {
-		switch {
-		case q[i] == '$':
-			formula = !formula
-		case q[i] == '\\' && i+1 < len(q):
-			b.WriteByte(q[i])
-			i++
-		case !formula && (strings.IndexByte("*_[]<>#`~|@&", q[i]) >= 0 || b.Len() == 0 && strings.IndexByte("-+:=", q[i]) >= 0):
-			b.WriteByte('\\')
-		}
-		b.WriteByte(q[i])
-	}
-	return b.String()
 }
 
 // Cards returns the blocks with a card in a note of a person, in the order of the text. A card without a question or without an answer is not ready, and it is absent. A note that is gone or in the bin has none.

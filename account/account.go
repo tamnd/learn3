@@ -145,9 +145,16 @@ const (
 	Member    Role = iota
 	Moderator      // reads reports and acts on them
 	Owner          // all of it, and gives roles
+	Editor         // sorts the reports of errors in the books. The number is in the database, so it comes after the others
 )
 
-var roles = []string{Member: "member", Moderator: "moderator", Owner: "owner"}
+var roles = []string{Member: "member", Moderator: "moderator", Owner: "owner", Editor: "editor"}
+
+// staff says that a person with the role works for the installation, as a moderator or an owner.
+func (r Role) staff() bool { return r == Moderator || r == Owner }
+
+// edits says that a person with the role sorts the reports of errors in the books.
+func (r Role) edits() bool { return r == Editor || r.staff() }
 
 // String returns the word of the role, as "owner".
 func (r Role) String() string {
@@ -164,7 +171,7 @@ func (r Role) MarshalText() ([]byte, error) { return []byte(r.String()), nil }
 func (r *Role) UnmarshalText(b []byte) error {
 	i := slices.Index(roles, string(b))
 	if i < 0 {
-		return errs.New(errs.Invalid, "a role is member, moderator or owner")
+		return errs.New(errs.Invalid, "a role is member, editor, moderator or owner")
 	}
 	*r = Role(i)
 	return nil

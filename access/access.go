@@ -40,6 +40,7 @@ type Viewer struct {
 	User   id.ID
 	Spaces []id.ID // all spaces that the viewer belongs to, with the one of their own followers
 	Staff  bool    // the viewer works for this installation
+	Editor bool    // the viewer sorts the reports of errors in the books. It is true for the staff too
 
 	Session id.ID  // the session on the site, zero for a token and for a visitor
 	Lang    string // the language that the person chose, empty when they did not

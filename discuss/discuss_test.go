@@ -81,6 +81,7 @@ type world struct {
 	new    Newcomers // no limits, until a test sets them
 	helped map[ref.Ref]int
 	away   bool // the article is not public any more
+	book   map[ref.Ref]Passage
 }
 
 func each(t *testing.T, fn func(w *world)) {
@@ -92,13 +93,14 @@ func each(t *testing.T, fn func(w *world)) {
 			Cards: func(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
 				out, err := w.Resolve(ctx, access.From(ctx), refs)
 				for _, r := range refs {
-					if r.Kind == ref.Exercise || r.Kind == ref.Concept {
+					if r.Kind == ref.Exercise || r.Kind == ref.Concept || r == section {
 						out[r] = ref.Card{Ref: r, Title: "Rank", URL: "/library/" + r.Key}
 					}
 				}
 				return out, err
 			},
 			Places:    w.places,
+			Passage:   func(_ context.Context, x ref.Ref, _ string) (Passage, error) { return w.book[x], nil },
 			Helped:    func(context.Context, []ref.Ref) (map[ref.Ref]int, error) { return w.helped, nil },
 			Subject:   "math",
 			Now:       func() time.Time { return w.now },
@@ -395,7 +397,7 @@ func TestDelete(t *testing.T) {
 func (w *world) empty() {
 	w.t.Helper()
 	w.ok(w.d.Read(w.t.Context(), func(tx *db.Tx) error {
-		for _, table := range []string{"discuss_thread", "discuss_comment", "discuss_version"} {
+		for _, table := range []string{"discuss_thread", "discuss_comment", "discuss_version", "discuss_erratum"} {
 			n, err := tx.One[int]("SELECT COUNT(*) FROM " + table)
 			if err != nil {
 				return err

@@ -1,6 +1,6 @@
-# Questions, comments and talks
+# Questions, comments, talks and reports of errors
 
-A question stays where other people can find it again. An article, a shared note and a prompt in a book have a place for comments. This page has the rules for all of them. The numbers are choices, and we want to look at them again when many people use learn3.
+A question stays where other people can find it again. An article, a shared note and a prompt in a book have a place for comments. A reader can report an error in a book. This page has the rules for all of them. The numbers are choices, and we want to look at them again when many people use learn3.
 
 ## Where a question is
 
@@ -44,6 +44,27 @@ When an article becomes a draft again, or when a note has no link any more, othe
 
 A talk belongs to the place of the prompt in the list. When a new edition of a book puts another prompt in that place, the old comments are below the new prompt.
 
+## Errors in the books
+
+When you find an error in a book, select the words and press "Report an error". The page of each section, theorem and exercise has the same link at its end. The form shows the reports about the same text that still wait, so you can add a comment there instead of a second report. You need an account to report an error. Everybody can read the reports, and the page `/questions/errors` has the ones that wait.
+
+A report keeps the edition of the book, the language, the words that you selected and your text. It has one of four states:
+
+| State | What it means |
+| --- | --- |
+| new | No editor looked at it yet |
+| accepted | The text is wrong, and it is not corrected yet |
+| corrected | The current edition has the right text |
+| no error | The text of the book is right |
+
+A person with the role "editor" changes the state. Moderators and owners can do it too. An editor also has a link that opens the form for a new issue in the repository of the book on GitHub. The form gets the label, the path of the section, the edition, the language, the words and the text of the report. It does not get the name of the reporter. learn3 sends nothing to the repository, and the editor sends the form on GitHub. After that, the editor puts the address of the issue into the report. The link is there only when the pack says that its source is on GitHub.
+
+learn3 compares the text with each new edition, at most one hour after the edition is installed. When the text changed, the report asks if it is right now. The reporter and the editors can answer. After "Yes", the report is corrected. After "No", it waits for the next change. Changed numbers of theorems, sections and formulas do not count as a change. When you selected words in a section outside a theorem or an exercise, only a change of these words counts.
+
+A report about an exercise can give the solution away. So its text and its comments are closed until you open them, in the same way as a solution. The lists show only the name of the exercise.
+
+A program uses `POST /api/v1/errors` and `GET /api/v1/threads?errors=true`. An API token cannot change the state of a report, also when its person is an editor.
+
 ## Changing and deleting
 
 You can change your question and your answers. Each old text stays in a history that everybody can read. When you changed the text on another device in the meantime, learn3 shows both texts and saves nothing before you decide.
@@ -63,7 +84,9 @@ The export of your data has all your questions, answers and their old texts. Whe
 | A comment | 10000 characters |
 | Comments in one place | 5000 |
 | Replies to one answer or one comment | 200 |
-| Questions of a new person in one day | 5 |
+| Words that you select for a report | 1000 characters |
+| The text of a report | 10000 characters |
+| Questions and reports of a new person in one day | 5 |
 | Answers, comments and replies of a new person in one day | 20 |
 
 A person is new for three days, and until three of their texts stayed up for one day.

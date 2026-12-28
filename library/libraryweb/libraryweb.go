@@ -66,6 +66,9 @@ type Options struct {
 
 	// Talks returns the link to the talk about each prompt of a page with exercises, from the number of the prompt. The page shows it below the prompt. Without it, the prompts have no links.
 	Talks func(r *http.Request, page ref.Ref) (func(n int) (template.HTML, error), error)
+
+	// Errors returns the link to report an error in a section, a theorem or an exercise, as HTML for the end of its page. The language is the one of the text on the page. Without it, there is no link.
+	Errors func(r *http.Request, about ref.Ref, lang string) (template.HTML, error)
 }
 
 // Web is the feature with the pages.
@@ -147,6 +150,13 @@ func (a *Web) questions(r *http.Request, about ref.Ref) (template.HTML, error) {
 		return "", nil
 	}
 	return a.opt.Questions(r, about)
+}
+
+func (a *Web) errors(r *http.Request, about ref.Ref, lang string) (template.HTML, error) {
+	if a.opt.Errors == nil {
+		return "", nil
+	}
+	return a.opt.Errors(r, about, lang)
 }
 
 // talk has the notes of the viewer, and the articles, questions and posts about something, for the end of its page.
@@ -407,6 +417,7 @@ type sectionData struct {
 	Finish    template.HTML
 	Notes     template.HTML
 	Questions template.HTML
+	Errors    template.HTML
 
 	Rights Rights
 }
@@ -475,6 +486,9 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 		return err
 	}
 	if d.Questions, err = a.questions(r, page); err != nil {
+		return err
+	}
+	if d.Errors, err = a.errors(r, page, in); err != nil {
 		return err
 	}
 	return a.web.Show(w, r, "section", d)

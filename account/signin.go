@@ -401,7 +401,7 @@ func (s *Service) Open(ctx context.Context, token string) (v access.Viewer, err 
 			return errs.New(errs.SignIn, "sign in again")
 		}
 		r = list[0]
-		v = access.Viewer{User: r.Person, Staff: r.Role >= Moderator, Session: r.Session, Lang: r.Lang}
+		v = access.Viewer{User: r.Person, Staff: r.Role.staff(), Editor: r.Role.edits(), Session: r.Session, Lang: r.Lang}
 		v.Spaces, err = circles(tx, r.Person)
 		return err
 	})
@@ -434,7 +434,7 @@ func (s *Service) Sole(ctx context.Context) (v access.Viewer, err error) {
 		case 2:
 			return errs.New(errs.Conflict, "this site has accounts of more than one person")
 		}
-		v = access.Viewer{User: list[0].ID, Staff: list[0].Role >= Moderator, Lang: list[0].Lang}
+		v = access.Viewer{User: list[0].ID, Staff: list[0].Role.staff(), Editor: list[0].Role.edits(), Lang: list[0].Lang}
 		v.Spaces, err = circles(tx, v.User)
 		return err
 	})

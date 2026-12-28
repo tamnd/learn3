@@ -6,6 +6,7 @@ import (
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/ref"
@@ -17,7 +18,7 @@ func find(tx *db.Tx, object ref.Ref) (t thread, c *comment, err error) {
 	switch {
 	case ok && object.Kind == ref.Thread:
 		t, err = threadRow(tx, x)
-		if err == nil && (!t.Deleted.IsZero() || t.Kind != Question) {
+		if err == nil && (!t.Deleted.IsZero() || t.Kind.Room()) {
 			err = errGone
 		}
 		return t, nil, err
@@ -34,7 +35,7 @@ func find(tx *db.Tx, object ref.Ref) (t thread, c *comment, err error) {
 
 // show fills a room with what everybody can see of it. The title stays empty when the thing is not public any more.
 func (s *Service) show(ctx context.Context, lang string, t *thread) error {
-	if t.Kind == Question {
+	if !t.Kind.Room() {
 		return nil
 	}
 	_, err := s.enter(ctx, access.Viewer{Lang: lang}, t)
@@ -58,10 +59,28 @@ func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text
 	if err != nil {
 		return card, "", err
 	}
-	if c != nil {
-		return ref.Card{Ref: ref.Of(ref.Comment, c.ID), Title: plain(t.Title), URL: commentURL(c.ID), Author: c.Author, Helps: true}, c.Body, nil
+	title := plain(t.Title)
+	if t.Kind == Erratum {
+		errata, err := s.errata(ctx, []thread{t})
+		if err != nil {
+			return card, "", err
+		}
+		if q := errata[t.ID].Quote; q != "" {
+			t.Body = "> " + doc.Unquote(q) + "\n\n" + t.Body
+		}
+		t.Title = "" // it is the first line of the text
+		if title == "" {
+			names, err := s.headings(ctx, access.Viewer{}, []ref.Ref{t.About})
+			if err != nil {
+				return card, "", err
+			}
+			title = names[t.About]
+		}
 	}
-	return ref.Card{Ref: ref.Of(ref.Thread, t.ID), Title: plain(t.Title), URL: address(t.ID), Author: t.Author}, strings.TrimSpace(t.Title + "\n\n" + strings.TrimSpace(t.Body+"\n\n"+t.Tried)), nil
+	if c != nil {
+		return ref.Card{Ref: ref.Of(ref.Comment, c.ID), Title: title, URL: commentURL(c.ID), Author: c.Author, Helps: true}, c.Body, nil
+	}
+	return ref.Card{Ref: ref.Of(ref.Thread, t.ID), Title: title, URL: address(t.ID), Author: t.Author}, strings.TrimSpace(t.Title + "\n\n" + strings.TrimSpace(t.Body+"\n\n"+t.Tried)), nil
 }
 
 // Inspect returns a question, or a comment with its question, as the author sees it. The comment is nil for a question. It is for a moderator with a report, and the caller must check that.

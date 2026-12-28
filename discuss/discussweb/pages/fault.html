@@ -1,0 +1,22 @@
+{{define "title"}}{{if .Data.Edit}}{{t "edit_tell"}}{{else}}{{t "tell"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{if $d.Edit}}{{t "edit_tell"}}{{else}}{{t "tell"}}{{end}}</h1>
+{{with $d.Card}}{{template "card" .}}{{end}}
+{{with $d.Edit}}{{with .Error}}{{template "passage" .}}{{end}}{{end}}
+{{with $d.Quoted}}<blockquote class="quoted text" lang="{{$d.Lang}}">{{doc .}}</blockquote>{{end}}
+{{if $d.Same}}<details class="told" open><summary>{{t "same_error"}}</summary>
+{{template "rows" $d.Same}}</details>{{end}}
+{{if $d.Changed}}<h2>{{t "text_now"}}</h2>
+<div class="quoted">{{template "words" $d.Edit}}</div>{{end}}
+<form class="stack" method="post" action="{{if $d.Edit}}{{$d.Edit.URL}}/edit{{else}}/questions/errors{{end}}">
+{{template "problem" .}}
+{{if $d.Edit}}<input type="hidden" name="version" value="{{$d.Version}}">{{else}}<input type="hidden" name="about" value="{{$d.About}}">
+<input type="hidden" name="quote" value="{{$d.Quote}}">
+<input type="hidden" name="lang" value="{{$d.Lang}}">{{end}}
+<label for="text">{{t "what_wrong"}}</label>
+{{template "editor" (editor . (t "wrong_place") $d.Editor)}}
+<p class="hint">{{if $d.Edit}}{{t "edit_hint"}}{{else}}{{t "tell_hint"}}{{end}}</p>
+<div class="actions"><button class="main">{{if $d.Edit}}{{t "save"}}{{else}}{{t "send_error"}}{{end}}</button>
+<noscript><button name="do" value="preview" formnovalidate>{{t "show_preview"}}</button></noscript></div>
+</form>
+{{end}}
