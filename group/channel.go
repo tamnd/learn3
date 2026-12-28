@@ -324,6 +324,9 @@ func (s *Service) has(kind string) bool {
 // HasChannels reports whether this program has at least one kind of channel.
 func (s *Service) HasChannels() bool { return len(s.opt.Kinds) > 0 }
 
+// Offers returns the kinds of channels that a person can make here.
+func (s *Service) Offers() []Kind { return slices.Clone(s.opt.Kinds) }
+
 // open makes the first channels of a new group.
 func (s *Service) open(tx *db.Tx, group id.ID, list []first, roles []id.ID, names map[string]string) error {
 	for i, f := range list {
@@ -536,6 +539,46 @@ func (s *Service) Rules(ctx context.Context, v access.Viewer, ch id.ID) (out []R
 		return nil, err
 	}
 	return append([]Rule{}, out...), nil
+}
+
+// Ruled is a person with a rule of their own in a channel.
+type Ruled struct {
+	access.Person
+	Rule   Rule
+	Member bool // false for a person who left. Their rule refuses something, and it is there again when they come back
+}
+
+// Ruled returns the people with a rule of their own in a channel. It needs the right ManageRoles.
+func (s *Service) Ruled(ctx context.Context, v access.Viewer, ch id.ID) (out []Ruled, err error) {
+	if err := s.db.Read(ctx, func(tx *db.Tx) error {
+		out = nil
+		x, err := manages(tx, v, ch, ManageRoles)
+		if err != nil {
+			return err
+		}
+		var ids []id.ID
+		for _, r := range x.rules {
+			if r.Person != 0 {
+				ids, out = append(ids, r.Person), append(out, Ruled{Rule: r})
+			}
+		}
+		in, err := tx.All[id.ID]("SELECT person FROM group_member WHERE grp = ? AND person {{in ids}}", x.c.Grp, db.List(ids))
+		for i, r := range out {
+			out[i].Member = slices.Contains(in, r.Rule.Person)
+		}
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	people, err := s.names(ctx, out, func(r Ruled) id.ID { return r.Rule.Person })
+	list := out[:0]
+	for _, r := range out {
+		if p, ok := people[r.Rule.Person]; ok {
+			r.Person = p
+			list = append(list, r)
+		}
+	}
+	return list, err
 }
 
 // SetRules sets some rules of a channel together. A rule without rights goes away, and the rules for others stay. It needs the right ManageRoles. The viewer can change only rights that they have in this channel, for everybody, for roles up to their own and for people below them, and cannot take anything from their own highest role.

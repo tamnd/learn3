@@ -1,0 +1,26 @@
+{{define "title"}}{{template "form_title" .Data}}, {{.Data.Name}}{{end}}
+{{define "form_title"}}{{if .Channel.ID}}{{.Channel.Name}}{{else}}{{t "new_channel"}}{{end}}{{end}}
+{{define "main"}}{{$g := .Data}}{{$c := $g.Channel}}
+<h1>{{template "form_title" $g}}</h1>
+<p class="quiet">{{if $c.ID}}<a href="{{$g.At}}/about">{{t "about_channel"}}</a>{{else}}<a href="{{$g.URL}}">{{$g.Name}}</a>{{end}}</p>
+{{template "problem" .}}
+<form class="stack" method="post" action="{{if $c.ID}}{{$g.At}}/edit{{else}}{{$g.URL}}/channels{{end}}">
+<label for="name">{{t "name"}}</label>
+<input id="name" name="name" value="{{$g.Label}}" autocomplete="off" required maxlength="60" {{wrong . "name"}}>
+<label for="about">{{t "channel_about"}}</label>
+<input id="about" name="about" value="{{$g.Words}}" autocomplete="off" maxlength="500" {{wrong . "about"}}>
+<label for="heading">{{t "heading"}}</label>
+<input id="heading" name="heading" value="{{$g.Heading}}" autocomplete="off" maxlength="60" list="headings" aria-describedby="heading_hint" {{wrong . "heading"}}>
+<datalist id="headings">{{range $g.Headings}}<option value="{{.}}"></option>{{end}}</datalist>
+<p class="hint" id="heading_hint">{{t "heading_hint"}}</p>
+{{if and (not $c.ID) $g.MayRoles}}<fieldset><legend>{{t "who_sees"}}</legend>
+{{template "sight" $g.Sight}}</fieldset>{{end}}
+<p class="actions"><button class="main" name="do" value="save">{{if $c.ID}}{{t "save"}}{{else}}{{t "make_channel"}}{{end}}</button></p>
+</form>
+{{if $c.ID}}{{if or $g.Up $g.Down}}<h2>{{t "role_place"}}</h2>
+<p class="quiet">{{t "channel_place_hint"}}</p>
+<form class="actions" method="post" action="{{$g.At}}/edit">{{if $g.Up}}<button name="do" value="up">{{t "role_up"}}</button>{{end}} {{if $g.Down}}<button name="do" value="down">{{t "role_down"}}</button>{{end}}</form>{{end}}
+<h2>{{t "channel_delete"}}</h2>
+<div class="row"><p class="quiet">{{t "channel_delete_hint"}}</p>
+<a class="button bad" href="{{$g.At}}/delete">{{t "channel_delete"}}</a></div>{{end}}
+{{end}}

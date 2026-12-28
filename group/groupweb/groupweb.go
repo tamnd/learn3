@@ -57,7 +57,7 @@ func New(s *group.Service, u *ui.UI, opt Options) (*Web, error) {
 	if opt.Find == nil {
 		return nil, errs.New(errs.Internal, "groupweb: the options need Find")
 	}
-	web, err := u.Web("group", files, ui.Link{URL: "/groups", Word: "groups", Icon: "groups", Order: 11, Also: append([]string{"/join"}, opt.Also...)})
+	web, err := u.Web("group", files, ui.Link{URL: "/groups", Word: "groups", Icon: "groups", Order: 11, Also: append([]string{"/join", "/channels"}, opt.Also...)})
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +98,18 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /groups/{id}/roles/new", a.rolePage, httpx.Member())
 	m.Page("GET /groups/{id}/roles/{role}", a.rolePage, httpx.Member())
 	m.Page("POST /groups/{id}/roles/{role}", a.role)
+	m.Page("GET /groups/{id}/channels/new", a.newChannel, httpx.Member())
+	m.Page("POST /groups/{id}/channels", a.makeChannel)
+	m.Page("GET /channels/{id}", a.enter)
+	m.Page("GET /channels/{id}/about", a.aboutChannel)
+	m.Page("GET /channels/{id}/edit", a.editChannel, httpx.Member())
+	m.Page("POST /channels/{id}/edit", a.changeChannel)
+	m.Page("GET /channels/{id}/delete", a.sureChannel, httpx.Member())
+	m.Page("POST /channels/{id}/delete", a.deleteChannel)
+	m.Page("GET /channels/{id}/rights", a.rights, httpx.Member())
+	m.Page("POST /channels/{id}/rights", a.setSight)
+	m.Page("GET /channels/{id}/rights/{who}", a.rulePage, httpx.Member())
+	m.Page("POST /channels/{id}/rights/{who}", a.setRule)
 	m.Page("GET /groups/{id}/record", a.record, httpx.Member())
 	m.Page("GET /groups/{id}/invites", a.invites, httpx.Member())
 	m.Page("POST /groups/{id}/invites", a.invite)
@@ -203,6 +215,7 @@ type groupData struct {
 	Code   string // of the invite
 	By     access.Person
 	Parts  []part // the channels
+	Makes  bool   // the viewer can make a channel
 }
 
 // part is a heading with its channels. The first one has no name.
@@ -265,6 +278,7 @@ func (a *Web) full(r *http.Request) (d groupData, err error) {
 			d.People = d.People[:min(len(d.People), firstMembers)]
 		}
 	}
+	d.Makes = a.makes(d)
 	d.Parts, err = a.parts(r, d.Group)
 	return d, err
 }
@@ -461,6 +475,13 @@ func (a *Web) personIn(r *http.Request) (d memberData, err error) {
 	return d, err
 }
 
+func reasons(all []group.Reason) (out []reason) {
+	for _, x := range all {
+		out = append(out, reason{x, strings.Join(x.Roles, ", ")})
+	}
+	return out
+}
+
 func (a *Web) member(w http.ResponseWriter, r *http.Request) error {
 	d, err := a.personIn(r)
 	if err != nil {
@@ -473,9 +494,7 @@ func (a *Web) member(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
-		for _, x := range all {
-			d.Why = append(d.Why, reason{x, strings.Join(x.Roles, ", ")})
-		}
+		d.Why = reasons(all)
 	}
 	if d.MayRoles() {
 		roles, err := a.s.Roles(ctx, v, d.ID)

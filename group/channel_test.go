@@ -263,7 +263,27 @@ func TestClosed(t *testing.T) {
 		w.ok(w.Give(w.ctx, as(kim), g, lan, staff, true))
 		w.sees(minh, g, "-Announcements Talk Off topic")
 		w.sees(lan, g, "Announcements Talk Off topic")
+		ruled := func(want string) {
+			t.Helper()
+			list, err := w.Ruled(w.ctx, as(kim), c)
+			w.ok(err)
+			var got []string
+			for _, r := range list {
+				got = append(got, fmt.Sprint(r.ID == r.Rule.Person, r.ID == lan, r.Member, r.Rule.Deny == View))
+			}
+			if s := strings.Join(got, ", "); s != want {
+				t.Errorf("the people with a rule are %s, want %s", s, want)
+			}
+		}
+		ruled("true true true true")
+		w.ok(w.Leave(w.ctx, as(lan), g))
+		ruled("true true false true")
+		_, err = w.Ruled(w.ctx, as(minh), c)
+		w.kind(errs.NotFound, err)
+		w.in(g, lan)
+		w.ok(w.Give(w.ctx, as(kim), g, lan, staff, true))
 		w.ok(w.SetRules(w.ctx, as(kim), c, []Rule{{Person: lan}}))
+		ruled("")
 		w.sees(lan, g, "Announcements Talk Off topic *Staff")
 		w.ok(w.Co(w.ctx, as(kim), g, thu, true))
 		w.sees(thu, g, "Announcements Talk Off topic *Staff")

@@ -162,8 +162,8 @@ button, .button { display: inline-flex; align-items: center; justify-content: ce
 button:hover, .button:hover { background: var(--fill-2); text-decoration: none; }
 button.main, .button.main { background: var(--strong); color: var(--on-strong); }
 button.main:hover, .button.main:hover { background: color-mix(in srgb, var(--strong) 86%, var(--paper)); }
-button.bad, .menu li button.bad { color: var(--bad); }
-button.round, .round > summary { width: 2.25rem; height: 2.25rem; padding: 0; justify-content: center; background: var(--fill); border-radius: 50%; }
+button.bad, .button.bad, .menu li button.bad { color: var(--bad); }
+button.round, .button.round, .round > summary { width: 2.25rem; height: 2.25rem; padding: 0; justify-content: center; background: var(--fill); border-radius: 50%; }
 .round > summary:hover { background: var(--fill-2); }
 .hint { margin: .4rem 0 0; color: var(--ink-3); font-size: .8125rem; }
 .problem, .done { margin: 0 0 1rem; padding: .75rem 1rem; border-radius: var(--round); }
@@ -174,9 +174,14 @@ button.round, .round > summary { width: 2.25rem; height: 2.25rem; padding: 0; ju
 .actions label { display: flex; align-items: center; gap: .5rem; }
 .actions label > select { min-height: 2.75rem; padding: .3rem .75rem; border-radius: 12px; }
 .check { display: flex; align-items: center; gap: .6rem; padding: .2rem 0; }
+.check > input:is([type="checkbox"], [type="radio"]) { flex: none; }
+.check:has(br) { align-items: flex-start; }
+.check:has(br) > input { margin-top: .2rem; }
 .narrow { max-width: 23rem; margin: 0 auto; }
 .narrow .main, .narrow .passkey button { width: 100%; min-height: 2.75rem; }
 .narrow .actions { gap: 1rem; }
+.check.sub { padding-left: 1.65rem; }
+.row > select { max-width: 60%; min-height: 2.5rem; padding: .3rem .75rem; border-radius: 12px; }
 input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 
 /* Lists */
@@ -191,6 +196,7 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .row > :first-child { min-width: 0; }
 .row > :is(form, .button) { flex: none; }
+.row > .quiet:last-child { text-align: end; }
 .actions.tight { margin: 0; }
 .copy { display: inline-block; user-select: all; overflow-wrap: anywhere; padding: .2rem .45rem; background: var(--fill); border-radius: 6px; }
 .row.title { margin: 2rem 0 .5rem; }

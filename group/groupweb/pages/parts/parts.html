@@ -11,3 +11,15 @@
 {{range .People}}<li class="row">{{template "person" .Person}}
 <span class="actions tight">{{template "marks" .}}{{if and $g.Any .Under}} <a class="button" href="{{$g.URL}}/members/{{.Handle}}">{{t "change"}}</a>{{end}}</span></li>
 {{end}}</ul>{{end}}
+
+{{define "sight"}}<label class="check"><input type="radio" name="sees" value="all" required{{if not .Some}} checked{{end}}> <span>{{t "all_members"}}</span></label>
+<label class="check"><input type="radio" name="sees" value="some"{{if .Some}} checked{{end}}> <span>{{t "sees_some"}}<br><span class="quiet">{{t "sees_hint"}}</span></span></label>
+{{range .Roles}}<label class="check sub"><input type="checkbox" name="role" value="{{.ID}}"{{if .Has}} checked{{end}}{{if not .Can}} disabled{{end}}> <span>{{.Name}}</span></label>
+{{end}}{{end}}
+
+{{define "why"}}{{$first := index .Why 0}}{{if eq $first.From "owner"}}<p class="quiet">{{t "here_owner"}}</p>{{else if eq $first.From "co-owner"}}<p class="quiet">{{t "here_co"}}</p>
+{{else}}<ul class="rows">
+{{range .Why}}<li class="row"><span>{{t (printf "right_%s" .Right)}}</span> <span class="quiet">{{template "source" .}}</span></li>
+{{end}}</ul>{{end}}{{end}}
+
+{{define "source"}}{{$f := .From}}{{if eq $f "members"}}{{t "yes_members"}}{{else if eq $f "roles"}}{{t "yes_roles" .By}}{{else if eq $f "nothing"}}{{t "from_nothing"}}{{else if eq $f "unseen"}}{{t "no_unseen"}}{{else if eq $f "channel"}}{{if .Has}}{{t "yes_all_here"}}{{else}}{{t "no_all_here"}}{{end}}{{else if eq $f "channel-roles"}}{{if .Has}}{{t "yes_role_here" .By}}{{else}}{{t "no_role_here" .By}}{{end}}{{else if .Has}}{{t "yes_person_here"}}{{else}}{{t "no_person_here"}}{{end}}{{end}}
