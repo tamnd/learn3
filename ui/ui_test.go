@@ -284,3 +284,25 @@ func TestAWrongPackageDoesNotStart(t *testing.T) {
 		}
 	}
 }
+
+func TestAsked(t *testing.T) {
+	u, err := ui.New(ui.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ cookie, accept, asked, lang string }{
+		{"", "", "", "en"},
+		{"vi", "en", "vi", "vi"},
+		{"fr", "en-GB, vi;q=0.5", "en", "en"},
+		{"", "fr, vi;q=0.8", "vi", "vi"},
+		{"", "fr", "", "en"},
+		{"", "???", "", "en"},
+	} {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+		r.Header.Set("Accept-Language", c.accept)
+		r.AddCookie(&http.Cookie{Name: "lang", Value: c.cookie})
+		if asked, lang := u.Asked(r), u.Lang(r); asked != c.asked || lang != c.lang {
+			t.Errorf("%+v: asked %q, lang %q", c, asked, lang)
+		}
+	}
+}

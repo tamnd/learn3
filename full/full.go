@@ -257,7 +257,7 @@ func New(opt Options) (*Site, error) {
 
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
-		HTTP: httpx.Options{Authenticate: accountAPI.Authenticate, ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
+		HTTP: httpx.Options{Authenticate: who(accountAPI, shell), ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
 	}, append(append(features, opt.More...), shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, content, contentWeb, home{pages, accounts})...)
 	if err != nil {
 		return nil, err
@@ -287,4 +287,15 @@ func (h home) Routes(m *httpx.Mux) {
 		}
 		return h.web.Show(w, r, "home", struct{ Open bool }{h.accounts.Mode() != account.Closed})
 	})
+}
+
+// who finds the person of a request. Someone who chose no language in the settings has the one that the browser asks for, so that the cards on a page are in the language of the page.
+func who(accounts *accountapi.API, shell *ui.UI) func(*http.Request) (access.Viewer, error) {
+	return func(r *http.Request) (access.Viewer, error) {
+		v, err := accounts.Authenticate(r)
+		if v.Lang == "" {
+			v.Lang = shell.Asked(r)
+		}
+		return v, err
+	}
 }
