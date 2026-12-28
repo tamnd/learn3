@@ -753,6 +753,7 @@ func (s *Service) EndInvite(ctx context.Context, v access.Viewer, group id.ID, c
 // Look returns the group of an invite and the person who made the invite, also for a visitor. A group that is hidden from everybody else is there too, because the invite shows it.
 func (s *Service) Look(ctx context.Context, v access.Viewer, code string) (g Group, by access.Person, err error) {
 	var l Link
+	var all []Group
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
 		if l, err = s.link(tx, code); err != nil {
 			return err
@@ -761,15 +762,15 @@ func (s *Service) Look(ctx context.Context, v access.Viewer, code string) (g Gro
 		if err != nil || r.Shut {
 			return errLink
 		}
-		all, err := s.show(ctx, tx, v, []row{r})
-		if err == nil {
-			g = all[0]
-		}
+		all, err = show(tx, v, []row{r})
 		return err
 	})
+	if err == nil {
+		err = s.people(ctx, all)
+	}
 	if err != nil {
 		return g, by, err
 	}
 	people, err := s.opt.People.People(ctx, []id.ID{l.Author})
-	return g, people[l.Author], err
+	return all[0], people[l.Author], err
 }

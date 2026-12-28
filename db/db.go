@@ -21,6 +21,8 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"runtime"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -71,6 +73,7 @@ type DB struct {
 	read, write *sql.DB
 	queries     sync.Map      // query text to its rewritten text
 	turn        chan struct{} // held by the writer when there is only one, and nil when there can be more
+	strict      bool
 
 	mu      sync.Mutex
 	waiting map[string]chan struct{}
@@ -115,7 +118,12 @@ func (d *DB) Close() error {
 func (d *DB) Ping(ctx context.Context) error { return d.read.PingContext(ctx) }
 
 // Read runs fn in a transaction that only reads. All queries in it see the same state.
+//
+// Do not call Read or Write inside fn, also not through another service. Each transaction has a connection, and there are only some of them. When many callers have one and wait for a second one, all of them wait forever.
 func (d *DB) Read(ctx context.Context, fn func(*Tx) error) error {
+	if err := d.alone(); err != nil {
+		return err
+	}
 	opt := &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead}
 	if d.read != d.write {
 		opt.Isolation = sql.LevelDefault
@@ -137,8 +145,11 @@ const maxTries = 12
 //
 // The database can ask for a second try, and then fn runs again. So fn must not have an effect outside the transaction. Use Tx.After for such an effect.
 //
-// Do not call Write inside fn, because SQLite has one writer, and the second call would wait for the first.
+// Do not call Write or Read inside fn. SQLite has one writer, so a second Write would wait for the first. For Read, see there.
 func (d *DB) Write(ctx context.Context, fn func(*Tx) error) error {
+	if err := d.alone(); err != nil {
+		return err
+	}
 	for try := 1; ; try++ {
 		after, err := d.writeOnce(ctx, fn)
 		if err == nil {
@@ -183,6 +194,26 @@ func (d *DB) writeOnce(ctx context.Context, fn func(*Tx) error) ([]func(), error
 		return nil, err
 	}
 	return tx.after, nil
+}
+
+// Strict makes Read and Write return an error when the caller is in a transaction already. The look at the stack takes time, so this is for tests.
+func (d *DB) Strict() { d.strict = true }
+
+func (d *DB) alone() error {
+	if !d.strict {
+		return nil
+	}
+	pc := make([]uintptr, 200)
+	frames := runtime.CallersFrames(pc[:runtime.Callers(3, pc)]) // without alone and its caller
+	for {
+		f, more := frames.Next()
+		if strings.HasSuffix(f.Function, "/db.(*DB).Read") || strings.HasSuffix(f.Function, "/db.(*DB).writeOnce") {
+			return fmt.Errorf("db: a transaction in a transaction:\n%s", debug.Stack())
+		}
+		if !more {
+			return nil
+		}
+	}
 }
 
 // commit gives the error of the context when the context ended the transaction. The package database/sql says only that the transaction is done, and then a normal stop looks like a fault.

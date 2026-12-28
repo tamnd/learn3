@@ -260,17 +260,8 @@ func owned(tx *db.Tx, v access.Viewer, group id.ID) (row, error) {
 	return g, err
 }
 
-// show makes rows ready for a viewer.
-func (s *Service) show(ctx context.Context, tx *db.Tx, v access.Viewer, rows []row) ([]Group, error) {
-	owners := make([]id.ID, len(rows))
-	for i, g := range rows {
-		owners[i] = g.Owner
-	}
-	slices.Sort(owners)
-	people, err := s.opt.People.People(ctx, slices.Compact(owners))
-	if err != nil {
-		return nil, err
-	}
+// show makes rows ready for a viewer. The owners have only their ids, and people adds the rest after the transaction, because the accounts need one of their own.
+func show(tx *db.Tx, v access.Viewer, rows []row) ([]Group, error) {
 	out := []Group{}
 	for _, g := range rows {
 		me, err := stand(tx, g, v.User)
@@ -278,7 +269,7 @@ func (s *Service) show(ctx context.Context, tx *db.Tx, v access.Viewer, rows []r
 			return nil, err
 		}
 		x := Group{
-			ID: g.ID, Name: g.Name, About: g.About, Rules: g.Rules, Door: g.Door, Template: g.Template, Owner: people[g.Owner], Members: g.Members, Made: g.ID.Time(), Shut: g.Shut,
+			ID: g.ID, Name: g.Name, About: g.About, Rules: g.Rules, Door: g.Door, Template: g.Template, Owner: access.Person{ID: g.Owner}, Members: g.Members, Made: g.ID.Time(), Shut: g.Shut,
 			Member: me.in, Runs: me.runs, Mine: me.in && g.Owner == v.User, Rights: me.rights,
 		}
 		if !me.in && v.SignedIn() {
@@ -299,31 +290,47 @@ func (s *Service) show(ctx context.Context, tx *db.Tx, v access.Viewer, rows []r
 	return out, nil
 }
 
+// people puts the names of the owners into groups that come from show.
+func (s *Service) people(ctx context.Context, groups []Group) error {
+	owners := make([]id.ID, len(groups))
+	for i, g := range groups {
+		owners[i] = g.Owner.ID
+	}
+	slices.Sort(owners)
+	people, err := s.opt.People.People(ctx, slices.Compact(owners))
+	for i := range groups {
+		groups[i].Owner = people[groups[i].Owner.ID]
+	}
+	return err
+}
+
 // Get returns a group that the viewer can see.
 func (s *Service) Get(ctx context.Context, v access.Viewer, group id.ID) (g Group, err error) {
-	err = s.db.Read(ctx, func(tx *db.Tx) error {
+	var all []Group
+	if err := s.db.Read(ctx, func(tx *db.Tx) error {
 		r, _, err := enter(tx, v, group)
-		if err != nil {
-			return err
-		}
-		all, err := s.show(ctx, tx, v, []row{r})
 		if err == nil {
-			g = all[0]
+			all, err = show(tx, v, []row{r})
 		}
 		return err
-	})
-	return g, err
+	}); err != nil {
+		return g, err
+	}
+	err = s.people(ctx, all)
+	return all[0], err
 }
 
 func (s *Service) list(ctx context.Context, v access.Viewer, query string, args ...any) (out []Group, err error) {
-	err = s.db.Read(ctx, func(tx *db.Tx) error {
+	if err := s.db.Read(ctx, func(tx *db.Tx) error {
 		rows, err := tx.All[row]("SELECT "+columns+" FROM group_group g WHERE "+query, args...)
 		if err == nil {
-			out, err = s.show(ctx, tx, v, rows)
+			out, err = show(tx, v, rows)
 		}
 		return err
-	})
-	return out, err
+	}); err != nil {
+		return nil, err
+	}
+	return out, s.people(ctx, out)
 }
 
 // Mine returns the groups of the viewer in the order of their names, and then the groups that did not answer yet.

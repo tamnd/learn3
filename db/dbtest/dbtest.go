@@ -85,6 +85,7 @@ func open(t testing.TB, addr string, sets []db.Set) *db.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
+	d.Strict()
 	if _, err := d.Migrate(t.Context(), sets...); err != nil {
 		t.Fatal(err)
 	}

@@ -210,13 +210,36 @@ func TestWritesKeepTheirOrder(t *testing.T) {
 	})
 }
 
+// Each transaction holds a connection. When it waits for another one, enough of them at the same time stop the program.
+func TestNoTransactionInATransaction(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		type do = func(context.Context, func(*db.Tx) error) error
+		none := func(*db.Tx) error { return nil }
+		for what, pair := range map[string][2]do{
+			"read in read":   {d.Read, d.Read},
+			"write in read":  {d.Read, d.Write},
+			"read in write":  {d.Write, d.Read},
+			"write in write": {d.Write, d.Write},
+		} {
+			err := pair[0](t.Context(), func(*db.Tx) error { return pair[1](t.Context(), none) })
+			if err == nil || !strings.Contains(err.Error(), "a transaction in a transaction") {
+				t.Errorf("%s: %v", what, err)
+			}
+		}
+		if err := errors.Join(d.Read(t.Context(), none), d.Write(t.Context(), none)); err != nil {
+			t.Errorf("one after the other: %v", err)
+		}
+	})
+}
+
 func TestAWaitingWriteCanStop(t *testing.T) {
 	d := dbtest.SQLite(t, set)
 	err := d.Write(t.Context(), func(*db.Tx) error {
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
 		defer cancel()
-		err := d.Write(ctx, func(*db.Tx) error { return nil })
-		if !errors.Is(err, context.DeadlineExceeded) {
+		second := make(chan error)
+		go func() { second <- d.Write(ctx, func(*db.Tx) error { return nil }) }()
+		if err := <-second; !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("a second write gave %v", err)
 		}
 		return nil

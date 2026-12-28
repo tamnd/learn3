@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Who is here and who writes. The top of a chat has the names of the others who have it open now, and below the form you see who writes a message. The server keeps this only in memory. Each person can switch it off for themselves, and a group with more than 200 members does not have it. Run `learn3 migrate` after the update.
 - Webhooks that write to a channel. A person who can change the channels of a group makes a secret address for a channel with messages, and a program without an account writes there. The messages have the name of the webhook and the mark "bot". A program uses `/api/v1/chat/{id}/hooks` to list and make them. Run `learn3 migrate` after the update.
 
+### Fixed
+
+- The site could stop for everybody when several people opened pages of groups at the same moment. The page read the group and then asked for its owner over a second connection to the database. When enough requests did this at once, each of them held one connection and waited for another one, and nothing went on. The versions 0.6.1 to 0.6.5 have this fault.
+
 ## 0.6.5 (2026-12-29)
 
 A plan with days and meetings for a group. A group can have one path for all of its members, with a day for each step, and meetings beside it that also show in the calendar program of each member. The page about groups in the folder `docs` tells you who can change them.
