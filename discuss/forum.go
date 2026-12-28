@@ -126,12 +126,12 @@ func (s *Service) forumPage(ctx context.Context, v access.Viewer, q Query) (List
 	if err != nil {
 		return List{}, err
 	}
-	where, args := "t.channel = ? AND t.id > ? AND t.active < ? AND t.deleted = 0 AND (t.hidden = 0 OR t.author = ?) AND NOT (t.author {{in ids}})", []any{q.Channel, f.floor(), q.Before, v.User, db.List(hidden)}
+	where, args := "t.channel <> 0 AND t.channel = ? AND t.id > ? AND t.active < ? AND t.deleted = 0 AND (t.hidden = 0 OR t.author = ?) AND NOT (t.author {{in ids}})", []any{q.Channel, f.floor(), q.Before, v.User, db.List(hidden)}
 	if q.By != 0 {
 		where, args = where+" AND t.author = ?", append(args, q.By)
 	}
 	if q.About != nil {
-		where, args = where+" AND t.about {{in texts}}", append(args, db.List(words(q.About)))
+		where, args = where+" AND t.about <> '' AND t.about {{in texts}}", append(args, db.List(words(q.About)))
 	}
 	if q.Open {
 		where += " AND t.kind = 'question' AND t.marked = 0 AND t.closed = 0"
@@ -187,7 +187,7 @@ type shift struct {
 
 // Shift says who can read the threads of a channel from now on. The feature that has the channels calls it in the transaction that opens, closes or deletes one. With the empty audience, the channel is deleted: nobody can read it from this moment, and its texts go away a little later. The program needs the event bus for it.
 func (s *Service) Shift(tx *db.Tx, channel id.ID, to access.Audience) error {
-	n, err := tx.Exec("UPDATE discuss_thread SET aud = ?, aud_id = ? WHERE channel = ?", to.Level, to.Space, channel)
+	n, err := tx.Exec("UPDATE discuss_thread SET aud = ?, aud_id = ? WHERE channel <> 0 AND channel = ?", to.Level, to.Space, channel)
 	if err != nil || n == 0 {
 		return err
 	}
@@ -206,9 +206,9 @@ func (s *Service) follow(ctx context.Context, e event.Event) error {
 		return err
 	}
 	return s.db.Write(ctx, func(tx *db.Tx) error {
-		const in = "SELECT t.id FROM discuss_thread t WHERE t.channel = ?"
+		const in = "SELECT t.id FROM discuss_thread t WHERE t.channel <> 0 AND t.channel = ?"
 		if from.Threads {
-			list, err := tx.All[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.channel = ? AND t.id > ? ORDER BY t.id LIMIT ?", channel, from.After, shiftStep)
+			list, err := tx.All[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.channel <> 0 AND t.channel = ? AND t.id > ? ORDER BY t.id LIMIT ?", channel, from.After, shiftStep)
 			if err != nil || len(list) == 0 {
 				return err
 			}

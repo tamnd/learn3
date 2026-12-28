@@ -134,13 +134,13 @@ func (s *Service) Named(ctx context.Context, v access.Viewer, things []ref.Ref, 
 
 // named is the condition in SQL for the threads about some things. A question can also name the thing in its text. A report and a proof are about one thing only.
 func (s *Service) named(ctx context.Context, v access.Viewer, q Query) (where string, args []any, err error) {
-	where, args = "t.about {{in texts}}", []any{db.List(words(q.About))}
+	where, args = "t.about <> '' AND t.about {{in texts}}", []any{db.List(words(q.About))}
 	if s.opt.Mentions == nil || q.Talks || q.Errors || q.Proofs || q.All {
 		return where, args, nil
 	}
 	list, err := s.opt.Mentions(ctx, v, q.About)
 	if len(list) > 0 {
-		where, args = "("+where+" OR t.id {{in ids}})", append(args, db.List(list))
+		where, args = "(("+where+") OR t.id {{in ids}})", append(args, db.List(list))
 	}
 	return where, args, err
 }

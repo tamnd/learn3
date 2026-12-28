@@ -755,7 +755,7 @@ func (s *Service) Unchecked(ctx context.Context, v access.Viewer, things []ref.R
 	if len(things) == 0 || s.opt.Attempt == nil {
 		return nil, nil
 	}
-	list, err := s.list(ctx, v, "= 'proof'", "t.about {{in texts}} AND t.author <> ? AND "+unchecked+" ORDER BY t.active DESC LIMIT ?", db.List(words(things)), v.User, min(limit, mostNamed))
+	list, err := s.list(ctx, v, "= 'proof'", "t.about <> '' AND t.about {{in texts}} AND t.author <> ? AND "+unchecked+" ORDER BY t.active DESC LIMIT ?", db.List(words(things)), v.User, min(limit, mostNamed))
 	if err != nil {
 		return nil, err
 	}

@@ -110,7 +110,7 @@ func (s *Service) room(ctx context.Context, v access.Viewer, spot Spot) (thread,
 	names := append([]ref.Ref{spot.About, p.Card.Ref}, p.Names...)
 	var list []thread
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		list, err = tx.All[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.kind = ? AND t.about {{in texts}} AND t.place = ? ORDER BY t.id LIMIT 1", t.Kind, db.List(words(names)), t.Place)
+		list, err = tx.All[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.kind = ? AND t.about <> '' AND t.about {{in texts}} AND t.place = ? ORDER BY t.id LIMIT 1", t.Kind, db.List(words(names)), t.Place)
 		return err
 	})
 	switch {
@@ -136,7 +136,7 @@ func (s *Service) open(tx *db.Tx, t *thread) error {
 		return err
 	}
 	var err error
-	t.ID, err = tx.One[id.ID]("SELECT id FROM discuss_thread WHERE kind = ? AND about = ? AND place = ?", t.Kind, t.About, t.Place)
+	t.ID, err = tx.One[id.ID]("SELECT id FROM discuss_thread WHERE kind = ? AND about <> '' AND about = ? AND place = ?", t.Kind, t.About, t.Place)
 	return err
 }
 
@@ -195,7 +195,7 @@ func (s *Service) Counts(ctx context.Context, names []ref.Ref) (map[int]int, err
 	type row struct{ Place, N int }
 	var list []row
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		list, err = tx.All[row]("SELECT t.place, COUNT(*) AS n FROM discuss_thread t JOIN discuss_comment c ON c.thread = t.id WHERE t.kind = ? AND t.about {{in texts}} AND c.deleted = 0 AND c.hidden = 0 GROUP BY t.place", Prompt, db.List(words(names)))
+		list, err = tx.All[row]("SELECT t.place, COUNT(*) AS n FROM discuss_thread t JOIN discuss_comment c ON c.thread = t.id WHERE t.kind = ? AND t.about <> '' AND t.about {{in texts}} AND c.deleted = 0 AND c.hidden = 0 GROUP BY t.place", Prompt, db.List(words(names)))
 		return err
 	})
 	out := make(map[int]int, len(list))

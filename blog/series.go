@@ -88,14 +88,14 @@ func (s *Service) join(tx *db.Tx, a *row) error {
 			return err
 		}
 	}
-	n, err := tx.One[int]("SELECT COUNT(*) FROM blog_article WHERE series = ?", a.Series)
+	n, err := tx.One[int]("SELECT COUNT(*) FROM blog_article WHERE series > 0 AND series = ?", a.Series)
 	if err != nil {
 		return err
 	}
 	if n >= MaxParts {
 		return errs.Field("series", "a series has at most %d articles", MaxParts)
 	}
-	last, err := tx.One[int]("SELECT COALESCE(MAX(part), 0) FROM blog_article WHERE series = ?", a.Series)
+	last, err := tx.One[int]("SELECT COALESCE(MAX(part), 0) FROM blog_article WHERE series > 0 AND series = ?", a.Series)
 	a.Part = last + 1
 	return err
 }
@@ -163,7 +163,7 @@ func (s *Service) series(ctx context.Context, v access.Viewer, where string, arg
 // parts returns the articles of a series that the viewer can see, in their order.
 func (s *Service) parts(tx *db.Tx, v access.Viewer, set id.ID) ([]public, error) {
 	filter, more := v.Where("t")
-	return tx.All[public](selected+short+joined+"t.series = ? AND "+filter+" ORDER BY t.part, t.id", append([]any{set}, more...)...)
+	return tx.All[public](selected+short+joined+"t.series > 0 AND t.series = ? AND "+filter+" ORDER BY t.part, t.id", append([]any{set}, more...)...)
 }
 
 // author returns the person who wrote something, when the viewer may see it.
@@ -232,7 +232,7 @@ func (s *Service) Arrangement(ctx context.Context, v access.Viewer, set id.ID) (
 		if x, err = s.mySeries(tx, v, set); err != nil {
 			return err
 		}
-		rows, err = tx.All[row]("SELECT "+brief+" FROM blog_article t WHERE t.series = ? ORDER BY t.part, t.id", x.ID)
+		rows, err = tx.All[row]("SELECT "+brief+" FROM blog_article t WHERE t.series > 0 AND t.series = ? ORDER BY t.part, t.id", x.ID)
 		return err
 	})
 	if err != nil {
@@ -317,7 +317,7 @@ func order(tx *db.Tx, x series, list []id.ID) error {
 	if sorted := slices.Sorted(slices.Values(list)); len(slices.Compact(sorted)) != len(list) {
 		return errs.Field("articles", "an article is in a series only once")
 	}
-	if _, err := tx.Exec("UPDATE blog_article SET series = 0, part = 0 WHERE series = ?", x.ID); err != nil {
+	if _, err := tx.Exec("UPDATE blog_article SET series = 0, part = 0 WHERE series > 0 AND series = ?", x.ID); err != nil {
 		return err
 	}
 	for i, a := range list {
