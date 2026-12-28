@@ -123,7 +123,7 @@ A vote is secret and final. The author cannot vote. A person sees the votes afte
 
 A page shows the reactions through a slot: `postweb.Options.React` takes a `ui.Reactor`, and `reactweb` has one. Without it, a post has no reactions, and the rest of the page is the same.
 
-The mark "This helped me" is only for answers. Everybody sees the number, and only the author sees the people. There is no total for a person, and no list is in the order of reactions.
+The mark "This helped me" is only for answers. Everybody sees the number, and only the author sees the people. There is no total for a person. The answers to a question are in the order of the people whom they helped, and no other list is in the order of reactions.
 
 ## Lists
 
@@ -142,6 +142,14 @@ A word with `#` in a text is a tag, as `#topology`. A tag has a page with the po
 `tag.Service.Objects` gives the ids of the posts for a tag or a theorem, and `post.Service.Found` makes a timeline of them. The two features do not know each other. `full` connects them with a function.
 
 The page with all tags has the ones of the last 30 days. The tag that somebody used last is first, and the number of people does not change the order. So nobody can lift a tag with many posts.
+
+## Questions
+
+`discuss` keeps questions, answers and replies. A thread has the thing in the content that it is about, and `discuss` does not know what that thing is. `full` gives it the cards of the library, the count of the people who were helped from `react`, and the finished exercises from `practice`.
+
+The table of the threads has the number of the newest visible text. The lists use it for their order and for their pages, so a list needs no count over the answers. A deleted text leaves a row without its content while another text needs its place, and the row goes away with the last of them.
+
+[discussion.md](discussion.md) has the rules that a person sees.
 
 ## Library
 

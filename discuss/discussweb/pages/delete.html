@@ -1,0 +1,7 @@
+{{define "title"}}{{if .Data.Question}}{{t "delete_question"}}{{else}}{{t "delete_answer"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{if $d.Question}}{{t "delete_question"}}{{else}}{{t "delete_answer"}}{{end}}</h1>
+<p>{{t "delete_text"}}</p>
+<div class="quoted">{{with $d.Heading}}<p><b>{{doc .}}</b></p>{{end}}{{template "words" $d}}</div>
+<form class="actions" method="post" action="{{$d.To}}"><button class="bad">{{t "delete"}}</button> <a class="button" href="{{$d.Back}}">{{t "keep"}}</a></form>
+{{end}}

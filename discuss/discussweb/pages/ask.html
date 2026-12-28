@@ -1,0 +1,25 @@
+{{define "title"}}{{if .Data.Edit}}{{t "edit_question"}}{{else}}{{t "ask"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{if $d.Edit}}{{t "edit_question"}}{{else}}{{t "ask"}}{{end}}</h1>
+{{with $d.Card}}{{template "card" .}}{{end}}
+{{if $d.Same}}<details class="told"{{if not $d.Title}} open{{end}}><summary>{{t "same"}}</summary>
+{{template "rows" $d.Same}}</details>{{end}}
+{{if $d.Changed}}<h2>{{t "text_now"}}</h2>
+<div class="quoted"><p><b>{{doc $d.Edit.Heading}}</b></p>{{template "words" $d.Edit}}{{with $d.Edit.TriedHTML}}<div class="text">{{doc .}}</div>{{end}}</div>{{end}}
+<form class="stack" method="post" action="{{if $d.Edit}}{{$d.Edit.URL}}/edit{{else}}/threads{{end}}">
+{{template "problem" .}}
+{{if $d.Edit}}<input type="hidden" name="version" value="{{$d.Version}}">{{end}}
+{{if not $d.About.IsZero}}<input type="hidden" name="about" value="{{$d.About}}">{{end}}
+<label for="title">{{t "title"}}</label>
+<input id="title" name="title" value="{{$d.Title}}" maxlength="160" autocomplete="off" required {{wrong . "title"}}>
+<p class="hint">{{t "title_hint"}}</p>
+<label for="text">{{t "text"}}</label>
+{{template "editor" (editor . (t "text_place") $d.Editor)}}
+<label for="tried">{{t "tried"}}</label>
+{{template "editor" (editor . (t "tried_place") $d.EditorTried)}}
+{{if $d.Work}}<p class="actions"><button name="do" value="work" formnovalidate>{{t "take_work"}}</button></p>{{end}}
+<p class="hint">{{if $d.Edit}}{{t "edit_hint"}}{{else}}{{t "ask_hint"}}{{end}}</p>
+<div class="actions"><button class="main">{{if $d.Edit}}{{t "save"}}{{else}}{{t "ask_it"}}{{end}}</button>
+<noscript><button name="do" value="preview" formnovalidate>{{t "show_preview"}}</button></noscript></div>
+</form>
+{{end}}

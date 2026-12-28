@@ -45,6 +45,7 @@ var (
 	Message = Profile{Blocks: []string{"spoiler"}, Breaks: true, Formulas: 50}
 	Post    = Profile{Blocks: []string{"spoiler"}, Breaks: true, Formulas: 50}
 	Page    = Profile{Blocks: []string{"theorem", "lemma", "proposition", "corollary", "definition", "proof", "example", "remark", "spoiler"}, Structure: true, Formulas: 500}
+	Answer  = Profile{Blocks: Page.Blocks, Breaks: true, Formulas: 200} // a question, or an answer to it. There are many of them on a page, so they have no headings
 	Line    = Profile{Line: true, Formulas: 10}
 	Note    = Profile{Blocks: append(slices.Clone(Page.Blocks), "card"), Structure: true, Formulas: 500}
 )

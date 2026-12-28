@@ -1,0 +1,17 @@
+{{define "title"}}{{with .Data.Question}}{{if .Title}}{{.Title}}{{else}}{{t "question"}}{{end}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$q := $d.Question}}
+{{template "said" .}}
+<h1{{with $q.Lang}} lang="{{.}}"{{end}}>{{if $q.Heading}}{{doc $q.Heading}}{{else}}{{t "question"}}{{end}}</h1>
+{{with $q.Card}}{{template "card" .}}{{end}}
+{{template "question" $q}}
+{{if or $d.Answers $q.Answers}}<h2 id="answers">{{t "answers" $q.Answers}}</h2>{{end}}
+{{with $d.Prev}}<nav class="older"><a href="{{.}}#answers">{{t "page_before"}}</a></nav>{{end}}
+{{if $d.Answers}}<ol class="entries">
+{{range $d.Answers}}<li id="c{{.ID}}">{{if .Closed}}<details class="told"{{if .Open}} open{{end}}><summary>{{if .Author.Handle}}{{t "closed" .Author.Name}}{{else}}{{t "closed_nobody"}}{{end}}</summary>
+{{template "answer" .}}</details>{{else}}{{template "answer" .}}{{end}}</li>
+{{end}}</ol>{{end}}
+{{with $d.Next}}<nav class="older"><a href="{{.}}#answers">{{t "page_after"}}</a></nav>{{end}}
+{{if $d.Form}}<h2>{{t "your_answer"}}</h2>
+{{template "compose" .}}
+{{else if not .Viewer.SignedIn}}<p class="actions"><a class="button" href="{{.SignIn}}">{{t "sign_in_answer"}}</a></p>{{end}}
+{{end}}

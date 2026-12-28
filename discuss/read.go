@@ -1,0 +1,479 @@
+package discuss
+
+import (
+	"cmp"
+	"context"
+	"math"
+	"slices"
+	"time"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/doc"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
+)
+
+// The number of things on a page.
+const (
+	pageSize  = 30 // questions in a list
+	talkSize  = 30 // answers on a page of a question, with all their replies
+	mostNamed = 20 // questions in the box on the page of a thing
+)
+
+// Get returns one question. A hidden or deleted one has no text.
+func (s *Service) Get(ctx context.Context, v access.Viewer, x id.ID) (Thread, error) {
+	t, err := s.place(ctx, v, x)
+	if err != nil {
+		return Thread{}, err
+	}
+	return s.showThread(ctx, v, t)
+}
+
+// Query says which questions a list has. The zero value has all of them.
+type Query struct {
+	About  []ref.Ref // the names of one thing, or of more things
+	Open   bool      // only the questions without a marked answer
+	By     id.ID     // only the questions of one person
+	Before id.ID     // Next of the page before
+}
+
+// List is a page of questions, the one with the newest text first.
+type List struct {
+	Threads []Thread
+	Next    id.ID // give it to the next call as Before. It is zero at the end
+}
+
+// List returns the questions that the viewer can read. Questions of people whom the viewer blocked or muted are not there.
+func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, error) {
+	if q.Before <= 0 {
+		q.Before = math.MaxInt64
+	}
+	where, args := "t.active < ?", []any{q.Before}
+	if q.Open {
+		where += " AND t.marked = 0"
+	}
+	if q.By != 0 {
+		where, args = where+" AND t.author = ?", append(args, q.By)
+	}
+	if q.About != nil {
+		where, args = where+" AND t.about {{in texts}}", append(args, db.List(words(q.About)))
+	}
+	list, err := s.list(ctx, v, where+" ORDER BY t.active DESC LIMIT ?", append(args, pageSize+1)...)
+	if err != nil {
+		return List{}, err
+	}
+	var next id.ID
+	if len(list) > pageSize {
+		list = list[:pageSize]
+		next = list[pageSize-1].Active
+	}
+	out, err := s.threads(ctx, v, list)
+	return List{out, next}, err
+}
+
+// Named returns the newest questions about some things, for a box on the page of a thing. The ones in the language of the viewer come first.
+func (s *Service) Named(ctx context.Context, v access.Viewer, things []ref.Ref, limit int) ([]Thread, error) {
+	if len(things) == 0 {
+		return nil, nil
+	}
+	list, err := s.list(ctx, v, "t.about {{in texts}} ORDER BY CASE WHEN t.lang = ? THEN 0 ELSE 1 END, t.active DESC LIMIT ?", db.List(words(things)), v.Lang, min(limit, mostNamed))
+	if err != nil {
+		return nil, err
+	}
+	return s.threads(ctx, v, list)
+}
+
+func words(refs []ref.Ref) []string {
+	out := make([]string, len(refs))
+	for i, r := range refs {
+		out[i] = r.String()
+	}
+	return out
+}
+
+// list reads questions for a list. A hidden question is only there for its author.
+func (s *Service) list(ctx context.Context, v access.Viewer, where string, args ...any) (list []thread, err error) {
+	hidden, err := s.hidden(ctx, v)
+	if err != nil {
+		return nil, err
+	}
+	filter, more := v.Where("t")
+	all := slices.Concat([]any{Question, v.User, db.List(hidden)}, more, args)
+	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		list, err = tx.All[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.kind = ? AND t.deleted = 0 AND (t.hidden = 0 OR t.author = ?) AND NOT (t.author {{in ids}}) AND "+filter+" AND "+where, all...)
+		return err
+	})
+	return list, err
+}
+
+// hidden returns the people whom the viewer does not see.
+func (s *Service) hidden(ctx context.Context, v access.Viewer) ([]id.ID, error) {
+	if !v.SignedIn() {
+		return []id.ID{}, nil
+	}
+	list, err := s.opt.People.Hidden(ctx, v.User)
+	return append([]id.ID{}, list...), err
+}
+
+// Answer is an answer with all its replies, the oldest one first.
+type Answer struct {
+	Comment
+	Replies []Comment `json:"replies"`
+}
+
+// Talk is a page of a question. The question itself is on each page.
+type Talk struct {
+	Thread  Thread   `json:"thread"`
+	Answers []Answer `json:"answers"`
+	Page    int      `json:"page"` // from 1
+	Pages   int      `json:"pages"`
+}
+
+// Comments returns the answers and the replies of the page, for Service.Finish.
+func (t *Talk) Comments() (list []*Comment) {
+	for i := range t.Answers {
+		a := &t.Answers[i]
+		list = append(list, &a.Comment)
+		for j := range a.Replies {
+			list = append(list, &a.Replies[j])
+		}
+	}
+	return list
+}
+
+// Talk returns a question with a page of its answers. The marked answer is the first one. For an exercise, hints come next, and the answers that give the solution are at the end. In each of these groups, an answer that helped more people comes first, and then the older one.
+func (s *Service) Talk(ctx context.Context, v access.Viewer, x id.ID, page int) (Talk, error) {
+	t, err := s.place(ctx, v, x)
+	if err != nil {
+		return Talk{}, err
+	}
+	hidden, err := s.hidden(ctx, v)
+	if err != nil {
+		return Talk{}, err
+	}
+	order, err := s.order(ctx, v, t, hidden)
+	if err != nil {
+		return Talk{}, err
+	}
+	out := Talk{Answers: []Answer{}, Pages: max(1, (len(order)+talkSize-1)/talkSize)}
+	out.Page = min(max(page, 1), out.Pages)
+	if out.Thread, err = s.showThread(ctx, v, t); err != nil {
+		return Talk{}, err
+	}
+	first := (out.Page - 1) * talkSize
+	order = order[first:min(first+talkSize, len(order))]
+	if len(order) == 0 {
+		return out, nil
+	}
+	var list []comment
+	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		list, err = tx.All[comment]("SELECT "+comments+" FROM discuss_comment c WHERE c.thread = ? AND (c.id {{in ids}} OR c.reply_to {{in ids}}) AND NOT (c.author {{in ids}}) ORDER BY c.id", t.ID, db.List(order), db.List(order), db.List(hidden))
+		return err
+	})
+	if err != nil {
+		return Talk{}, err
+	}
+	shown, err := s.comments(ctx, v, t, list)
+	if err != nil {
+		return Talk{}, err
+	}
+	out.Answers = make([]Answer, len(order))
+	at := map[id.ID]int{}
+	for i, x := range order {
+		at[x], out.Answers[i].Replies = i, []Comment{}
+	}
+	for _, c := range shown {
+		if c.ReplyTo == 0 {
+			out.Answers[at[c.ID]].Comment = c
+		} else if a := &out.Answers[at[c.ReplyTo]]; !c.Hidden || c.Text != "" {
+			a.Replies = append(a.Replies, c)
+		}
+	}
+	return out, nil
+}
+
+// order returns the answers of a question in the order of the page.
+func (s *Service) order(ctx context.Context, v access.Viewer, t thread, hidden []id.ID) ([]id.ID, error) {
+	type answer struct {
+		ID, Author id.ID
+		Gives      Gives
+		Hidden     bool
+		Replies    int
+		helped     int
+	}
+	var list []answer
+	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		list, err = tx.All[answer]("SELECT c.id, c.author, c.gives, c.hidden, (SELECT COUNT(*) FROM discuss_comment r WHERE r.thread = c.thread AND r.reply_to = c.id) AS replies FROM discuss_comment c WHERE c.thread = ? AND c.reply_to = 0 AND NOT (c.author {{in ids}}) ORDER BY c.id", t.ID, db.List(hidden))
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	// A hidden answer needs a place only for its replies.
+	list = slices.DeleteFunc(list, func(a answer) bool { return a.Hidden && a.Replies == 0 && (a.Author != v.User || !v.SignedIn()) })
+	if s.opt.Helped != nil && len(list) > 1 {
+		refs := make([]ref.Ref, len(list))
+		for i, a := range list {
+			refs[i] = ref.Of(ref.Comment, a.ID)
+		}
+		helped, err := s.opt.Helped(access.With(ctx, v), refs)
+		if err != nil {
+			return nil, err
+		}
+		for i := range list {
+			list[i].helped = helped[refs[i]]
+		}
+	}
+	group := func(a answer) int {
+		switch {
+		case a.ID == t.Marked:
+			return 0
+		case a.Gives == Hint:
+			return 1
+		case a.Gives == Solution:
+			return 3
+		}
+		return 2
+	}
+	slices.SortStableFunc(list, func(a, b answer) int {
+		return cmp.Or(cmp.Compare(group(a), group(b)), cmp.Compare(b.helped, a.helped))
+	})
+	out := make([]id.ID, len(list))
+	for i, a := range list {
+		out[i] = a.ID
+	}
+	return out, nil
+}
+
+// Locate returns the question of an answer or a reply, and the page of the question that has it.
+func (s *Service) Locate(ctx context.Context, v access.Viewer, x id.ID) (question id.ID, page int, err error) {
+	c, t, err := s.both(ctx, v, x)
+	if err != nil {
+		return 0, 0, err
+	}
+	hidden, err := s.hidden(ctx, v)
+	if err != nil {
+		return 0, 0, err
+	}
+	order, err := s.order(ctx, v, t, hidden)
+	if err != nil {
+		return 0, 0, err
+	}
+	return t.ID, max(0, slices.Index(order, cmp.Or(c.ReplyTo, c.ID)))/talkSize + 1, nil
+}
+
+// Comment returns one answer or reply.
+func (s *Service) Comment(ctx context.Context, v access.Viewer, x id.ID) (Comment, error) {
+	c, t, err := s.both(ctx, v, x)
+	if err != nil {
+		return Comment{}, err
+	}
+	if c.Hidden && (c.Author != v.User || !v.SignedIn()) {
+		return Comment{}, errNoText
+	}
+	return s.showComment(ctx, v, t, c)
+}
+
+func (s *Service) showThread(ctx context.Context, v access.Viewer, t thread) (Thread, error) {
+	list, err := s.threads(ctx, v, []thread{t})
+	if err != nil {
+		return Thread{}, err
+	}
+	return list[0], nil
+}
+
+// threads makes questions ready for a viewer.
+func (s *Service) threads(ctx context.Context, v access.Viewer, rows []thread) ([]Thread, error) {
+	people := make([]id.ID, len(rows))
+	for i, t := range rows {
+		people[i] = t.Author
+	}
+	persons, err := s.people(ctx, people)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Thread, len(rows))
+	for i, t := range rows {
+		o := Thread{ID: t.ID, Kind: t.Kind, About: t.About, Answers: t.Answers, Marked: t.Marked, At: t.ID.Time(), Active: t.Active, Hidden: t.Hidden}
+		person, ok := persons[t.Author]
+		switch {
+		case !ok || !t.Deleted.IsZero():
+			o.Removed = true
+		case !t.Hidden || t.Author == v.User:
+			if t.HTMLVersion != doc.Version {
+				t.HTML, _ = s.render(t.Body)
+				t.TriedHTML, _ = s.render(t.Tried)
+			}
+			o.Author, o.Title, o.Heading, o.Text, o.HTML, o.Tried, o.TriedHTML = person, t.Title, s.heading(t.Title), t.Body, t.HTML, t.Tried, t.TriedHTML
+			o.Lang, o.Version, o.Edited = t.Lang, t.Version, t.Edited
+		}
+		out[i] = o
+	}
+	return out, nil
+}
+
+func (s *Service) people(ctx context.Context, list []id.ID) (map[id.ID]access.Person, error) {
+	slices.Sort(list)
+	return s.opt.People.People(ctx, slices.Compact(list))
+}
+
+func (s *Service) showComment(ctx context.Context, v access.Viewer, t thread, c comment) (Comment, error) {
+	list, err := s.comments(ctx, v, t, []comment{c})
+	if err != nil {
+		return Comment{}, err
+	}
+	return list[0], nil
+}
+
+// comments makes the answers and replies of a question ready for a viewer.
+func (s *Service) comments(ctx context.Context, v access.Viewer, t thread, rows []comment) ([]Comment, error) {
+	people := make([]id.ID, len(rows))
+	for i, c := range rows {
+		people[i] = c.Author
+	}
+	persons, err := s.people(ctx, people)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Comment, len(rows))
+	for i, c := range rows {
+		o := Comment{ID: c.ID, Thread: c.Thread, ReplyTo: c.ReplyTo, Marked: c.ID == t.Marked, At: c.ID.Time(), Hidden: c.Hidden}
+		person, ok := persons[c.Author]
+		switch {
+		case !ok || !c.Deleted.IsZero():
+			o.Removed = true
+		case !c.Hidden || c.Author == v.User:
+			if c.HTMLVersion != doc.Version {
+				c.HTML, _ = s.render(c.Body)
+			}
+			o.Author, o.Gives, o.Text, o.HTML, o.Lang, o.Version, o.Edited = person, c.Gives, c.Body, c.HTML, c.Lang, c.Version, c.Edited
+		}
+		out[i] = o
+	}
+	return out, nil
+}
+
+// Version is one text of a question or a comment in time.
+type Version struct {
+	N         int       `json:"n"`
+	Title     string    `json:"title,omitzero"` // only for a question
+	Heading   string    `json:"title_html,omitzero"`
+	Text      string    `json:"text"`
+	HTML      string    `json:"html"`
+	Tried     string    `json:"tried,omitzero"`
+	TriedHTML string    `json:"tried_html,omitzero"`
+	At        time.Time `json:"at"`
+}
+
+// Versions returns all texts of a question, the first one first and the current one last.
+func (s *Service) Versions(ctx context.Context, v access.Viewer, x id.ID) ([]Version, error) {
+	t, err := s.Get(ctx, v, x)
+	if err != nil {
+		return nil, err
+	}
+	if t.Title == "" {
+		return nil, errGone
+	}
+	at := t.Edited
+	if at.IsZero() {
+		at = t.At
+	}
+	return s.versions(ctx, x, Version{N: t.Version, Title: t.Title, Heading: t.Heading, Text: t.Text, HTML: t.HTML, Tried: t.Tried, TriedHTML: t.TriedHTML, At: at})
+}
+
+// CommentVersions returns all texts of an answer or a reply, the first one first and the current one last.
+func (s *Service) CommentVersions(ctx context.Context, v access.Viewer, x id.ID) ([]Version, error) {
+	c, err := s.Comment(ctx, v, x)
+	if err != nil {
+		return nil, err
+	}
+	at := c.Edited
+	if at.IsZero() {
+		at = c.At
+	}
+	return s.versions(ctx, x, Version{N: c.Version, Text: c.Text, HTML: c.HTML, At: at})
+}
+
+type version struct {
+	Thing id.ID
+	N     int
+	Title string
+	Body  string
+	Tried string
+	At    time.Time
+}
+
+const versions = "SELECT v.thing, v.n, v.title, v.body, v.tried, v.at FROM discuss_version v "
+
+func (s *Service) versions(ctx context.Context, thing id.ID, last Version) ([]Version, error) {
+	var old []version
+	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		old, err = tx.All[version](versions+"WHERE v.thing = ? AND v.n < ? ORDER BY v.n", thing, last.N)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Version, 0, len(old)+1)
+	for _, o := range old {
+		n := Version{N: o.N, Title: o.Title, Text: o.Body, Tried: o.Tried, At: o.At}
+		n.HTML, _ = s.render(o.Body)
+		n.TriedHTML, _ = s.render(o.Tried)
+		if o.Title != "" {
+			n.Heading = s.heading(o.Title)
+		}
+		out = append(out, n)
+	}
+	return append(out, last), nil
+}
+
+// Preview returns the HTML of a text that is not published yet.
+func (s *Service) Preview(ctx context.Context, view doc.View, body string) (string, error) {
+	body, err := text("text", body, MaxText)
+	if err != nil {
+		return "", err
+	}
+	html, _ := s.render(body)
+	return html, doc.Finish(ctx, s.opt.Cards, view, &html)
+}
+
+// Finish fills the references in texts for the viewer of the context, and the cards of the things that the questions are about. The view has the words of the page.
+func (s *Service) Finish(ctx context.Context, view doc.View, list []*Thread, more ...*Comment) error {
+	var refs []ref.Ref
+	var texts []*string
+	for _, t := range list {
+		texts = append(texts, &t.HTML, &t.TriedHTML)
+		if !t.About.IsZero() {
+			refs = append(refs, t.About)
+		}
+	}
+	for _, c := range more {
+		texts = append(texts, &c.HTML)
+	}
+	for _, t := range texts {
+		refs = append(refs, doc.Marks(*t)...)
+	}
+	if len(refs) > 0 && s.opt.Cards != nil {
+		cards, err := s.opt.Cards(ctx, refs)
+		if err != nil {
+			return err
+		}
+		view.Cards = cards
+	}
+	for _, t := range list {
+		if c, ok := view.Cards[t.About]; ok && !t.About.IsZero() {
+			t.Card = &c
+		}
+	}
+	return doc.Finish(ctx, nil, view, texts...)
+}
+
+// FinishVersions fills the references in the texts of a history.
+func (s *Service) FinishVersions(ctx context.Context, view doc.View, list []Version) error {
+	texts := make([]*string, 0, 2*len(list))
+	for i := range list {
+		texts = append(texts, &list[i].HTML, &list[i].TriedHTML)
+	}
+	return doc.Finish(ctx, s.opt.Cards, view, texts...)
+}

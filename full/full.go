@@ -27,6 +27,9 @@ import (
 	"github.com/tamnd/learn3/blog/blogapi"
 	"github.com/tamnd/learn3/blog/blogweb"
 	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/discuss"
+	"github.com/tamnd/learn3/discuss/discussapi"
+	"github.com/tamnd/learn3/discuss/discussweb"
 	"github.com/tamnd/learn3/doc/docapi"
 	"github.com/tamnd/learn3/doc/mathml"
 	"github.com/tamnd/learn3/httpx"
@@ -124,11 +127,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"react": {"post", "blog"}, "tag": {"post", "blog"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}}
+var needs = map[string][]string{"react": {"post", "blog", "discuss"}, "tag": {"post", "blog"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -172,8 +175,10 @@ func New(opt Options) (*Site, error) {
 	var speed *pace.Limiter
 	var newcomers *post.Newcomers
 	var newAuthors *blog.Newcomers
+	var newAskers *discuss.Newcomers
 	if opt.NoLimits {
-		opt.Limit, speed, newcomers, newAuthors = nil, &pace.Limiter{PerMinute: 1e6, Burst: 1e6}, &post.Newcomers{}, &blog.Newcomers{}
+		opt.Limit, speed = nil, &pace.Limiter{PerMinute: 1e6, Burst: 1e6}
+		newcomers, newAuthors, newAskers = &post.Newcomers{}, &blog.Newcomers{}, &discuss.Newcomers{}
 	}
 	// The services and the app need each other. These functions wait for the app, which is there before the first request.
 	var app *learn3.App
@@ -294,6 +299,21 @@ func New(opt Options) (*Site, error) {
 		}
 		things[ref.Article], tagged = articles, append(tagged, ref.Article)
 	}
+	// The answers that helped more people come first, and the reactions know the number.
+	var reactions *react.Service
+	var questions *discuss.Service
+	if has("discuss") {
+		o := discuss.Options{People: accounts, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed, Newcomers: newAskers, MayWrite: mayWrite}
+		if has("react") {
+			o.Helped = func(ctx context.Context, answers []ref.Ref) (map[ref.Ref]int, error) {
+				return helped(ctx, reactions, answers)
+			}
+		}
+		if questions, err = discuss.New(opt.DB, o); err != nil {
+			return nil, err
+		}
+		things[ref.Thread], things[ref.Comment] = questions, questions
+	}
 	var paths *path.Service
 	if has("path") {
 		y := ways{content, known, exercises}
@@ -354,7 +374,7 @@ func New(opt Options) (*Site, error) {
 	show := map[ref.Kind]func(r *http.Request, object ref.Ref) (template.HTML, error){}
 	var reactor ui.Reactor
 	if has("react") {
-		reactions, err := react.New(opt.DB, react.Options{Cards: cards, People: accounts, IDs: ids, Pace: speed})
+		reactions, err = react.New(opt.DB, react.Options{Cards: cards, People: accounts, IDs: ids, Pace: speed})
 		if err != nil {
 			return nil, err
 		}
@@ -451,6 +471,22 @@ func New(opt Options) (*Site, error) {
 		show[ref.Note] = noteWeb.Inspect
 		features = append(features, notes, noteapi.New(notes), noteWeb)
 	}
+	var discussWeb *discussweb.Web
+	if has("discuss") {
+		about := names
+		if content != nil {
+			about = inside(content)
+		}
+		o := discussweb.Options{React: reactor, Names: about, Opened: opened, Report: report}
+		if exercises != nil {
+			o.Work = work(exercises)
+		}
+		if discussWeb, err = discussweb.New(questions, shell, o); err != nil {
+			return nil, err
+		}
+		show[ref.Thread], show[ref.Comment] = discussWeb.Inspect, discussWeb.Inspect
+		features = append(features, questions, discussapi.New(questions, discussapi.Options{Names: about, Find: accounts.Find}), discussWeb)
+	}
 	if has("list") {
 		listWeb, err := listweb.New(lists, accounts, shell, listweb.Options{Find: accounts.Find, Posts: postWeb.By})
 		if err != nil {
@@ -467,6 +503,8 @@ func New(opt Options) (*Site, error) {
 		start = "/feed"
 	case has("blog"):
 		start = "/articles"
+	case has("discuss"):
+		start = "/questions"
 	case has("note"):
 		start = "/notes"
 	case has("library"):
@@ -521,7 +559,7 @@ func New(opt Options) (*Site, error) {
 	if has("review") {
 		o := reviewweb.Options{}
 		if content != nil {
-			o.Questions, o.Reader = questions(content), "reader.css"
+			o.Questions, o.Reader = asks(content), "reader.css"
 		}
 		if deckWeb, err = reviewweb.New(deck, shell, o); err != nil {
 			return nil, err
@@ -556,6 +594,9 @@ func New(opt Options) (*Site, error) {
 		}
 		if has("blog") {
 			on.Articles = blogWeb.About
+		}
+		if has("discuss") {
+			on.Questions = discussWeb.Box
 		}
 		if has("practice") {
 			practiceWeb, err := practiceweb.New(exercises, shell, practiceweb.Options{Cards: cards, Page: libraryweb.Item})

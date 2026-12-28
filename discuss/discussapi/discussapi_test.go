@@ -1,0 +1,225 @@
+package discussapi_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tamnd/learn3"
+	"github.com/tamnd/learn3/account"
+	"github.com/tamnd/learn3/account/accountapi"
+	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/db/dbtest"
+	"github.com/tamnd/learn3/discuss"
+	"github.com/tamnd/learn3/discuss/discussapi"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/pace"
+	"github.com/tamnd/learn3/ref"
+)
+
+// cards knows all exercises.
+func cards(_ context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
+	out := map[ref.Ref]ref.Card{}
+	for _, r := range refs {
+		if r.Kind == ref.Exercise {
+			out[r] = ref.Card{Ref: r, Title: r.Key, URL: "/" + r.Key}
+		}
+	}
+	return out, nil
+}
+
+// names says that exr:rank had the name exr:old.
+func names(_ context.Context, x ref.Ref) ([]ref.Ref, error) {
+	list := []ref.Ref{x}
+	if x.Key == "math/exr:rank" {
+		list = append(list, ref.Ref{Kind: ref.Exercise, Key: "math/exr:old"})
+	}
+	return list, nil
+}
+
+type site struct {
+	t   *testing.T
+	url string
+}
+
+func each(t *testing.T, fn func(s *site)) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		people, err := account.New(d, account.Options{SignUp: account.Open})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids, err := id.NewSource(0, time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		questions, err := discuss.New(d, discuss.Options{IDs: ids, People: people, Cards: cards, Subject: "math", Newcomers: &discuss.Newcomers{}, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		api := accountapi.New(people, accountapi.Options{})
+		app, err := learn3.New(learn3.Config{DB: d, Log: slog.New(slog.DiscardHandler), HTTP: httpx.Options{Authenticate: api.Authenticate}}, people, api, questions, discussapi.New(questions, discussapi.Options{Find: people.Find, Names: names}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := app.Migrate(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		srv := httptest.NewServer(app.Handler())
+		t.Cleanup(srv.Close)
+		fn(&site{t, srv.URL})
+	})
+}
+
+// answer has the fields of all answers that the tests read. The ids are strings, as in a browser.
+type answer struct {
+	Token   string   `json:"token"`
+	ID      string   `json:"id"`
+	Title   string   `json:"title"`
+	Text    string   `json:"text"`
+	HTML    string   `json:"html"`
+	Tried   string   `json:"tried"`
+	Gives   string   `json:"gives"`
+	About   string   `json:"about"`
+	Card    ref.Card `json:"card"`
+	Number  any      `json:"answers"` // the number of answers of a question, or the answers of a talk
+	Marked  any      `json:"marked"`
+	Version int      `json:"version"`
+	Field   string   `json:"field"`
+	Items   []answer `json:"items"`
+	Next    string   `json:"next"`
+	Thread  any      `json:"thread"`
+}
+
+// do sends a request, checks the status, and returns the answer.
+func (s *site) do(token, route, body string, want int) (out answer) {
+	s.t.Helper()
+	method, path, _ := strings.Cut(route, " ")
+	r, err := http.NewRequestWithContext(s.t.Context(), method, s.url+"/api/v1"+path, strings.NewReader(body))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	r.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := http.DefaultClient.Do(r)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if resp.StatusCode != want {
+		s.t.Fatalf("%s: the status is %d, want %d: %s", route, resp.StatusCode, want, b)
+	}
+	if len(b) > 0 {
+		if err := json.Unmarshal(b, &out); err != nil {
+			s.t.Fatalf("%s: %v: %s", route, err, b)
+		}
+	}
+	return out
+}
+
+func (s *site) signUp(handle string) string {
+	s.t.Helper()
+	return s.do("", "POST /account/signup", `{"handle":"`+handle+`","password":"a long secret of nobody","year":1990}`, 201).Token
+}
+
+func titles(l answer) string {
+	var out []string
+	for _, x := range l.Items {
+		out = append(out, x.Title)
+	}
+	return strings.Join(out, "|")
+}
+
+func TestThreads(t *testing.T) {
+	each(t, func(s *site) {
+		kim, lan := s.signUp("kim"), s.signUp("lan")
+		s.do("", "POST /threads", `{"title":"Why?"}`, 401)
+		if a := s.do(kim, "POST /threads", `{"title":""}`, 422); a.Field != "title" {
+			t.Errorf("the field is %q", a.Field)
+		}
+		if a := s.do(kim, "POST /threads", `{"title":"Why?","about":"concept:math/none"}`, 422); a.Field != "about" {
+			t.Errorf("the field is %q", a.Field)
+		}
+		old := s.do(kim, "POST /threads", `{"title":"Why the rank?","text":"See $x$.","tried":"All rows.","about":"exercise:math/exr:old","lang":"en"}`, 201)
+		if old.Version != 1 || old.Card.URL != "/math/exr:old" || !strings.Contains(old.HTML, "<code") || old.Tried != "All rows." {
+			t.Errorf("the question is %+v", old)
+		}
+		other := s.do(lan, "POST /threads", `{"title":"What is a line?"}`, 201)
+
+		for query, want := range map[string]string{
+			"":                              "What is a line?|Why the rank?",
+			"?by=kim":                       "Why the rank?",
+			"?about=exercise:math/exr:rank": "Why the rank?",
+			"?about=exercise:math/exr:new":  "",
+			"?before=" + other.ID:           "Why the rank?",
+		} {
+			if got := titles(s.do("", "GET /threads"+query, "", 200)); got != want {
+				t.Errorf("%q has the questions %q, want %q", query, got, want)
+			}
+		}
+		s.do("", "GET /threads?by=nobody", "", 404)
+
+		one := "/threads/" + old.ID
+		hint := s.do(lan, "POST "+one+"/comments", `{"text":"Look at the rows.","gives":"hint"}`, 201)
+		s.do(lan, "POST /threads/"+other.ID+"/comments", `{"text":"A hint","gives":"hint"}`, 422)
+		reply := s.do(kim, "POST "+one+"/comments", `{"text":"Thank you.","reply_to":"`+hint.ID+`"}`, 201)
+		if hint.Gives != "hint" || reply.Thread != old.ID {
+			t.Errorf("the texts are %+v and %+v", hint, reply)
+		}
+		talk := s.do("", "GET "+one+"/comments?page=1", "", 200)
+		if list, ok := talk.Number.([]any); !ok || len(list) != 1 {
+			t.Errorf("the talk is %+v", talk)
+		}
+
+		// Only the person who asked can mark an answer.
+		s.do(lan, "PUT "+one+"/answer", `{"answer":"`+hint.ID+`"}`, 403)
+		s.do(kim, "PUT "+one+"/answer", `{}`, 422)
+		if a := s.do(kim, "PUT "+one+"/answer", `{"answer":"`+hint.ID+`"}`, 200); a.Marked != hint.ID {
+			t.Errorf("the mark is on %v, want %s", a.Marked, hint.ID)
+		}
+		if got := titles(s.do("", "GET /threads?open=true", "", 200)); got != "What is a line?" {
+			t.Errorf("the open questions are %q", got)
+		}
+		s.do(kim, "DELETE "+one+"/answer", "", 204)
+		if a := s.do("", "GET "+one, "", 200); a.Marked != nil {
+			t.Errorf("the mark is on %v", a.Marked)
+		}
+
+		// A change needs the version that the person saw.
+		if a := s.do(kim, "PATCH "+one, `{"title":"Why this rank?","version":1}`, 200); a.Title != "Why this rank?" || a.Text != "See $x$." || a.Version != 2 {
+			t.Errorf("the question is %+v", a)
+		}
+		s.do(kim, "PATCH "+one, `{"title":"Again","version":1}`, 409)
+		s.do(lan, "PATCH "+one, `{"title":"Mine","version":2}`, 403)
+		if a := s.do("", "GET "+one+"/versions", "", 200); titles(a) != "Why the rank?|Why this rank?" {
+			t.Errorf("the versions are %q", titles(a))
+		}
+		s.do(lan, "PATCH /comments/"+hint.ID, `{"text":"Look at the columns.","version":1}`, 200)
+		if a := s.do("", "GET /comments/"+hint.ID, "", 200); a.Text != "Look at the columns." || a.Gives != "hint" {
+			t.Errorf("the answer is %+v", a)
+		}
+		if a := s.do("", "GET /comments/"+hint.ID+"/versions", "", 200); len(a.Items) != 2 {
+			t.Errorf("the versions are %+v", a.Items)
+		}
+
+		s.do(lan, "DELETE /comments/"+reply.ID, "", 403)
+		s.do(kim, "DELETE /comments/"+reply.ID, "", 204)
+		s.do("", "GET /comments/"+reply.ID, "", 404)
+		s.do(kim, "DELETE "+one, "", 204)
+		if got := titles(s.do("", "GET /threads", "", 200)); got != "What is a line?" {
+			t.Errorf("the questions are %q", got)
+		}
+	})
+}

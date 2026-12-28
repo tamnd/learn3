@@ -163,8 +163,8 @@ func sides(notes *note.Service) func(ctx context.Context, person, x id.ID) ([]re
 	}
 }
 
-// questions finds what a section can make cards from.
-func questions(content *library.Service) func(r *http.Request, section ref.Ref) ([]ref.Ref, error) {
+// asks finds what a section can make cards from.
+func asks(content *library.Service) func(r *http.Request, section ref.Ref) ([]ref.Ref, error) {
 	return func(r *http.Request, section ref.Ref) ([]ref.Ref, error) {
 		f, e, err := present(r.Context(), content, section, noSection)
 		if errs.KindOf(err) == errs.NotFound {

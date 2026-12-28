@@ -1,0 +1,399 @@
+package discussweb
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/tamnd/learn3/discuss"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/ui"
+)
+
+// lines makes one character of each new line. A browser sends two.
+func lines(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
+
+// asking is the form for a question.
+type asking struct {
+	Title string
+	Text  string
+	Tried string
+	About ref.Ref
+	Card  *ref.Card
+	Same  []discuss.Thread // questions about the same thing
+	Work  bool             // the form can take the work of the viewer on the exercise
+
+	Preview, PreviewTried string
+
+	Edit    *discuss.Thread // the question that the form changes
+	Version int
+	Changed bool // somebody, perhaps the same person in another window, changed the question before
+}
+
+// Editor describes the field for the question.
+func (d asking) Editor() ui.Editor {
+	return ui.Editor{Name: "text", Text: d.Text, Profile: "answer", Max: discuss.MaxText, Preview: d.Preview}
+}
+
+// EditorTried describes the field for what the person tried.
+func (d asking) EditorTried() ui.Editor {
+	return ui.Editor{Name: "tried", Text: d.Tried, Profile: "answer", Max: discuss.MaxText, Preview: d.PreviewTried}
+}
+
+// work returns what the viewer wrote about the exercise.
+func (a *Web) work(r *http.Request, about ref.Ref) (string, error) {
+	if a.opt.Work == nil || about.Kind != ref.Exercise {
+		return "", nil
+	}
+	return a.opt.Work(r, about)
+}
+
+// about fills the part of the form that depends on the thing.
+func (a *Web) about(r *http.Request, d *asking) (work string, err error) {
+	if d.About.IsZero() {
+		return "", nil
+	}
+	if d.Card, err = a.s.About(r.Context(), viewer(r), d.About); err != nil {
+		return "", err
+	}
+	if d.Same, err = a.named(r, d.About, boxSize); err != nil {
+		return "", err
+	}
+	work, err = a.work(r, d.About)
+	d.Work = strings.TrimSpace(work) != ""
+	return work, err
+}
+
+func (a *Web) askPage(w http.ResponseWriter, r *http.Request) error {
+	about, err := thing(r.URL.Query().Get("about"))
+	if err != nil {
+		return err
+	}
+	d := asking{About: about, Title: r.URL.Query().Get("title")}
+	if _, err := a.about(r, &d); err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "ask", d)
+}
+
+func (a *Web) ask(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	about, err := thing(f.Get("about"))
+	if err != nil {
+		return err
+	}
+	d := asking{Title: f.Get("title"), Text: lines(f.Get("text")), Tried: lines(f.Get("tried")), About: about}
+	work, err := a.about(r, &d)
+	if err != nil {
+		return err
+	}
+	switch f.Get("do") {
+	case "work":
+		if !strings.Contains(d.Tried, work) {
+			d.Tried = strings.TrimSpace(d.Tried + "\n\n" + work)
+		}
+		return a.web.Show(w, r, "ask", d)
+	case "preview":
+		return a.previewAsk(w, r, d)
+	}
+	t, err := a.s.Ask(r.Context(), viewer(r), discuss.Draft{Title: d.Title, Text: d.Text, Tried: d.Tried, About: d.About, Lang: a.u.Lang(r)})
+	if err != nil {
+		return a.web.Fail(w, r, "ask", d, err)
+	}
+	return to(w, r, t.URL()+"?done=ask")
+}
+
+// previewAsk shows the form again with the texts as a reader sees them, for a browser without a script.
+func (a *Web) previewAsk(w http.ResponseWriter, r *http.Request, d asking) (err error) {
+	if d.Preview, err = a.s.Preview(r.Context(), a.view(r), d.Text); err != nil {
+		return a.web.Fail(w, r, "ask", d, err)
+	}
+	if d.PreviewTried, err = a.s.Preview(r.Context(), a.view(r), d.Tried); err != nil {
+		return a.web.Fail(w, r, "ask", d, err)
+	}
+	return a.web.Show(w, r, "ask", d)
+}
+
+// myThread returns the question of the address when the viewer asked it.
+func (a *Web) myThread(r *http.Request) (*discuss.Thread, error) {
+	x, err := number(r.PathValue("id"))
+	if err != nil {
+		return nil, err
+	}
+	t, err := a.s.Get(r.Context(), viewer(r), x)
+	switch {
+	case err != nil:
+		return nil, err
+	case t.Removed:
+		return nil, errPage
+	case t.Author.ID != viewer(r).User || !viewer(r).SignedIn():
+		return nil, errs.New(errs.Denied, "only the person who asked can do this")
+	}
+	return &t, a.s.Finish(r.Context(), a.view(r), []*discuss.Thread{&t})
+}
+
+func (a *Web) changePage(w http.ResponseWriter, r *http.Request) error {
+	t, err := a.myThread(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "ask", asking{Title: t.Title, Text: t.Text, Tried: t.Tried, Card: t.Card, Edit: t, Version: t.Version})
+}
+
+func (a *Web) change(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	t, err := a.myThread(r)
+	if err != nil {
+		return err
+	}
+	d := asking{Title: f.Get("title"), Text: lines(f.Get("text")), Tried: lines(f.Get("tried")), Card: t.Card, Edit: t}
+	d.Version, _ = strconv.Atoi(f.Get("version")) // zero is an old version, and the service says so
+	if f.Get("do") == "preview" {
+		return a.previewAsk(w, r, d)
+	}
+	if _, err := a.s.Change(r.Context(), viewer(r), t.ID, discuss.Change{Title: &d.Title, Text: &d.Text, Tried: &d.Tried, Version: d.Version}); err != nil {
+		if errs.KindOf(err) == errs.Conflict {
+			// The page shows the new text above the form, so the next try is about that one.
+			d.Changed, d.Version = true, t.Version
+		}
+		return a.web.Fail(w, r, "ask", d, err)
+	}
+	return to(w, r, t.URL()+"?done=edit")
+}
+
+// sure is the page before a text goes away.
+type sure struct {
+	Question bool
+	To, Back string
+	Lang     string
+	Heading  string
+	HTML     string
+}
+
+func (a *Web) sureThread(w http.ResponseWriter, r *http.Request) error {
+	t, err := a.myThread(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "delete", sure{true, t.URL() + "/delete", t.URL(), t.Lang, t.Heading, t.HTML})
+}
+
+func (a *Web) deleteThread(w http.ResponseWriter, r *http.Request) error {
+	t, err := a.myThread(r)
+	if err != nil {
+		return err
+	}
+	if err := a.s.Delete(r.Context(), viewer(r), t.ID); err != nil {
+		return err
+	}
+	return to(w, r, "/questions?done=delete")
+}
+
+func (a *Web) mark(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	t, err := a.myThread(r)
+	if err != nil {
+		return err
+	}
+	x, err := number(f.Get("answer"))
+	if err != nil {
+		return err
+	}
+	if err := a.s.Mark(r.Context(), viewer(r), t.ID, x); err != nil {
+		return err
+	}
+	if x == 0 {
+		return to(w, r, t.URL()+"?done=unmark")
+	}
+	return to(w, r, t.URL()+"?done=mark#c"+x.String())
+}
+
+// draft is the form for an answer or a reply.
+type draft struct {
+	Thread  discuss.Thread
+	Text    string
+	Gives   discuss.Gives
+	Reply   *discuss.Comment // the text that the reply answers
+	Preview string
+
+	Edit    *discuss.Comment // the text that the form changes
+	Version int
+	Changed bool
+}
+
+// Short says that the text is a reply.
+func (d draft) Short() bool { return d.Reply != nil || d.Edit != nil && d.Edit.ReplyTo != 0 }
+
+// Asks says that the form asks what the answer gives.
+func (d draft) Asks() bool { return d.Thread.About.Kind == ref.Exercise && !d.Short() }
+
+// Editor describes the field.
+func (d draft) Editor() ui.Editor {
+	e := ui.Editor{Name: "text", Text: d.Text, Profile: "answer", Max: discuss.MaxText, Preview: d.Preview}
+	if d.Short() {
+		e.Max = discuss.MaxReply
+	}
+	return e
+}
+
+// write is the page that has only the form.
+type write struct{ Form *draft }
+
+// one returns an answer or a reply that is ready for a page, and its question.
+func (a *Web) one(r *http.Request, s string) (*discuss.Comment, discuss.Thread, error) {
+	x, err := number(s)
+	if err != nil {
+		return nil, discuss.Thread{}, err
+	}
+	c, err := a.s.Comment(r.Context(), viewer(r), x)
+	if err != nil {
+		return nil, discuss.Thread{}, err
+	}
+	if c.Removed {
+		return nil, discuss.Thread{}, errPage
+	}
+	t, err := a.s.Get(r.Context(), viewer(r), c.Thread)
+	if err != nil {
+		return nil, t, err
+	}
+	return &c, t, a.s.Finish(r.Context(), a.view(r), []*discuss.Thread{&t}, &c)
+}
+
+func (a *Web) replyPage(w http.ResponseWriter, r *http.Request) error {
+	c, t, err := a.one(r, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	d := draft{Thread: t, Reply: c}
+	if c.ReplyTo != 0 && c.Author.ID != viewer(r).User {
+		// The replies to one answer are in one list, so the name says whom this one is for.
+		d.Text = "@" + c.Author.Handle + " "
+	}
+	return a.web.Show(w, r, "write", write{&d})
+}
+
+func (a *Web) say(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	x, err := number(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	d := draft{Text: lines(f.Get("text")), Gives: discuss.Gives(f.Get("gives"))}
+	var above id.ID
+	if s := f.Get("reply"); s != "" {
+		if d.Reply, d.Thread, err = a.one(r, s); err != nil {
+			return err
+		}
+		above = d.Reply.ID
+	} else {
+		if d.Thread, err = a.s.Get(r.Context(), viewer(r), x); err != nil {
+			return err
+		}
+		if err := a.s.Finish(r.Context(), a.view(r), []*discuss.Thread{&d.Thread}); err != nil {
+			return err
+		}
+	}
+	if f.Get("do") == "preview" {
+		return a.preview(w, r, d)
+	}
+	c, err := a.s.Say(r.Context(), viewer(r), x, discuss.Say{Text: d.Text, ReplyTo: above, Gives: d.Gives, Lang: a.u.Lang(r)})
+	if err != nil {
+		return a.web.Fail(w, r, "write", write{&d}, err)
+	}
+	return a.back(w, r, c.ID, "say")
+}
+
+// back leads to an answer or a reply after a form.
+func (a *Web) back(w http.ResponseWriter, r *http.Request, x id.ID, done string) error {
+	place, err := a.place(r, x, done)
+	if err != nil {
+		return err
+	}
+	return to(w, r, place)
+}
+
+func (a *Web) preview(w http.ResponseWriter, r *http.Request, d draft) (err error) {
+	if d.Preview, err = a.s.Preview(r.Context(), a.view(r), d.Text); err != nil {
+		return a.web.Fail(w, r, "write", write{&d}, err)
+	}
+	return a.web.Show(w, r, "write", write{&d})
+}
+
+// mine returns the answer or the reply of the address when the viewer wrote it.
+func (a *Web) mine(r *http.Request) (*discuss.Comment, discuss.Thread, error) {
+	c, t, err := a.one(r, r.PathValue("id"))
+	if err == nil && (c.Author.ID != viewer(r).User || !viewer(r).SignedIn()) {
+		return nil, t, errs.New(errs.Denied, "only the author can change a text")
+	}
+	return c, t, err
+}
+
+func (a *Web) editPage(w http.ResponseWriter, r *http.Request) error {
+	c, t, err := a.mine(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "write", write{&draft{Thread: t, Text: c.Text, Gives: c.Gives, Edit: c, Version: c.Version}})
+}
+
+func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	c, t, err := a.mine(r)
+	if err != nil {
+		return err
+	}
+	d := draft{Thread: t, Text: lines(f.Get("text")), Gives: discuss.Gives(f.Get("gives")), Edit: c}
+	d.Version, _ = strconv.Atoi(f.Get("version"))
+	if f.Get("do") == "preview" {
+		return a.preview(w, r, d)
+	}
+	if _, err := a.s.Edit(r.Context(), viewer(r), c.ID, discuss.Edit{Text: d.Text, Gives: &d.Gives, Version: d.Version}); err != nil {
+		if errs.KindOf(err) == errs.Conflict {
+			d.Changed, d.Version = true, c.Version
+		}
+		return a.web.Fail(w, r, "write", write{&d}, err)
+	}
+	return a.back(w, r, c.ID, "edit")
+}
+
+func (a *Web) sureComment(w http.ResponseWriter, r *http.Request) error {
+	c, _, err := a.mine(r)
+	if err != nil {
+		return err
+	}
+	address := "/comments/" + c.ID.String()
+	return a.web.Show(w, r, "delete", sure{false, address + "/delete", address, c.Lang, "", c.HTML})
+}
+
+func (a *Web) deleteComment(w http.ResponseWriter, r *http.Request) error {
+	c, t, err := a.mine(r)
+	if err != nil {
+		return err
+	}
+	if err := a.s.DeleteComment(r.Context(), viewer(r), c.ID); err != nil {
+		return err
+	}
+	// The place of a deleted question goes away with its last answer.
+	if _, err := a.s.Get(r.Context(), viewer(r), t.ID); err != nil {
+		return to(w, r, "/questions?done=gone")
+	}
+	return to(w, r, t.URL()+"?done=gone")
+}

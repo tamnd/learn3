@@ -1,0 +1,14 @@
+{{define "title"}}{{t "questions"}}{{with .Data.About}}: {{.Heading}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<div class="row title"><h1>{{t "questions"}}</h1>{{if .Viewer.SignedIn}}<a class="button" href="{{$d.Ask}}">{{t "ask"}}</a>{{end}}</div>
+{{template "said" .}}
+{{with $d.About}}{{template "card" .}}{{end}}
+<nav class="tabs" aria-label="{{t "questions"}}"><ul>
+<li><a href="/questions{{$d.Query}}"{{if eq $d.Tab "all"}} aria-current="page"{{end}}>{{t "all"}}</a></li>
+<li><a href="/questions/open{{$d.Query}}"{{if eq $d.Tab "open"}} aria-current="page"{{end}}>{{t "open"}}</a></li>
+{{if .Viewer.SignedIn}}<li><a href="/questions/yours{{$d.Query}}"{{if eq $d.Tab "yours"}} aria-current="page"{{end}}>{{t "yours"}}</a></li>
+{{end}}</ul></nav>
+{{if $d.Threads}}{{template "rows" $d.Threads}}
+{{else}}<p class="empty">{{if $d.Before}}{{t "end"}}{{else if eq $d.Tab "open"}}{{t "nothing_open"}}{{else if eq $d.Tab "yours"}}{{t "nothing_yours"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
+{{with $d.Next}}<nav class="older"><a href="{{.}}">{{t "older"}}</a></nav>{{end}}
+{{end}}
