@@ -66,6 +66,9 @@ import (
 	"github.com/tamnd/learn3/review"
 	"github.com/tamnd/learn3/review/reviewapi"
 	"github.com/tamnd/learn3/review/reviewweb"
+	"github.com/tamnd/learn3/search"
+	"github.com/tamnd/learn3/search/searchapi"
+	"github.com/tamnd/learn3/search/searchweb"
 	"github.com/tamnd/learn3/tag"
 	"github.com/tamnd/learn3/tag/tagapi"
 	"github.com/tamnd/learn3/tag/tagweb"
@@ -105,7 +108,7 @@ type Options struct {
 	// NoLimits switches off all limits of speed, and the limits for new accounts. It is for tests.
 	NoLimits bool
 
-	// Features has the names of the features that the site has, as in Parts. When it is empty, the site has all of them, and with Single the accounts, the library, the practice, the progress, the cards, the paths and the notes. A feature that is not in the list has no tables, no pages and no routes.
+	// Features has the names of the features that the site has, as in Parts. When it is empty, the site has all of them, and with Single the accounts, the library, the practice, the progress, the cards, the paths, the notes and the search. A feature that is not in the list has no tables, no pages and no routes.
 	Features []string
 
 	// Single is for one person on their own computer. There is no sign-in: each request has the rights of the only account, and account.Service.Sole says who that is. The server answers only programs on the same computer. See accountapi.Options.Single.
@@ -121,6 +124,7 @@ type Site struct {
 	Accounts  *account.Service
 	Library   *library.Service // nil when the site has no library
 	Questions *discuss.Service // nil when the site has no questions
+	Search    *search.Service  // nil when the site has no search
 }
 
 //go:embed pages words
@@ -128,11 +132,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "search", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}}
+var needs = map[string][]string{"react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -160,7 +164,7 @@ func New(opt Options) (*Site, error) {
 	}
 	if opt.Single && len(opt.Features) == 0 {
 		// One person has nobody to write to.
-		opt.Features = []string{"account", "library", "practice", "progress", "review", "path", "note"}
+		opt.Features = []string{"account", "library", "practice", "progress", "review", "path", "note", "search"}
 	}
 	has := func(name string) bool { return len(opt.Features) == 0 || slices.Contains(opt.Features, name) }
 	if opt.Log == nil {
@@ -349,6 +353,32 @@ func New(opt Options) (*Site, error) {
 			o.Cards, o.Linked = book.cards, []ref.Kind{ref.Article}
 		}
 		if tags, err = tag.New(opt.DB, o); err != nil {
+			return nil, err
+		}
+	}
+	var finder *search.Service
+	if has("search") {
+		o := search.Options{Sources: map[ref.Kind]search.Source{}, Cards: cards, People: accounts, Names: called(tags, tagged, cards, book), Math: math}
+		if content != nil {
+			o.Books = shelves(content)
+		}
+		if posts != nil {
+			o.Sources[ref.Post] = posts.Texts
+		}
+		if notes != nil {
+			o.Sources[ref.Note] = notes.Texts
+		}
+		if articles != nil {
+			o.Sources[ref.Article] = articles.Texts
+		}
+		if questions != nil {
+			for _, k := range []ref.Kind{ref.Thread, ref.Comment} {
+				o.Sources[k] = func(ctx context.Context, from, to id.ID, limit int) ([]access.Text, error) {
+					return questions.Texts(ctx, k, from, to, limit)
+				}
+			}
+		}
+		if finder, err = search.New(opt.DB, o); err != nil {
 			return nil, err
 		}
 	}
@@ -682,6 +712,13 @@ func New(opt Options) (*Site, error) {
 	if study {
 		features = append(features, day)
 	}
+	if has("search") {
+		searchWeb, err := searchweb.New(finder, shell)
+		if err != nil {
+			return nil, err
+		}
+		features = append(features, finder, searchapi.New(finder), searchWeb)
+	}
 	if has("moderate") {
 		moderateWeb, err = moderateweb.New(moderators, shell, moderateweb.Options{
 			People: accounts.Anybody, Cards: cards, Show: show,
@@ -702,7 +739,7 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Site{app, accounts, content, questions}, nil
+	return &Site{app, accounts, content, questions, finder}, nil
 }
 
 // tab is a list of the texts of a person, or of the texts with a tag.

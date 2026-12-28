@@ -161,6 +161,18 @@ The comments under an article or a shared note, and the talk about a prompt of a
 
 [discussion.md](discussion.md) has the rules that a person sees.
 
+## Search
+
+`search` keeps one row for each text: the words, the author and the audience. A feature with texts has a method `Texts`, which gives them in the order of their ids. `full` gives these methods to `search`, and the search does not know what a post or a book is. After an event as `note.edited`, the search reads the note again with the same method. So the index is right also when two events come in the wrong order or one comes two times.
+
+Both databases have a search for words, FTS5 in SQLite and `tsvector` in Postgres, but their rules for words are different. So `search` cuts the text itself: small letters, no accents, no plural. It writes one line of words, and the database only cuts this line at the spaces. A name in a formula, a word in a title and a word with its accents are words of their own in the line. So a question for `\ker` or for "hạng" needs no second index.
+
+The line also has a mark for the people who can read the text: everybody, one space or only the author. The question to the index has the marks of the viewer. The access filter on the three columns is in the same query, as in all lists. At the end, the feature of the thing gives the card of each result, and a result without a card is left out. This is the last check, because the index can be some moments behind.
+
+The database gives at most 300 texts for each condition, and Go puts them in order. So the order is the same on both databases, and a test with 100 questions checks it. [search.md](search.md) has the rules of the order.
+
+A new edition of the books is written next to the old one, in small transactions, and one transaction changes to it. The texts of people from before the search come through events that the search writes for itself. The reader of the other events handles them too, so an old version of a text can never replace a new one.
+
 ## Library
 
 `library` holds the content of the subjects: sections, theorems, exercises, figures and concepts. The content comes from a pack, and [pack.md](pack.md) has its format. The package `library/pack` reads and checks one, and it needs no database.

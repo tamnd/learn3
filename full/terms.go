@@ -39,7 +39,27 @@ func (t terms) cards(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card,
 
 // find returns the concepts with these words in a name, or the ones that have exactly this name.
 func (t terms) find(ctx context.Context, words string, exact bool) ([]ref.Card, error) {
-	var refs []ref.Ref
+	return t.look(ctx, nil, func(e *library.Edition) []ref.Ref {
+		if exact {
+			return e.Called(words)
+		}
+		return e.Search(words, 3*fewTerms, ref.Concept)
+	})
+}
+
+// names returns the volumes and the concepts with these words in a name, and first the thing that has them as its label.
+func (t terms) names(ctx context.Context, words string) ([]ref.Card, error) {
+	var first []ref.Ref
+	if x, ok := named(words, t.content.Subjects()); ok {
+		first = []ref.Ref{x}
+	}
+	return t.look(ctx, first, func(e *library.Edition) []ref.Ref {
+		return slices.DeleteFunc(e.Search(words, 3*fewTerms, ref.Volume, ref.Concept), func(x ref.Ref) bool { return slices.Contains(first, x) })
+	})
+}
+
+// look returns the cards of some things and of the things that a function finds in the books of each subject.
+func (t terms) look(ctx context.Context, refs []ref.Ref, find func(e *library.Edition) []ref.Ref) ([]ref.Card, error) {
 	for _, subject := range t.content.Subjects() {
 		e, err := t.content.Current(ctx, subject)
 		if errs.KindOf(err) == errs.NotFound {
@@ -48,16 +68,12 @@ func (t terms) find(ctx context.Context, words string, exact bool) ([]ref.Card, 
 		if err != nil {
 			return nil, err
 		}
-		if exact {
-			refs = append(refs, e.Called(words)...)
-		} else {
-			refs = append(refs, e.Search(words, 3*fewTerms, ref.Concept)...)
-		}
+		refs = append(refs, find(e)...)
 	}
 	cards, err := t.cards(ctx, refs)
 	defined, out := map[string]bool{}, make([]ref.Card, 0, len(refs))
 	for _, c := range cards {
-		defined[c.Title] = defined[c.Title] || c.Subtitle != ""
+		defined[c.Title] = defined[c.Title] || c.Ref.Kind == ref.Concept && c.Subtitle != ""
 	}
 	for _, r := range refs {
 		c, ok := cards[r]
@@ -65,7 +81,7 @@ func (t terms) find(ctx context.Context, words string, exact bool) ([]ref.Card, 
 			continue
 		}
 		// A person cannot tell two concepts with one name apart when no book defines the second one yet.
-		if c.Subtitle == "" && (defined[c.Title] || slices.ContainsFunc(out, func(o ref.Card) bool { return o.Title == c.Title })) {
+		if c.Ref.Kind == ref.Concept && c.Subtitle == "" && (defined[c.Title] || slices.ContainsFunc(out, func(o ref.Card) bool { return o.Title == c.Title })) {
 			continue
 		}
 		out = append(out, c)

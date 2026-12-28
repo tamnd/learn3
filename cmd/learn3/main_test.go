@@ -355,6 +355,22 @@ func TestSingle(t *testing.T) {
 	}
 }
 
+func TestReindex(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	do := func(want string, args ...string) {
+		t.Helper()
+		var out bytes.Buffer
+		err := run(t.Context(), append(args, "--data", dir), none, nil, &out, &out)
+		if got := fmt.Sprint(&out, err); !strings.Contains(got, want) {
+			t.Errorf("%q: got %s, want %q", args, got, want)
+		}
+	}
+	do("Run learn3 migrate", "reindex")
+	do("search 0001", "migrate")
+	do("The index is empty.", "reindex")
+	do("this site has no search", "reindex", "--features", "account,blog")
+}
+
 func TestFeatures(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	var out bytes.Buffer

@@ -32,6 +32,8 @@ With a pack of content, people read the books, work on the exercises, keep cards
 
 A person who does not understand something asks a question at that place in the book, and other people answer it with a hint or a solution. Articles, shared notes and the prompts at the end of a chapter have comments. A reader reports an error in a book, and an editor sees what is still open. A learner gives a proof to other people, and they write remarks on its steps. [docs/discussion.md](docs/discussion.md) has the rules.
 
+One box finds all of this: the books, your notes, the posts, the articles and the questions. You can leave out accents, and you can write a formula. [docs/search.md](docs/search.md) says why one result is above another.
+
 For one person on one computer, `learn3 serve --single` is enough. It has the library, the notes and your study, with no account and no settings file.
 
 ## Use as a library

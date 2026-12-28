@@ -1,0 +1,100 @@
+en | matrix | matrix
+en | matrices | matrix
+en | rank | rank
+en | the rank of a matrix | rank
+en | what is the rank of a matrix? | rank
+en | row rank column rank | row-rank
+en | row space | row-space
+en | inverse of a matrix | inverse
+en | invertible matrix | inverse
+en | product of matrices | product
+en | matrix product | product
+en | determinant | det
+en | determinants | det
+en | determinant of a product | det-product
+en | \det(AB) | det-product
+en | $\det A$ | det or det-product
+en | vector space | vector-space
+en | vector spaces | vector-space
+en | "vector space" axioms | vector-space
+en | subspace | subspace
+en | basis | basis
+en | basis of a vector space | basis
+en | dimension | dimension
+en | \dim V | dimension
+en | linearly independent vectors | independence
+en | linear independence | independence
+en | linear map | linear-map
+en | kernel | kernel
+en | \ker T | kernel
+en | kernel of a linear map | kernel
+en | image | image
+en | rank nullity | rank-nullity
+en | \dim \ker T | rank-nullity
+en | eigenvalue | eigenvalue
+en | eigenvalues of a symmetric matrix | spectral
+en | spectral theorem | spectral
+en | orthogonal projection | projection
+en | nearest vector | projection
+en | gram schmidt | gram-schmidt
+en | group | group
+en | normal subgroup | normal
+en | normalizer | normalizer
+en | lagrange | lagrange
+en | order of a subgroup | lagrange
+en | sylow | sylow
+en | homomorphism of groups | homomorphism
+en | ring | ring
+en | ideal of a ring | ideal
+en | field | field
+en | limit of a sequence | limit
+en | cauchy sequence | cauchy
+en | continuous functions | continuity
+en | derivative | derivative
+en | chain rule | chain-rule
+en | mean value theorem | mean-value
+en | integral | integral
+en | \int_a^b f | integral or fundamental
+en | integration by parts | parts
+en | geometric series | series
+en | how many primes are there | prime
+en | euclidean algorithm | gcd
+en | modulo | congruence
+en | fermat | fermat
+en | bayes theorem | bayes
+en | expected value | expectation
+en | variance | variance
+en | pigeonhole | pigeonhole
+en | induction | induction
+en | open cover | compact
+vi | ma trận | matrix
+vi | ma tran | matrix
+vi | hạng | rank
+vi | hang | rank
+vi | hạng của ma trận | rank
+vi | hang cua ma tran | rank
+vi | không gian hàng | row-space
+vi | khong gian hang | row-space
+vi | ma trận nghịch đảo | inverse
+vi | nghich dao | inverse
+vi | tích ma trận | product
+vi | dinh thuc | det
+vi | định thức của tích | det-product
+vi | khong gian vecto | vector-space
+vi | "không gian con" | subspace
+vi | co so | basis
+vi | cơ sở của không gian vectơ | basis
+vi | so chieu | dimension
+vi | doc lap tuyen tinh | independence
+vi | ánh xạ tuyến tính | linear-map
+vi | hat nhan | kernel
+vi | gia tri rieng | eigenvalue
+vi | nhom con chuan tac | normal
+vi | iđêan của vành | ideal
+vi | trường | field
+vi | giới hạn của dãy | limit
+vi | dao ham | derivative
+vi | tich phan tung phan | parts
+vi | so nguyen to | prime
+vi | uoc chung lon nhat | gcd
+vi | ky vong | expectation

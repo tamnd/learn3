@@ -116,6 +116,7 @@ Do not give the password on the command line, because other users of the compute
 | `learn3 pack` | Installs the content of a subject, goes back to the edition before, or checks a pack. See [Content](#content) |
 | `learn3 note sync` | Makes a folder of Markdown files and your notes equal. It runs on your own computer. See [Notes as files](notes.md) |
 | `learn3 review` | Shows your cards in the terminal and sends your answers to the site. It runs on your own computer, with an API token that has `study:read` and `study:write` |
+| `learn3 reindex` | Empties the index of [the search](search.md), and the server makes it again. The server can run at the same time |
 | `learn3 doctor` | Looks for problems and says how to correct them. With `--quiet` it shows only the problems |
 | `learn3 version` | Shows the version |
 
@@ -132,9 +133,9 @@ learn3 serve
 | --- | --- | --- |
 | `account` | People, the sign-in and the settings | |
 | `post` | Posts, replies and the timeline | `account` |
-| `react` | Reactions below posts and articles | `post` or `blog` |
+| `react` | Reactions below posts, articles and answers | `post`, `blog` or `discuss` |
 | `list` | Lists of people with a timeline | `post` |
-| `tag` | A page for each tag, and the posts about a theorem | `post` or `blog` |
+| `tag` | A page for each tag, and the posts about a theorem | `post`, `blog` or `discuss` |
 | `library` | The content of the packs | `account` |
 | `practice` | The work on exercises: a try, a hint, the solution and the result | `library` |
 | `progress` | What a person read, and what they know of each concept | `library` |
@@ -142,6 +143,8 @@ learn3 serve
 | `path` | Paths to a goal, step by step | `library` |
 | `note` | Notes and the daily log | `account` |
 | `blog` | Articles, series and feeds | `account` |
+| `discuss` | Questions, comments, talks, reports of errors in the books and checks of proofs | `account` |
+| `search` | One box for the books, the notes and all other texts | One of `library`, `note`, `post`, `blog` and `discuss` |
 | `moderate` | Reports and the work of the moderators | `account` |
 
 A feature that is not in the list has no tables, no pages and no routes. You can add one later: change the setting and run `learn3 migrate`. All commands must have the same setting, so put it into the settings file.

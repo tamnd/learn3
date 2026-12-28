@@ -1,0 +1,50 @@
+matrix | Matrix | An $m\times n$ matrix is a table of $mn$ real numbers in $m$ rows and $n$ columns. | Ma trận | Một ma trận cỡ $m\times n$ là một bảng gồm $mn$ số thực xếp thành $m$ hàng và $n$ cột.
+rank | Rank | The rank of a matrix $A$ is the number of pivots of its reduced echelon form. | Hạng | Hạng của ma trận $A$ là số trụ của dạng bậc thang rút gọn của nó.
+row-rank | Row rank equals column rank | The row space and the column space of a matrix have the same dimension: $\dim C(A^T)=\dim C(A)=\rank A$. | Hạng theo hàng bằng hạng theo cột | Không gian hàng và không gian cột của một ma trận có cùng số chiều: $\dim C(A^T)=\dim C(A)=\rank A$.
+row-space | Row space | The span of the rows of a matrix $A$ is the row space of $A$, a subspace of $\mathbb{R}^n$. | Không gian hàng | Bao tuyến tính của các hàng của ma trận $A$ là không gian hàng của $A$, một không gian con của $\mathbb{R}^n$.
+inverse | Inverse matrix | A square matrix $A$ is invertible when there is a matrix $A^{-1}$ with $AA^{-1}=I$. | Ma trận nghịch đảo | Ma trận vuông $A$ khả nghịch khi có ma trận $A^{-1}$ với $AA^{-1}=I$.
+product | Product of matrices | The product $AB$ has the columns $Ab_1$ to $Ab_p$. It is defined when the number of columns of $A$ is the number of rows of $B$. | Tích ma trận | Tích $AB$ có các cột $Ab_1$ đến $Ab_p$. Nó xác định khi số cột của $A$ bằng số hàng của $B$.
+det | Determinant | The determinant $\det A$ of a square matrix is the signed volume of the box of its columns. | Định thức | Định thức $\det A$ của một ma trận vuông là thể tích có dấu của hộp tạo bởi các cột.
+det-product | Determinant of a product | For square matrices $\det(AB)=\det A\,\det B$. | Định thức của tích | Với các ma trận vuông, $\det(AB)=\det A\,\det B$.
+vector-space | Vector space | A vector space is a set with addition and scaling that satisfy eight axioms. | Không gian vectơ | Không gian vectơ là một tập hợp có phép cộng và phép nhân với số thỏa mãn tám tiên đề.
+subspace | Subspace | A subset $U$ of $V$ is a subspace when it has zero and is closed under addition and scaling. | Không gian con | Tập con $U$ của $V$ là không gian con khi nó chứa vectơ không và đóng với phép cộng và phép nhân.
+basis | Basis | A basis of a vector space is a list of vectors that is independent and spans the space. | Cơ sở | Một cơ sở của không gian vectơ là một họ vectơ độc lập và sinh ra không gian đó.
+dimension | Dimension | The dimension $\dim V$ is the number of vectors in each basis. | Số chiều | Số chiều $\dim V$ là số vectơ trong mỗi cơ sở.
+independence | Linear independence | Vectors are linearly independent when only the zero combination gives the zero vector. | Độc lập tuyến tính | Các vectơ độc lập tuyến tính khi chỉ có tổ hợp tầm thường cho vectơ không.
+linear-map | Linear map | A map $T\colon V\to W$ is linear when $T(u+v)=Tu+Tv$ and $T(cu)=cTu$. | Ánh xạ tuyến tính | Ánh xạ $T\colon V\to W$ là tuyến tính khi $T(u+v)=Tu+Tv$ và $T(cu)=cTu$.
+kernel | Kernel | The kernel $\ker T$ of a linear map is the set of vectors that $T$ sends to zero. | Hạt nhân | Hạt nhân $\ker T$ của một ánh xạ tuyến tính là tập các vectơ mà $T$ biến thành không.
+image | Image | The image $\im T$ is the set of all values of $T$. | Ảnh | Ảnh $\im T$ là tập mọi giá trị của $T$.
+rank-nullity | Rank-nullity theorem | For a linear map $\dim\ker T+\dim\im T=\dim V$. | Định lý hạng và số khuyết | Với một ánh xạ tuyến tính, $\dim\ker T+\dim\im T=\dim V$.
+eigenvalue | Eigenvalue | A number $\lambda$ is an eigenvalue of $A$ when $Av=\lambda v$ for a vector $v$ that is not zero. | Giá trị riêng | Số $\lambda$ là giá trị riêng của $A$ khi $Av=\lambda v$ với một vectơ $v$ khác không.
+spectral | Spectral theorem | Each real symmetric matrix has an orthonormal basis of eigenvectors, and its eigenvalues are real. | Định lý phổ | Mỗi ma trận đối xứng thực có một cơ sở trực chuẩn gồm các vectơ riêng, và các giá trị riêng của nó là số thực.
+projection | Orthogonal projection | The orthogonal projection onto a subspace gives the nearest vector of the subspace. | Phép chiếu vuông góc | Phép chiếu vuông góc lên một không gian con cho vectơ gần nhất của không gian con đó.
+gram-schmidt | Gram-Schmidt process | The process makes an orthonormal basis from any basis. | Quá trình Gram-Schmidt | Quá trình này tạo ra một cơ sở trực chuẩn từ một cơ sở bất kỳ.
+group | Group | A group is a set with an associative product, an identity and inverses. | Nhóm | Nhóm là một tập hợp có phép nhân kết hợp, phần tử đơn vị và phần tử nghịch đảo.
+normal | Normal subgroup | A subgroup $N$ is normal when $gNg^{-1}=N$ for each $g$ in $G$. | Nhóm con chuẩn tắc | Nhóm con $N$ là chuẩn tắc khi $gNg^{-1}=N$ với mọi $g$ thuộc $G$.
+normalizer | Normalizer | The normalizer $N_G(H)$ is the largest subgroup in which $H$ is normal. | Nhóm chuẩn hóa | Nhóm chuẩn hóa $N_G(H)$ là nhóm con lớn nhất mà trong đó $H$ chuẩn tắc.
+lagrange | Lagrange's theorem | The order of a subgroup divides the order of a finite group. | Định lý Lagrange | Cấp của một nhóm con chia hết cấp của nhóm hữu hạn.
+sylow | Sylow theorems | A finite group has a subgroup of order $p^k$ for the largest power of $p$ that divides its order. | Các định lý Sylow | Một nhóm hữu hạn có nhóm con cấp $p^k$ với lũy thừa lớn nhất của $p$ chia hết cấp của nó.
+homomorphism | Group homomorphism | A map $f\colon G\to H$ is a homomorphism when $f(ab)=f(a)f(b)$. | Đồng cấu nhóm | Ánh xạ $f\colon G\to H$ là đồng cấu khi $f(ab)=f(a)f(b)$.
+ring | Ring | A ring has an addition and a product, and the product distributes over the addition. | Vành | Vành có phép cộng và phép nhân, và phép nhân phân phối với phép cộng.
+ideal | Ideal | An ideal of a ring is closed under addition and under products with each element of the ring. | Iđêan | Iđêan của một vành đóng với phép cộng và với phép nhân với mọi phần tử của vành.
+field | Field | A field is a commutative ring in which each element but zero has an inverse. | Trường | Trường là một vành giao hoán mà mỗi phần tử khác không đều có nghịch đảo.
+limit | Limit of a sequence | A sequence $a_n$ has the limit $L$ when for each $\varepsilon>0$ the terms are nearer to $L$ than $\varepsilon$ from some place on. | Giới hạn của dãy số | Dãy $a_n$ có giới hạn $L$ khi với mọi $\varepsilon>0$, từ một chỗ nào đó các số hạng gần $L$ hơn $\varepsilon$.
+cauchy | Cauchy sequence | In a Cauchy sequence the terms come near to each other. In the real numbers each one has a limit. | Dãy Cauchy | Trong dãy Cauchy các số hạng tiến lại gần nhau. Trong tập số thực, mỗi dãy như vậy có giới hạn.
+continuity | Continuous function | A function is continuous at $a$ when $\lim_{x\to a}f(x)=f(a)$. | Hàm số liên tục | Hàm số liên tục tại $a$ khi $\lim_{x\to a}f(x)=f(a)$.
+derivative | Derivative | The derivative $f'(a)$ is the limit of the slopes $\frac{f(x)-f(a)}{x-a}$. | Đạo hàm | Đạo hàm $f'(a)$ là giới hạn của các hệ số góc $\frac{f(x)-f(a)}{x-a}$.
+chain-rule | Chain rule | The derivative of $f(g(x))$ is $f'(g(x))g'(x)$. | Quy tắc chuỗi | Đạo hàm của $f(g(x))$ là $f'(g(x))g'(x)$.
+mean-value | Mean value theorem | Between $a$ and $b$ there is a point $c$ where the derivative is the mean slope. | Định lý giá trị trung bình | Giữa $a$ và $b$ có một điểm $c$ mà tại đó đạo hàm bằng hệ số góc trung bình.
+integral | Integral | The integral $\int_a^b f$ is the limit of sums of areas. | Tích phân | Tích phân $\int_a^b f$ là giới hạn của tổng các diện tích.
+fundamental | Fundamental theorem of calculus | If $F'=f$, then $\int_a^b f=F(b)-F(a)$. | Định lý cơ bản của giải tích | Nếu $F'=f$ thì $\int_a^b f=F(b)-F(a)$.
+parts | Integration by parts | The rule $\int uv'=uv-\int u'v$ comes from the product rule. | Tích phân từng phần | Quy tắc $\int uv'=uv-\int u'v$ đến từ quy tắc tích.
+series | Geometric series | For $|q|<1$ the sum is $\sum q^n=\frac{1}{1-q}$. | Chuỗi hình học | Với $|q|<1$, tổng là $\sum q^n=\frac{1}{1-q}$.
+prime | Prime number | A prime has exactly two divisors. There are infinitely many primes. | Số nguyên tố | Số nguyên tố có đúng hai ước. Có vô hạn số nguyên tố.
+gcd | Greatest common divisor | The Euclidean algorithm finds $\gcd(a,b)$ with divisions. | Ước chung lớn nhất | Thuật toán Euclid tìm $\gcd(a,b)$ bằng các phép chia.
+congruence | Congruence | Two numbers are congruent modulo $n$, $a\equiv b\pmod n$, when $n$ divides the difference. | Đồng dư | Hai số đồng dư modulo $n$, $a\equiv b\pmod n$, khi $n$ chia hết hiệu của chúng.
+fermat | Fermat's little theorem | If $p$ is a prime, then $a^p\equiv a\pmod p$. | Định lý Fermat nhỏ | Nếu $p$ là số nguyên tố thì $a^p\equiv a\pmod p$.
+bayes | Bayes' theorem | It turns the probability of $B$ given $A$ into the probability of $A$ given $B$. | Định lý Bayes | Định lý đổi xác suất của $B$ khi biết $A$ thành xác suất của $A$ khi biết $B$.
+expectation | Expected value | The expected value of a random variable is the mean of its values, weighted by their probability. | Kỳ vọng | Kỳ vọng của một biến ngẫu nhiên là trung bình các giá trị của nó theo xác suất.
+variance | Variance | The variance $\operatorname{Var}(X)$ is the expected value of the square of the distance from the mean. | Phương sai | Phương sai $\operatorname{Var}(X)$ là kỳ vọng của bình phương khoảng cách đến trung bình.
+pigeonhole | Pigeonhole principle | If $n+1$ things are in $n$ boxes, then one box has two of them. | Nguyên lý Dirichlet | Nếu xếp $n+1$ vật vào $n$ hộp thì có một hộp chứa ít nhất hai vật.
+induction | Mathematical induction | Prove the first case, and prove that each case gives the next one. | Quy nạp toán học | Chứng minh trường hợp đầu, rồi chứng minh mỗi trường hợp kéo theo trường hợp sau.
+compact | Compact space | A space is compact when each open cover has a finite subcover. | Không gian compact | Một không gian là compact khi mỗi phủ mở có một phủ con hữu hạn.

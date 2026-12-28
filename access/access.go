@@ -9,6 +9,7 @@ import (
 
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
 )
 
 // Level says how far a thing is shared.
@@ -88,6 +89,17 @@ func (v Viewer) Where(table string) (sql string, args []any) {
 		args = append(args, db.List(v.Spaces))
 	}
 	return sql + ")", args
+}
+
+// Text is a text with the people who can read it. A feature gives its texts in this form to a search.
+type Text struct {
+	Ref    ref.Ref
+	Author id.ID
+	Audience
+	Lang  string // empty when the feature does not know it
+	Title string // from doc.Mixed, as the body
+	Body  string
+	At    id.ID // has the time when it came to its readers. No two texts have the same one
 }
 
 type viewerKey struct{}
