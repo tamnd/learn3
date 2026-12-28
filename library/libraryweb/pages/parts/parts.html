@@ -17,7 +17,7 @@
 {{range .}}<li><a class="thing" href="{{.URL}}"><b>{{.Heading}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a></li>
 {{end}}</ul>{{end}}
 
-{{define "write"}}{{with .Post}} <a href="{{.}}">{{t "write"}}</a>{{end}}{{with .Note}} <a href="{{.}}">{{t "write_note"}}</a>{{end}}{{end}}
+{{define "write"}}{{with .Post}} <a href="{{.}}">{{t "write"}}</a>{{end}}{{with .Note}} <a href="{{.}}">{{t "write_note"}}</a>{{end}}{{with .Path}} <a href="{{.}}">{{t "make_path"}}</a>{{end}}{{end}}
 
 {{define "talk"}}{{.Notes}}{{.Articles}}{{if .Posts}}<section class="talk"><h2 id="posts">{{t "posts"}}</h2>
 {{.Posts}}</section>{{end}}{{end}}

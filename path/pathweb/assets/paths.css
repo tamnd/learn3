@@ -1,0 +1,23 @@
+/* The pages of the paths. A step has a round field at its left, and a check in it when the step is done. */
+.ticks { margin: 0 0 1.5rem; padding: 0; list-style: none; }
+.ticks > li { display: flex; align-items: flex-start; gap: .85rem; padding: .5rem 0; scroll-margin-top: 1rem; }
+.ticks > li > div { min-width: 0; padding-top: .15rem; }
+.ticks a { color: inherit; }
+.ticks .number, .next-of .number { margin-right: .15rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ticks p { margin: .15rem 0 0; font-size: .875rem; }
+.ticks .did > div { color: var(--ink-3); }
+.tick { flex: none; display: grid; place-items: center; width: 1.625rem; height: 1.625rem; min-height: 0; padding: 0; background: var(--fill-2); border-radius: 50%; color: transparent; }
+.tick .icon { width: 1.125rem; height: 1.125rem; stroke-width: 2.25; }
+button.tick:hover { color: var(--ink-2); }
+.tick.on, button.tick.on:hover { background: var(--strong); color: var(--on-strong); }
+span.tick.on { background: var(--fill-2); color: var(--ink-2); }
+.told.book { margin: .75rem 0; }
+.told.book summary { width: auto; color: var(--ink); font-weight: 600; }
+.told.book summary .quiet, h2 > .quiet, h3 > .quiet { margin-left: .25rem; font-size: .875rem; font-weight: 400; }
+.next .row { align-items: center; }
+.next .row > p { flex: 1 1 14rem; }
+.next-of { color: inherit; font-weight: 600; }
+.state.next .said, .state.next > .quiet { margin-top: .5rem; }
+.said { white-space: pre-line; }
+.goals .moves { margin-left: 0; }
+.thing .start { display: -webkit-box; margin-top: .15rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--ink-3); }

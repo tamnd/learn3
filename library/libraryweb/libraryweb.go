@@ -37,6 +37,9 @@ type Options struct {
 	// Notes returns the notes of the viewer on a page as HTML. The page is about one thing, and a section shows others, as its theorems. Without it, the pages have no notes.
 	Notes func(r *http.Request, page ref.Ref, others ...ref.Ref) (template.HTML, error)
 
+	// Path is the address of the form for a path to a goal, as "/paths/new". The page of a concept or a book adds the parameter "goal" with the reference. Without it, there is no link.
+	Path string
+
 	// Practice returns the place where the viewer works on an exercise, as HTML. It gets the hint and the solution, each empty when there is none, and shows them at the right moment. The page of an exercise has it in the place of the hint and the solution. An empty result, as for a visitor, leaves them as they are.
 	Practice func(r *http.Request, exercise ref.Ref, hint, solution template.HTML) (template.HTML, error)
 
@@ -107,8 +110,8 @@ func rest(r *http.Request, name string) string {
 	return first + "/" + more
 }
 
-// forms are the addresses of the forms for a post and for a note about something. They are empty for a visitor, who cannot write.
-type forms struct{ Post, Note string }
+// forms are the addresses of the forms for a post, for a note and for a path about something. They are empty for a visitor, who cannot write.
+type forms struct{ Post, Note, Path string }
 
 func (a *Web) forms(r *http.Request, about ref.Ref) (f forms) {
 	if !access.From(r.Context()).SignedIn() {
@@ -119,6 +122,9 @@ func (a *Web) forms(r *http.Request, about ref.Ref) (f forms) {
 	}
 	if a.opt.Note != "" {
 		f.Note = a.opt.Note + "?ref=" + url.QueryEscape(about.String())
+	}
+	if a.opt.Path != "" && (about.Kind == ref.Concept || about.Kind == ref.Volume) {
+		f.Path = a.opt.Path + "?goal=" + url.QueryEscape(about.String())
 	}
 	return f
 }
@@ -293,6 +299,7 @@ type volumeData struct {
 	Name     Name
 	Needs    []Link
 	Map      string // empty for a volume that defines no concept
+	Path     string // the form for a path to this book, or empty
 	Chapters []chapter
 	Read     int // how many of the sections the viewer read
 	All      int
@@ -307,6 +314,7 @@ type chapter struct {
 
 func (a *Web) volume(w http.ResponseWriter, r *http.Request, b *book, v *pack.Volume) error {
 	d := volumeData{Subject: Link{URL: "/" + b.Info.Subject, Name: b.name(b.Info.Title)}, Code: v.Code, Name: b.name(v.Title), Rights: b.rights()}
+	d.Path = a.forms(r, ref.Ref{Kind: ref.Volume, Key: b.Info.Subject + "/" + v.Code}).Path
 	for _, code := range v.Needs {
 		if n := b.Volume(code); n != nil {
 			d.Needs = append(d.Needs, b.volume(n))

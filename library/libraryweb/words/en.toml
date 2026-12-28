@@ -37,6 +37,7 @@ map_part = "It opens many concepts, so the map shows only some of them."
 to_concept = "Go to the page of the concept"
 write = "Write a post about it"
 write_note = "Write a note about it"
+make_path = "Make a path to it"
 posts = "Posts about it"
 
 [volumes]

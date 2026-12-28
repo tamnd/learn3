@@ -37,6 +37,7 @@ map_part = "Khái niệm này mở đường cho nhiều khái niệm khác nên
 to_concept = "Đến trang của khái niệm"
 write = "Viết bài về mục này"
 write_note = "Viết ghi chú về mục này"
+make_path = "Lập lộ trình đến đây"
 posts = "Bài đăng về mục này"
 
 [volumes]

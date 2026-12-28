@@ -1,0 +1,14 @@
+{{define "head"}}{{template "sheets"}}{{end}}
+{{define "title"}}{{t "check"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<p class="quiet">{{t "question" $d.Number $d.Most}} · {{t "still_open" $d.Open}}</p>
+<h1>{{$d.Concept.Heading}}</h1>
+<p>{{t "do_you"}}</p>
+{{if $d.Exercise.URL}}<a class="card" href="{{$d.Exercise.URL}}" target="_blank"><span class="quiet">{{t "as_here"}}</span><b>{{$d.Exercise.Heading}}</b>{{with $d.Start}}<span class="start">{{.}}</span>{{end}}</a>{{end}}
+<form class="actions" method="post" action="/paths/check">
+{{range $d.Goals}}<input type="hidden" name="goal" value="{{.}}">{{end}}{{range $d.No}}<input type="hidden" name="no" value="{{.}}">{{end}}{{if $d.Before}}<input type="hidden" name="before" value="true">{{end}}
+<input type="hidden" name="concept" value="{{$d.Concept.Ref}}"><input type="hidden" name="n" value="{{$d.Number}}">
+<button name="answer" value="can">{{t "can"}}</button> <button name="answer" value="seen">{{t "saw"}}</button> <button name="answer" value="new">{{t "is_new"}}</button>
+</form>
+<p class="quiet">{{t "check_how"}} <a href="{{$d.Stop}}">{{t "stop"}}</a></p>
+{{end}}

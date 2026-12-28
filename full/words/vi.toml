@@ -9,3 +9,6 @@ nothing_here = "Ở đây chưa có gì."
 [errors]
 "there is no such exercise" = "không có bài tập này"
 "there is no such section" = "không có mục này"
+"all goals of a path are from one subject" = "mọi mục tiêu của một lộ trình phải cùng một môn"
+"there is nothing with the name %s" = "không có gì mang tên %s"
+"a goal is a concept, a section or a book" = "mục tiêu là một khái niệm, một mục hoặc một cuốn sách"
