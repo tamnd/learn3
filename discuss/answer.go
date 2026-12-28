@@ -29,7 +29,7 @@ func (s *Service) Say(ctx context.Context, v access.Viewer, thread id.ID, n Say)
 	case err != nil:
 		return Comment{}, err
 	case !t.Deleted.IsZero():
-		return Comment{}, errs.New(errs.Denied, "the question is not here any more, so nobody can answer it")
+		return Comment{}, errs.New(errs.Denied, "this text is not here any more, so nobody can answer it")
 	case t.Hidden:
 		return Comment{}, errHidden
 	}
@@ -123,7 +123,7 @@ func gives(t thread, c comment) error {
 	case "":
 		return nil
 	case Hint, Solution:
-		if c.ReplyTo == 0 && t.About.Kind == ref.Exercise {
+		if c.ReplyTo == 0 && t.Kind == Question && t.About.Kind == ref.Exercise {
 			return nil
 		}
 		return errs.Field("gives", "only an answer to a question about an exercise is a hint or a solution")
@@ -139,7 +139,7 @@ func fits(tx *db.Tx, kind Kind, c comment) error {
 		return err
 	}
 	switch {
-	case n == 0 && kind != Question:
+	case n == 0 && kind.Room():
 		return errClosed
 	case n == 0:
 		return errGone

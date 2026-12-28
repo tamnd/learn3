@@ -570,8 +570,19 @@ func TestStaff(t *testing.T) {
 		w.ok(w.SetRole(ctx, kim, Moderator))
 		v, err := w.Open(ctx, w.signIn("kim"))
 		w.ok(err)
-		if !v.Staff {
+		if !v.Staff || !v.Editor {
 			w.t.Fatalf("%+v", v)
+		}
+		lan := w.add("lan")
+		w.ok(w.SetRole(ctx, lan, Editor))
+		if v, err = w.Open(ctx, w.signIn("lan")); err != nil || v.Staff || !v.Editor {
+			w.t.Fatalf("the editor is %+v, %v", v, err)
+		}
+		if list, err := w.Staff(ctx); err != nil || !slices.Equal(list, []id.ID{kim}) {
+			w.t.Errorf("the staff is %v, %v", list, err)
+		}
+		if link, err := w.NewInvite(ctx, lan, 100); err != nil || link.Uses != 1 {
+			w.t.Errorf("an editor made the invite %+v, %v", link, err)
 		}
 		link, err := w.NewInvite(ctx, kim, 100)
 		w.ok(err)

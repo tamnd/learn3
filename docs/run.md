@@ -110,7 +110,7 @@ Do not give the password on the command line, because other users of the compute
 | `learn3 init` | Writes the settings file, makes the tables and adds the first owner |
 | `learn3 serve` | Runs the server. It does not start when `learn3 migrate` has work to do |
 | `learn3 migrate` | Makes the tables, or changes them for this version, and says what it did |
-| `learn3 user` | Adds a person, gives a new password or a role, and closes or opens an account. `learn3 user help` shows how |
+| `learn3 user` | Adds a person, gives a new password or a role, and closes or opens an account. The roles are member, editor, moderator and owner. An editor sorts the [reports of errors in the books](discussion.md#errors-in-the-books). `learn3 user help` shows how |
 | `learn3 backup` | Writes a backup now. With `--verify` it reads the backup again and checks all of it |
 | `learn3 restore` | Brings a backup into a data folder without a database |
 | `learn3 pack` | Installs the content of a subject, goes back to the edition before, or checks a pack. See [Content](#content) |

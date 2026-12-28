@@ -23,7 +23,7 @@
 <ul>
 {{range .Notes}}{{template "scrap" .}}
 {{end}}</ul></section>
-{{if .Write}}<button type="button" class="slip write-note" popover="manual">{{icon "edit"}}{{t "write_note"}}</button>
+{{if .Write}}<div class="slip choose" popover="manual"><button type="button" class="write-note">{{icon "edit"}}{{t "write_note"}}</button>{{with .Error}}<a class="button tell" href="{{.}}?about={{$.Page}}">{{icon "report"}}{{t "tell"}}</a>{{end}}</div>
 <form class="slip new-scrap" method="post" action="/notes/margin" autocomplete="off" popover data-lost="{{t "not_saved"}}" data-long="{{t "too_long"}}" data-mark="{{t "a_note"}}">
 <input type="hidden" name="page" value="{{.Page}}">{{range .Fields}}<input type="hidden" name="{{.}}">{{end}}
 <blockquote></blockquote>

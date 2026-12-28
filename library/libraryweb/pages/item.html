@@ -18,6 +18,7 @@
 {{end}}
 {{with $d.Uses}}<h2>{{t "uses"}}</h2>
 {{template "cards" .}}{{end}}
+{{$d.Errors}}
 {{template "rights" $d.Rights}}{{end}}
 {{template "talk" $d.Talk}}
 {{end}}

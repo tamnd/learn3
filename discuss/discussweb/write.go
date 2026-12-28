@@ -122,7 +122,9 @@ func (a *Web) previewAsk(w http.ResponseWriter, r *http.Request, d asking) (err 
 	return a.web.Show(w, r, "ask", d)
 }
 
-// myThread returns the question of the address when the viewer asked it.
+var errNotMine = errs.New(errs.Denied, "only the author can change a text")
+
+// myThread returns the question or the report of the address when the viewer wrote it.
 func (a *Web) myThread(r *http.Request) (*discuss.Thread, error) {
 	x, err := number(r.PathValue("id"))
 	if err != nil {
@@ -135,6 +137,9 @@ func (a *Web) myThread(r *http.Request) (*discuss.Thread, error) {
 	case t.Removed:
 		return nil, errPage
 	case t.Author.ID != viewer(r).User || !viewer(r).SignedIn():
+		if t.Kind == discuss.Erratum {
+			return nil, errNotMine
+		}
 		return nil, errs.New(errs.Denied, "only the person who asked can do this")
 	}
 	return &t, a.s.Finish(r.Context(), a.view(r), []*discuss.Thread{&t})
@@ -144,6 +149,9 @@ func (a *Web) changePage(w http.ResponseWriter, r *http.Request) error {
 	t, err := a.myThread(r)
 	if err != nil {
 		return err
+	}
+	if t.Kind == discuss.Erratum {
+		return a.web.Show(w, r, "fault", telling{Text: t.Text, Card: t.Card, Edit: t, Version: t.Version})
 	}
 	return a.web.Show(w, r, "ask", asking{Title: t.Title, Text: t.Text, Tried: t.Tried, Card: t.Card, Edit: t, Version: t.Version})
 }
@@ -156,6 +164,9 @@ func (a *Web) change(w http.ResponseWriter, r *http.Request) error {
 	t, err := a.myThread(r)
 	if err != nil {
 		return err
+	}
+	if t.Kind == discuss.Erratum {
+		return a.changeFault(w, r, f, t)
 	}
 	d := asking{Title: f.Get("title"), Text: lines(f.Get("text")), Tried: lines(f.Get("tried")), Card: t.Card, Edit: t}
 	d.Version, _ = strconv.Atoi(f.Get("version")) // zero is an old version, and the service says so
@@ -186,7 +197,7 @@ func (a *Web) sureThread(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "delete", sure{true, t.URL() + "/delete", t.URL(), t.Lang, t.Heading, t.HTML})
+	return a.web.Show(w, r, "delete", sure{t.Kind == discuss.Question, t.URL() + "/delete", t.URL(), t.Lang, t.Heading, t.HTML})
 }
 
 func (a *Web) deleteThread(w http.ResponseWriter, r *http.Request) error {
@@ -196,6 +207,9 @@ func (a *Web) deleteThread(w http.ResponseWriter, r *http.Request) error {
 	}
 	if err := a.s.Delete(r.Context(), viewer(r), t.ID); err != nil {
 		return err
+	}
+	if t.Kind == discuss.Erratum {
+		return to(w, r, "/questions/errors?done=gone")
 	}
 	return to(w, r, "/questions?done=delete")
 }
@@ -245,7 +259,7 @@ func (d draft) Action() string {
 	switch {
 	case d.Edit != nil:
 		return add("/comments/"+d.Edit.ID.String()+"/edit", d.Key)
-	case d.Room():
+	case d.Thread.Kind.Room():
 		return d.Back()
 	}
 	return d.Thread.URL() + "/comments"
@@ -368,7 +382,7 @@ func (a *Web) preview(w http.ResponseWriter, r *http.Request, d draft) (err erro
 func (a *Web) mine(r *http.Request) (*discuss.Comment, discuss.Thread, error) {
 	c, t, err := a.one(r, r.PathValue("id"))
 	if err == nil && (c.Author.ID != viewer(r).User || !viewer(r).SignedIn()) {
-		return nil, t, errs.New(errs.Denied, "only the author can change a text")
+		return nil, t, errNotMine
 	}
 	return c, t, err
 }
@@ -408,7 +422,7 @@ func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
 func (a *Web) deletable(r *http.Request) (*discuss.Comment, discuss.Thread, error) {
 	c, t, err := a.one(r, r.PathValue("id"))
 	if err == nil && c.Author.ID != viewer(r).User && !owns(viewer(r), t) {
-		return nil, t, errs.New(errs.Denied, "only the author can change a text")
+		return nil, t, errNotMine
 	}
 	return c, t, err
 }
@@ -435,7 +449,7 @@ func (a *Web) deleteComment(w http.ResponseWriter, r *http.Request) error {
 		return to(w, r, "/questions?done=gone")
 	}
 	q := url.Values{"done": {"gone"}}
-	if t.Kind != discuss.Question {
+	if t.Kind.Room() {
 		maps.Copy(q, key(r))
 	}
 	return to(w, r, add(t.URL(), q))

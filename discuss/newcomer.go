@@ -13,7 +13,7 @@ import (
 type Newcomers struct {
 	Days      int // the age of the account
 	Stayed    int // the number of texts that stayed up
-	Questions int // how many questions a new person can ask in 24 hours
+	Questions int // how many questions and reports a new person can write in 24 hours
 	Answers   int // how many answers and replies in 24 hours
 }
 
@@ -47,5 +47,5 @@ func (s *Service) newcomer(tx *db.Tx, v access.Viewer, answer bool) error {
 	case answer:
 		return errs.New(errs.TooMany, "you are new here, so you can write %d answers in one day. This limit goes away after some days", most)
 	}
-	return errs.New(errs.TooMany, "you are new here, so you can ask %d questions in one day. This limit goes away after some days", most)
+	return errs.New(errs.TooMany, "you are new here, so you can write %d questions and reports in one day. This limit goes away after some days", most)
 }

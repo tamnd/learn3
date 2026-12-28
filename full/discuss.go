@@ -11,6 +11,7 @@ import (
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/blog"
 	"github.com/tamnd/learn3/discuss"
+	"github.com/tamnd/learn3/discuss/discussweb"
 	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/library"
@@ -189,5 +190,81 @@ func work(exercises *practice.Service) func(r *http.Request, exercise ref.Ref) (
 			}
 		}
 		return "", err
+	}
+}
+
+// passage returns the text of a thing in the current edition of its book, for a report of an error.
+func passage(content *library.Service) func(ctx context.Context, thing ref.Ref, lang string) (discuss.Passage, error) {
+	return func(ctx context.Context, thing ref.Ref, lang string) (p discuss.Passage, err error) {
+		f, e, err := present(ctx, content, thing, noSection)
+		if errs.KindOf(err) == errs.NotFound {
+			// The book can have a new edition without the thing, or the site has no such book.
+			if e, err = content.Current(ctx, thing.Subject()); errs.KindOf(err) == errs.NotFound {
+				return p, nil
+			}
+			if err != nil {
+				return p, err
+			}
+			return discuss.Passage{Edition: e.Info.Edition}, nil
+		}
+		if err != nil {
+			return p, err
+		}
+		p.Edition = e.Info.Edition
+		if thing.Kind == ref.Section {
+			at, ok := e.Section(f.Name)
+			if !ok {
+				return p, nil
+			}
+			text, in, err := content.Section(ctx, e, at.Section.Path, lang)
+			if err != nil {
+				return p, err
+			}
+			p.Lang, p.Text, p.Sum = in, library.Words(text), library.Sum(e.Text(at.Section.Title, in), text)
+			return p, nil
+		}
+		i, err := content.Item(ctx, e, f.Name)
+		if err != nil {
+			return p, err
+		}
+		text, in, err := content.Section(ctx, e, i.Section, lang)
+		if err != nil {
+			return p, err
+		}
+		block := library.Block(text, i.Label)
+		all := []string{e.Text(i.Title, in), block}
+		// An error can be in the solution too.
+		for _, kind := range i.Answers {
+			answer, _, err := content.Answer(ctx, e, i.Label, kind, lang)
+			if err != nil {
+				return p, err
+			}
+			all = append(all, answer)
+		}
+		p.Lang, p.Text, p.Sum = in, library.Words(block), library.Sum(all...)
+		return p, nil
+	}
+}
+
+// source says where a thing is in the source of its book, for an issue there.
+func source(content *library.Service) func(ctx context.Context, thing ref.Ref) (discussweb.Source, error) {
+	return func(ctx context.Context, thing ref.Ref) (discussweb.Source, error) {
+		f, e, err := present(ctx, content, thing, noSection)
+		if errs.KindOf(err) == errs.NotFound {
+			return discussweb.Source{}, nil
+		}
+		if err != nil {
+			return discussweb.Source{}, err
+		}
+		s := discussweb.Source{URL: e.Info.Source.URL}
+		if thing.Kind == ref.Section {
+			if at, ok := e.Section(f.Name); ok {
+				s.Section = at.Section.Path
+			}
+			return s, nil
+		}
+		i, err := content.Item(ctx, e, f.Name)
+		s.Label, s.Section = i.Label, i.Section
+		return s, err
 	}
 }

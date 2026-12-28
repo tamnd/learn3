@@ -288,8 +288,10 @@ button.count-of:hover { background: var(--fill-2); }
   .replies { margin-left: 1.25rem; }
 }
 .card + .rows { margin-top: 1rem; }
+.card + .facts { margin-top: .85rem; }
 .given { display: flex; align-items: center; gap: .5rem; margin-left: auto; font-size: 1.125rem; }
 .quoted { padding: .75rem .9rem; background: var(--fill); border-radius: var(--round); }
+blockquote.quoted { margin: .5rem 0 1rem; }
 .quoted > * { margin: 0 0 .25rem; }
 .quoted > :last-child { margin-bottom: 0; }
 .here .quoted, .here .card { background: var(--fill-2); }

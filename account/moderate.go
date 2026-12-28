@@ -30,7 +30,7 @@ func (s *Service) Anybody(ctx context.Context, ids []id.ID) (map[id.ID]access.Pe
 // Staff returns the moderators and the owners.
 func (s *Service) Staff(ctx context.Context) (list []id.ID, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		list, err = tx.All[id.ID]("SELECT id FROM account_user WHERE role >= ? AND "+visible+" ORDER BY id", int(Moderator))
+		list, err = tx.All[id.ID]("SELECT id FROM account_user WHERE role IN (?, ?) AND "+visible+" ORDER BY id", int(Moderator), int(Owner))
 		return err
 	})
 	return list, err

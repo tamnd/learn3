@@ -3,7 +3,6 @@ package note
 import (
 	"context"
 	"encoding/json/v2"
-	"html"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -98,48 +97,9 @@ func (n row) place() *Place {
 // first is the start of a note for a list. A note without a text has the words that it belongs to.
 func (s *Service) first(n row, w written) string {
 	if p := n.place(); w.start == "" && p != nil {
-		return s.quote(p.Quote)
+		return s.html.Quote(p.Quote)
 	}
 	return w.start
-}
-
-// quote makes HTML from a quote. Its formulas are between dollar signs, and a dollar sign or a backslash in the words has a backslash before it.
-func (s *Service) quote(q string) string {
-	var b, part strings.Builder
-	formula := false
-	flush := func() {
-		tex := strings.TrimSpace(part.String())
-		switch {
-		case !formula:
-			b.WriteString(html.EscapeString(part.String()))
-		case tex != "":
-			out, err := "", error(nil)
-			if s.opt.Math != nil {
-				out, err = s.opt.Math.MathML(tex, false)
-			}
-			if out == "" || err != nil {
-				out = `<code class="tex">` + html.EscapeString(tex) + "</code>"
-			}
-			b.WriteString(out)
-		}
-		part.Reset()
-	}
-	for i := 0; i < len(q); i++ {
-		switch {
-		case q[i] == '$':
-			flush()
-			formula = !formula
-			continue
-		case q[i] == '\\' && i+1 < len(q):
-			if formula {
-				part.WriteByte(q[i])
-			}
-			i++
-		}
-		part.WriteByte(q[i])
-	}
-	flush()
-	return b.String()
 }
 
 // At returns the place of a note about a whole thing, with its title and its address.
@@ -216,7 +176,7 @@ func (s *Service) places(ctx context.Context, v access.Viewer, notes []*Note) er
 	for _, n := range notes {
 		if n.Place != nil {
 			refs = append(refs, n.Place.Ref)
-			n.Place.HTML = s.quote(n.Place.Quote)
+			n.Place.HTML = s.html.Quote(n.Place.Quote)
 		}
 	}
 	if len(refs) == 0 || s.opt.Cards == nil {

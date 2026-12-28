@@ -1,6 +1,6 @@
 {{define "title"}}{{t "questions"}}{{with .Data.About}}: {{.Heading}}{{end}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<div class="row title"><h1>{{t "questions"}}</h1>{{if .Viewer.SignedIn}}<a class="button" href="{{$d.Ask}}">{{t "ask"}}</a>{{end}}</div>
+<div class="row title"><h1>{{t "questions"}}</h1>{{if and .Viewer.SignedIn $d.Ask}}<a class="button" href="{{$d.Ask}}">{{if eq $d.Tab "errors"}}{{t "tell"}}{{else}}{{t "ask"}}{{end}}</a>{{end}}</div>
 {{template "said" .}}
 {{with $d.About}}{{template "card" .}}{{end}}
 <nav class="tabs" aria-label="{{t "questions"}}"><ul>
@@ -8,8 +8,10 @@
 <li><a href="/questions/open{{$d.Query}}"{{if eq $d.Tab "open"}} aria-current="page"{{end}}>{{t "open"}}</a></li>
 {{if .Viewer.SignedIn}}<li><a href="/questions/yours{{$d.Query}}"{{if eq $d.Tab "yours"}} aria-current="page"{{end}}>{{t "yours"}}</a></li>
 {{end}}{{if $d.Talks}}<li><a href="/questions/talks{{$d.Query}}"{{if eq $d.Tab "talks"}} aria-current="page"{{end}}>{{t "talks"}}</a></li>
+{{end}}{{if $d.Errors}}<li><a href="/questions/errors{{$d.Query}}"{{if eq $d.Tab "errors"}} aria-current="page"{{end}}>{{t "errors_tab"}}</a></li>
 {{end}}</ul></nav>
+{{if eq $d.Tab "errors"}}<p class="say"><a href="{{$d.Other}}">{{if $d.Every}}{{t "errors_open"}}{{else}}{{t "errors_all"}}{{end}}</a></p>{{end}}
 {{if $d.Threads}}{{template "rows" $d.Threads}}
-{{else}}<p class="empty">{{if $d.Before}}{{t "end"}}{{else if eq $d.Tab "open"}}{{t "nothing_open"}}{{else if eq $d.Tab "yours"}}{{t "nothing_yours"}}{{else if eq $d.Tab "talks"}}{{t "nothing_talks"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
+{{else}}<p class="empty">{{if $d.Before}}{{t "end"}}{{else if eq $d.Tab "open"}}{{t "nothing_open"}}{{else if eq $d.Tab "yours"}}{{t "nothing_yours"}}{{else if eq $d.Tab "talks"}}{{t "nothing_talks"}}{{else if eq $d.Tab "errors"}}{{t "nothing_errors"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
 {{with $d.Next}}<nav class="older"><a href="{{.}}">{{t "older"}}</a></nav>{{end}}
 {{end}}

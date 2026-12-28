@@ -38,18 +38,6 @@ func TestExtract(t *testing.T) {
 	})
 }
 
-func TestQuoteMarkdown(t *testing.T) {
-	for in, want := range map[string]string{
-		"a_b $a_b$ *c* [d]": `a\_b $a_b$ \*c\* \[d\]`,
-		`costs \$5 and \\`:  `costs \$5 and \\`,
-		"- not a list":      `\- not a list`,
-	} {
-		if got := markdown(in); got != want {
-			t.Errorf("%q gives %q", in, got)
-		}
-	}
-}
-
 func TestCards(t *testing.T) {
 	each(t, func(w *world) {
 		n := w.create("On rank", "Text.\n\n::: card\nWhat?\n---\nThat.\n:::\n\n::: card\nNot ready\n:::\n\n::: card\nAnd?\n\n---\n\nThis.\n:::\n")

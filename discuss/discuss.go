@@ -1,4 +1,4 @@
-// Package discuss has the questions of learners, the comments under a thing, and the talks about the prompts of a text. A question can be about a thing, as an exercise, and it has answers, replies to them, and one answer that the asker marks.
+// Package discuss has the questions of learners, the comments under a thing, the talks about the prompts of a text, and the reports of errors in a book. A question can be about a thing, as an exercise, and it has answers, replies to them, and one answer that the asker marks.
 //
 // A talk has two levels. An answer belongs to the question, and a reply belongs to an answer. A reply to a reply is in the same list, so nobody has to follow a tree.
 package discuss
@@ -36,6 +36,9 @@ type Options struct {
 
 	// Places returns what the viewer of the context can see of some spots: the thing with its author, and the words of the prompt. A spot that is not there, or that the viewer cannot see, is absent. Without it, there are only questions.
 	Places func(ctx context.Context, spots []Spot) (map[Spot]Place, error)
+
+	// Passage returns the text of a thing in the current edition of its book, for a report of an error. Without it, there are no reports.
+	Passage func(ctx context.Context, thing ref.Ref, lang string) (Passage, error)
 
 	// Helped says how many people an answer helped. Answers that helped more people come first. Without it, the oldest one is the first.
 	Helped func(ctx context.Context, answers []ref.Ref) (map[ref.Ref]int, error)
@@ -115,6 +118,9 @@ type Kind string
 // Question is a thread with answers, and the asker can mark one of them.
 const Question Kind = "question"
 
+// Room says that a thread is a room: the comments under a thing, or the talk about a prompt.
+func (k Kind) Room() bool { return k == Under || k == Prompt }
+
 // Gives says how much of the solution an answer has. Only an answer to a question about an exercise needs it.
 type Gives string
 
@@ -150,12 +156,13 @@ type Thread struct {
 	Hidden  bool      `json:"hidden,omitzero"`  // a moderator hid it. Its author still sees it, and other people see a place with no text
 	Owner   id.ID     `json:"owner,omitzero"`   // the author of the thing, for a room
 	Closed  bool      `json:"closed,omitzero"`  // nobody can write in the room now
+	Error   *Report   `json:"error,omitzero"`   // for a report of an error in a book
 	Private bool      `json:"private,omitzero"` // not everybody can open the thing that the room is under, as a shared note
 }
 
 // URL returns the address of the page.
 func (t Thread) URL() string {
-	if t.Kind != Question {
+	if t.Kind.Room() {
 		return Spot{t.About, t.N}.URL()
 	}
 	return address(t.ID)
@@ -233,7 +240,7 @@ type comment struct {
 const comments = "c.id, c.thread, c.reply_to, c.author, c.gives, c.body, c.html, c.html_v, c.lang, c.version, c.edited, c.hidden, c.deleted"
 
 var (
-	errGone    = errs.New(errs.NotFound, "this question does not exist, or you cannot see it")
+	errGone    = errs.New(errs.NotFound, "this page does not exist, or you cannot see it")
 	errNoText  = errs.New(errs.NotFound, "this text does not exist, or you cannot see it")
 	errChanged = errs.New(errs.Conflict, "the text changed after you opened it. Look at the new text and try again")
 	errHidden  = errs.New(errs.Denied, "a moderator hid this, so nobody can answer it")
@@ -320,7 +327,7 @@ func (s *Service) mentions(ctx context.Context, author id.ID, docs ...*doc.Doc) 
 	return list, nil
 }
 
-// Details is the data of the events: thread.created, thread.edited and thread.deleted for a question, and comment.created, comment.edited, comment.deleted and comment.marked for an answer or a reply.
+// Details is the data of the events: thread.created, thread.edited and thread.deleted for a question or a report, thread.sorted and thread.revised for a report, and comment.created, comment.edited, comment.deleted and comment.marked for an answer or a reply.
 type Details struct {
 	Kind         Kind    `json:"kind,omitzero"`
 	Thread       id.ID   `json:"thread,omitzero"`
@@ -328,6 +335,8 @@ type Details struct {
 	Answer       id.ID   `json:"answer,omitzero"`        // the answer that a reply belongs to
 	AnswerAuthor id.ID   `json:"answer_author,omitzero"` // the author of that answer
 	Mentions     []id.ID `json:"mentions,omitzero"`      // people in the text. An edit has all of them, not only the new ones
+	State        State   `json:"state,omitzero"`         // the new state of a report
+	Edition      string  `json:"edition,omitzero"`       // the edition that changed the text of a report
 }
 
 // about returns the things and the tags in texts, and more things. Each one is there once.
@@ -394,6 +403,7 @@ func sweep(tx *db.Tx, list ...id.ID) error {
 		"DELETE FROM discuss_comment WHERE thread {{in ids}} AND deleted > 0 AND reply_to > 0",
 		"DELETE FROM discuss_comment WHERE thread {{in ids}} AND deleted > 0 AND NOT EXISTS (SELECT 1 FROM discuss_comment r WHERE r.thread = discuss_comment.thread AND r.reply_to = discuss_comment.id)",
 		"DELETE FROM discuss_thread WHERE id {{in ids}} AND deleted > 0 AND NOT EXISTS (SELECT 1 FROM discuss_comment c WHERE c.thread = discuss_thread.id)",
+		"DELETE FROM discuss_erratum WHERE thread {{in ids}} AND NOT EXISTS (SELECT 1 FROM discuss_thread t WHERE t.id = discuss_erratum.thread)",
 	} {
 		if _, err := tx.Exec(q, db.List(list)); err != nil {
 			return err

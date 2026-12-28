@@ -46,9 +46,9 @@ func user(ctx context.Context, args []string, env func(string) string, stdin io.
 		switch do {
 		case "add":
 			fs.StringVar(&name, "name", handle, "the `name` that others see")
-			fs.TextVar(&role, "role", account.Member, "the `role`: member, moderator or owner")
+			fs.TextVar(&role, "role", account.Member, "the `role`: member, editor, moderator or owner")
 		case "role":
-			fs.TextVar(&role, "role", account.Member, "the `role`: member, moderator or owner")
+			fs.TextVar(&role, "role", account.Member, "the `role`: member, editor, moderator or owner")
 		case "close":
 			fs.StringVar(&reason, "reason", "", "the `reason`, which the person sees")
 		}

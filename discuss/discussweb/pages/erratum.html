@@ -1,0 +1,30 @@
+{{define "title"}}{{with .Data.Question}}{{if .Title}}{{.Title}}{{else if .Card}}{{t "error_in" .Card.Heading}}{{else}}{{t "error"}}{{end}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$q := $d.Question}}{{$e := $q.Error}}
+{{template "said" .}}
+<h1>{{template "called" $q}}</h1>
+{{with $q.Card}}{{template "card" .}}{{end}}
+{{with $e}}<p class="quiet facts"><span class="mark{{if eq .State "fixed"}} best{{end}}">{{template "sorted" .State}}</span> <span>{{t "in_edition" .Edition}}</span>{{with .Issue}} <a href="{{.}}" rel="noopener nofollow">{{t "issue"}}</a>{{end}}</p>
+{{with .Changed}}<section class="state"><div class="row"><p>{{t "changed" .}}{{if $d.Right}} <b>{{t "right_now"}}</b>{{end}}</p>
+{{if $d.Right}}<form class="actions tight" method="post" action="{{$q.URL}}/right"><button name="right" value="1">{{t "is_right"}}</button> <button name="right" value="">{{t "is_wrong"}}</button></form>{{end}}</div></section>{{end}}{{end}}
+{{if $d.Closed}}<details class="told"{{if $d.Open}} open{{end}}><summary>{{t "closed_error"}}</summary>
+{{template "about_error" .}}</details>{{else}}{{template "about_error" .}}{{end}}
+{{if $d.Sort}}<h2>{{t "for_editors"}}</h2>
+{{with $d.Write}}<p>{{t "write_issue_text"}}</p>
+<p class="actions"><a class="button" href="{{.}}" rel="noopener">{{t "write_issue"}}</a></p>{{end}}
+<form class="stack" method="post" action="{{$q.URL}}/sort">
+{{template "problem" .}}
+{{$s := $d.State}}<label for="state">{{t "sort_state"}}</label>
+<select id="state" name="state"><option value="open">{{template "sorted" "open"}}</option><option value="accepted"{{if eq $s "accepted"}} selected{{end}}>{{template "sorted" "accepted"}}</option><option value="fixed"{{if eq $s "fixed"}} selected{{end}}>{{template "sorted" "fixed"}}</option><option value="declined"{{if eq $s "declined"}} selected{{end}}>{{template "sorted" "declined"}}</option></select>
+<label for="issue">{{t "issue_address"}}</label>
+<input id="issue" name="issue" type="url" value="{{$d.Issue}}" autocomplete="off" {{wrong . "issue"}}>
+<div class="actions"><button class="main">{{t "save"}}</button></div>
+</form>{{end}}
+{{end}}
+{{define "about_error"}}{{$d := .Data}}
+{{template "question" $d.Question}}
+<h2 id="comments">{{t "comments"}}</h2>
+{{with $d.Prev}}<nav class="older"><a href="{{.}}#comments">{{t "comments_before"}}</a></nav>{{end}}
+{{template "said_here" .}}
+{{with $d.Next}}<nav class="older"><a href="{{.}}#comments">{{t "more_comments"}}</a></nav>{{end}}
+{{template "write_here" .}}
+{{end}}

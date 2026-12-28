@@ -38,6 +38,8 @@ type Query struct {
 	By     id.ID     // only the questions of one person
 	Before id.ID     // Next of the page before
 	Talks  bool      // the talks about prompts, and no questions. Open and By have no meaning then
+	Errors bool      // the reports of errors, and no questions. Open means the ones that need work
+	Both   bool      // the questions and the reports. Open has no meaning then
 }
 
 // List is a page of questions, the one with the newest text first.
@@ -52,18 +54,25 @@ func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, err
 		q.Before = math.MaxInt64
 	}
 	where, args := "t.active < ?", []any{q.Before}
-	if q.Open {
-		where += " AND t.marked = 0"
-	}
 	if q.By != 0 {
 		where, args = where+" AND t.author = ?", append(args, q.By)
 	}
 	if q.About != nil {
 		where, args = where+" AND t.about {{in texts}}", append(args, db.List(words(q.About)))
 	}
-	kind := Question
-	if q.Talks {
-		kind, where = Prompt, where+" AND t.answers > 0"
+	kind := "= 'question'"
+	switch {
+	case q.Talks:
+		kind, where = "= 'talk'", where+" AND t.answers > 0"
+	case q.Both:
+		kind = "IN ('question', 'erratum')"
+	case q.Errors:
+		kind = "= 'erratum'"
+		if q.Open {
+			where += " AND " + withErratum + unfinished + ")"
+		}
+	case q.Open:
+		where += " AND t.marked = 0"
 	}
 	list, err := s.list(ctx, v, kind, where+" ORDER BY t.active DESC LIMIT ?", append(args, pageSize+1)...)
 	if err != nil {
@@ -88,7 +97,7 @@ func (s *Service) Named(ctx context.Context, v access.Viewer, things []ref.Ref, 
 	if len(things) == 0 {
 		return nil, nil
 	}
-	list, err := s.list(ctx, v, Question, "t.about {{in texts}} ORDER BY CASE WHEN t.lang = ? THEN 0 ELSE 1 END, t.active DESC LIMIT ?", db.List(words(things)), v.Lang, min(limit, mostNamed))
+	list, err := s.list(ctx, v, "= 'question'", "t.about {{in texts}} ORDER BY CASE WHEN t.lang = ? THEN 0 ELSE 1 END, t.active DESC LIMIT ?", db.List(words(things)), v.Lang, min(limit, mostNamed))
 	if err != nil {
 		return nil, err
 	}
@@ -103,16 +112,16 @@ func words(refs []ref.Ref) []string {
 	return out
 }
 
-// list reads threads of one kind for a list. A hidden question is only there for its author.
-func (s *Service) list(ctx context.Context, v access.Viewer, kind Kind, where string, args ...any) (list []thread, err error) {
+// list reads threads for a list. The kind is a condition in SQL. A hidden question is only there for its author.
+func (s *Service) list(ctx context.Context, v access.Viewer, kind, where string, args ...any) (list []thread, err error) {
 	hidden, err := s.hidden(ctx, v)
 	if err != nil {
 		return nil, err
 	}
 	filter, more := v.Where("t")
-	all := slices.Concat([]any{kind, v.User, db.List(hidden)}, more, args)
+	all := slices.Concat([]any{v.User, db.List(hidden)}, more, args)
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		list, err = tx.All[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.kind = ? AND t.deleted = 0 AND (t.hidden = 0 OR t.author = ?) AND NOT (t.author {{in ids}}) AND "+filter+" AND "+where, all...)
+		list, err = tx.All[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.kind "+kind+" AND t.deleted = 0 AND (t.hidden = 0 OR t.author = ?) AND NOT (t.author {{in ids}}) AND "+filter+" AND "+where, all...)
 		return err
 	})
 	return list, err
@@ -308,15 +317,22 @@ func (s *Service) threads(ctx context.Context, v access.Viewer, rows []thread) (
 	if err != nil {
 		return nil, err
 	}
+	errata, err := s.errata(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Thread, len(rows))
 	for i, t := range rows {
 		o := Thread{ID: t.ID, Kind: t.Kind, About: t.About, N: t.Place, Answers: t.Answers, Marked: t.Marked, Active: t.Active, Hidden: t.Hidden}
 		if t.ID != 0 {
 			o.At = t.ID.Time()
 		}
+		if e, ok := errata[t.ID]; ok {
+			o.Error = &Report{State: e.State, Edition: e.Edition, Lang: e.Lang, Issue: e.Issue, Changed: e.Changed}
+		}
 		person, ok := persons[t.Author]
 		switch {
-		case t.Kind != Question:
+		case t.Kind.Room():
 			o.Title, o.Heading, o.HTML, o.Card, o.Owner, o.Closed, o.Private = t.Title, html.EscapeString(t.Title), t.HTML, t.card, t.owner, t.Closed, t.Audience != access.Everybody
 		case !ok || !t.Deleted.IsZero():
 			o.Removed = true
@@ -327,6 +343,9 @@ func (s *Service) threads(ctx context.Context, v access.Viewer, rows []thread) (
 			}
 			o.Author, o.Title, o.Heading, o.Text, o.HTML, o.Tried, o.TriedHTML = person, t.Title, s.heading(t.Title), t.Body, t.HTML, t.Tried, t.TriedHTML
 			o.Lang, o.Version, o.Edited = t.Lang, t.Version, t.Edited
+			if e, ok := errata[t.ID]; ok {
+				o.Error.Quote, o.Error.QuoteHTML = e.Quote, s.html.Quote(e.Quote)
+			}
 		}
 		out[i] = o
 	}
@@ -392,12 +411,15 @@ func (s *Service) Versions(ctx context.Context, v access.Viewer, x id.ID) ([]Ver
 	if err != nil {
 		return nil, err
 	}
-	if t.Title == "" {
+	if t.Version == 0 {
 		return nil, errGone
 	}
 	at := t.Edited
 	if at.IsZero() {
 		at = t.At
+	}
+	if t.Kind == Erratum {
+		t.Title, t.Heading = "", "" // it comes from the text
 	}
 	return s.versions(ctx, x, Version{N: t.Version, Title: t.Title, Heading: t.Heading, Text: t.Text, HTML: t.HTML, Tried: t.Tried, TriedHTML: t.TriedHTML, At: at})
 }

@@ -1,4 +1,4 @@
-// Package discussapi has the JSON routes of questions, comments and talks.
+// Package discussapi has the JSON routes of questions, comments, talks and reports of errors.
 package discussapi
 
 import (
@@ -44,7 +44,7 @@ func (a *API) Name() string { return "discuss.api" }
 // Routes adds the routes.
 func (a *API) Routes(m *httpx.Mux) {
 	read, write := httpx.Scope(Read), httpx.Scope(Write)
-	m.JSON[listReq, httpx.List[discuss.Thread]]("GET /api/v1/threads", a.list, read, httpx.Summary("The questions, the one with the newest text first. With about, the questions about one thing, as exercise:math/exr:rank. With open, only the ones without a marked answer. With talks, the talks about the prompts of a text instead"))
+	m.JSON[listReq, httpx.List[discuss.Thread]]("GET /api/v1/threads", a.list, read, httpx.Summary("The questions, the one with the newest text first. With about, the questions about one thing, as exercise:math/exr:rank. With open, only the ones without a marked answer. With talks, the talks about the prompts of a text instead. With errors, the reports of errors in the books instead, and open then means the unfinished ones"))
 	m.JSON[discuss.Draft, discuss.Thread]("POST /api/v1/threads", a.ask, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Ask a question"))
 	m.JSON[threadReq, discuss.Thread]("GET /api/v1/threads/{id}", a.get, read, httpx.Summary("One question, without its answers"))
 	m.JSON[changeReq, discuss.Thread]("PATCH /api/v1/threads/{id}", a.change, write, httpx.Summary("Change a question. The old text stays in its history"))
@@ -61,6 +61,9 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[roomReq, discuss.Talk]("GET /api/v1/talk", a.room, read, httpx.Summary("A page of the comments under a thing, as article:42. With n, the talk about the prompt with that number at the end of a page of a book"))
 	m.JSON[sayInReq, discuss.Comment]("POST /api/v1/talk", a.sayIn, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Write a comment, or reply to one"))
 	m.JSON[closeReq, discuss.Thread]("PATCH /api/v1/talk", a.close, write, httpx.Summary("Close the comments under your own text, or open them again"))
+	m.JSON[discuss.Fault, discuss.Thread]("POST /api/v1/errors", a.report, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Report an error in a section, a statement or an exercise of a book. The report is a thread, so the routes of threads read, change and delete it"))
+	m.JSON[sortReq, discuss.Thread]("PATCH /api/v1/errors/{id}", a.sort, write, httpx.Summary("Change the state of a report, as an editor. An API token does not have this right"))
+	m.JSON[rightReq, discuss.Thread]("PUT /api/v1/errors/{id}/right", a.right, write, httpx.Summary("Say if a changed text is right now, as the person who sent the report"))
 }
 
 type threadReq struct {
@@ -71,12 +74,13 @@ type listReq struct {
 	About  ref.Ref `query:"about" json:"-"`
 	Open   bool    `query:"open" json:"-"`
 	Talks  bool    `query:"talks" json:"-"`
+	Errors bool    `query:"errors" json:"-"`
 	By     string  `query:"by" json:"-"`
 	Before id.ID   `query:"before" json:"-"`
 }
 
 func (a *API) list(ctx context.Context, r listReq) (l httpx.List[discuss.Thread], err error) {
-	q := discuss.Query{Open: r.Open, Talks: r.Talks, Before: r.Before}
+	q := discuss.Query{Open: r.Open, Talks: r.Talks, Errors: r.Errors, Before: r.Before}
 	if !r.About.IsZero() {
 		q.About = []ref.Ref{r.About}
 		if a.opt.Names != nil {
@@ -263,4 +267,29 @@ func (a *API) close(ctx context.Context, r closeReq) (discuss.Thread, error) {
 	}
 	t, err := a.s.Room(ctx, access.From(ctx), spot, 1)
 	return a.one(ctx, t.Thread, err)
+}
+
+func (a *API) report(ctx context.Context, f discuss.Fault) (discuss.Thread, error) {
+	t, err := a.s.Report(ctx, access.From(ctx), f)
+	return a.one(ctx, t, err)
+}
+
+type sortReq struct {
+	threadReq
+	discuss.Sorting
+}
+
+func (a *API) sort(ctx context.Context, r sortReq) (discuss.Thread, error) {
+	t, err := a.s.Sort(ctx, access.From(ctx), r.ID, r.Sorting)
+	return a.one(ctx, t, err)
+}
+
+type rightReq struct {
+	threadReq
+	Right bool `json:"right"`
+}
+
+func (a *API) right(ctx context.Context, r rightReq) (discuss.Thread, error) {
+	t, err := a.s.Right(ctx, access.From(ctx), r.ID, r.Right)
+	return a.one(ctx, t, err)
 }

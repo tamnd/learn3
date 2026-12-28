@@ -117,9 +117,10 @@ type Options struct {
 
 // Site is the app and the services that a command of the binary needs.
 type Site struct {
-	App      *learn3.App
-	Accounts *account.Service
-	Library  *library.Service // nil when the site has no library
+	App       *learn3.App
+	Accounts  *account.Service
+	Library   *library.Service // nil when the site has no library
+	Questions *discuss.Service // nil when the site has no questions
 }
 
 //go:embed pages words
@@ -304,6 +305,9 @@ func New(opt Options) (*Site, error) {
 	var questions *discuss.Service
 	if has("discuss") {
 		o := discuss.Options{People: accounts, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed, Newcomers: newAskers, MayWrite: mayWrite, Places: rooms{articles, notes, content}.places}
+		if content != nil {
+			o.Passage = passage(content)
+		}
 		if has("react") {
 			o.Helped = func(ctx context.Context, answers []ref.Ref) (map[ref.Ref]int, error) {
 				return helped(ctx, reactions, answers)
@@ -474,6 +478,9 @@ func New(opt Options) (*Site, error) {
 	if has("note") {
 		o := noteweb.Options{URL: opt.URL, Post: newPost, Article: newArticle, Opened: opened, Report: report}
 		if has("discuss") {
+			if content != nil {
+				o.Error = "/questions/errors/new"
+			}
 			o.Comments = func(r *http.Request, note ref.Ref, secret string) (template.HTML, error) {
 				return discussWeb.Comments(r, note, secret)
 			}
@@ -489,7 +496,10 @@ func New(opt Options) (*Site, error) {
 		if content != nil {
 			about = inside(content)
 		}
-		o := discussweb.Options{React: reactor, Names: about, Opened: opened, Report: report, Talks: content != nil}
+		o := discussweb.Options{React: reactor, Names: about, Opened: opened, Report: report, URL: opt.URL, Talks: content != nil}
+		if content != nil {
+			o.Source = source(content)
+		}
 		if exercises != nil {
 			o.Work = work(exercises)
 		}
@@ -608,7 +618,7 @@ func New(opt Options) (*Site, error) {
 			on.Articles = blogWeb.About
 		}
 		if has("discuss") {
-			on.Questions, on.Talks = discussWeb.Box, discussWeb.Prompts
+			on.Questions, on.Talks, on.Errors = discussWeb.Box, discussWeb.Prompts, discussWeb.Errors
 		}
 		if has("practice") {
 			practiceWeb, err := practiceweb.New(exercises, shell, practiceweb.Options{Cards: cards, Page: libraryweb.Item})
@@ -658,7 +668,7 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Site{app, accounts, content}, nil
+	return &Site{app, accounts, content, questions}, nil
 }
 
 // tabs joins the posts and the articles of a person or a tag. Both lists have pages, so a page shows only one of them. When there are no articles, there are only the posts.

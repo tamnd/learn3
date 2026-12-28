@@ -62,6 +62,18 @@ func (b *Browser) ClickIn(item, text string) *Browser {
 	return nil
 }
 
+// Link returns the address of the first link with this text, as one that leaves the site.
+func (b *Browser) Link(text string) string {
+	b.t.Helper()
+	for n := range b.all(atom.A) {
+		if words(n) == text {
+			return attr(n, "href")
+		}
+	}
+	b.t.Fatalf("%s has no link %q\n%s", b.URL, text, b.Text)
+	return ""
+}
+
 // title returns the bold text at the start of a link.
 func title(link *html.Node) string {
 	if b := link.FirstChild; b != nil && b.DataAtom == atom.B {

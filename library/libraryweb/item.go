@@ -94,6 +94,7 @@ type itemData struct {
 	Uses    []ref.Card
 	Write   forms
 	Talk    talk
+	Errors  template.HTML // the link to report an error
 	Rights  Rights
 }
 
@@ -168,6 +169,11 @@ func (a *Web) item(w http.ResponseWriter, r *http.Request, b *book) error {
 	}
 	if d.Talk, err = a.talk(r, me); err != nil {
 		return err
+	}
+	if !d.Talk.Older {
+		if d.Errors, err = a.errors(r, me, in); err != nil {
+			return err
+		}
 	}
 	return a.web.Show(w, r, "item", d)
 }

@@ -22,6 +22,7 @@ invite_hint = "The code that a member gave you. It is the last part of the addre
 year = "Year of birth"
 year_hint = "The site asks this because of the laws for children. It does not store the year."
 staff = "staff"
+is_editor = "editor"
 follows_me = "follows you"
 since = "Here since {0}"
 add_to_list = "Add to a list"
