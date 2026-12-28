@@ -100,6 +100,7 @@ Do not give the password on the command line, because other users of the compute
 | `learn3 backup` | Writes a backup now. With `--verify` it reads the backup again and checks all of it |
 | `learn3 restore` | Brings a backup into a data folder without a database |
 | `learn3 pack` | Installs the content of a subject, goes back to the edition before, or checks a pack. See [Content](#content) |
+| `learn3 note sync` | Makes a folder of Markdown files and your notes equal. It runs on your own computer. See [Notes as files](notes.md) |
 | `learn3 doctor` | Looks for problems and says how to correct them. With `--quiet` it shows only the problems |
 | `learn3 version` | Shows the version |
 

@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - The page `/notes/files` gives all notes as one zip file with a Markdown file for each note, and brings notes in from a file or from a folder in a zip file. An import never changes a note that is there.
+- `learn3 note sync` makes a folder on your computer and your notes on a site equal, in both directions. [Notes as files](https://github.com/tamnd/learn3/blob/main/docs/notes.md) has the rules. The packages `client` and `note/notesync` do the same for other programs.
 
 ## 0.3.1 (2026-12-28)
 

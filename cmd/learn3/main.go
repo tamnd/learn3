@@ -33,6 +33,7 @@ Usage:
   learn3 restore    bring a backup into an empty data folder
   learn3 doctor     look for problems, and say how to correct them
   learn3 pack       install the content of a subject, or check a file with it
+  learn3 note       keep a folder of Markdown files and your notes on a site equal
   learn3 version    show the version
 
 Use learn3 <command> --help for the settings of a command.
@@ -78,6 +79,8 @@ func run(ctx context.Context, args []string, env func(string) string, stdin io.R
 		err = doctor(ctx, rest, env, stdout, stderr)
 	case "pack":
 		err = packs(ctx, rest, env, stdin, stdout, stderr)
+	case "note":
+		err = notes(ctx, rest, env, stdout, stderr)
 	case "version", "--version":
 		fmt.Fprintln(stdout, "learn3", versionText())
 	case "help", "--help", "-h":

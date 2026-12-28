@@ -151,7 +151,7 @@ func TestRoutes(t *testing.T) {
 		if a := do(lan, "GET /notes", "", 200); len(a.Items) != 0 {
 			t.Errorf("the list is %+v", a.Items)
 		}
-		if a := string(raw(lan, "POST /notes/import", "application/zip", zipped, 200)); a != `{"added":3,"there":0,"other":0,"skipped":[]}` {
+		if a := string(raw(lan, "POST /notes/import", "application/zip", zipped, 200)); !strings.HasPrefix(a, `{"added":3,"there":0,"other":0,"notes":[{"path":"rank.md","id":"`) || !strings.HasSuffix(a, `}],"skipped":[]}`) {
 			t.Errorf("the import says %s", a)
 		}
 		if a := do(lan, "GET /notes/named?name=rank", "", 200); a.Text != "ONE\n\nTWO [[kernel]]" || a.Version != 3 {

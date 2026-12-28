@@ -91,6 +91,12 @@ func (u *Upload) unpack(z *zip.Reader) error {
 	return nil
 }
 
+// Markdown says that a file can be a note, by its name.
+func Markdown(name string) bool {
+	ending := strings.ToLower(path.Ext(name))
+	return ending == ".md" || ending == ".markdown"
+}
+
 func hidden(name string) bool {
 	for part := range strings.SplitSeq(name, "/") {
 		if strings.HasPrefix(part, ".") && part != "." && part != ".." || part == "__MACOSX" {
@@ -101,8 +107,7 @@ func hidden(name string) bool {
 }
 
 func (u *Upload) read(name string, r io.Reader) error {
-	ending := strings.ToLower(path.Ext(name))
-	markdown := ending == ".md" || ending == ".markdown"
+	markdown := Markdown(name)
 	if !markdown && name != versionsFile {
 		u.other++
 		return nil
@@ -138,7 +143,15 @@ type Imported struct {
 	Added   int       `json:"added"`
 	There   int       `json:"there"` // notes that were there with the same text
 	Other   int       `json:"other"` // files that are not notes
+	Notes   []Arrived `json:"notes"`
 	Skipped []Skipped `json:"skipped"`
+}
+
+// Arrived says which note a file is now. It is a new one, or one that was there with the same text.
+type Arrived struct {
+	Path    string `json:"path"`
+	ID      id.ID  `json:"id"`
+	Version int    `json:"version"`
 }
 
 // Skipped is a file that did not become a note.
@@ -152,7 +165,7 @@ type Skipped struct {
 //
 // When it stops in the middle, the notes until then are there. The next import goes on from them.
 func (s *Service) Import(ctx context.Context, v access.Viewer, u *Upload) (Imported, error) {
-	out := Imported{Other: u.other, Skipped: []Skipped{}}
+	out := Imported{Other: u.other, Notes: []Arrived{}, Skipped: []Skipped{}}
 	if !v.SignedIn() {
 		return out, errs.New(errs.SignIn, "sign in to write a note")
 	}
@@ -171,16 +184,20 @@ func (s *Service) Import(ctx context.Context, v access.Viewer, u *Upload) (Impor
 		if len(batch) == 0 {
 			return nil
 		}
+		notes := make([]Arrived, len(batch))
 		err := s.db.Write(ctx, func(tx *db.Tx) error {
-			for _, a := range batch {
-				if err := s.add(tx, a); err != nil {
+			for i, a := range batch {
+				note, err := s.add(tx, a)
+				if err != nil {
 					return err
 				}
+				notes[i] = Arrived{Path: a.path, ID: note, Version: a.Version}
 			}
 			return nil
 		})
 		if err == nil {
 			out.Added += len(batch)
+			out.Notes = append(out.Notes, notes...)
 		}
 		batch = batch[:0]
 		return err
@@ -192,9 +209,11 @@ func (s *Service) Import(ctx context.Context, v access.Viewer, u *Upload) (Impor
 			continue
 		}
 		// Two notes can be equal, as two empty ones with one title. So each note that is there counts for one file.
-		if m := a.mark(); there[m] > 0 {
-			there[m]--
+		if m := a.mark(); len(there[m]) > 0 {
+			n := there[m][0]
+			there[m] = there[m][1:]
 			out.There++
+			out.Notes = append(out.Notes, Arrived{Path: f.Path, ID: n.ID, Version: n.Version})
 			continue
 		}
 		if batch = append(batch, a); len(batch) == importBatch {
@@ -218,14 +237,15 @@ func (n row) mark() print {
 	return print(h.Sum(nil))
 }
 
-func (s *Service) marks(ctx context.Context, person id.ID) (map[print]int, error) {
-	out := map[print]int{}
+func (s *Service) marks(ctx context.Context, person id.ID) (map[print][]Arrived, error) {
+	out := map[print][]Arrived{}
 	err := s.db.Read(ctx, func(tx *db.Tx) error {
-		for n, err := range tx.Rows[row]("SELECT title, body, about, place, deleted FROM note_note WHERE author = ?", person) {
+		for n, err := range tx.Rows[row]("SELECT id, version, title, body, about, place, deleted FROM note_note WHERE author = ? ORDER BY id", person) {
 			if err != nil {
 				return err
 			}
-			out[n.mark()]++
+			m := n.mark()
+			out[m] = append(out[m], Arrived{ID: n.ID, Version: n.Version})
 		}
 		return nil
 	})
@@ -236,6 +256,7 @@ func (s *Service) marks(ctx context.Context, person id.ID) (map[print]int, error
 type arrival struct {
 	row
 	doc      *doc.Doc
+	path     string
 	saved    time.Time
 	want     string   // the name of the file
 	names    []string // other names
@@ -243,22 +264,15 @@ type arrival struct {
 }
 
 func (s *Service) arrive(person id.ID, f File, versions []Version) (a arrival, err error) {
-	if utf8.RuneCountInString(f.Front) > maxFront {
-		return a, errs.Field("text", "the lines at the top of a file have at most %d characters", maxFront)
+	if err := checkFront(f.Front); err != nil {
+		return a, err
 	}
-	text := f.Text
-	if len(f.Tags) > 0 {
-		if text = strings.TrimRight(text, " \n"); text != "" {
-			text += "\n\n"
-		}
-		text += "#" + strings.Join(f.Tags, " #")
-	}
-	w, err := s.read(text)
+	w, err := s.read(f.Body())
 	if err != nil {
 		return a, err
 	}
 	a.row = row{Author: person, Kind: Page, Body: w.body, HTML: w.html, HTMLVersion: doc.Version, Version: 1, Pinned: f.Pinned, Deleted: f.Deleted, Front: f.Front, Made: f.Created}
-	a.doc = w.doc
+	a.doc, a.path = w.doc, f.Path
 	if f.Place != nil {
 		if err := f.Place.check(); err != nil {
 			return a, err
@@ -304,6 +318,13 @@ func (s *Service) arrive(person id.ID, f File, versions []Version) (a arrival, e
 	return a, nil
 }
 
+func checkFront(front string) error {
+	if utf8.RuneCountInString(front) > maxFront {
+		return errs.Field("text", "the lines at the top of a file have at most %d characters", maxFront)
+	}
+	return nil
+}
+
 // usable returns the versions that Save could have made, the oldest first.
 func usable(list []Version) []Version {
 	byN := map[int]Version{}
@@ -318,31 +339,30 @@ func usable(list []Version) []Version {
 }
 
 // add stores a note from a file.
-func (s *Service) add(tx *db.Tx, a arrival) error {
+func (s *Service) add(tx *db.Tx, a arrival) (note id.ID, err error) {
 	n := a.row
 	n.ID = s.opt.IDs.Next()
-	var err error
 	if n.Saved, err = spot(tx, n, a.saved); err != nil {
-		return err
+		return 0, err
 	}
 	if err := s.claimAs(tx, &n, a.want); err != nil {
-		return err
+		return 0, err
 	}
 	if err := s.insert(tx, n, a.doc); err != nil {
-		return err
+		return 0, err
 	}
 	for _, name := range a.names {
 		// A name that leads to another note stays there.
 		if _, err := tx.Exec("INSERT INTO note_name (author, name, note) VALUES (?, ?, ?) ON CONFLICT (author, name) DO NOTHING", n.Author, name, n.ID); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	for _, o := range a.versions {
 		if _, err := tx.Exec("INSERT INTO note_version (note, n, title, body, at) VALUES (?, ?, ?, ?, ?)", n.ID, o.N, o.Title, o.Text, o.At); err != nil {
-			return err
+			return 0, err
 		}
 	}
-	return nil
+	return n.ID, nil
 }
 
 // spot returns the place of a note in the list of its author, which goes by the time of the last save. No two notes have the same one.

@@ -62,13 +62,14 @@ func allowed(from, to string) bool {
 	case slices.Contains(kernel, top), top == "":
 		return slices.Contains(kernel, toTop)
 	case top == "client":
-		return slices.Contains(kernel, toTop) || strings.HasSuffix(to, "api")
+		return slices.Contains(kernel, toTop)
 	case slices.Contains(features, top):
 		if toTop == top {
 			// The service does not import its pages, and the pages can import the service.
 			return sub != "" || !strings.HasSuffix(to, "api") && !strings.HasSuffix(to, "web")
 		}
-		return slices.Contains(kernel, toTop)
+		// A part of a feature that runs on the computer of a person, as notesync, asks the server.
+		return slices.Contains(kernel, toTop) || sub != "" && to == "client"
 	}
 	return false
 }
@@ -110,8 +111,10 @@ func TestAllowed(t *testing.T) {
 		{"db", "note", false},
 		{"", "note", false},
 		{"full", "note", true},
-		{"client", "note/noteapi", true},
+		{"client", "errs", true},
 		{"client", "note", false},
+		{"note/notesync", "client", true},
+		{"note", "client", false},
 	} {
 		if got := allowed(c.from, c.to); got != c.want {
 			t.Errorf("allowed(%q, %q) = %v, want %v", c.from, c.to, got, c.want)

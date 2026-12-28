@@ -147,6 +147,7 @@ type Save struct {
 	Title   *string `json:"title"`
 	Text    *string `json:"text"`
 	Pinned  *bool   `json:"pinned"`
+	Front   *string `json:"front"` // lines for another program, for the top of the file of the note
 }
 
 // Save changes a note. When the note has a newer version than the writer started from, the result has the changes of both. When both changed the same lines, the error has the kind Conflict and nothing is stored.
@@ -212,7 +213,13 @@ func (s *Service) save(ctx context.Context, v access.Viewer, note id.ID, e Save)
 	if e.Pinned != nil {
 		n.Pinned = *e.Pinned
 	}
-	if w.body == was.Body && n.Title == was.Title {
+	if e.Front != nil {
+		n.Front = lines.Replace(strings.ToValidUTF8(*e.Front, ""))
+		if err := checkFront(n.Front); err != nil {
+			return Note{}, false, err
+		}
+	}
+	if w.body == was.Body && n.Title == was.Title && n.Front == was.Front {
 		if n.Pinned != was.Pinned {
 			err = s.db.Write(ctx, func(tx *db.Tx) error {
 				_, err := tx.Exec("UPDATE note_note SET pinned = ? WHERE id = ?", n.Pinned, n.ID)
@@ -233,8 +240,8 @@ func (s *Service) save(ctx context.Context, v access.Viewer, note id.ID, e Save)
 				return err
 			}
 		}
-		k, err := tx.Exec("UPDATE note_note SET kind = ?, slug = ?, title = ?, body = ?, html = ?, html_v = ?, start = ?, version = ?, pinned = ?, saved = ? WHERE id = ? AND version = ? AND deleted = 0",
-			string(n.Kind), n.Slug, n.Title, n.Body, n.HTML, n.HTMLVersion, n.Start, n.Version, n.Pinned, n.Saved, n.ID, was.Version)
+		k, err := tx.Exec("UPDATE note_note SET kind = ?, slug = ?, title = ?, body = ?, html = ?, html_v = ?, start = ?, version = ?, pinned = ?, saved = ?, front = ? WHERE id = ? AND version = ? AND deleted = 0",
+			string(n.Kind), n.Slug, n.Title, n.Body, n.HTML, n.HTMLVersion, n.Start, n.Version, n.Pinned, n.Saved, n.Front, n.ID, was.Version)
 		if err != nil {
 			return err
 		}
