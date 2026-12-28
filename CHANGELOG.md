@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.3.2 (2026-12-28)
+
+Your notes as files. You can take all notes out as Markdown files and bring files in. The command `learn3 note sync` keeps a folder on your computer and your notes on a site equal, so you can write in the editor that you like.
+
+Run `learn3 migrate` after the update, because this version changes a table.
+
 ### Added
 
 - The page `/notes/files` gives all notes as one zip file with a Markdown file for each note, and brings notes in from a file or from a folder in a zip file. An import never changes a note that is there.
