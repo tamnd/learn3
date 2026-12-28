@@ -226,6 +226,8 @@ func TestThreads(t *testing.T) {
 			}
 		}
 		s.do("", "GET /threads?by=nobody", "", 404)
+		s.do("", "GET /threads?near=true", "", 401)
+		s.do(kim, "GET /threads?near=true", "", 404) // this site does not know what a person can answer
 
 		one := "/threads/" + old.ID
 		hint := s.do(lan, "POST "+one+"/comments", `{"text":"Look at the rows.","gives":"hint"}`, 201)

@@ -44,7 +44,7 @@ func (a *API) Name() string { return "discuss.api" }
 // Routes adds the routes.
 func (a *API) Routes(m *httpx.Mux) {
 	read, write := httpx.Scope(Read), httpx.Scope(Write)
-	m.JSON[listReq, httpx.List[discuss.Thread]]("GET /api/v1/threads", a.list, read, httpx.Summary("The questions, the one with the newest text first. With about, the questions about one thing, as exercise:math/exr:rank. With open, only the ones without a marked answer. With talks, the talks about the prompts of a text instead. With errors, the reports of errors in the books instead, and open then means the unfinished ones. With proofs, the proofs that people gave to others instead, and open then means the ones that need a check"))
+	m.JSON[listReq, httpx.List[discuss.Thread]]("GET /api/v1/threads", a.list, read, httpx.Summary("The questions, the one with the newest text first. With about, the questions about one thing, as exercise:math/exr:rank. With open, only the ones without a marked answer. With talks, the talks about the prompts of a text instead. With errors, the reports of errors in the books instead, and open then means the unfinished ones. With proofs, the proofs that people gave to others instead, and open then means the ones that need a check. With near, the open questions about concepts that you know, the oldest one first"))
 	m.JSON[discuss.Draft, discuss.Thread]("POST /api/v1/threads", a.ask, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Ask a question"))
 	m.JSON[threadReq, discuss.Thread]("GET /api/v1/threads/{id}", a.get, read, httpx.Summary("One question, without its answers"))
 	m.JSON[changeReq, discuss.Thread]("PATCH /api/v1/threads/{id}", a.change, write, httpx.Summary("Change a question. The old text stays in its history"))
@@ -79,11 +79,12 @@ type listReq struct {
 	Errors bool    `query:"errors" json:"-"`
 	Proofs bool    `query:"proofs" json:"-"`
 	By     string  `query:"by" json:"-"`
+	Near   bool    `query:"near" json:"-"`
 	Before id.ID   `query:"before" json:"-"`
 }
 
 func (a *API) list(ctx context.Context, r listReq) (l httpx.List[discuss.Thread], err error) {
-	q := discuss.Query{Open: r.Open, Talks: r.Talks, Errors: r.Errors, Proofs: r.Proofs, Before: r.Before}
+	q := discuss.Query{Open: r.Open, Talks: r.Talks, Errors: r.Errors, Proofs: r.Proofs, Near: r.Near, Before: r.Before}
 	if !r.About.IsZero() {
 		q.About = []ref.Ref{r.About}
 		if a.opt.Names != nil {

@@ -47,6 +47,12 @@ type Options struct {
 	// Proofs says that people can give their proofs to other people for a check. The options of the service need Attempt then.
 	Proofs bool
 
+	// Near says that the service knows which questions a person can perhaps answer. Then there is a list of them.
+	Near bool
+
+	// Wishes is the address of the page where a person can ask for one such question a day. It is empty when the site does not have it.
+	Wishes string
+
 	// URL is the address of the site for the links that people copy.
 	URL string
 
@@ -83,6 +89,9 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /questions/open", a.open)
 	m.Page("GET /questions/yours", a.yours, httpx.Member())
 	m.Page("GET /questions/talks", a.talks)
+	if a.opt.Near {
+		m.Page("GET /questions/near", a.near, httpx.Member())
+	}
 	if a.opt.Source != nil {
 		m.Page("GET /questions/errors", a.errors)
 		m.Page("GET /questions/errors/new", a.faultPage, httpx.Member())
@@ -168,7 +177,9 @@ func to(w http.ResponseWriter, r *http.Request, address string) error {
 
 // questions is a page with a list.
 type questions struct {
-	Tab     string // all, open, yours, talks, errors or proofs
+	Tab     string // all, open, near, yours, talks, errors or proofs
+	Near    bool   // there is a list of the questions that the person can perhaps answer
+	Wishes  string // where a person can ask for one of them a day
 	Talks   bool   // there is a list of the talks
 	Errors  bool   // there is a list of the errors in the books
 	Proofs  bool   // there is a list of the proofs
@@ -190,6 +201,10 @@ func (a *Web) open(w http.ResponseWriter, r *http.Request) error {
 	return a.list(w, r, "open", discuss.Query{Open: true})
 }
 
+func (a *Web) near(w http.ResponseWriter, r *http.Request) error {
+	return a.list(w, r, "near", discuss.Query{Near: true})
+}
+
 func (a *Web) yours(w http.ResponseWriter, r *http.Request) error {
 	return a.list(w, r, "yours", discuss.Query{By: viewer(r).User, All: true})
 }
@@ -206,7 +221,7 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request, tab string, q discuss
 	if err != nil {
 		return err
 	}
-	d := questions{Tab: tab, Talks: a.opt.Talks, Errors: a.opt.Source != nil, Proofs: a.opt.Proofs, Before: q.Before != 0, Ask: ask(about)}
+	d := questions{Tab: tab, Near: a.opt.Near, Wishes: a.opt.Wishes, Talks: a.opt.Talks, Errors: a.opt.Source != nil, Proofs: a.opt.Proofs, Before: q.Before != 0, Ask: ask(about)}
 	more := url.Values{}
 	if !about.IsZero() {
 		if d.About, err = a.s.About(r.Context(), viewer(r), about); err != nil {

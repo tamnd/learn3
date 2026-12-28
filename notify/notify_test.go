@@ -37,19 +37,20 @@ var names = []string{"nobody", "kim", "lan", "minh", "an", "binh"}
 
 type world struct {
 	*Service
-	t      *testing.T
-	ctx    context.Context
-	d      *db.DB
-	now    time.Time
-	box    mailtest.Box
-	phones pushtest.Box
-	signed map[id.ID]string    // the sessions that are open, with their browsers
-	hidden map[id.ID][]id.ID   // whom a person muted or blocked
-	left   []id.ID             // people who left the site
-	closed map[ref.Ref][]id.ID // who cannot read a thing
-	lang   map[id.ID]string
-	noMail []id.ID
-	seq    int64
+	t       *testing.T
+	ctx     context.Context
+	d       *db.DB
+	now     time.Time
+	box     mailtest.Box
+	phones  pushtest.Box
+	signed  map[id.ID]string    // the sessions that are open, with their browsers
+	hidden  map[id.ID][]id.ID   // whom a person muted or blocked
+	left    []id.ID             // people who left the site
+	closed  map[ref.Ref][]id.ID // who cannot read a thing
+	lang    map[id.ID]string
+	noMail  []id.ID
+	offered []News // the questions that the site can offer, the best one first
+	seq     int64
 }
 
 func (w *world) People(_ context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
@@ -91,6 +92,17 @@ func each(t *testing.T, fn func(w *world)) {
 					return access.Viewer{}, errs.New(errs.NotFound, "gone")
 				}
 				return access.Viewer{User: p, Lang: w.lang[p]}, nil
+			},
+			Offer: func(ctx context.Context, v access.Viewer, had []ref.Ref) (News, error) {
+				if access.From(ctx).User != v.User {
+					return News{}, errors.New("the context has another viewer")
+				}
+				for _, n := range w.offered {
+					if !slices.Contains(had, n.Object) {
+						return n, nil
+					}
+				}
+				return News{}, nil
 			},
 			Mail: &w.box,
 			Push: &w.phones,
@@ -319,7 +331,7 @@ func TestSettings(t *testing.T) {
 	each(t, func(w *world) {
 		x, err := w.Settings(w.ctx, as(kim))
 		w.ok(err)
-		if x.Letters != EachDay || x.QuietFrom != 22 || x.QuietTo != 7 || len(x.Topics) != len(Topics()) || x.Topics[Thanks] != (Channel{true, NoMail, false}) {
+		if x.Letters != EachDay || x.QuietFrom != 22 || x.QuietTo != 7 || len(x.Topics) != len(Topics()) || x.Topics[Thanks] != (Channel{true, NoMail, false}) || x.Topics[Questions] != (Channel{false, NoMail, false}) {
 			t.Fatalf("%+v", x)
 		}
 		x, err = w.Set(w.ctx, as(kim), Change{Topics: map[Topic]Channel{Replies: {false, NoMail, false}, Thanks: {false, Soon, false}}, QuietFrom: new(0), Zone: new("Asia/Ho_Chi_Minh"), Lang: new("vi")})

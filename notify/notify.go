@@ -65,6 +65,8 @@ const (
 
 	Tagged What = "tagged" // a tag or a concept with a new text
 
+	Offered What = "offered" // a question that the person can perhaps answer
+
 	Acted What = "acted" // a moderator decided something about the person or a text of theirs
 )
 
@@ -78,19 +80,23 @@ const (
 	Thanks     Topic = "thanks"
 	Followers  Topic = "followers"
 	Tags       Topic = "tags"
+	Questions  Topic = "questions"  // one question a day that the person can perhaps answer. It is off until the person wants it
 	Moderation Topic = "moderation" // nobody can switch it off
 )
 
-// Topics returns all topics, in the order of the settings.
-func Topics() []Topic { return []Topic{Replies, Checks, Thanks, Followers, Tags, Moderation} }
+// Topics returns all topics, in the order of the settings. A site without questions to offer does not have all of them, see Service.Topics.
+func Topics() []Topic {
+	return []Topic{Replies, Checks, Thanks, Followers, Tags, Questions, Moderation}
+}
 
 var topics = map[What]Topic{
 	Replied: Replies, Quoted: Replies, Named: Replies, Answered: Replies, Commented: Replies,
 	Reviewed: Checks, Decided: Checks, Agreed: Checks, Confirmed: Checks, Differs: Checks, Sorted: Checks, Revised: Checks,
 	Helped: Thanks, Solved: Thanks,
 	Followed: Followers, Asked: Followers, Accepted: Followers,
-	Tagged: Tags,
-	Acted:  Moderation,
+	Tagged:  Tags,
+	Offered: Questions,
+	Acted:   Moderation,
 }
 
 // daily says that all things of one day are one line, also when they are about nothing in common.
@@ -116,6 +122,9 @@ type Options struct {
 
 	// News says whom an event is for. For one person, the first piece of news about an object counts. It is necessary.
 	News func(ctx context.Context, e event.Event) ([]News, error)
+
+	// Offer returns a question that the viewer can perhaps answer, and that is not one of had. The service fills Person, What and Once. Zero news means that there is none today. Without it, the topic Questions is not there.
+	Offer func(ctx context.Context, v access.Viewer, had []ref.Ref) (News, error)
 
 	// Gone has the kinds of events that say that a thing was deleted, as "post.deleted". The lines about it go away.
 	Gone []string

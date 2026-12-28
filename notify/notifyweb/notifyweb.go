@@ -152,6 +152,8 @@ func (a *Web) line(i notify.Item) line {
 		l.URL, l.Icon = a.opt.Decisions, "moderate"
 	case notify.Tagged:
 		l.Icon = "tags"
+	case notify.Offered:
+		l.Icon = "questions"
 	case notify.Decided, notify.Confirmed, notify.Differs:
 		l.Icon = "check"
 	case notify.Sorted, notify.Revised:
@@ -189,7 +191,7 @@ func (a *Web) data(r *http.Request) (d settingsData, err error) {
 	if d.Settings, err = a.s.Settings(r.Context(), viewer(r)); err != nil {
 		return d, err
 	}
-	for _, t := range notify.Topics() {
+	for _, t := range a.s.Topics() {
 		if t != notify.Moderation {
 			d.Rows = append(d.Rows, topicRow{t, d.Topics[t]})
 		}

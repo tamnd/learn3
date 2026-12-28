@@ -334,6 +334,10 @@ func New(opt Options) (*Site, error) {
 				return list, err
 			}
 		}
+		if content != nil && known != nil {
+			y := helper{content, known}
+			o.Concepts, o.Known = y.concepts, y.known
+		}
 		if questions, err = discuss.New(opt.DB, o); err != nil {
 			return nil, err
 		}
@@ -398,7 +402,7 @@ func New(opt Options) (*Site, error) {
 
 	var bell *notify.Service
 	if has("notify") {
-		bell, err = notify.New(opt.DB, notify.Options{
+		o := notify.Options{
 			Kinds: told, News: news{questions, tags, content}.of, Gone: gone, Cards: cards, People: accounts, Viewer: accounts.ViewerOf,
 			Mail: opt.Mail, Address: accounts.Address, URL: opt.URL, Site: opt.Name, IDs: ids,
 			Push: opt.Push,
@@ -410,8 +414,11 @@ func New(opt Options) (*Site, error) {
 				}
 				return names, err
 			},
-		})
-		if err != nil {
+		}
+		if questions != nil && content != nil && known != nil {
+			o.Offer = offer(questions)
+		}
+		if bell, err = notify.New(opt.DB, o); err != nil {
 			return nil, err
 		}
 	}
@@ -576,6 +583,9 @@ func New(opt Options) (*Site, error) {
 		}
 		if exercises != nil {
 			o.Work, o.Proofs = work(exercises), true
+		}
+		if o.Near = content != nil && known != nil; o.Near && bell != nil {
+			o.Wishes = notify.SettingsPath
 		}
 		if discussWeb, err = discussweb.New(questions, shell, o); err != nil {
 			return nil, err

@@ -32,6 +32,7 @@
 {{- else if eq .What "asked"}}{{template "who" .}} {{t "asked"}}
 {{- else if eq .What "accepted"}}{{template "who" .}} {{t "accepted"}}
 {{- else if eq .What "tagged"}}{{t "tagged"}} <b>{{.Title}}</b>
+{{- else if eq .What "offered"}}{{t "offered"}}
 {{- else if eq .What "acted"}}{{t "acted"}}
 {{- else}}{{t "something"}}
 {{- end}}{{end}}
