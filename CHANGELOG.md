@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.6.2 (2026-12-28)
+
+Chat in groups. Each channel of a group has topics with messages, and new messages come to an open page without a new load. The people who run a group make channels and choose who can see them. You cannot edit or delete a message yet. This comes in one of the next versions.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - Chat in groups. The page of a group shows its channels, and each channel has topics with messages. New messages come to an open page without a new load, and a number shows how many messages you did not read. A message can have formulas and links to the library. [Groups](https://github.com/tamnd/learn3/blob/main/docs/groups.md) tells how it works. A program uses `/api/v1/chat`.
