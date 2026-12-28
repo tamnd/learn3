@@ -1,0 +1,22 @@
+{{define "title"}}{{if .Data.Group}}{{t "edit"}}{{else}}{{t "new_group"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{if $d.Group}}{{t "edit"}}{{else}}{{t "new_group"}}{{end}}</h1>
+{{template "problem" .}}
+<form class="stack" method="post" action="{{with $d.Group}}/groups/{{.ID}}/edit{{else}}/groups{{end}}">
+<label for="name">{{t "name"}}</label>
+<input id="name" name="name" value="{{$d.Name}}" autocomplete="off" required maxlength="60" {{wrong . "name"}}>
+<label for="about">{{t "about"}}</label>
+<input id="about" name="about" value="{{$d.About}}" autocomplete="off" maxlength="500" {{wrong . "about"}}>
+{{if $d.Group}}<label for="rules">{{t "rules"}}</label>
+<textarea id="rules" name="rules" rows="4" maxlength="2000" aria-describedby="rules_hint" {{wrong . "rules"}}>{{$d.Rules}}</textarea>
+<p class="hint" id="rules_hint">{{t "rules_hint"}}</p>
+<fieldset><legend>{{t "who_joins"}}</legend>
+{{range $d.Doors}}<label class="check"><input type="radio" name="door" value="{{.}}" required{{if eq . $d.Door}} checked{{end}}> <span>{{template "door" .}}<br><span class="quiet">{{if eq . "open"}}{{t "open_hint"}}{{else if eq . "listed"}}{{t "listed_hint"}}{{else}}{{t "hidden_hint"}}{{end}}</span></span></label>
+{{end}}</fieldset>
+{{else}}<fieldset><legend>{{t "template"}}</legend>
+{{range $d.Templates}}<label class="check"><input type="radio" name="template" value="{{.}}" required{{if eq . $d.Template}} checked{{end}}> <span>{{if eq . "circle"}}{{t "circle"}}{{else if eq . "class"}}{{t "class"}}{{else}}{{t "community"}}{{end}}<br><span class="quiet">{{if eq . "circle"}}{{t "circle_hint"}}{{else if eq . "class"}}{{t "class_hint"}}{{else}}{{t "community_hint"}}{{end}}</span></span></label>
+{{end}}</fieldset>
+<p class="hint">{{t "template_hint"}}</p>{{end}}
+<p class="actions"><button class="main">{{if $d.Group}}{{t "save"}}{{else}}{{t "make"}}{{end}}</button></p>
+</form>
+{{end}}

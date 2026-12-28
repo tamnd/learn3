@@ -1,0 +1,6 @@
+{{define "title"}}{{t "hand_title"}}{{end}}
+{{define "main"}}{{$g := .Data}}
+<h1>{{t "hand_title"}}</h1>
+<p>{{t "hand_text" $g.Name $g.Person.Name}}</p>
+<form class="actions" method="post" action="{{$g.URL}}/members"><input type="hidden" name="handle" value="{{$g.Person.Handle}}"><button class="bad" name="do" value="owner">{{t "hand"}}</button> <a class="button" href="{{$g.URL}}/members/{{$g.Person.Handle}}">{{t "keep"}}</a></form>
+{{end}}

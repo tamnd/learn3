@@ -552,6 +552,9 @@ func (web *Web) Need(words ...string) error {
 	return nil
 }
 
+// Word returns a word of the feature in the language of the person, for a text that no template makes, as the name of a new thing. Call Need for it at the start.
+func (web *Web) Word(r *http.Request, word string) string { return web.words[web.u.Lang(r)].must(word) }
+
 // Show writes a page.
 func (web *Web) Show(w http.ResponseWriter, r *http.Request, page string, data any) error {
 	return web.show(w, r, http.StatusOK, page, data, nil)

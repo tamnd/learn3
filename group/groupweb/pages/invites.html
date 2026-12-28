@@ -1,0 +1,18 @@
+{{define "title"}}{{t "invites_to" .Data.Name}}{{end}}
+{{define "main"}}{{$g := .Data}}
+<h1><a href="{{$g.URL}}">{{$g.Name}}</a></h1>
+{{template "problem" .}}
+{{if eq .Done "made"}}<p class="done" role="status">{{t "invite_made"}}</p>{{end}}
+{{if eq .Done "ended"}}<p class="done" role="status">{{t "invite_ended"}}</p>{{end}}
+<p>{{t "invites_why"}}</p>
+<form class="actions" method="post" action="{{$g.URL}}/invites">
+<label>{{t "invite_uses"}} <input class="short" name="uses" type="number" min="1" max="1000" value="{{$g.Uses}}" required {{wrong . "uses"}}></label>
+<label>{{t "invite_days"}} <select name="days">{{range $g.Terms}}<option value="{{.}}"{{if eq . $g.Days}} selected{{end}}>{{t "for_days" .}}</option>{{end}}</select></label>
+{{if $g.Roles}}<label>{{t "invite_role"}} <select name="role"><option value="">{{t "no_role"}}</option>{{range $g.Roles}}<option value="{{.ID}}"{{if eq .ID $g.Role}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
+<button class="main">{{t "invite_new"}}</button>
+</form>
+{{if $g.List}}<ul class="rows">
+{{range $g.List}}<li class="row"><span><code class="copy">{{$g.Site}}/join/{{.Code}}</code><br><span class="quiet">{{t "invite_left" .Uses}} {{t "ends" (date .Ends)}}{{with $g.RoleOf .}} {{t "gives" .}}{{end}}</span></span>
+<form method="post" action="{{$g.URL}}/invites"><button name="end" value="{{.Code}}">{{t "end"}}</button></form></li>
+{{end}}</ul>{{else}}<p class="end">{{t "invites_none"}}</p>{{end}}
+{{end}}

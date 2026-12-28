@@ -1,0 +1,16 @@
+{{define "title"}}{{.Data.Name}}{{end}}
+{{define "main"}}{{$g := .Data}}
+<h1>{{$g.Name}}</h1>
+{{template "problem" .}}
+<p>{{t "invites_you" $g.By.Name}}</p>
+<p class="quiet">{{t "people" $g.Members}}</p>
+{{with $g.About}}<p>{{.}}</p>{{end}}
+{{template "rules" $g}}
+{{if $g.Member}}<p>{{t "in_already"}}</p>
+<p class="actions"><a class="button main" href="{{$g.URL}}">{{t "go"}}</a></p>
+{{else if .Viewer.SignedIn}}<form class="stack" method="post" action="/join/{{$g.Code}}">
+{{if $g.Rules}}<label class="check"><input type="checkbox" name="agree" required {{wrong . "agree"}}> <span>{{t "agree"}}</span></label>{{end}}
+<p class="actions"><button class="main">{{t "join"}}</button></p>
+</form>
+{{else}}<p class="actions"><a class="button main" href="{{.SignIn}}">{{t "sign_in_join"}}</a></p>{{end}}
+{{end}}

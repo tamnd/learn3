@@ -207,6 +207,16 @@ The script that shows a message, the service worker, has the address `/notificat
 
 [notifications.md](notifications.md) has the rules that a person sees.
 
+## Groups
+
+`group` has the groups, their members, roles and invites, and no texts. A group is a space of the package `access`: the id of the group is the id of the space. A feature gives a text the audience of this space, and then only the members can read it. The feature does not have to know what a group is.
+
+`full` gives `account` a function that returns the groups of a person. `account` calls it for each request and puts the result into the viewer, so a change of the members has an effect on the next request. The open stream of the person ends in the same transaction as the membership, and the browser comes back with the rights of that moment.
+
+The rights are bits in one number. A member has the rights of all members and the rights of each of their roles. `group` writes the events `group.made`, `group.joined`, `group.left`, `group.role`, `group.deleted` and some more, so that other features can follow. A feature with texts in a group deletes them after `group.deleted`.
+
+[groups.md](groups.md) has the rules that a person sees.
+
 ## Library
 
 `library` holds the content of the subjects: sections, theorems, exercises, figures and concepts. The content comes from a pack, and [pack.md](pack.md) has its format. The package `library/pack` reads and checks one, and it needs no database.

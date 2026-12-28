@@ -1,0 +1,21 @@
+{{define "title"}}{{.Data.Person.Name}}, {{.Data.Name}}{{end}}
+{{define "main"}}{{$g := .Data}}{{$p := $g.Person}}
+<h1><a href="{{$g.URL}}/members">{{$g.Name}}</a></h1>
+<div class="row"><p>{{template "person" $p.Person}}</p><span class="actions tight">{{template "marks" $p}}</span></div>
+<p class="quiet">{{t "since" (date $p.Joined)}}</p>
+{{with $g.Places}}<h2>{{t "roles"}}</h2>
+<ul class="rows">
+{{range .}}<li class="row"><span>{{.Name}}</span>{{if .Can}}
+<form class="actions tight" method="post" action="{{$g.URL}}/members"><input type="hidden" name="handle" value="{{$p.Handle}}"><input type="hidden" name="role" value="{{.ID}}">{{if .Has}}<button name="do" value="take">{{t "take_role"}}</button>{{else}}<button name="do" value="give">{{t "give_role"}}</button>{{end}}</form>
+{{else if .Has}}<span class="quiet">{{t "has_role"}}</span>{{end}}</li>
+{{end}}</ul>{{end}}
+{{if and $g.Mine (not $p.Owner)}}<h2>{{t "co_owner"}}</h2>
+<div class="row"><p class="quiet">{{t "co_hint"}}</p>
+<form class="actions tight" method="post" action="{{$g.URL}}/members"><input type="hidden" name="handle" value="{{$p.Handle}}">{{if $p.Co}}<button name="do" value="not_co">{{t "take_role"}}</button>{{else}}<button name="do" value="co">{{t "make_co"}}</button>{{end}}</form></div>
+<h2>{{t "owner"}}</h2>
+<div class="row"><p class="quiet">{{t "hand_hint"}}</p>
+<a class="button" href="{{$g.URL}}/members/{{$p.Handle}}/owner">{{t "hand"}}</a></div>{{end}}
+{{if $g.Remove}}<h2>{{t "remove_title"}}</h2>
+<div class="row"><p class="quiet">{{t "remove_hint"}}</p>
+<form class="actions tight" method="post" action="{{$g.URL}}/members"><input type="hidden" name="handle" value="{{$p.Handle}}"><button class="bad" name="do" value="remove">{{t "remove"}}</button></form></div>{{end}}
+{{end}}

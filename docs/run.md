@@ -146,6 +146,7 @@ learn3 serve
 | `note` | Notes and the daily log | `account` |
 | `blog` | Articles, series and feeds | `account` |
 | `discuss` | Questions, comments, talks, reports of errors in the books and checks of proofs | `account` |
+| `group` | [Groups](groups.md) with members, roles and invites | `account` |
 | `search` | One box for the books, the notes and all other texts | One of `library`, `note`, `post`, `blog` and `discuss` |
 | `notify` | [Notifications](notifications.md) on the page, by mail and as push notifications | `account` |
 | `moderate` | Reports and the work of the moderators | `account` |

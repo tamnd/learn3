@@ -1,0 +1,20 @@
+{{define "title"}}{{t "members_of" .Data.Name}}{{end}}
+{{define "main"}}{{$g := .Data}}{{$side := $g.Side}}
+<div class="row title"><h1><a href="{{$g.URL}}">{{$g.Name}}</a></h1>{{if $g.MayInvite}} <a class="button" href="{{$g.URL}}/invites">{{t "invite"}}</a>{{end}}</div>
+{{if $g.Sorts}}<nav class="tabs small" aria-label="{{t "members"}}"><ul>
+<li><a href="{{$g.URL}}/members"{{if eq $side "members"}} aria-current="page"{{end}}>{{t "members"}} <span class="quiet">{{number $g.Members}}</span></a></li>
+{{if $g.MayAccept}}<li><a href="?list=waiting"{{if eq $side "waiting"}} aria-current="page"{{end}}>{{t "waiting"}} <span class="quiet">{{number $g.Waiting}}</span></a></li>{{end}}
+{{if $g.MayRemove}}<li><a href="?list=removed"{{if eq $side "removed"}} aria-current="page"{{end}}>{{t "removed"}}</a></li>{{end}}
+</ul></nav>{{end}}
+{{if eq $side "members"}}{{template "member_rows" $g}}
+{{else if eq $side "waiting"}}{{if $g.Asks}}<ul class="rows">
+{{range $g.Asks}}<li><div class="row">{{template "person" .Person}}
+<form class="actions tight" method="post" action="{{$g.URL}}/members"><input type="hidden" name="handle" value="{{.Handle}}"><button class="main" name="do" value="accept">{{t "accept"}}</button> <button name="do" value="refuse">{{t "refuse"}}</button></form></div>
+{{with .Words}}<p class="said">{{.}}</p>{{end}}</li>
+{{end}}</ul>{{else}}<p class="end">{{t "nobody_waits"}}</p>{{end}}
+{{else}}{{if $g.Outs}}<p class="quiet">{{t "removed_why"}}</p><ul class="rows">
+{{range $g.Outs}}<li class="row">{{template "person" .Person}}
+<form class="actions tight" method="post" action="{{$g.URL}}/members"><input type="hidden" name="handle" value="{{.Handle}}"><button name="do" value="return">{{t "let_back"}}</button></form></li>
+{{end}}</ul>{{else}}<p class="end">{{t "nobody_removed"}}</p>{{end}}{{end}}
+{{with $g.Next}}<nav class="older"><a href="?list={{$side}}&amp;page={{.}}">{{t "more_people"}}</a></nav>{{end}}
+{{end}}

@@ -1,0 +1,77 @@
+# Groups
+
+A group is a place for people who study together, as some friends, a class or a community. The page `/groups` has your groups and the groups that you can join. Channels, chat and a plan for a group are the next work, see the [milestone](https://github.com/tamnd/learn3/issues/7).
+
+## Make a group
+
+Each person with an account can make a group. The name, one line about the group and its kind are enough. The kind sets how the group starts, and you can change who can join later.
+
+| Kind | For | Who can join | Roles at the start |
+| --- | --- | --- | --- |
+| Study circle | Some friends | People with an invite | None. Each member can invite others |
+| Class | Teachers and students | People whom a teacher or an assistant accepts, and people with an invite | Teacher, Assistant |
+| Community | People who do not know each other | Everybody | Moderator |
+
+A group has one of three settings for new members:
+
+| Setting | Who finds the group | How a person joins |
+| --- | --- | --- |
+| Open | Everybody | With one click |
+| On request | Everybody | The person asks, and can write some words about themselves. A member with this right accepts or refuses |
+| By invite | Only the members | With an invite |
+
+An invite works for all three. When the group has rules, each new member must accept them. A person who was refused can ask again.
+
+Only members see the list of members. Each person who finds the group sees its name, what it is about, its rules, its owner and the number of members.
+
+## Invites
+
+An invite is an address with a code that nobody can guess. It works for 1 to 1000 people and for 1 to 90 days. Without other values it is for one person and 7 days. It can give a role to the people who use it, but only a role that you could give them yourself.
+
+You see your own invites and can end them before their date. A member who may give roles sees and ends all invites of the group. The invites of a person end when this person leaves the group. Their invites that give a role also end when their own roles change.
+
+An invite to a group does not make an account. On a site where accounts need an invite too, a new person needs both.
+
+## Owner, co-owners and roles
+
+A group has one owner. The owner can do everything, and only the owner can delete the group, give it to another member and choose co-owners. A co-owner can do everything else.
+
+A role has a name, a place and a set of rights. A member can have more than one role, and has the rights of all of them together. Two rules stop a person from getting more power alone: you can give and take only a role that is below your own highest role, and only one with rights that you have too. You can remove only a member who is below you.
+
+| Role | What it can do with the people of the group |
+| --- | --- |
+| Teacher | Everything: invite, accept and remove members, and give the role Assistant |
+| Assistant | Accept members |
+| Moderator | Invite, accept and remove members |
+
+To give a role, open the list of members, press "Change" next to the person, and then "Give".
+
+## Leave, and remove a member
+
+A member can leave at each moment, and nobody gets a message about it. The owner must first give the group to another person or delete it. A person who leaves loses the access at once.
+
+A person who was removed cannot join again, also not with an invite. The list "Removed" has these people, and a member with the right to remove can let them join again. A person whom the owner blocked, or who blocked the owner, cannot join the group.
+
+When the owner deletes their account, the group goes to the co-owner who is in it for the longest time. Without a co-owner it goes to a member who may give roles, and then to the oldest member. A group with nobody else in it is deleted.
+
+## Moderators of the site
+
+Each person who can see a group can report it, except its owner. A moderator of the site sees the name, the words about the group and its rules. The moderator can hide the group: then nobody new can find it or join it, also not with an invite, and the members keep it. The moderator can also delete it. A moderator of the site does not see the list of members, because they have no special right inside a group.
+
+## Limits
+
+| What | At most |
+| --- | --- |
+| Name of a group | 60 characters |
+| Words about the group | 500 characters |
+| Rules | 2000 characters |
+| Words of a person who asks to join | 300 characters |
+| Members of a group | 10,000 |
+| Requests that wait in one group | 1000 |
+| Invites of one group that still work | 100 |
+| Groups that one person owns | 20 |
+| Groups that one person is in | 80 |
+
+## For programs
+
+The routes begin with `/api/v1/groups`, and the file `/api/v1/openapi.json` of a site has all of them. A token needs `groups:read` to read, and `groups:write` to make and change groups and to join them. [run.md](run.md) shows how to leave this feature out.

@@ -73,6 +73,9 @@ func Send(tx *db.Tx, s Signal) error {
 // End ends the streams of a person when the transaction commits. The browser comes back a moment later, and then it has the rights of that moment. Call it when a person can read less or more than before, as after they leave a group.
 func End(tx *db.Tx, person id.ID) error { return tell(tx, message{Person: person}) }
 
+// EndSpace ends the streams of everybody who belongs to a space when the transaction commits. Call it when the space goes away.
+func EndSpace(tx *db.Tx, space id.ID) error { return tell(tx, message{Space: space}) }
+
 // EndSession ends the streams of one session when the transaction commits.
 func EndSession(tx *db.Tx, session id.ID) error { return tell(tx, message{Session: session}) }
 
@@ -190,7 +193,7 @@ func (h *Hub) hear(text string) {
 	if m.Frame == nil {
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		for _, set := range []map[*stream]bool{h.people[m.Person], h.sessions[m.Session]} {
+		for _, set := range []map[*stream]bool{h.people[m.Person], h.spaces[m.Space], h.sessions[m.Session]} {
 			for s := range set {
 				h.end(s)
 			}
