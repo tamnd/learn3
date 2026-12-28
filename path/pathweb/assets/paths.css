@@ -18,6 +18,5 @@ span.tick.on { background: var(--fill-2); color: var(--ink-2); }
 .next .row > p { flex: 1 1 14rem; }
 .next-of { color: inherit; font-weight: 600; }
 .state.next .said, .state.next > .quiet { margin-top: .5rem; }
-.said { white-space: pre-line; }
 .goals .moves { margin-left: 0; }
 .thing .start { display: -webkit-box; margin-top: .15rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--ink-3); }

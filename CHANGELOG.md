@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Fixed
+
+- A long post in a timeline shows its first lines again. Each paragraph was cut after one line.
+
 ## 0.6.1 (2026-12-28)
 
 Groups. People who study together can make a study circle, a class or a community, with an owner, roles, rules and invites. The number at the bell now changes on an open page. A group has no place to write yet. The channels are there for programs, and their pages come with the chat in one of the next versions.
