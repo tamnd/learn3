@@ -235,6 +235,10 @@ Each message writes the event `message.created` and sends a signal to the open p
 
 The pages are in `chat/chatweb`, and they work without the script. With the script, an open topic asks for the messages after the last one that it has. Two messages can get their ids in one order and arrive in the other, so each answer also has the messages of the last ten seconds, and the script puts each one at its place. The page tells the server that the messages are read only when the reader is at the end of them.
 
+An edit, a delete, a move and a new state of a topic send the signal `chat.change`. For one message the page asks for this message again. For a topic it asks for the whole page again and keeps the text in the form. A page that was hidden or had no network does the same, because it can have missed a signal.
+
+A move changes the topic of the messages, and their ids stay. The place of a person in a topic is one number, so before a move the service sets it before the first message that the person did not read in the two topics. Some messages that the person did read can be new again, but no message is lost. A topic without messages keeps the id of the topic that got them, and its address leads there.
+
 When a group or a channel is deleted, nobody can read its texts from this moment. A reader of the event `chat.gone` then deletes them in steps of 1000 messages. When a person deletes their account, their messages go away. A message that somebody else answered leaves an empty place, so the answer still makes sense.
 
 ## Library

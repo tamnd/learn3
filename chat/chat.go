@@ -46,7 +46,10 @@ type Rights struct {
 	Read    bool `json:"read"`    // see the space
 	History bool `json:"history"` // read what came before the person joined
 	Write   bool `json:"write"`
-	Start   bool `json:"start"` // start a topic with a name
+	Start   bool `json:"start"`   // start a topic with a name
+	Move    bool `json:"move"`    // move the messages of others to another topic
+	Resolve bool `json:"resolve"` // mark the topics of others as done
+	Delete  bool `json:"delete"`  // delete the messages of others
 }
 
 // Place is a space as one viewer sees it.
@@ -144,6 +147,7 @@ var (
 	errSignIn = errs.New(errs.SignIn, "sign in to write a message")
 	errGone   = errs.New(errs.NotFound, "this message does not exist, or you cannot see it")
 	errTopic  = errs.New(errs.NotFound, "this topic does not exist, or you cannot see it")
+	errWrite  = errs.New(errs.Denied, "you cannot write in this channel")
 	errPlace  = errs.New(errs.NotFound, "this channel does not exist, or you cannot see it")
 )
 
@@ -171,9 +175,10 @@ type topicRow struct {
 	Messages int
 	Last     id.ID
 	Resolved time.Time
+	Moved    id.ID
 }
 
-const topicColumns = "t.id, t.space, t.author, t.name, t.about, t.day, t.messages, t.last, t.resolved"
+const topicColumns = "t.id, t.space, t.author, t.name, t.about, t.day, t.messages, t.last, t.resolved, t.moved"
 
 type messageRow struct {
 	ID          id.ID

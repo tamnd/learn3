@@ -18,8 +18,22 @@
 .reply { position: absolute; right: .35rem; top: .1rem; display: flex; padding: .35rem; border-radius: 50%; color: var(--ink-3); }
 .reply:hover { background: var(--fill-2); color: var(--ink); }
 .reply .icon { width: 1.125rem; height: 1.125rem; }
+/* The menu stands at the right, and the button for an answer next to it. A device without a pointer has the answer in the menu. */
+.msg > .menu { position: absolute; right: .35rem; top: .1rem; }
+.msg > .menu > summary { padding: .35rem; border-radius: 50%; color: var(--ink-3); }
+.msg > .menu > summary:hover { background: var(--fill-2); color: var(--ink); }
+.msg > .menu > summary .icon { width: 1.125rem; height: 1.125rem; }
+.msg > .menu.rise > ul { bottom: 100%; margin: 0 0 .4rem; }
+.menu ~ .reply { right: 2.3rem; }
+.msg .edited { font-size: .75rem; }
+.edited a { color: var(--ink-3); }
 @media (hover: hover) {
-  .msg:not(:hover, :focus-within) .reply { opacity: 0; }
+  .msg:not(:hover, :focus-within) > :is(.reply, .menu:not([open])) { opacity: 0; }
+  .touch { display: none; }
+}
+@media (hover: none) {
+  .msg { padding-right: 2.5rem; }
+  .menu ~ .reply { display: none; }
 }
 .messages .seen { margin-top: .75rem; color: var(--accent); font-weight: 600; scroll-margin-top: 5rem; }
 .under h2 { margin: 1.5rem .75rem 0; }

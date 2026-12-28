@@ -28,7 +28,7 @@ type Draft struct {
 	Nonce string  `json:"nonce,omitzero"` // a word that the client makes for this message. When the client sends it again, it gets the message that is already there
 }
 
-// Details is the data of the event message.created.
+// Details is the data of the events message.created, message.edited and message.deleted.
 type Details struct {
 	Space       id.ID   `json:"space"`
 	Topic       id.ID   `json:"topic"`
@@ -40,11 +40,11 @@ type Details struct {
 // SignalKind is the kind of the signal about a new message.
 const SignalKind = "chat"
 
-// Signal is what an open page hears about a new message. The page then asks for the message.
+// Signal is what an open page hears about a message. The page then asks for the message.
 type Signal struct {
 	Channel id.ID `json:"channel"`
 	Topic   id.ID `json:"topic"`
-	Message id.ID `json:"message"`
+	Message id.ID `json:"message,omitzero"`
 }
 
 // target says to which topic a message goes.
@@ -100,20 +100,15 @@ func (s *Service) target(ctx context.Context, v access.Viewer, d Draft) (t targe
 
 // Send writes a message.
 func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draft) (Message, error) {
-	if !v.SignedIn() {
-		return Message{}, errSignIn
-	}
-	if s.opt.MayWrite != nil {
-		if err := s.opt.MayWrite(ctx, v); err != nil {
-			return Message{}, err
-		}
+	if err := s.writes(ctx, v); err != nil {
+		return Message{}, err
 	}
 	p, err := s.place(ctx, v, space)
 	if err != nil {
 		return Message{}, err
 	}
 	if !p.Rights.Write {
-		return Message{}, errs.New(errs.Denied, "you cannot write in this channel")
+		return Message{}, errWrite
 	}
 	text, html, parsed, err := s.clean(d.Text)
 	if err != nil {
@@ -155,7 +150,7 @@ func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draf
 		if err := hold(tx, p); err != nil {
 			return err
 		}
-		t, err := s.enter(tx, v, p, to)
+		t, err := s.enter(tx, v.User, p, to)
 		if err != nil {
 			return err
 		}
@@ -174,7 +169,7 @@ func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draf
 			m.ID, m.Space, m.Topic, m.Author, m.Reply, m.Body, m.HTML, m.HTMLVersion, d.Nonce); err != nil {
 			return err
 		}
-		if _, err := tx.Exec("UPDATE chat_topic SET messages = messages + 1, last = CASE WHEN last < ? THEN ? ELSE last END WHERE id = ?", m.ID, m.ID, t.ID); err != nil {
+		if _, err := tx.Exec("UPDATE chat_topic SET messages = messages + 1, last = CASE WHEN last < ? THEN ? ELSE last END, moved = 0 WHERE id = ?", m.ID, m.ID, t.ID); err != nil {
 			return err
 		}
 		e := event.Event{Kind: "message.created", Actor: v.User, Object: ref.Of(ref.Message, m.ID), Author: v.User, Audience: p.Audience, At: s.now(), About: about(parsed, t.About)}
@@ -229,11 +224,11 @@ func hold(tx *db.Tx, p Place) error {
 	return nil
 }
 
-// enter finds the topic of a message, or starts it.
-func (s *Service) enter(tx *db.Tx, v access.Viewer, p Place, to target) (topicRow, error) {
+// enter finds the topic of a message, or starts it for a person.
+func (s *Service) enter(tx *db.Tx, person id.ID, p Place, to target) (topicRow, error) {
 	if to.id != 0 {
-		t, err := tx.One[topicRow]("SELECT "+topicColumns+" FROM chat_topic t WHERE t.id = ? AND t.space = ? AND t.last > ?", to.id, p.ID, p.floor())
-		if errs.KindOf(err) == errs.NotFound {
+		t, err := follow(tx, to.id)
+		if err == nil && (t.Space != p.ID || t.Last <= p.floor()) {
 			err = errTopic
 		}
 		return t, err
@@ -246,7 +241,7 @@ func (s *Service) enter(tx *db.Tx, v access.Viewer, p Place, to target) (topicRo
 	if to.day == "" && !p.Rights.Start {
 		return t, errs.New(errs.Denied, "you cannot start a topic in this channel")
 	}
-	t = topicRow{ID: s.opt.IDs.Next(), Space: p.ID, Author: v.User, Name: to.name, About: to.about, Day: to.day}
+	t = topicRow{ID: s.opt.IDs.Next(), Space: p.ID, Author: person, Name: to.name, About: to.about, Day: to.day}
 	_, err = tx.Exec("INSERT INTO chat_topic (id, space, author, name, about, day, mark, messages, last, resolved) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0)", t.ID, t.Space, t.Author, t.Name, t.About, t.Day, to.mark)
 	return t, err
 }

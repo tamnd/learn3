@@ -70,6 +70,17 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("POST /topics/{id}", a.send)
 	m.Page("GET /topics/{id}/since", a.since)
 	m.Page("GET /messages/{id}", a.message)
+	m.Page("GET /messages/{id}/history", a.history)
+	member := httpx.Member()
+	m.Page("GET /messages/{id}/edit", a.editPage, member)
+	m.Page("POST /messages/{id}/edit", a.edit, member)
+	m.Page("GET /messages/{id}/delete", a.deletePage, member)
+	m.Page("POST /messages/{id}/delete", a.delete, member)
+	m.Page("GET /messages/{id}/move", a.movePage, member)
+	m.Page("POST /messages/{id}/move", a.move, member)
+	m.Page("GET /topics/{id}/name", a.namePage, member)
+	m.Page("POST /topics/{id}/name", a.name, member)
+	m.Page("POST /topics/{id}/done", a.settle, member)
 }
 
 // URL is the address of the page of a channel.
@@ -242,7 +253,7 @@ func (a *Web) all(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if d.Items, err = a.items(r, talk.Messages, 0, false); err != nil {
+	if d.Items, err = a.items(r, d.Place, talk.Messages, 0, false); err != nil {
 		return err
 	}
 	var last id.ID
@@ -279,6 +290,7 @@ type item struct {
 	New    bool   // the first one that the viewer did not read
 	Under  *topic // the topic, in the list of all messages, when it is another one than before
 	Answer bool   // the viewer can answer it
+	May    acts
 }
 
 // There reports whether the viewer can read the message, and does not only see its place.
@@ -290,7 +302,7 @@ func (m item) Named() bool { return m.There() && m.Author.ID != 0 }
 // Messages of one author stand together when there is not more than this time between them. The script has the same number.
 const together = 5 * time.Minute
 
-func (a *Web) items(r *http.Request, list []chat.Message, first id.ID, answer bool) ([]item, error) {
+func (a *Web) items(r *http.Request, p chat.Place, list []chat.Message, first id.ID, answer bool) ([]item, error) {
 	texts := make([]*chat.Message, len(list))
 	for i := range list {
 		texts[i] = &list[i]
@@ -298,10 +310,11 @@ func (a *Web) items(r *http.Request, list []chat.Message, first id.ID, answer bo
 	if err := a.s.Finish(r.Context(), a.view(r), texts...); err != nil {
 		return nil, err
 	}
-	out := make([]item, len(list))
+	out, v := make([]item, len(list)), viewer(r)
 	for i, m := range list {
 		out[i] = item{Message: m, New: m.ID == first}
 		out[i].Answer = answer && out[i].There()
+		out[i].May = may(v, p, m)
 		if i > 0 && out[i].Named() && m.Reply == nil && !out[i].New {
 			before := out[i-1]
 			out[i].Joined = before.Named() && before.Author.ID == m.Author.ID && m.At.Sub(before.At) < together
@@ -319,6 +332,8 @@ type topicData struct {
 	Topic topic
 	Items []item
 	New   bool // one of the messages is new
+	May   turns
+	Move  *move // the form with the name
 	Older id.ID
 	Newer id.ID
 }
@@ -336,11 +351,12 @@ func (a *Web) topicData(r *http.Request) (d topicData, err error) {
 	}
 	if d.Place.Rights.Write {
 		d.Form = blank(d.Topic.URL())
-		d.Form.Topic = x
+		d.Form.Topic = d.Topic.ID
 		if err := a.answer(r, d.Form, asked(r, "reply")); err != nil {
 			return d, err
 		}
 	}
+	d.May = turn(d.Place, d.Topic.Topic)
 	first, err := a.s.FirstUnread(r.Context(), viewer(r), x)
 	if err != nil {
 		return d, err
@@ -357,7 +373,7 @@ func (a *Web) topicData(r *http.Request) (d topicData, err error) {
 		}
 	}
 	d.Older, d.Newer = talk.Older, talk.Newer
-	d.Items, err = a.items(r, talk.Messages, first, d.Form != nil)
+	d.Items, err = a.items(r, d.Place, talk.Messages, first, d.Form != nil)
 	for _, m := range d.Items {
 		d.New = d.New || m.New
 	}
@@ -385,7 +401,16 @@ func (a *Web) topic(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if n := len(d.Items); n > 0 && d.Joined() {
+	if d.Topic.ID.String() != r.PathValue("id") {
+		// All messages went to another topic, and the old address still leads to them.
+		address := d.Topic.URL()
+		if r.URL.RawQuery != "" {
+			address += "?" + r.URL.RawQuery
+		}
+		return to(w, r, address)
+	}
+	// The script loads the page again when the topic changed. It says itself when the person saw the messages.
+	if n := len(d.Items); n > 0 && d.Joined() && r.Header.Get("X-Part") == "" {
 		if err := a.s.Read(r.Context(), viewer(r), d.Topic.ID, d.Items[n-1].ID); err != nil {
 			return err
 		}
@@ -396,7 +421,7 @@ func (a *Web) topic(w http.ResponseWriter, r *http.Request) error {
 // late is how far the script looks back. Two messages that come at the same moment can be visible in another order than the one of their ids.
 const late = 10 * time.Second
 
-// since writes the messages after the last one that a page has, for the script. Some of them can be there already. With "seen", the person saw them.
+// since writes the messages after the last one that a page has, for the script. Some of them can be there already. With "seen", the person saw them. With "only", it writes one message that changed, or nothing when it is not in the topic any more.
 func (a *Web) since(w http.ResponseWriter, r *http.Request) error {
 	x, err := number(r)
 	if err != nil {
@@ -408,7 +433,11 @@ func (a *Web) since(w http.ResponseWriter, r *http.Request) error {
 	} else {
 		after = 1
 	}
-	talk, err := a.s.Messages(r.Context(), viewer(r), x, chat.Range{After: after})
+	part := chat.Range{After: after}
+	if only := asked(r, "only"); only != 0 {
+		part = chat.Range{Only: only}
+	}
+	talk, err := a.s.Messages(r.Context(), viewer(r), x, part)
 	if err != nil {
 		return err
 	}
@@ -417,7 +446,7 @@ func (a *Web) since(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	list, err := a.items(r, talk.Messages, 0, r.URL.Query().Has("answer"))
+	list, err := a.items(r, talk.Place, talk.Messages, 0, r.URL.Query().Has("answer"))
 	if err != nil {
 		return err
 	}
@@ -436,7 +465,7 @@ func (a *Web) message(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return to(w, r, chat.TopicURL(m.Topic)+"?at="+m.ID.String()+"#m"+m.ID.String())
+	return to(w, r, place(m, ""))
 }
 
 // write sends the message of a form.
@@ -519,7 +548,11 @@ func (a *Web) send(w http.ResponseWriter, r *http.Request) error {
 	case script && err != nil:
 		return err // the script then sends the form as a browser does, and the person sees why
 	case script:
-		list, err := a.items(r, []chat.Message{m}, 0, true)
+		p, err := a.s.Place(r.Context(), viewer(r), m.Channel)
+		if err != nil {
+			return err
+		}
+		list, err := a.items(r, p, []chat.Message{m}, 0, true)
 		if err != nil {
 			return err
 		}

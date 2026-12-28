@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Edit, delete and move a message in a channel, with a history of its texts. A topic can get another name, and it can have the mark "Done". Open pages show each change at once.
+
 ## 0.6.2 (2026-12-28)
 
 Chat in groups. Each channel of a group has topics with messages, and new messages come to an open page without a new load. The people who run a group make channels and choose who can see them. You cannot edit or delete a message yet. This comes in one of the next versions.
@@ -14,6 +18,7 @@ Run `learn3 migrate` after the update, because this version has new tables.
 
 - Chat in groups. The page of a group shows its channels, and each channel has topics with messages. New messages come to an open page without a new load, and a number shows how many messages you did not read. A message can have formulas and links to the library. [Groups](https://github.com/tamnd/learn3/blob/main/docs/groups.md) tells how it works. A program uses `/api/v1/chat`.
 - Pages for the channels of a group. The people who run a group make, change, move and delete channels, and choose who can see a channel and what a role or a person can do in it. Each member can see what they can do in a channel and why.
+- Edit, delete and move a message in a channel, with a history of its texts. A topic can get another name, and it can have the mark "Done". Open pages show each change at once.
 
 ### Fixed
 

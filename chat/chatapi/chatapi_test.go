@@ -43,6 +43,8 @@ type item struct {
 	Channel  string `json:"channel"`
 	Unread   int    `json:"unread"`
 	Messages int    `json:"messages"`
+	Version  int    `json:"version"`
+	Resolved string `json:"resolved"`
 	Older    string `json:"older"`
 	Items    []item `json:"items"`
 }
@@ -54,7 +56,7 @@ func TestAPI(t *testing.T) {
 			if space != 7 || v.User == 0 || v.User > 2 {
 				return chat.Place{}, nil
 			}
-			return chat.Place{ID: space, Name: "Talk", Audience: access.In(space), Rights: chat.Rights{Read: true, History: true, Write: true, Start: v.User == 1}, Since: 1}, nil
+			return chat.Place{ID: space, Name: "Talk", Audience: access.In(space), Rights: chat.Rights{Read: true, History: true, Write: true, Start: v.User == 1, Delete: v.User == 1}, Since: 1}, nil
 		}})
 		if err != nil {
 			t.Fatal(err)
@@ -146,6 +148,35 @@ func TestAPI(t *testing.T) {
 		news(2, 0)
 		news(3, 0)
 		do(1, "GET /chat/unread?channel=x!", "", 422)
+
+		// The author changes a text, and p1 can delete the ones of others.
+		if x := do(1, "PATCH /messages/"+a.ID, `{"text":"Hello all","version":1}`, 200); x.Text != "Hello all" || x.Version != 2 {
+			t.Errorf("the changed message is %+v", x)
+		}
+		do(1, "PATCH /messages/"+a.ID, `{"text":"Hello you","version":1}`, 409)
+		do(2, "PATCH /messages/"+a.ID, `{"text":"Hello me","version":2}`, 403)
+		if l := do(2, "GET /messages/"+a.ID+"/versions", "", 200).Items; len(l) != 2 || l[0].Text != "Hello" || l[1].Text != "Hello all" {
+			t.Errorf("the texts are %+v", l)
+		}
+		do(3, "GET /messages/"+a.ID+"/versions", "", 404)
+
+		do(2, "PUT /topics/"+a.Topic+"/done", "", 403)
+		if x := do(1, "PUT /topics/"+a.Topic+"/done", "", 200); x.Resolved == "" {
+			t.Errorf("the topic that is done is %+v", x)
+		}
+		if x := do(1, "DELETE /topics/"+a.Topic+"/done", "", 200); x.Resolved != "" {
+			t.Errorf("the topic that is open again is %+v", x)
+		}
+
+		do(1, "POST /messages/"+a.ID+"/move", `{"name":"Basis","what":"later"}`, 403)
+		do(1, "POST /messages/"+a.ID+"/move", `{}`, 422)
+		c := do(1, "POST /messages/"+a.ID+"/move", `{"name":"Basis"}`, 200)
+		if x := do(1, "GET /topics/"+c.Topic, "", 200); x.Name != "Basis" || c.Topic == a.Topic {
+			t.Errorf("the message is in the topic %+v", x)
+		}
+		do(2, "DELETE /messages/"+a.ID, "", 403)
+		do(1, "DELETE /messages/"+b.ID, "", 204)
+		do(2, "GET /messages/"+b.ID, "", 404)
 		do(1, "GET /chat/unread?"+strings.Repeat("channel=1&", 51), "", 422)
 	}, event.Migrations, db.Set{Feature: "chat", FS: (*chat.Service)(nil).Migrations()})
 }

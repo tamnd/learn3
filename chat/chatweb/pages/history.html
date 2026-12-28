@@ -1,0 +1,13 @@
+{{define "head"}}{{template "files"}}{{end}}
+{{define "title"}}{{t "history_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "history_title"}}</h1>
+<p class="quiet facts"><a href="{{$d.Topic.URL}}#new">{{template "heading" $d.Topic}}</a> <a href="{{$d.URL}}">{{$d.Place.Name}}</a></p>
+<ol class="entries">
+{{range $i, $v := $d.Versions}}<li><article class="entry">
+<header class="head">{{template "by" $d.Message.Author}} <span class="quiet">{{ago $v.At}}</span>{{if not $i}} <span class="mark">{{t "version_now"}}</span>{{end}}</header>
+<div class="text">{{doc $v.HTML}}</div>
+</article></li>
+{{end}}</ol>
+<p class="actions"><a class="button" href="/messages/{{$d.Message.ID}}">{{t "back"}}</a></p>
+{{end}}

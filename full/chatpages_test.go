@@ -89,3 +89,79 @@ func TestChatPages(t *testing.T) {
 		kim.Open(week).Is(404)
 	})
 }
+
+// Kim runs the group and Lan is a member. They change, move and delete messages.
+func TestChatChanges(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, lan, visitor := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan"), uitest.NewBrowser(t, url)
+		kim.Open("/groups/new").Press("Make the group", "name", "Topology", "template", "community").Is(200)
+		group, _, _ := strings.Cut(kim.URL, "?")
+		lan.Open(group).Press("Join").Is(200)
+		talk := lan.Click("Talk").URL
+		send := func(b *uitest.Browser, name, text string) (topic, message string) {
+			t.Helper()
+			b.Open(talk).Press("Send", "name", name, "text", text).Is(200).Sees(text)
+			topic, _, _ = strings.Cut(b.URL, "#")
+			return topic, strings.TrimSuffix(b.Link("Edit"), "/edit")
+		}
+		week, one := send(lan, "Week 1", "Who did number 3?")
+		kim.Open(week).Click("Reply to Lan").Press("Send", "text", "I did.").Is(200)
+
+		// The history has the old text, and only the author edits.
+		lan.Open(week).Click("Edit").Is(200).Sees("Edit the message", "Week 1", "Talk")
+		lan.Press("Preview", "text", "Who did **number 4**?").Is(200).Sees("Who did number 4?")
+		other := enterAgain(t, url, "lan").Open(one + "/edit")
+		lan.Press("Save").Is(200).Sees("The new text is here.", "Who did number 4? Edited", "In reply to Lan Who did number 4?")
+		if !strings.HasPrefix(lan.URL, week+"?at=") {
+			t.Errorf("the edit leads to %s", lan.URL)
+		}
+		other.Press("Save", "text", "Who did number 5?").Is(409).Sees("The message changed after you opened it.", "The text now", "Who did number 4?")
+		other.Press("Save").Is(200).Sees("Who did number 5? Edited")
+		visitor.Open(week).ClickOn("Edited").Is(200).Sees("All texts of this message", "Who did number 5?", "Who did number 4?", "Who did number 3?").Misses("Delete")
+		kim.Open(one + "/edit").Is(403)
+		visitor.Open(one + "/edit").Is(200).Sees("Sign in")
+		lan.Open(week).Click("Edit").Press("Save", "text", "").Is(422).Sees("The message is empty.")
+
+		// The script asks for one message.
+		id := strings.TrimPrefix(one, "/messages/")
+		if status, _, body := fetch(t, week+"/since?only="+id); status != 200 || strings.Count(body, `class="msg"`) != 1 || !strings.Contains(body, "Who did number 5?") {
+			t.Errorf("the message has the status %d and is %s", status, body)
+		}
+
+		// Lan can move only one message of their own, and Kim can move all of them.
+		plans, _ := send(lan, "Plans", "Next Sunday?")
+		lan.Open(one + "/move").Is(200).Sees("Move to another topic").Misses("This message and all after it")
+		lan.Press("Move", "name", "").Is(422).Sees("Choose the topic for the messages.")
+		lan.Press("Move", "topic", strings.TrimPrefix(plans, url+"/topics/"), "name", "Other").Is(422).Sees("Choose a topic or write a name, but not both.")
+		lan.Press("Move", "name", "").Is(200).Sees("The message is in its new topic.", "Plans", "Who did number 5?", "Next Sunday?")
+		kim.Open(week).Is(200).ClickOn("In reply to").Is(200).Sees("Plans", "Next Sunday?")
+		kim.Open(one+"/move").Sees("This message and all after it").Press("Move", "what", "all", "name", "Exercises").Is(200).Sees("Exercises", "Next Sunday?")
+		if !strings.HasPrefix(kim.URL, plans+"?at=") {
+			t.Errorf("the topic with another name is at %s", kim.URL)
+		}
+
+		// A name that exists brings the topics together, and the old address still works.
+		lan.Open(week).Misses("Rename")
+		lan.Open(week + "/name").Is(403)
+		kim.Open(week).Click("Rename").Is(200).Sees("Rename the topic").Press("Save", "name", "Exercises").Is(200).Sees("The topic has its new name.", "Next Sunday?", "I did.")
+		visitor.Open(week).Is(200).Sees("Exercises", "I did.")
+		if visitor.URL != plans {
+			t.Errorf("the old topic leads to %s", visitor.URL)
+		}
+
+		// The person who started a topic marks it as done.
+		lan.Open(plans).Press("Mark as done").Is(200).Sees("The topic is done.", "Topology Done")
+		visitor.Open(talk).Sees("Exercises Done")
+		lan.Open(plans).Press("Open again").Is(200).Sees("The topic is open again.")
+		visitor.Open(talk).Misses("Exercises Done")
+
+		// A message with an answer leaves its place. The topic goes away with its last message.
+		lan.Open(plans).Click("Delete").Is(200).Sees("Delete this message?", "Who did number 5?").Press("Delete").Is(200).Sees("The message is deleted.", "This message was deleted.", "In reply to This message was deleted. I did.").Misses("Who did number 5?")
+		visitor.Open(one + "/history").Is(404)
+		_, last := send(lan, "Noise", "Buy my book")
+		lan.Open(one + "/delete").Is(404)
+		kim.Open(last+"/delete").Is(200).Press("Delete").Is(200).Sees("The message is deleted.", "Exercises").Misses("Noise")
+		kim.Press("Use", "lang", "vi")
+		kim.Open(plans+"/name").Is(200).Sees("Đổi tên chủ đề", "Exercises")
+	})
+}

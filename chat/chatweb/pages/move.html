@@ -1,0 +1,21 @@
+{{define "title"}}{{t "move_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$m := $d.Move}}
+<h1>{{t "move_title"}}</h1>
+<p class="quiet facts"><a href="{{$d.Topic.URL}}#new">{{template "heading" $d.Topic}}</a> <a href="{{$d.URL}}">{{$d.Place.Name}}</a></p>
+{{template "what" $d.Message}}
+{{template "problem" .}}
+<form class="stack" method="post" action="{{$m.To}}">
+{{if $d.Place.Rights.Move}}<fieldset><legend>{{t "move_what"}}</legend>
+<label class="check"><input type="radio" name="what" value="one"{{if eq $m.What "one"}} checked{{end}}> <span>{{t "move_one"}}</span></label>
+<label class="check"><input type="radio" name="what" value="later"{{if eq $m.What "later"}} checked{{end}}> <span>{{t "move_later"}}</span></label>
+<label class="check"><input type="radio" name="what" value="all"{{if eq $m.What "all"}} checked{{end}}> <span>{{t "move_all"}}</span></label>
+</fieldset>{{end}}
+{{if $m.Topics}}<label for="topic">{{t "move_topic"}}</label>
+<select id="topic" name="topic" {{wrong . "topic"}}><option value="">{{t "move_choose"}}</option>
+{{range $m.Topics}}<option value="{{.ID}}"{{if eq .ID $m.Topic}} selected{{end}}>{{template "heading" .}}</option>
+{{end}}</select>{{end}}
+<label for="name">{{if $m.Topics}}{{t "move_or_name"}}{{else}}{{t "move_name"}}{{end}}</label>
+<input id="name" name="name" value="{{$m.Name}}" maxlength="80" autocomplete="off" {{wrong . "name"}}>
+<div class="actions"><button class="main">{{t "move"}}</button> <a class="button" href="/messages/{{$d.Message.ID}}">{{t "back"}}</a></div>
+</form>
+{{end}}
