@@ -66,6 +66,9 @@ h2 a { color: inherit; }
 .entry-of { display: flex; gap: .75rem; padding: .5rem .75rem; border-radius: 10px; color: var(--ink); line-height: 1.4; }
 a.entry-of:hover { background: var(--fill); text-decoration: none; }
 .entry-of .number { flex: none; min-width: 1.75rem; }
+.ticked { flex: none; margin-left: auto; color: var(--accent); }
+.ticked .icon { width: 1.125rem; height: 1.125rem; vertical-align: -.2em; }
+h2 .ticked { margin-left: .5rem; }
 .toc.small { margin: 0 0 1.5rem; font-size: .875rem; }
 .toc.small .entry-of { padding: .4rem .6rem; color: var(--ink-2); }
 .toc.small .first { color: var(--ink); font-weight: 600; }

@@ -4,8 +4,10 @@ package libraryweb
 import (
 	"embed"
 	"html/template"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/tamnd/learn3/access"
@@ -40,6 +42,15 @@ type Options struct {
 
 	// Tries returns the words of the link from an exercise in the text to its page, as "Try it" or "Solved". An exercise without words, as for a visitor, has the links to its hint and its solution.
 	Tries func(r *http.Request, exercises ...ref.Ref) (map[ref.Ref]string, error)
+
+	// Finish returns the place at the end of a section where the viewer says that they read it, as HTML. It is empty for a visitor.
+	Finish func(r *http.Request, section ref.Ref) (template.HTML, error)
+
+	// Finished says which sections the viewer read. A table of contents marks these.
+	Finished func(r *http.Request, sections ...ref.Ref) (map[ref.Ref]bool, error)
+
+	// State returns what the viewer knows of a concept, as HTML for its page. It is empty for a visitor.
+	State func(r *http.Request, concept ref.Ref) (template.HTML, error)
 
 	// Articles returns a section with the articles that explain a concept as HTML, empty when there are none. Without it, the page of a concept has no articles.
 	Articles func(r *http.Request, concept ref.Ref) (template.HTML, error)
@@ -181,14 +192,15 @@ type Link struct {
 	Number string
 	Name   Name
 	Here   bool
+	Done   bool // the viewer read it
 }
 
 func (b *book) volume(v *pack.Volume) Link {
-	return Link{b.url(v.Code), v.Code, b.name(v.Title), false}
+	return Link{URL: b.url(v.Code), Number: v.Code, Name: b.name(v.Title)}
 }
 
 func (b *book) section(s *pack.Section, here string) Link {
-	return Link{b.url(s.Path), s.Number, b.name(s.Title), s.Path == here}
+	return Link{URL: b.url(s.Path), Number: s.Number, Name: b.name(s.Title), Here: s.Path == here}
 }
 
 // Rights says whose text it is, at the end of each page.
@@ -279,6 +291,8 @@ type volumeData struct {
 	Needs    []Link
 	Map      string // empty for a volume that defines no concept
 	Chapters []chapter
+	Read     int // how many of the sections the viewer read
+	All      int
 	Rights   Rights
 }
 
@@ -300,9 +314,41 @@ func (a *Web) volume(w http.ResponseWriter, r *http.Request, b *book, v *pack.Vo
 		if len(b.defines(&v.Chapters[i])) > 0 {
 			d.Map = b.url("map/" + v.Code)
 		}
+		d.All += len(v.Chapters[i].Sections)
+	}
+	var err error
+	if d.Read, err = a.finished(r, d.Chapters); err != nil {
+		return err
 	}
 	return a.web.Show(w, r, "volume", d)
 }
+
+// finished marks the sections that the viewer read, and counts them.
+func (a *Web) finished(r *http.Request, chapters []chapter) (n int, err error) {
+	if a.opt.Finished == nil {
+		return 0, nil
+	}
+	links := map[ref.Ref]*Link{}
+	for i := range chapters {
+		c := &chapters[i]
+		if c.URL != "" {
+			links[c.ref()] = &c.Link
+		}
+		for j := range c.Links {
+			links[c.Links[j].ref()] = &c.Links[j]
+		}
+	}
+	read, err := a.opt.Finished(r, slices.Collect(maps.Keys(links))...)
+	for x, l := range links {
+		if l.Done = read[x]; l.Done {
+			n++
+		}
+	}
+	return n, err
+}
+
+// ref returns the section of a link.
+func (l Link) ref() ref.Ref { return ref.Ref{Kind: ref.Section, Key: strings.TrimPrefix(l.URL, "/")} }
 
 func (b *book) chapter(c *pack.Chapter, here string) chapter {
 	out := chapter{Link: Link{Number: c.Number, Name: b.name(c.Title)}}
@@ -329,7 +375,9 @@ type sectionData struct {
 	Draft bool     // nobody has read this translation
 	Prev  *Link
 	Next  *Link
-	Notes template.HTML
+
+	Finish template.HTML
+	Notes  template.HTML
 
 	Rights Rights
 }
@@ -372,6 +420,16 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 		}
 	}
 	page := ref.Ref{Kind: ref.Section, Key: b.Info.Subject + "/" + p.Section.Path}
+	chapters := []chapter{d.Chapter}
+	if _, err := a.finished(r, chapters); err != nil {
+		return err
+	}
+	d.Chapter = chapters[0]
+	if a.opt.Finish != nil {
+		if d.Finish, err = a.opt.Finish(r, page); err != nil {
+			return err
+		}
+	}
 	var shown []ref.Ref
 	for _, label := range append([]string{p.Section.Label}, labels(items)...) {
 		if to, ok := doc.Label(label, b.Info.Subject); ok {

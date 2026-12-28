@@ -1,0 +1,25 @@
+{{define "one"}}{{$s := printf "%s" .}}{{if eq $s "met"}}{{t "met"}}{{else if eq $s "practised"}}{{t "practised"}}{{else if eq $s "known"}}{{t "known"}}{{else if eq $s "solid"}}{{t "solid"}}{{else}}{{t "fresh"}}{{end}}{{end}}
+
+{{define "many"}}{{$s := printf "%s" .}}{{if eq $s "met"}}{{t "met_all"}}{{else if eq $s "practised"}}{{t "practised_all"}}{{else if eq $s "known"}}{{t "known_all"}}{{else}}{{t "solid_all"}}{{end}}{{end}}
+
+{{define "pills"}}<p class="pills">{{range .}}<a href="{{.URL}}">{{.Title}}</a> {{end}}</p>{{end}}
+
+{{define "finish"}}<form class="finish" id="read" method="post" action="/progress/read">
+<input type="hidden" name="section" value="{{.Section}}"><input type="hidden" name="back" value="{{.Back}}">
+{{if .At.IsZero}}<button>{{icon "check"}}{{t "mark"}}</button>{{else}}<p>{{icon "check"}} {{t "marked"}} <span class="quiet">{{short .At}}</span></p> <button name="undo" value="yes">{{t "undo"}}</button>{{end}}
+</form>{{end}}
+
+{{define "reason"}}{{$k := printf "%s" .Kind}}{{if eq $k "said"}}{{if ge .Score 1.0}}{{t "you_can"}}{{else}}{{t "you_saw"}}{{end}}{{else}}{{if .Card.URL}}<a href="{{.Card.URL}}">{{.Card.Heading}}</a>{{else}}{{t "gone"}}{{end}}: {{if eq $k "read"}}{{t "read"}}{{else if ge .Score 1.0}}{{t "right"}}{{else if ge .Score 0.75}}{{t "with_hint"}}{{else if ge .Score 0.5}}{{t "in_part"}}{{else}}{{t "wrong"}}{{end}}{{end}}{{end}}
+
+{{define "state"}}{{$d := .}}<section class="state" id="state" aria-label="{{t "you_and"}}">
+<div class="row"><p><b>{{template "one" .State}}</b></p>
+{{if lt .State 2}}<form class="actions tight" method="post" action="/progress/said"><input type="hidden" name="concept" value="{{.Ref}}"><input type="hidden" name="back" value="{{.Back}}">
+{{if eq .State 0}}<button name="answer" value="seen">{{t "seen"}}</button>{{end}}
+<button name="answer" value="can">{{t "can"}}</button></form>{{end}}</div>
+{{with .Reasons}}<details class="told"><summary>{{t "why"}}</summary>
+<ul class="rows">
+{{range .}}<li class="row"><p>{{template "reason" .}} <span class="quiet">{{short .At}}</span></p>
+<form method="post" action="/progress/evidence/{{.ID}}/delete"><input type="hidden" name="back" value="{{.Back}}"><button>{{t "remove"}}</button></form></li>
+{{end}}</ul>
+<p class="hint">{{t "rules"}}</p></details>{{end}}
+</section>{{end}}
