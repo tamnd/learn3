@@ -1,0 +1,18 @@
+{{define "title"}}{{t "meetings"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+{{if eq .Done "stop"}}<p class="done" role="status">{{t "calendar_stopped"}}</p>{{end}}
+<h1>{{t "meetings"}}</h1>
+{{template "problem" .}}
+{{if $d.List}}<ul class="rows">
+{{range $d.List}}<li class="row"><a class="thing" href="{{.URL}}"><b>{{.Title}}</b><br>
+<span class="quiet">{{template "hours" .}}<br>{{.Group.Title}}</span></a>{{if .Link}}<a class="button" href="{{.Link}}" rel="noopener noreferrer nofollow" aria-label="{{t "open_link_of" .Title}}">{{t "open_link"}}</a>{{end}}</li>
+{{end}}</ul>{{else}}<p class="empty">{{t "none_mine"}}</p>{{end}}
+<h2 id="calendar">{{t "calendar"}}</h2>
+<p>{{t "calendar_text"}}</p>
+{{with $d.New}}<div class="done" role="status"><p>{{t "calendar_made"}}</p>
+<p class="new-link"><code class="copy">{{.}}</code> <button type="button" data-copy="{{.}}" data-done="{{t "copied"}}" hidden>{{t "copy"}}</button></p></div>
+<div class="actions"><a class="button main" href="{{$d.Webcal}}">{{t "open_calendar"}}</a></div>
+{{else}}{{if $d.Made.IsZero}}<form class="actions" method="post" action="/meetings/calendar"><button class="main">{{t "make_calendar"}}</button></form>
+{{else}}<p class="quiet">{{t "calendar_since" (day $d.Made)}}</p>
+<div class="actions"><form method="post" action="/meetings/calendar"><button>{{t "new_calendar"}}</button></form> <form method="post" action="/meetings/calendar/stop"><button class="bad">{{t "stop_calendar"}}</button></form></div>{{end}}{{end}}
+{{end}}

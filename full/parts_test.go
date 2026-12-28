@@ -17,17 +17,19 @@ import (
 
 func TestCheckParts(t *testing.T) {
 	for names, want := range map[string]string{
-		"":                       "",
-		"account":                "",
-		"account,blog":           "",
-		"blog":                   "blog needs account",
-		"account,react":          "react needs post or blog",
-		"account,blog,react,tag": "",
-		"account,blog,list":      "list needs post",
-		"account,practice":       "practice needs library",
-		"account,progress":       "progress needs library",
-		"account,chat":           "chat needs group",
-		"account,wiki":           `no feature "wiki"`,
+		"":                                "",
+		"account":                         "",
+		"account,blog":                    "",
+		"blog":                            "blog needs account",
+		"account,react":                   "react needs post or blog",
+		"account,blog,react,tag":          "",
+		"account,blog,list":               "list needs post",
+		"account,practice":                "practice needs library",
+		"account,progress":                "progress needs library",
+		"account,chat":                    "chat needs group",
+		"account,group,meet":              "meet needs group and path",
+		"account,library,path,group,meet": "",
+		"account,wiki":                    `no feature "wiki"`,
 	} {
 		var list []string
 		if names != "" {

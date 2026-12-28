@@ -48,6 +48,8 @@ const (
 	List         Kind = "list"
 	// Entry is a note or an article on the shelf of a group.
 	Entry Kind = "entry"
+	// Meeting is one meeting of a group.
+	Meeting Kind = "meeting"
 )
 
 // Tag is a free tag. The key is the word.

@@ -2,10 +2,11 @@
 {{define "title"}}{{.Data.Name}}{{end}}
 {{define "main"}}{{$d := .Data}}
 <header class="who"><div class="names"><h1>{{$d.Name}}</h1>
-<p class="quiet facts"><a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a></p></div>
+<p class="quiet facts"><a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a>{{with $d.Meetings}} <a href="{{.}}">{{t "meetings"}}</a>{{end}}</p></div>
 {{with $d.Aside}}<a class="button round" href="{{.}}" aria-label="{{t "about_channel"}}" title="{{t "about_channel"}}">{{icon "settings"}}</a>{{end}}</header>
 {{with $d.About}}<p>{{.}}</p>{{end}}
 {{template "problem" .}}
+{{$d.Next}}
 {{with $d.Plan}}<h2>{{.Title}}</h2>
 {{with .Why}}<p class="said">{{.}}</p>{{end}}
 {{if .Hidden}}<p class="problem">{{t "hidden_plan"}}</p>{{end}}

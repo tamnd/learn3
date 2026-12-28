@@ -1,0 +1,17 @@
+{{define "hours"}}{{$s := .Local}}{{$e := .Until}}<span data-from="{{.Starts.Format "2006-01-02T15:04:05Z07:00"}}" data-to="{{.Ends.Format "2006-01-02T15:04:05Z07:00"}}" data-zone="{{.Zone}}">{{t (print "weekday_" $s.Weekday)}}, {{if eq (day $s) (day $e)}}{{t "from_to" (day $s) ($s.Format "15:04") ($e.Format "15:04")}}{{else}}{{t "from_to_days" (day $s) ($s.Format "15:04") (day $e) ($e.Format "15:04")}}{{end}} <span>({{.Zone}})</span></span>{{end}}
+
+{{define "place"}}{{if .Link}}<a href="{{.Link}}" rel="noopener noreferrer nofollow">{{.Place}}</a>{{else}}{{.Place}}{{end}}{{end}}
+
+{{define "row"}}<li class="row"><a class="thing" href="{{.URL}}"><b>{{.Title}}</b><br>
+<span class="quiet">{{template "hours" .}}</span></a>{{if .Link}}<a class="button" href="{{.Link}}" rel="noopener noreferrer nofollow" aria-label="{{t "open_link_of" .Title}}">{{t "open_link"}}</a>{{end}}</li>{{end}}
+
+{{define "next"}}<section aria-labelledby="meetings"><h2 id="meetings">{{t "next_meetings"}}</h2>
+<ul class="rows">
+{{range .List}}{{template "row" .}}
+{{end}}</ul>
+<p class="quiet"><a href="{{.All}}">{{t "all_meetings"}}</a></p></section>{{end}}
+
+{{define "today"}}<section aria-labelledby="meetings"><h2 id="meetings">{{t "meetings"}}</h2>
+<ul class="rows">
+{{range .}}{{template "row" .}}
+{{end}}</ul></section>{{end}}

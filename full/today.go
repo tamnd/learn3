@@ -11,12 +11,12 @@ import (
 // waits returns what waits for the viewer in one feature, and whether they use the feature at all. The HTML is empty when nothing waits.
 type waits func(r *http.Request) (template.HTML, bool, error)
 
-// today is the first page of a person who studies: the next steps, the cards that come back and the open exercises. It has an end, and it says when nothing waits.
+// today is the first page of a person who studies: the meetings of the day, the next steps, the cards that come back and the open exercises. It has an end, and it says when nothing waits.
 type today struct {
 	web *ui.Web
 
 	// Each of these is nil when the site does not have the feature. A person with a path has their next section there, so reading is for the others.
-	paths, reading, cards, exercises waits
+	meetings, paths, reading, cards, exercises waits
 }
 
 func (today) Name() string { return "today" }
@@ -39,6 +39,9 @@ func (t today) show(w http.ResponseWriter, r *http.Request) error {
 		}
 		d.Used = d.Used || used
 		return h != "", err
+	}
+	if _, err := add(t.meetings); err != nil {
+		return err
 	}
 	next, err := add(t.paths)
 	if err != nil {

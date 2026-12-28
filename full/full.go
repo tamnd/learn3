@@ -6,6 +6,7 @@ package full
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -50,6 +51,9 @@ import (
 	"github.com/tamnd/learn3/list/listapi"
 	"github.com/tamnd/learn3/list/listweb"
 	"github.com/tamnd/learn3/mail"
+	"github.com/tamnd/learn3/meet"
+	"github.com/tamnd/learn3/meet/meetapi"
+	"github.com/tamnd/learn3/meet/meetweb"
 	"github.com/tamnd/learn3/moderate"
 	"github.com/tamnd/learn3/moderate/moderateapi"
 	"github.com/tamnd/learn3/moderate/moderateweb"
@@ -152,7 +156,7 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "group", "shelf", "direct", "chat", "search", "notify", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "group", "meet", "shelf", "direct", "chat", "search", "notify", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
@@ -172,6 +176,9 @@ func CheckParts(names []string) error {
 		}
 		if of := needs[n]; of != nil && !slices.ContainsFunc(of, func(o string) bool { return slices.Contains(names, o) }) {
 			return fmt.Errorf("%s needs %s", n, strings.Join(of, " or "))
+		}
+		if n == "meet" && (!slices.Contains(names, "group") || !slices.Contains(names, "path")) {
+			return errors.New("meet needs group and path") // it is the only one that needs two others
 		}
 	}
 	return nil
@@ -399,6 +406,18 @@ func New(opt Options) (*Site, error) {
 		}
 		things[ref.Path] = paths
 	}
+	var meetings *meet.Service // in the channels with a plan
+	if has("meet") && has("group") && paths != nil {
+		meetings, err = meet.New(opt.DB, meet.Options{
+			Channels: func(ctx context.Context, v access.Viewer, channel id.ID) (meet.Channel, error) {
+				return gathering(ctx, groups, v, channel)
+			},
+			Viewer: accounts.ViewerOf, MayWrite: mayWrite, IDs: ids, Pace: speed,
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
 	if has("group") {
 		o := group.Options{People: accounts, MayWrite: mayWrite, IDs: ids, Pace: speed}
 		var moves []func(*db.Tx, id.ID, access.Audience) error
@@ -418,6 +437,9 @@ func New(opt Options) (*Site, error) {
 		}
 		if paths != nil {
 			o.Kinds, moves = append(o.Kinds, schedules), append(moves, paths.Shift)
+		}
+		if meetings != nil {
+			moves = append(moves, meetings.Shift)
 		}
 		o.Shift = shifts(moves...)
 		if groups, err = group.New(opt.DB, o); err != nil {
@@ -850,6 +872,14 @@ func New(opt Options) (*Site, error) {
 		}
 		if groups != nil {
 			o.Aside = groupweb.AboutChannel
+		}
+		if meetings != nil {
+			meetWeb, err := meetweb.New(meetings, shell, meetweb.Options{URL: opt.URL, Home: path.PlanURL})
+			if err != nil {
+				return nil, err
+			}
+			o.Meetings, o.Next, day.meetings = meetweb.URL, meetWeb.Next, meetWeb.Today
+			features = append(features, meetings, meetapi.New(meetings), meetWeb)
 		}
 		pathWeb, err := pathweb.New(paths, shell, o)
 		if err != nil {

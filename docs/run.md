@@ -148,6 +148,7 @@ learn3 serve
 | `discuss` | Questions, comments, talks, reports of errors in the books, checks of proofs, and the threads in the channels of a group | `account` |
 | `group` | [Groups](groups.md) with members, roles and invites. The channels come with `chat`, `discuss`, `shelf`, `post` and `path` | `account` |
 | `shelf` | Channels with the notes and the articles that members share. People can put something there only when the site has `note` or `blog` | `group` |
+| `meet` | Meetings beside the plan of a group, and the calendar files | `group` and `path` |
 | `chat` | Messages in the channels of a group and in conversations | `group` or `direct` |
 | `direct` | [Conversations](messages.md) between two or more people, and requests | `chat` |
 | `search` | One box for the books, the notes and all other texts | One of `library`, `note`, `post`, `blog` and `discuss` |
