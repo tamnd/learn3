@@ -59,6 +59,9 @@
 .answering .round { flex: none; width: 2rem; height: 2rem; min-height: 0; padding: 0; background: none; color: var(--ink-3); }
 .answering .round .icon { width: 1.125rem; height: 1.125rem; }
 .stuck { position: sticky; bottom: 0; z-index: 1; margin-top: .25rem; padding-bottom: .75rem; background: var(--paper); }
+.stuck:has(.writes) { padding-bottom: 1.5rem; }
+/* The place below the form is always there, so the messages do not move when somebody writes. */
+.writes { position: absolute; left: 1rem; right: 1rem; bottom: .2rem; margin: 0; overflow: hidden; color: var(--ink-3); font-size: .75rem; line-height: 1.1rem; text-overflow: ellipsis; white-space: nowrap; }
 .stuck .compose, .stuck .hint { margin: 0; }
 .jump { position: absolute; left: 0; right: 0; bottom: 100%; margin: 0 0 .5rem; text-align: center; pointer-events: none; }
 .jump a { background: var(--strong); color: var(--on-strong); box-shadow: var(--shadow); pointer-events: auto; }

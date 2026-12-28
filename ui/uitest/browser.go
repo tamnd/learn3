@@ -323,11 +323,19 @@ func (b *Browser) post(form *html.Node, values url.Values) {
 // Script sends the values to an address, as a script of the page does, and returns the status. The page stays.
 func (b *Browser) Script(path string, fields ...string) int {
 	b.t.Helper()
+	status, _ := b.Ask(path, fields...)
+	return status
+}
+
+// Ask is Script for a test that reads the answer too.
+func (b *Browser) Ask(path string, fields ...string) (status int, body string) {
+	b.t.Helper()
 	values := url.Values{}
 	for i := 0; i+1 < len(fields); i += 2 {
 		values.Add(fields[i], fields[i+1])
 	}
-	return b.do(http.MethodPost, b.address(path), "application/x-www-form-urlencoded", []byte(values.Encode())).status
+	a := b.do(http.MethodPost, b.address(path), "application/x-www-form-urlencoded", []byte(values.Encode()))
+	return a.status, string(a.body)
 }
 
 // Listen opens a stream of server-sent events, as a script does with EventSource. Each call of next waits for a message and returns it. It returns an empty text when the server ended the stream. A test that waits longer than a minute fails.

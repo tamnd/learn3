@@ -50,6 +50,7 @@ import (
 	"github.com/tamnd/learn3/list"
 	"github.com/tamnd/learn3/list/listapi"
 	"github.com/tamnd/learn3/list/listweb"
+	"github.com/tamnd/learn3/live"
 	"github.com/tamnd/learn3/mail"
 	"github.com/tamnd/learn3/meet"
 	"github.com/tamnd/learn3/meet/meetapi"
@@ -496,6 +497,10 @@ func New(opt Options) (*Site, error) {
 				}
 			}
 			return passed(bell, tx, person, marks)
+		}
+		o.Live = func() *live.Hub { return app.Live() }
+		if groups != nil {
+			o.Crowd = crowd(groups)
 		}
 		if letters != nil {
 			o.Sent, o.Deleted = letters.Sent, letters.Deleted
@@ -944,7 +949,7 @@ func New(opt Options) (*Site, error) {
 	if has("group") {
 		o := groupweb.Options{Find: accounts.Find, URL: opt.URL, Report: report}
 		if has("chat") {
-			o.Places = doors(talk)
+			o.Places, o.Settings = doors(talk), map[string]string{talks.Name: chatweb.SettingsPage}
 		}
 		if questions != nil {
 			o.Places = boards(o.Places)
@@ -975,7 +980,7 @@ func New(opt Options) (*Site, error) {
 		features = append(features, shared, shelfapi.New(shared, shelfapi.Options{Word: shell.WordIn, Opened: opened}), shelfWeb)
 	}
 	if letters != nil {
-		letterWeb, err := directweb.New(letters, shell, directweb.Options{Find: accounts.Find, Open: chatweb.URL, Max: chat.MaxText, Send: func(ctx context.Context, v access.Viewer, space id.ID, text, nonce string) error {
+		letterWeb, err := directweb.New(letters, shell, directweb.Options{Find: accounts.Find, Open: chatweb.URL, Max: chat.MaxText, Settings: chatweb.SettingsPage, Send: func(ctx context.Context, v access.Viewer, space id.ID, text, nonce string) error {
 			_, err := talk.Send(ctx, v, space, chat.Draft{Text: text, Nonce: nonce})
 			return err
 		}})

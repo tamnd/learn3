@@ -52,6 +52,9 @@ type message struct {
 	Space   id.ID          `json:"space,omitzero"`
 	Session id.ID          `json:"session,omitzero"`
 	Frame   jsontext.Value `json:"frame,omitzero"` // empty for the end of streams
+
+	Here id.ID `json:"here,omitzero"` // the person is in this space now
+	Away bool  `json:"away,omitzero"` // the person is in no space any more
 }
 
 // frame is what the browser gets.
@@ -61,13 +64,22 @@ type frame struct {
 	Data  any    `json:"data,omitzero"`
 }
 
-// Send sends a signal when the transaction commits.
-func Send(tx *db.Tx, s Signal) error {
+// message returns the signal for the other processes.
+func (s Signal) message() (message, error) {
 	f, err := json.Marshal(frame{s.Kind, s.Space, s.Data})
 	if err != nil {
-		return fmt.Errorf("live: the signal %q: %w", s.Kind, err)
+		return message{}, fmt.Errorf("live: the signal %q: %w", s.Kind, err)
 	}
-	return tell(tx, message{Person: s.Person, Space: s.Space, Frame: f})
+	return message{Person: s.Person, Space: s.Space, Frame: f}, nil
+}
+
+// Send sends a signal when the transaction commits.
+func Send(tx *db.Tx, s Signal) error {
+	m, err := s.message()
+	if err != nil {
+		return err
+	}
+	return tell(tx, m)
 }
 
 // End ends the streams of a person when the transaction commits. The browser comes back a moment later, and then it has the rights of that moment. Call it when a person can read less or more than before, as after they leave a group.
@@ -80,14 +92,22 @@ func EndSpace(tx *db.Tx, space id.ID) error { return tell(tx, message{Space: spa
 func EndSession(tx *db.Tx, session id.ID) error { return tell(tx, message{Session: session}) }
 
 func tell(tx *db.Tx, m message) error {
-	b, err := json.Marshal(m)
+	text, err := m.text()
 	if err != nil {
 		return err
 	}
-	if len(b) > db.MaxTell {
-		return fmt.Errorf("live: a signal with %d bytes is too long", len(b))
+	return tx.Tell(channel, text)
+}
+
+func (m message) text() (string, error) {
+	b, err := json.Marshal(m)
+	if err != nil {
+		return "", err
 	}
-	return tx.Tell(channel, string(b))
+	if len(b) > db.MaxTell {
+		return "", fmt.Errorf("live: a signal with %d bytes is too long", len(b))
+	}
+	return string(b), nil
 }
 
 // Options has the settings of a hub. The zero value is good.
@@ -99,6 +119,8 @@ type Options struct {
 
 	// PerPerson is how many streams a person can have, 20 when zero. The pages of one browser share one stream.
 	PerPerson int
+
+	Now func() time.Time
 }
 
 // Hub brings signals to the open streams of this process.
@@ -111,6 +133,9 @@ type Hub struct {
 	people   map[id.ID]map[*stream]bool
 	spaces   map[id.ID]map[*stream]bool
 	sessions map[id.ID]map[*stream]bool
+
+	here  map[id.ID]map[id.ID]visit // by space and person
+	swept time.Time
 }
 
 // stream is one browser. The hub closes gone and never closes frames, because it can be sending.
@@ -129,7 +154,13 @@ func NewHub(d *db.DB, opt Options) *Hub {
 	if opt.PerPerson == 0 {
 		opt.PerPerson = 20
 	}
-	return &Hub{db: d, opt: opt, people: map[id.ID]map[*stream]bool{}, spaces: map[id.ID]map[*stream]bool{}, sessions: map[id.ID]map[*stream]bool{}}
+	if opt.Now == nil {
+		opt.Now = time.Now
+	}
+	return &Hub{
+		db: d, opt: opt, here: map[id.ID]map[id.ID]visit{},
+		people: map[id.ID]map[*stream]bool{}, spaces: map[id.ID]map[*stream]bool{}, sessions: map[id.ID]map[*stream]bool{},
+	}
 }
 
 // Run hears signals until the context ends, and then it ends all streams. When the database breaks the connection, the streams end too, because signals are lost, and the browsers come back.
@@ -190,9 +221,21 @@ func (h *Hub) hear(text string) {
 		h.opt.Log.Error("live: a signal that nobody can read", "err", err)
 		return
 	}
+	if m.Here != 0 {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.come(m.Here, m.Person)
+		return
+	}
 	if m.Frame == nil {
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		if m.Person != 0 {
+			h.leave(m.Person)
+		}
+		if m.Away {
+			return
+		}
 		for _, set := range []map[*stream]bool{h.people[m.Person], h.spaces[m.Space], h.sessions[m.Session]} {
 			for s := range set {
 				h.end(s)

@@ -72,6 +72,8 @@ In a channel with messages, the messages stand in topics. When you write in a ch
 
 A topic opens at the first message that you did not read. New messages come to the open page without a new load. When you read older messages at this moment, the page does not move, and the button "New messages" brings you to the end.
 
+At the top of a chat you see who else has it open now, and below the form you see who writes a message in this topic. A name can come up to 40 seconds late, and it can stay for about two minutes after the person closed the page. You do not see a person whom you blocked or muted, and a person who blocked you. When you do not want that the others see this about you, open the page "About this channel" and then "Your settings". The choice is for all your chats, and you still see the others. A group with more than 200 members does not show who is there or who writes.
+
 Press Enter to send a message, and Shift+Enter to make a new line. In an open formula (`$$`) or an open block of code, Enter makes a new line too. On a phone Enter always makes a new line. To answer one message, press the reply sign next to it. A message can have formulas, code and links to the library, see [format.md](format.md).
 
 When the network breaks, the text stays in the form and the page tells you. Send it again when the network is back. When the first try did arrive, the message is still there only one time.
@@ -206,6 +208,7 @@ Each person who can see a group can report it, except its owner. A moderator of 
 | Plans in one channel | 1 |
 | Steps of a plan | 2000 |
 | Meetings of one channel that are not over | 200 |
+| Members of a group that shows who is in a chat | 200 |
 | Weeks in one series of meetings | 52 |
 | Length of a meeting | 24 hours |
 | Time from now to a new meeting | 2 years |

@@ -36,6 +36,9 @@ type Options struct {
 
 	// Max is the number of characters in a message, for the form.
 	Max int
+
+	// Settings is the page with the other settings for the messages. Without it there is no link.
+	Settings string
 }
 
 // Web is the feature with the pages.
@@ -257,6 +260,7 @@ func (a *Web) start(w http.ResponseWriter, r *http.Request) error {
 type settingsData struct {
 	Who     direct.Who
 	Choices []direct.Who
+	More    string // the page with the other settings
 }
 
 func (a *Web) settings(w http.ResponseWriter, r *http.Request) error {
@@ -264,7 +268,7 @@ func (a *Web) settings(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "settings", settingsData{who, a.s.Choices()})
+	return a.web.Show(w, r, "settings", settingsData{who, a.s.Choices(), a.opt.Settings})
 }
 
 func (a *Web) set(w http.ResponseWriter, r *http.Request) error {
@@ -274,7 +278,7 @@ func (a *Web) set(w http.ResponseWriter, r *http.Request) error {
 	}
 	who := direct.Who(f.Get("who"))
 	if err := a.s.SetRule(r.Context(), viewer(r), who); err != nil {
-		return a.web.Fail(w, r, "settings", settingsData{who, a.s.Choices()}, err)
+		return a.web.Fail(w, r, "settings", settingsData{who, a.s.Choices(), a.opt.Settings}, err)
 	}
 	return to(w, r, "/direct/settings?done=saved")
 }

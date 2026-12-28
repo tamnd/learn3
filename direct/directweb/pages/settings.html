@@ -11,4 +11,5 @@
 <p class="hint">{{t "who_hint"}}</p>
 <div class="actions"><button class="main">{{t "save"}}</button></div>
 </form>
-{{end}}
+{{with $d.More}}<p><a href="{{.}}">{{t "more_settings"}}</a></p>
+{{end}}{{end}}

@@ -31,6 +31,24 @@ func (t *Tx) Tell(name, text string) error {
 	return nil
 }
 
+// Tell is Tx.Tell without a transaction, for a text about something that the database does not have.
+func (d *DB) Tell(ctx context.Context, name, text string) error {
+	h, ok := d.dialect.(Herald)
+	if !ok {
+		d.tell(name, text)
+		return nil
+	}
+	t, err := d.write.BeginTx(ctx, nil)
+	if err != nil {
+		return d.dialect.Translate(err)
+	}
+	defer t.Rollback()
+	if err := h.Tell(ctx, t, name, text); err != nil {
+		return d.dialect.Translate(err)
+	}
+	return d.commit(ctx, t)
+}
+
 func (d *DB) tell(name, text string) {
 	d.mu.Lock()
 	list := slices.Clone(d.hearers)

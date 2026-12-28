@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Who is here and who writes. The top of a chat has the names of the others who have it open now, and below the form you see who writes a message. The server keeps this only in memory. Each person can switch it off for themselves, and a group with more than 200 members does not have it. Run `learn3 migrate` after the update.
+
 ## 0.6.5 (2026-12-29)
 
 A plan with days and meetings for a group. A group can have one path for all of its members, with a day for each step, and meetings beside it that also show in the calendar program of each member. The page about groups in the folder `docs` tells you who can change them.

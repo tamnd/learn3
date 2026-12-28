@@ -1,0 +1,9 @@
+{{define "title"}}{{t "chat_settings"}}{{end}}
+{{define "main"}}
+<h1>{{t "chat_settings"}}</h1>
+{{if eq .Done "saved"}}<p class="done" role="status">{{t "done_saved"}}</p>{{end}}
+<form class="stack" method="post" action="/chat/settings">
+<label class="check"><input type="checkbox" name="shown"{{if .Data}} checked{{end}}> <span>{{t "shown"}}<br><span class="quiet">{{t "shown_hint"}}</span></span></label>
+<div class="actions"><button class="main">{{t "save"}}</button></div>
+</form>
+{{end}}

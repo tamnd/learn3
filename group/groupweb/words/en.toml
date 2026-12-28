@@ -228,6 +228,7 @@ first_notes = "Notes"
 first_announcements = "Announcements"
 first_questions = "Questions"
 first_off_topic = "Off topic"
+my_settings = "Your settings"
 
 [people]
 one = "{0} member"

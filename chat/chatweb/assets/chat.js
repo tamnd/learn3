@@ -87,6 +87,67 @@ if (empty || waits) {
 
 // The messages of a topic.
 const list = document.querySelector(".messages[data-topic]");
+
+// The page says again and again that its reader is here, and that the reader writes. The answer has the other people. The server forgets a page that is silent for 90 seconds.
+let wrote = () => {}; // a message of a person came
+const here = document.querySelector("#here");
+if (here) {
+  const { chat, me } = here.dataset, line = document.querySelector(".writes");
+  let timer, last = 0, typed = 0, off = false;
+  const beat = async (topic = "") => {
+    if (off || document.hidden) return;
+    clearTimeout(timer);
+    timer = setTimeout(beat, 40_000);
+    last = Date.now();
+    try {
+      const answer = await fetch(`/chat/${chat}/here`, { method: "POST", body: new URLSearchParams({ topic }) });
+      off = answer.status === 204 || answer.redirected; // the group is too large, or the person signed out
+      if (answer.status === 200 && !off) here.innerHTML = await answer.text(); // the server made it
+    } catch {
+      // Without a network the old names stay.
+    }
+  };
+  beat();
+
+  const writers = new Map(), unseen = new Map(); // people, with the timer or with the time of the last look
+  const names = () => JSON.parse(here.firstElementChild?.dataset.names ?? "{}");
+  const say = () => {
+    const all = names(), who = [...writers.keys()].map((x) => all[x]).filter(Boolean);
+    const { single, pair, several } = line.dataset;
+    line.hidden = !who.length;
+    line.textContent = ["", single, pair][who.length]?.replace(/\{(\d)\}/g, (_, n) => who[n]) ?? several;
+  };
+  wrote = (person) => {
+    if (person === me) typed = 0; // the next message is a new signal
+    clearTimeout(writers.get(person));
+    if (writers.delete(person)) say();
+  };
+  document.addEventListener("live", async ({ detail: { kind, data } }) => {
+    if (kind === "ready" && Date.now() - last > 5_000) beat();
+    if (kind !== "chat.writes" || !line || data.topic !== list?.dataset.topic || data.person === me) return;
+    const { person } = data;
+    if (!names()[person]) {
+      // Somebody who came a moment ago, or a person whom the reader does not want to see. The answer has no name for that one.
+      if (Date.now() - (unseen.get(person) ?? 0) < 40_000) return;
+      unseen.set(person, Date.now());
+      await beat();
+      if (!names()[person]) return;
+    }
+    clearTimeout(writers.get(person));
+    writers.set(person, setTimeout(wrote, 7_000, person));
+    say();
+  });
+  if (list) {
+    field?.addEventListener("input", () => {
+      if (!field.value.trim()) typed = 0;
+      else if (Date.now() - typed > 4_000) {
+        typed = Date.now();
+        beat(list.dataset.topic);
+      }
+    });
+  }
+}
+
 const bottom = document.querySelector(".bottom");
 const stuck = document.querySelector(".stuck");
 
@@ -118,6 +179,7 @@ if (list) {
       if (before) before.after(row);
       else list.append(row);
       join(row);
+      wrote(row.dataset.by);
       if (row.nextElementSibling?.matches(".msg")) join(row.nextElementSibling);
       news = true;
     }
@@ -194,6 +256,7 @@ if (list) {
     const stay = atEnd(), first = [...list.children].find((x) => x.getBoundingClientRect().bottom > 0 && x.id);
     const top = first?.getBoundingClientRect().top;
     const [above, below] = parts(document), [up, down] = parts(page), log = list.parentElement;
+    for (const x of up) x.querySelector("#here")?.replaceWith(here);
     for (const x of [...above, ...below]) x.remove();
     log.before(...up);
     log.after(...down);

@@ -63,8 +63,20 @@ done_move = "Tin nhắn đã ở trong chủ đề mới."
 done_name = "Chủ đề đã có tên mới."
 done_done = "Chủ đề đã xong."
 done_open = "Chủ đề đã mở lại."
+here_now = "Đang ở đây: {0}"
+writes_one = "{0} đang viết"
+writes_two = "{0} và {1} đang viết"
+writes_many = "Nhiều người đang viết"
+chat_settings = "Cài đặt trò chuyện"
+shown = "Cho thấy khi tôi ở đây"
+shown_hint = "Khi đó người khác thấy bạn đang mở cuộc trò chuyện và đang viết tin nhắn. Không có gì được lưu lại."
+done_saved = "Lựa chọn của bạn đã được lưu."
+
+[here_more]
+other = "Đang ở đây: {1} và {0} người nữa"
 
 [errors]
+"this group is too large to show who is here" = "nhóm này quá đông nên không cho thấy ai đang ở đây"
 "this page does not exist" = "trang này không tồn tại"
 "sign in to write a message" = "bạn cần đăng nhập để viết tin nhắn"
 "this message does not exist, or you cannot see it" = "tin nhắn này không tồn tại, hoặc bạn không xem được"

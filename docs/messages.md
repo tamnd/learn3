@@ -41,6 +41,8 @@ The server deletes the messages of a conversation when nobody can see them any m
 
 Only the people in a conversation can read it on the site. The search does not have the messages. No letter and no push notification has the text of a message.
 
+The people in a conversation see when you have it open and when you write a message. The server does not store this. The link "Show when I am here and when I write" in the settings of the messages switches it off for all your chats. You then still see the others.
+
 The messages are not encrypted from end to end. The people who run the site can read them in the database and in the backups. Do not write something there that they must not know.
 
 The export of your data has the messages that you wrote, and a list of your conversations with the user names of the people. When you delete your account, your messages go away. When somebody answered one of them, an empty place stays there.

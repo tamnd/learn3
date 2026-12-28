@@ -72,6 +72,9 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /messages/{id}", a.message)
 	m.Page("GET /messages/{id}/history", a.history)
 	member := httpx.Member()
+	m.Page("POST /chat/{id}/here", a.here, member)
+	m.Page("GET /chat/settings", a.settings, member)
+	m.Page("POST /chat/settings", a.set, member)
 	m.Page("GET /messages/{id}/edit", a.editPage, member)
 	m.Page("POST /messages/{id}/edit", a.edit, member)
 	m.Page("GET /messages/{id}/delete", a.deletePage, member)
@@ -145,6 +148,7 @@ type head struct {
 	Above ref.Card
 	About string // the address of the page about the channel, for a member
 	Form  *form  // nil when the viewer cannot write
+	Near  id.ID  // the viewer, when the page asks who else is there
 }
 
 // Joined reports whether the viewer belongs to the channel and does not only look.
@@ -161,6 +165,9 @@ func (a *Web) head(r *http.Request, channel id.ID) (h head, err error) {
 	}
 	if a.opt.About != nil && h.Joined() {
 		h.About = a.opt.About(h.Place)
+	}
+	if a.s.ShowsHere() && h.Joined() {
+		h.Near = viewer(r).User
 	}
 	h.Above, err = a.opt.Above(r.Context(), viewer(r), h.Place)
 	if h.Place.Direct() && h.Above.Title == "" {

@@ -102,6 +102,8 @@ A signal is for one person or for a space, and it goes out when the transaction 
 
 The address `/api/v1/stream` has the signals as server-sent events. All pages of the site in one browser share one stream: a page that the person can see holds it, and it tells the others. A script listens to the event `live` of the document. The kind `ready` means that the page can have missed something and must look once.
 
+Some signals are about something that the database does not have, as a person who writes a message now. `Hub.Say` sends such a signal at once, without a transaction of the caller. `Hub.Come` says that a person looks at a space now, and `Hub.Here` lists the people who are there. Each process keeps this list only in memory. It hears the calls of all processes, and it forgets a person 90 seconds after the last call. After the start of a process the list needs up to 40 seconds until it is complete.
+
 A stream has the spaces of the person at its start. A feature calls `live.End` when a person can read less or more than before. Then the streams of the person end, and the browser comes back with the new rights. A sign-out ends the stream of its session. A browser that takes too long to read loses its stream too, so it does not make the others slow.
 
 `App.Run` runs the hub. A process that only answers requests runs `App.Live().Run`.
@@ -255,6 +257,8 @@ Each message writes the event `message.created` and sends a signal to the open p
 The pages are in `chat/chatweb`, and they work without the script. With the script, an open topic asks for the messages after the last one that it has. Two messages can get their ids in one order and arrive in the other, so each answer also has the messages of the last ten seconds, and the script puts each one at its place. The page tells the server that the messages are read only when the reader is at the end of them.
 
 An edit, a delete, a move and a new state of a topic send the signal `chat.change`. For one message the page asks for this message again. For a topic it asks for the whole page again and keeps the text in the form. A page that was hidden or had no network does the same, because it can have missed a signal.
+
+An open page tells the server every 40 seconds that its reader is there, and at most every 4 seconds that the reader writes. The answer has the names of the others. A hidden page says nothing. The signal `chat.writes` has only the ids of the topic and of the person, and the page takes the name from the last answer. The server leaves out the people whom the reader does not want to see, so the page has no name for them and shows nothing. `Options.Crowd` gives the number of members, and a group with more than 200 does not have all this. The table `chat_away` has the people who do not want to be shown. A program cannot ask who is there, because a token cannot use the stream.
 
 A move changes the topic of the messages, and their ids stay. The place of a person in a topic is one number, so before a move the service sets it before the first message that the person did not read in the two topics. Some messages that the person did read can be new again, but no message is lost. A topic without messages keeps the id of the topic that got them, and its address leads there.
 

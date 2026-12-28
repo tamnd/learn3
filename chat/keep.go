@@ -234,7 +234,14 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	}); err != nil {
 		return err
 	}
-	return f.JSON("messages.json", list)
+	if err := f.JSON("messages.json", list); err != nil {
+		return err
+	}
+	shown, err := s.Shown(ctx, access.Viewer{User: person})
+	if err != nil || shown {
+		return err
+	}
+	return f.JSON("chat-settings.json", map[string]bool{"shown": false})
 }
 
 // empty takes everything of its author out of a message and leaves its place. The nonce becomes the id, because the messages without an author share this author.
@@ -255,6 +262,7 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		{empty + " WHERE author = ?", []any{s.now(), person}},
 		{"UPDATE chat_topic SET author = 0 WHERE author = ?", []any{person}},
 		{"DELETE FROM chat_read WHERE person = ?", []any{person}},
+		{"DELETE FROM chat_away WHERE person = ?", []any{person}},
 		{recount, []any{db.List(topics)}},
 	} {
 		if _, err := tx.Exec(q.sql, q.args...); err != nil {
