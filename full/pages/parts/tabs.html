@@ -1,7 +1,11 @@
-{{define "tabs"}}<nav class="tabs" aria-label="{{t "texts"}}"><ul>
-<li><a href="?show=posts"{{if not .Articles}} aria-current="page"{{end}}>{{t "posts"}}</a></li>
-<li><a href="?show=articles"{{if .Articles}} aria-current="page"{{end}}>{{t "articles"}}</a></li>
-</ul></nav>
+{{define "tabs"}}{{$here := .Here}}<nav class="tabs" aria-label="{{t "texts"}}"><ul>
+{{range .Keys}}<li><a href="?show={{.}}"{{if eq . $here}} aria-current="page"{{end}}>{{if eq . "posts"}}{{t "posts"}}{{else if eq . "articles"}}{{t "articles"}}{{else}}{{t "questions"}}{{end}}</a></li>
+{{end}}</ul></nav>
 {{if .List}}{{.List}}{{else}}<p class="end">{{t "nothing_here"}}</p>{{end}}{{end}}
 
 {{define "why"}}{{if eq .Word "near_wrong"}}{{t .Word .About}}{{else}}{{t .Word .About .In}}{{end}}{{end}}
+
+{{define "close"}}<section class="talk"><h2 id="close">{{t "close_to"}}</h2>
+<ul class="rows">
+{{range .}}<li><a class="thing" href="{{.Card.URL}}"><b>{{.Card.Heading}}</b> <span class="quiet facts"><span>{{t "about_one" .About.Title}}</span> <span>{{.By.Name}}</span> <span>{{short .At}}</span></span></a></li>
+{{end}}</ul></section>{{end}}

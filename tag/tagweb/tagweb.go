@@ -1,7 +1,8 @@
-// Package tagweb has the pages of free tags.
+// Package tagweb has the pages of tags: the ones that people used last, with the concepts of the books, and one page for each free tag. A concept has its page in the library.
 package tagweb
 
 import (
+	"context"
 	"embed"
 	"html/template"
 	"net/http"
@@ -21,8 +22,11 @@ var files embed.FS
 
 // Options connects the pages with other features.
 type Options struct {
-	// Posts returns the things with a tag as HTML. The address of the request can have the parameter "before". It is necessary.
-	Posts func(r *http.Request, tag ref.Ref) (template.HTML, error)
+	// Texts returns the things with a tag as HTML. The address of the request can have the parameters "before" and "show". It is necessary.
+	Texts func(r *http.Request, tag ref.Ref) (template.HTML, error)
+
+	// Concepts returns the concepts of the books that have the name of a tag, in any language. The page of the tag shows the way to them. Without it, there is no such way.
+	Concepts func(ctx context.Context, name string) ([]ref.Card, error)
 
 	// Write is the address of the form for a new post, as "/posts/new". The page adds the parameter "text" with the tag. Without it, there is no button.
 	Write string
@@ -31,20 +35,21 @@ type Options struct {
 // Web is the feature with the pages.
 type Web struct {
 	s   *tag.Service
+	u   *ui.UI
 	web *ui.Web
 	opt Options
 }
 
 // New reads the files of the pages.
 func New(s *tag.Service, u *ui.UI, opt Options) (*Web, error) {
-	if opt.Posts == nil {
-		return nil, errs.New(errs.Internal, "tagweb: the options need Posts")
+	if opt.Texts == nil {
+		return nil, errs.New(errs.Internal, "tagweb: the options need Texts")
 	}
 	web, err := u.Web("tag", files, ui.Link{URL: "/tags", Word: "tags", Icon: "tags", Order: 20})
 	if err != nil {
 		return nil, err
 	}
-	return &Web{s, web, opt}, nil
+	return &Web{s, u, web, opt}, nil
 }
 
 // Name returns "tag.web".
@@ -57,18 +62,30 @@ func (a *Web) Routes(m *httpx.Mux) {
 }
 
 func (a *Web) tags(w http.ResponseWriter, r *http.Request) error {
-	list, err := a.s.Recent(r.Context(), access.From(r.Context()))
-	if err != nil {
+	ctx, v := r.Context(), access.From(r.Context())
+	v.Lang = a.u.Lang(r)
+	var d tagsData
+	var err error
+	if d.Tags, err = a.s.Recent(ctx, v); err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "tags", list)
+	if d.Concepts, err = a.s.Concepts(ctx, v); err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "tags", d)
+}
+
+type tagsData struct {
+	Tags     []tag.Tag
+	Concepts []tag.Concept
 }
 
 type tagData struct {
-	Tag    string
-	Write  string
-	Posts  template.HTML
-	Before bool // this is not the first page
+	Tag      string
+	Write    string
+	Concepts []ref.Card // the ones with this name
+	Texts    template.HTML
+	Before   bool // this is not the first page
 }
 
 func (a *Web) tag(w http.ResponseWriter, r *http.Request) error {
@@ -82,10 +99,15 @@ func (a *Web) tag(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	d := tagData{Tag: t.Key, Before: r.URL.Query().Has("before")}
-	if d.Posts, err = a.opt.Posts(r, t); err != nil {
+	if a.opt.Concepts != nil && !d.Before {
+		if d.Concepts, err = a.opt.Concepts(r.Context(), t.Key); err != nil {
+			return err
+		}
+	}
+	if d.Texts, err = a.opt.Texts(r, t); err != nil {
 		return err
 	}
-	d.Posts = template.HTML(strings.TrimSpace(string(d.Posts))) //nolint:gosec // it is the HTML of the other feature
+	d.Texts = template.HTML(strings.TrimSpace(string(d.Texts))) //nolint:gosec // it is the HTML of the other feature
 	if a.opt.Write != "" {
 		d.Write = a.opt.Write + "?text=" + url.QueryEscape("#"+t.Key+" ")
 	}

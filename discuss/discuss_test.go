@@ -561,6 +561,25 @@ func TestNamed(t *testing.T) {
 		if len(list) != 0 || err != nil {
 			t.Errorf("no thing has the questions %v %v", list, err)
 		}
+
+		// Another feature knows which texts name the thing.
+		w.now = w.now.Add(time.Minute)
+		other := w.ask(minh, "Names it", ref.Ref{})
+		closed := w.ask(minh, "Deleted", ref.Ref{})
+		w.ok(w.Delete(ctx, as(minh), closed.ID))
+		w.opt.Mentions = func(_ context.Context, _ access.Viewer, things []ref.Ref) ([]id.ID, error) {
+			if !slices.Equal(things, []ref.Ref{exercise}) {
+				t.Errorf("the question is about %v", things)
+			}
+			return []id.ID{closed.ID, other.ID}, nil
+		}
+		list, err = w.Named(ctx, access.Viewer{Lang: "en"}, []ref.Ref{exercise}, 5)
+		w.ok(err)
+		w.is(titles(list), "Names it One Hai")
+		w.is(w.lists(kim, Query{About: []ref.Ref{exercise}}), "Names it Hai One")
+		list, err = w.Some(ctx, access.Viewer{}, []id.ID{closed.ID, other.ID, list[1].ID, 5})
+		w.ok(err)
+		w.is(titles(list), "Names it One")
 	})
 }
 

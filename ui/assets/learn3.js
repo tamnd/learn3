@@ -84,6 +84,81 @@ for (const box of document.querySelectorAll(".editor")) {
   if (location.hash === "#" + field.id) field.focus();
 }
 
+// While a person writes "[[ran" or "#rank" in a text, the page offers the concepts of the books with this name. A click puts the link to the concept in the place of the words.
+for (const box of document.querySelectorAll(".offers")) {
+  const field = box.previousElementSibling;
+  const list = box.querySelector("ul");
+  let timer, asked = "";
+
+  // The words before the caret that can be a concept: a part of a name after "[[", or a whole name after "#".
+  const words = () => {
+    if (field.selectionStart !== field.selectionEnd) return null;
+    const before = field.value.slice(0, field.selectionStart);
+    const link = /\[\[([^\[\]|\n]{2,60})$/.exec(before);
+    if (link) return { at: link.index, words: link[1].trim(), exact: false };
+    const tag = /(?:^|[\s(])#(\p{L}[\p{L}\p{M}\p{N}-]{1,60}) ?$/u.exec(before);
+    return tag && { at: before.lastIndexOf("#"), words: tag[1], exact: true };
+  };
+  const clear = () => {
+    asked = "";
+    list.replaceChildren();
+  };
+  // A long text fills the page, so there the offer is directly below the line with the words, or above it near the end of the window. A copy of the text before the words tells where that line is.
+  const place = (at) => {
+    if (!field.closest(".writing")) return;
+    const look = getComputedStyle(field), copy = document.createElement("div");
+    Object.assign(copy.style, { position: "absolute", visibility: "hidden", width: field.clientWidth + "px", font: look.font, letterSpacing: look.letterSpacing, whiteSpace: "pre-wrap", overflowWrap: "break-word" });
+    copy.textContent = field.value.slice(0, at) + "[[";
+    field.after(copy);
+    const end = copy.offsetHeight - field.scrollTop;
+    copy.remove();
+    const room = visualViewport.height - 72 - field.getBoundingClientRect().top;
+    const up = end + box.offsetHeight > room ? box.offsetHeight + parseFloat(look.lineHeight) + 8 : 0;
+    box.style.top = field.offsetTop + end + 4 - up + "px";
+  };
+  const put = (write) => {
+    const here = words();
+    if (!here) return clear();
+    const end = field.selectionStart;
+    const closed = !here.exact && field.value.startsWith("]]", end) ? 2 : 0;
+    const space = here.exact && field.value[end - 1] === " " ? " " : "";
+    field.focus();
+    field.setRangeText(write + space, here.at, end + closed, "end");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    clear();
+  };
+  const offer = async () => {
+    const here = words();
+    if (!here) return clear();
+    const query = new URLSearchParams({ words: here.words, exact: here.exact }).toString();
+    if (query === asked) return place(here.at);
+    asked = query;
+    let found = [];
+    try {
+      const answer = await fetch(box.dataset.from + "?" + query);
+      if (answer.ok) found = (await answer.json()).items;
+    } catch {
+      // Without a network there is no offer.
+    }
+    if (query !== asked) return; // the person wrote more
+    list.replaceChildren(...found.map((c) => {
+      const row = document.createElement("li"), button = document.createElement("button"), book = document.createElement("span");
+      button.type = "button";
+      book.className = "quiet";
+      book.textContent = c.place;
+      button.append(c.title, " ", book);
+      button.addEventListener("click", () => put(c.write));
+      row.append(button);
+      return row;
+    }));
+    place(here.at);
+  };
+  field.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(offer, 150);
+  });
+}
+
 // A form takes pictures from its button, from the clipboard and from a drop. The server answers each one with its row in the form.
 for (const add of document.querySelectorAll(".attach")) {
   const input = add.querySelector("input");

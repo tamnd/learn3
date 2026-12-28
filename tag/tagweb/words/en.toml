@@ -1,8 +1,11 @@
 tags = "Tags"
-order = "The tags of the last 30 days. The one that somebody used last is first."
-no_tags = "Nobody used a tag in the last 30 days. Write a word with # in a post, as #topology, to make one."
+order = "What people wrote about in the last 30 days, the newest first."
+concepts = "Concepts"
+free_tags = "Other tags"
+a_concept = "The books have a concept with this name. Texts that link to the concept are on its own page."
+no_tags = "Nobody used a tag in the last 30 days. Write a word with # in a text, as #topology, to make one."
 write_with_it = "Write a post"
-no_posts = "There is no post with this tag that you can read."
+no_texts = "There is nothing with this tag that you can read."
 
 [used_by]
 one = "{0} person"

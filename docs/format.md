@@ -20,7 +20,7 @@ A formula that cannot be read shows its source, and the editor says what is wron
 
 | You write | It becomes |
 | --- | --- |
-| `[[rank]]` | A link to the concept, or to your own note with that name |
+| `[[rank]]` | A link to the concept, or to your own note with that name. The term of the concept in each language of the books works too, as `[[hạng]]` |
 | `[[rank\|the rank]]` | The same link with your words |
 | `@thm:rank-nullity` | A link to the theorem, with its number and title |
 | `@physics/law:ohm` | The same for another subject |

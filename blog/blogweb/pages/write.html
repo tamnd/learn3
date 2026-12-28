@@ -12,7 +12,7 @@
 <input class="title" name="title" value="{{$d.Title}}" maxlength="200" placeholder="{{t "title"}}" aria-label="{{t "title"}}" {{wrong . "title"}}>
 <textarea id="text" name="text" placeholder="{{t "text"}}" aria-label="{{t "text"}}" {{wrong . "text"}}>
 {{$d.Text}}</textarea>
-<section class="preview text" aria-label="{{t "preview"}}" hidden></section>
+{{template "offers" .}}<section class="preview text" aria-label="{{t "preview"}}" hidden></section>
 </form>
 {{end}}
 {{define "side"}}{{template "write_help" (t "help_link")}}{{end}}

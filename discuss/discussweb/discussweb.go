@@ -283,13 +283,53 @@ func (a *Web) Box(r *http.Request, about ref.Ref) (template.HTML, error) {
 	return a.web.Form(r, "box", d)
 }
 
-// named returns the newest questions about a thing. Their cards are empty, because the page is about the thing.
+// Tagged returns the questions, reports and proofs that the function finds, with the link to the older ones, as HTML for the page of a tag. The address of the request can have the parameter "before".
+func (a *Web) Tagged(r *http.Request, find func(ctx context.Context, v access.Viewer, before id.ID) (list []id.ID, next id.ID, err error)) (template.HTML, error) {
+	before, err := number(r.URL.Query().Get("before"))
+	if err != nil {
+		return "", err
+	}
+	ids, next, err := find(r.Context(), viewer(r), before)
+	if err != nil {
+		return "", err
+	}
+	d := struct {
+		Threads []discuss.Thread
+		Next    string
+	}{}
+	if d.Threads, err = a.s.Some(r.Context(), viewer(r), ids); err != nil {
+		return "", err
+	}
+	if d.Threads, err = a.finish(r, d.Threads); err != nil {
+		return "", err
+	}
+	if next != 0 {
+		more := r.URL.Query()
+		more.Set("before", next.String())
+		d.Next = "?" + more.Encode()
+	}
+	return a.web.Part(r, "tagged", d)
+}
+
+// named returns the newest questions about a thing. Only the ones that name it in their text have a card, because the page is about the thing.
 func (a *Web) named(r *http.Request, about ref.Ref, limit int) ([]discuss.Thread, error) {
 	names, err := a.names(r.Context(), about)
 	if err != nil {
 		return nil, err
 	}
-	return a.s.Named(r.Context(), viewer(r), names, limit)
+	list, err := a.s.Named(r.Context(), viewer(r), names, limit)
+	if err != nil {
+		return nil, err
+	}
+	if list, err = a.finish(r, list); err != nil {
+		return nil, err
+	}
+	for i := range list {
+		if slices.Contains(names, list[i].About) {
+			list[i].Card = nil
+		}
+	}
+	return list, nil
 }
 
 // text is a question, an answer or a reply as a page shows it.

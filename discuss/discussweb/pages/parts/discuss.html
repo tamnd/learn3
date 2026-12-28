@@ -16,6 +16,8 @@
 {{range .}}<li><a class="thing" href="{{.URL}}"><b>{{template "called" .}}</b> <span class="quiet">{{if .Marked}}<span class="solved">{{icon "check"}}<span class="hide">{{t "solved"}}</span></span> {{end}}{{if eq .Kind "talk"}}{{t "comments_n" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{short .Active.Time}}{{else if .Proof}}{{template "standing" .Proof}} · {{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{else if .Error}}{{template "sorted" .Error.State}} · {{t "comments_n" .Answers}} · {{if .Heading}}{{with .Card}}{{.Heading}} · {{end}}{{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{else}}{{t "answers" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}{{end}}</span></a></li>
 {{end}}</ul>{{end}}
 
+{{define "tagged"}}{{with .Threads}}{{template "rows" .}}{{end}}{{with .Next}}<nav class="older"><a href="{{.}}">{{t "older"}}</a></nav>{{end}}{{end}}
+
 {{define "box"}}{{$d := .Data}}{{if or $d.Threads .Viewer.SignedIn}}<section class="talk"><div class="row title"><h2 id="questions">{{t "questions"}}</h2>{{if .Viewer.SignedIn}}<a class="button" href="{{$d.Ask}}">{{t "ask"}}</a>{{end}}</div>
 {{if $d.Threads}}{{template "rows" $d.Threads}}{{else}}<p class="quiet">{{t "nothing_about"}}</p>{{end}}
 {{with $d.All}}<p><a href="{{.}}">{{t "all_about"}}</a></p>{{end}}</section>{{end}}{{end}}

@@ -8,6 +8,7 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"maps"
 	"math"
 	"net/url"
 	"slices"
@@ -34,6 +35,7 @@ const PageSize = 50
 const (
 	recentUses = 2000
 	recentTags = 50
+	recentOnes = 24 // concepts
 	recentTime = 30 * 24 * time.Hour
 )
 
@@ -51,6 +53,12 @@ type Options struct {
 
 	// Things has the kinds of things whose events the service reads, as ref.Post. The events have the names "post.created", "post.edited" and "post.deleted".
 	Things []ref.Kind
+
+	// Cards gives the name and the address of a concept. Without it, there is no list of concepts.
+	Cards ref.Lookup
+
+	// Linked has the kinds of long texts, as ref.Article. Such a text can have links to many concepts and be about none of them, so the list of concepts does not count it.
+	Linked []ref.Kind
 
 	// Now is the clock.
 	Now func() time.Time
@@ -90,12 +98,17 @@ func Read(name string) (ref.Ref, error) {
 
 // Subscribe keeps the table in step with the things.
 func (s *Service) Subscribe(b *event.Bus) {
-	var kinds []string
+	kinds := map[string][]string{}
 	for _, k := range s.opt.Things {
-		kinds = append(kinds, string(k)+".created", string(k)+".edited", string(k)+".deleted")
+		// The questions came later than the first reader. A reader with a new name begins with the first event, so it also finds the questions from before.
+		name := "tag.use"
+		if k == ref.Thread {
+			name = "tag.threads"
+		}
+		kinds[name] = append(kinds[name], string(k)+".created", string(k)+".edited", string(k)+".deleted")
 	}
-	if len(kinds) > 0 {
-		b.On("tag.use", kinds, s.store)
+	for _, name := range slices.Sorted(maps.Keys(kinds)) {
+		b.On(name, kinds[name], s.store)
 	}
 }
 
@@ -140,14 +153,10 @@ func (s *Service) Objects(ctx context.Context, v access.Viewer, about []ref.Ref,
 	if len(about) == 0 {
 		return nil, 0, nil
 	}
-	var args []any
-	for _, r := range about {
-		args = append(args, string(r.Kind), r.Key)
-	}
-	names := "(u.kind = ? AND u.name = ?" + strings.Repeat(" OR u.kind = ? AND u.name = ?", len(about)-1) + ")"
+	names, args := named(about)
 	filter, more := v.Where("u")
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
-		list, err = tx.All[id.ID]("SELECT DISTINCT u.object FROM tag_use u WHERE "+names+" AND u.thing = ? AND u.object < ? AND NOT (u.author {{in ids}}) AND "+filter+" ORDER BY u.object DESC LIMIT ?",
+		list, err = tx.All[id.ID]("SELECT DISTINCT u.object FROM tag_use u WHERE ("+names+") AND u.thing = ? AND u.object < ? AND NOT (u.author {{in ids}}) AND "+filter+" ORDER BY u.object DESC LIMIT ?",
 			slices.Concat(args, []any{string(thing), before, db.List(hidden)}, more, []any{PageSize + 1})...)
 		return err
 	})
@@ -158,11 +167,25 @@ func (s *Service) Objects(ctx context.Context, v access.Viewer, about []ref.Ref,
 	return list, next, err
 }
 
+// named is the condition in SQL for the uses of some references.
+func named(about []ref.Ref) (where string, args []any) {
+	byKind := map[ref.Kind][]string{}
+	for _, r := range about {
+		byKind[r.Kind] = append(byKind[r.Kind], r.Key)
+	}
+	var parts []string
+	for _, kind := range slices.Sorted(maps.Keys(byKind)) {
+		parts, args = append(parts, "u.kind = ? AND u.name {{in texts}}"), append(args, string(kind), db.List(byKind[kind]))
+	}
+	return strings.Join(parts, " OR "), args
+}
+
 // Use is a public thing that points to something.
 type Use struct {
 	Thing  ref.Ref
 	Author id.ID
 	About  []ref.Ref // where it points to, from the references of the question
+	At     time.Time // when it became public
 }
 
 // Public returns the public things of some kinds that point to one of the references, the newest first. An author has at most two things in one answer, so that nobody fills the list. The things of the viewer are not there, and those of people whom the viewer blocked or muted. Before is zero for the first page, and next is zero at the end.
@@ -177,15 +200,7 @@ func (s *Service) Public(ctx context.Context, v access.Viewer, about []ref.Ref, 
 	if before <= 0 {
 		before = math.MaxInt64
 	}
-	byKind := map[ref.Kind][]string{}
-	for _, r := range about {
-		byKind[r.Kind] = append(byKind[r.Kind], r.Key)
-	}
-	var names []string
-	var args []any
-	for kind, keys := range byKind {
-		names, args = append(names, "u.kind = ? AND u.name {{in texts}}"), append(args, string(kind), db.List(keys))
-	}
+	names, args := named(about)
 	kinds := make([]string, len(things))
 	for i, k := range things {
 		kinds[i] = string(k)
@@ -196,7 +211,7 @@ func (s *Service) Public(ctx context.Context, v access.Viewer, about []ref.Ref, 
 	}
 	var rows []row
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		rows, err = tx.All[row]("SELECT u.kind, u.name, u.thing, u.object, u.author, u.at FROM tag_use u WHERE ("+strings.Join(names, " OR ")+") AND u.thing {{in texts}} AND u.aud = 2 AND u.at < ? AND NOT (u.author {{in ids}}) ORDER BY u.at DESC, u.object DESC LIMIT ?",
+		rows, err = tx.All[row]("SELECT u.kind, u.name, u.thing, u.object, u.author, u.at FROM tag_use u WHERE ("+names+") AND u.thing {{in texts}} AND u.aud = 2 AND u.at < ? AND NOT (u.author {{in ids}}) ORDER BY u.at DESC, u.object DESC LIMIT ?",
 			append(args, db.List(kinds), before, db.List(hidden), publicUses)...)
 		return err
 	})
@@ -222,7 +237,7 @@ func (s *Service) Public(ctx context.Context, v access.Viewer, about []ref.Ref, 
 		}
 		count[r.Author]++
 		last = r.At
-		list = append(list, Use{Thing: thing, Author: r.Author, About: []ref.Ref{one}})
+		list = append(list, Use{Thing: thing, Author: r.Author, About: []ref.Ref{one}, At: r.At.Time()})
 	}
 	return list, next, nil
 }
@@ -244,18 +259,81 @@ type Tag struct {
 
 // Recent returns the tags in the newest public things. The tag that somebody used last is first. The number of people does not change the order, so nobody can lift a tag with many posts.
 func (s *Service) Recent(ctx context.Context, v access.Viewer) ([]Tag, error) {
-	type use struct {
-		Name   string
-		Author id.ID
-		Object id.ID
+	uses, err := s.uses(ctx, v, "'tag'", nil)
+	if err != nil {
+		return nil, err
+	}
+	tags := []Tag{}
+	for _, u := range counted(uses) {
+		tags = append(tags, Tag{Name: u.name, People: u.people, Last: u.last})
+	}
+	return tags[:min(len(tags), recentTags)], nil
+}
+
+// Concept is a concept of the books that people wrote about in the last 30 days. All its names and its terms in all languages are one tag.
+type Concept struct {
+	Ref    ref.Ref   `json:"ref"`
+	Title  string    `json:"title"` // the term in the language of the viewer
+	URL    string    `json:"url"`
+	People int       `json:"people"` // how many wrote about it
+	Last   time.Time `json:"last"`   // the time of the newest thing with it
+}
+
+// Heading is the title with a capital letter, as on the card of the concept.
+func (c Concept) Heading() string { return ref.Card{Ref: c.Ref, Title: c.Title}.Heading() }
+
+// Concepts returns the concepts in the newest public things, in the order of Recent. A concept that is not in the books any more is not there.
+func (s *Service) Concepts(ctx context.Context, v access.Viewer) ([]Concept, error) {
+	if s.opt.Cards == nil {
+		return []Concept{}, nil
+	}
+	uses, err := s.uses(ctx, v, "'concept'", s.opt.Linked)
+	if err != nil {
+		return nil, err
+	}
+	old := func(name string) ref.Ref { return ref.Ref{Kind: ref.Concept, Key: name} }
+	var names []ref.Ref
+	for _, u := range uses {
+		names = append(names, old(u.Name))
+	}
+	slices.SortFunc(names, func(a, b ref.Ref) int { return strings.Compare(a.Key, b.Key) })
+	cards, err := s.opt.Cards(access.With(ctx, v), slices.Compact(names))
+	if err != nil {
+		return nil, err
+	}
+	// A concept with a new name is still one concept.
+	now := map[string]ref.Card{}
+	uses = slices.DeleteFunc(uses, func(u use) bool { return cards[old(u.Name)].URL == "" })
+	for i, u := range uses {
+		c := cards[old(u.Name)]
+		uses[i].Name, now[c.Ref.Key] = c.Ref.Key, c
+	}
+	list := []Concept{}
+	for _, u := range counted(uses) {
+		c := now[u.name]
+		list = append(list, Concept{Ref: c.Ref, Title: c.Title, URL: c.URL, People: u.people, Last: u.last})
+	}
+	return list[:min(len(list), recentOnes)], nil
+}
+
+type use struct {
+	Name   string
+	Author id.ID
+	Object id.ID
+}
+
+// uses returns the names of one kind in the public things of the last 30 days, the newest first, without the things of some kinds. The kind is in the text of the query, because each of the two indexes is for one kind only.
+func (s *Service) uses(ctx context.Context, v access.Viewer, kind string, without []ref.Kind) (uses []use, err error) {
+	things := make([]string, len(without))
+	for i, k := range without {
+		things[i] = string(k)
 	}
 	hidden, err := s.hidden(ctx, v)
 	if err != nil {
 		return nil, err
 	}
-	var uses []use
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
-		uses, err = tx.All[use]("SELECT name, author, object FROM tag_use WHERE aud = 2 AND kind = 'tag' AND object >= ? AND NOT (author {{in ids}}) ORDER BY object DESC, name LIMIT ?", id.At(s.opt.Now().Add(-recentTime)), db.List(hidden), recentUses)
+		uses, err = tx.All[use]("SELECT name, author, object FROM tag_use WHERE aud = 2 AND kind = "+kind+" AND object >= ? AND NOT (author {{in ids}}) AND NOT (thing {{in texts}}) ORDER BY object DESC, name LIMIT ?", id.At(s.opt.Now().Add(-recentTime)), db.List(hidden), db.List(things), recentUses)
 		return err
 	})
 	if err != nil {
@@ -270,26 +348,40 @@ func (s *Service) Recent(ctx context.Context, v access.Viewer) ([]Tag, error) {
 	if err != nil {
 		return nil, err
 	}
-	tags, place := []Tag{}, map[string]int{}
+	return slices.DeleteFunc(uses, func(u use) bool {
+		_, ok := here[u.Author]
+		return !ok // this person left the site
+	}), nil
+}
+
+// count is a name with the number of people who used it.
+type count struct {
+	name   string
+	people int
+	last   time.Time
+}
+
+// counted keeps the order of the names. A person counts once for a name.
+func counted(uses []use) (list []count) {
 	type pair struct {
-		tag    string
+		name   string
 		person id.ID
 	}
-	seen := map[pair]bool{}
+	place, seen := map[string]int{}, map[pair]bool{}
 	for _, u := range uses {
-		if _, ok := here[u.Author]; !ok || seen[pair{u.Name, u.Author}] {
-			continue // this person left the site, or counts already
+		if seen[pair{u.Name, u.Author}] {
+			continue
 		}
 		seen[pair{u.Name, u.Author}] = true
 		i, ok := place[u.Name]
 		if !ok {
-			i = len(tags)
+			i = len(list)
 			place[u.Name] = i
-			tags = append(tags, Tag{Name: u.Name, Last: u.Object.Time()})
+			list = append(list, count{name: u.Name, last: u.Object.Time()})
 		}
-		tags[i].People++
+		list[i].people++
 	}
-	return tags[:min(len(tags), recentTags)], nil
+	return list
 }
 
 // Kinds returns the kind of a free tag.

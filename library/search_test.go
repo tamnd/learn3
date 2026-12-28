@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/tamnd/learn3/library/pack"
+	"github.com/tamnd/learn3/ref"
 )
 
 func TestSearch(t *testing.T) {
@@ -34,7 +35,45 @@ func TestSearch(t *testing.T) {
 			t.Errorf("%q\n got %s\nwant %s", words, s, want)
 		}
 	}
+	if got := e.Search("vector", 1, ref.Concept); len(got) != 1 || got[0].String() != "concept:math/vector" {
+		t.Errorf("the concepts are %v", got)
+	}
 	if n := len(e.Search("vector", 2)); n != 2 {
 		t.Errorf("%d results", n)
+	}
+}
+
+// A word in one of the languages means its concept, when no other concept has it.
+func TestCalled(t *testing.T) {
+	e := books(t, "rank A1/01/01", "row A1/01/02", "order A1/01/03", "degree A1/02/01", "group A1/02/02")
+	e.Info.Subject = "math"
+	for id, term := range map[string]string{"rank": "hạng", "row": "hàng", "order": "bậc", "degree": "bậc", "group": "rank"} {
+		e.concepts[id].Term = pack.Text{"en": id, "vi": term}
+	}
+	e.concepts["rank"].Forms = map[string][]string{"en": {"ranks", "rank of a matrix"}}
+	for name, want := range map[string]string{
+		"hạng":             "rank",
+		"Hạng":             "rank",
+		"hàng":             "row",
+		"hang":             "rank row",
+		"háng":             "",
+		"bậc":              "order degree",
+		"rank":             "rank group",
+		"rank-of-a-matrix": "rank",
+		"ran":              "",
+		"#":                "",
+	} {
+		var got []string
+		for _, r := range e.Called(name) {
+			got = append(got, strings.TrimPrefix(r.String(), "concept:math/"))
+		}
+		if s := strings.Join(got, " "); s != want {
+			t.Errorf("%q is %q, want %q", name, s, want)
+		}
+	}
+	for name, want := range map[string]string{"hạng": "rank", "ranks": "rank", "hàng": "row", "hang": "", "bậc": "", "rank": ""} {
+		if got := e.term(name); got != want {
+			t.Errorf("%q means %q, want %q", name, got, want)
+		}
 	}
 }

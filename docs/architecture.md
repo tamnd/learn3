@@ -135,13 +135,19 @@ Nobody sees that they are on a private list. A person on a public list sees it o
 
 ## Tags
 
-A word with `#` in a text is a tag, as `#topology`. A tag has a page with the posts and replies that have it. Capital letters make no difference, so `#Topology` is the same tag.
+A word with `#` in a text is a tag, as `#topology`. A tag has a page with the posts, the articles and the questions that have it. Capital letters make no difference, so `#Topology` is the same tag.
 
-`tag` does not read texts. An event of a post has all references of its text in the field `About`, and `tag` keeps them in one table: tags, and also concepts and theorems. An event of an edit has the full new set, so it takes the place of the old one. The table has the author and the audience of each post, so the access filter works on it as on the posts. The page of a tag can be a moment behind, because the event comes after the post is there.
+`tag` does not read texts. An event of a post has all references of its text in the field `About`, and `tag` keeps them in one table: tags, and also concepts and theorems. An event of an edit has the full new set, so it takes the place of the old one. The table has the author and the audience of each post, so the access filter works on it as on the posts. The page of a tag can be a moment behind, because the event comes after the post is there. Answers and comments are not in the table: you find them on the page of the question or the article.
 
-`tag.Service.Objects` gives the ids of the posts for a tag or a theorem, and `post.Service.Found` makes a timeline of them. The two features do not know each other. `full` connects them with a function.
+A concept is a tag too, with one page for all its names. `library` knows its terms and their other forms in each language, so `[[rank]]` and `[[hạng]]` are the same concept. A word that is the term of two concepts leads to neither of them. An own name of a concept comes before a term.
 
-The page with all tags has the ones of the last 30 days. The tag that somebody used last is first, and the number of people does not change the order. So nobody can lift a tag with many posts.
+`GET /api/v1/concepts/find` gives the concepts for a word. The editors ask it after `[[` and after a tag, and offer the concepts below the text. `ui` has only the address in `ui.Options.Concepts`, and a site without a library has no offers.
+
+`tag.Service.Public` gives the public texts about some concepts. `full` uses it for the timeline Near your study and for the part "Close to this" on the page of a concept, which has texts about the concepts one step away on the map.
+
+`tag.Service.Objects` gives the ids of the things of one kind for a tag, a concept or a theorem, and `post.Service.Found` makes a timeline of them. The two features do not know each other. `full` connects them with a function.
+
+The page with all tags has the ones of the last 30 days. The tag that somebody used last is first, and the number of people does not change the order. So nobody can lift a tag with many posts. The concepts come first and in the same order. A link to a concept in an article does not count there, because an article can have many links and be about something else.
 
 ## Questions
 
