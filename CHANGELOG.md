@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.5.1 (2026-12-28)
+
+Talk. People can ask questions in the books, comment on articles and shared notes, report errors, and check the proofs of each other. A search finds all of it, and notifications come on the site, by mail and as push messages.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - Questions. Each section, theorem, exercise and concept has the button "Ask a question", and the page `/questions` has all questions. Other people answer with a hint, an answer or a solution, and the asker marks the answer that solved it. A solution to an exercise stays closed until you open it. [Questions and answers](https://github.com/tamnd/learn3/blob/main/docs/discussion.md) has the rules.
