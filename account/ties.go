@@ -180,7 +180,7 @@ func (s *Service) Hidden(ctx context.Context, viewer id.ID) (list []id.ID, err e
 // Blocks says whether one of two people blocked the other. A mention or a reply asks this.
 func (s *Service) Blocks(ctx context.Context, a, b id.ID) (yes bool, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		yes, err = tx.One[bool]("SELECT COUNT(*) FROM account_block WHERE kind = 2 AND ((author = ? AND person = ?) OR (author = ? AND person = ?))", a, b, b, a)
+		yes, err = tx.One[bool]("SELECT EXISTS (SELECT 1 FROM account_block WHERE kind = 2 AND ((author = ? AND person = ?) OR (author = ? AND person = ?)))", a, b, b, a)
 		return err
 	})
 	return yes, err

@@ -424,6 +424,11 @@ func TestBlock(t *testing.T) {
 		if !p.Blocked || p.Follows {
 			w.t.Fatalf("the profile is %+v", p)
 		}
+		w.ok(w.Block(ctx, lan, kim))
+		if yes, err := w.Blocks(ctx, kim, lan); err != nil || !yes {
+			w.t.Fatal("two people who block each other:", yes, err)
+		}
+		w.ok(w.Unblock(ctx, lan, kim))
 		w.ok(w.Unblock(ctx, kim, lan))
 		_, err = w.Profile(ctx, lan, "kim")
 		w.ok(err)
