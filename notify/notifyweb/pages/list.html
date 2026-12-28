@@ -4,7 +4,7 @@
 <div class="row title" data-zone="{{.Data.Zone}}" data-push="{{if .Data.Here}}on{{else}}off{{end}}"><h1>{{t "notifications"}}</h1><a class="button" href="/notifications/settings">{{t "settings"}}</a></div>
 {{if .Data.Lines}}<ul class="news">
 {{range .Data.Lines}}<li><a href="{{.URL}}">{{if .Icon}}<span class="avatar">{{icon .Icon}}</span>{{else}}{{template "avatar" index .People 0}}{{end}}
-<span class="says"><span>{{template "says" .}} <span class="quiet">{{short .At}}</span></span>{{if and .Title (ne .What "tagged")}}<span class="quiet cut">{{.Title}}</span>{{end}}</span>{{if .New}}<span class="fresh"><span class="hide">{{t "new"}}</span></span>{{end}}</a></li>
+<span class="says"><span>{{template "says" .}} <span class="quiet">{{short .At}}</span></span>{{if and .Title (ne .What "tagged")}}<span class="quiet title">{{.Title}}</span>{{end}}</span>{{if .New}}<span class="fresh"><span class="hide">{{t "new"}}</span></span>{{end}}</a></li>
 {{end}}</ul>
 {{else if .Data.First}}<p class="empty">{{t "nothing_yet"}}</p>
 {{else}}<p class="empty">{{t "no_more"}}</p>{{end}}
