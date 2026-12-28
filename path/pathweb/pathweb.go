@@ -63,6 +63,10 @@ type Options struct {
 
 	// Aside returns the address of the page about a channel. Without it, the page with the plan of a group has no such link.
 	Aside func(channel id.ID) string
+
+	// Meetings returns the address of the page with the meetings of a channel, and Next returns the next ones as HTML. Without them, a plan has no meetings.
+	Meetings func(channel id.ID) string
+	Next     func(r *http.Request, channel id.ID) (template.HTML, error)
 }
 
 // Web is the feature with the pages.

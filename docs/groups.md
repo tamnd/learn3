@@ -128,6 +128,18 @@ The page Today shows the next step in the plan of each of your groups, until you
 
 In a study circle each member can change the plan. In a class the teachers and the assistants can do it, and in a community the owner and the co-owners. The right "Change the plan and the meetings" of the channel changes this. A plan belongs to the group, so it stays when the person who made it leaves. Everybody can read the plan in an open channel of an open group, and a person with an account can also tick its steps.
 
+## Meetings
+
+The meetings of a group are in its channels with a plan. The page of the plan shows the next three, and the link "Meetings" at the top of it shows all of them, with the past ones below. A person who can change the plan can also make, change and delete the meetings. There is no other right for this.
+
+A meeting has a title, a day and a time, a length, and a place or a link to a call. The time is in the time zone that you choose. The page shows it in this zone, and when your device has another clock, it shows the time on your clock. For a circle that meets each week, write the number of weeks. learn3 then makes one meeting for each week, always at the same time of the day, also when the clocks change in summer. After that each meeting stands alone: a change of one does not change the others. When you delete one, you can also delete the later ones that were made with it.
+
+The page Today shows the meetings of the next 24 hours from all your groups. "Meetings" in the menu under your name shows all the next ones. "Add to calendar" on the page of a meeting gives a file that calendar programs can read.
+
+On the page "Meetings" you can also make a secret address for your calendar program. The program then shows the meetings of all your groups and keeps them up to date. learn3 shows the address only one time. Everybody who has it can read your meetings, so do not give it to others. When you make a new address, the old one stops. When you leave a group, its meetings are gone from the address at once, and from your calendar when the program loads the address again.
+
+Everybody who can read the channel can read the place and the link of a meeting. In an open channel of an open group this is everybody on the web, so do not put a link there that only members can have. A meeting belongs to the group, so it stays when the person who made it leaves. learn3 does not send a message about a new meeting or before one begins.
+
 ## Notes and articles
 
 A channel can also be a shelf: a place where members put their notes and articles for the others. Press "Add" on the page of the shelf to choose one of your newest notes and articles. You can also start from the text. For a note, choose to share it, and then "Put it on a shelf". For an article, use the button below it. You can put each published article on a shelf, also when another person wrote it, but only your own notes. A thing can be on many shelves, and only one time on each.
@@ -193,6 +205,10 @@ Each person who can see a group can report it, except its owner. A moderator of 
 | Notes and articles on one shelf | 1000 |
 | Plans in one channel | 1 |
 | Steps of a plan | 2000 |
+| Meetings of one channel that are not over | 200 |
+| Weeks in one series of meetings | 52 |
+| Length of a meeting | 24 hours |
+| Time from now to a new meeting | 2 years |
 
 ## For programs
 
@@ -207,3 +223,5 @@ The news of a channel use the routes of the posts, which begin with `/api/v1/pos
 The routes for shelves begin with `/api/v1/shelf` and `/api/v1/shelved`. `GET /api/v1/shelf` lists the shelves where you can put something, and `POST /api/v1/shelf/{id}` puts a note or an article there. The body is `{"thing": "note:<id>"}` or `{"thing": "article:<id>"}`, and the id of the shelf is the id of the channel. `GET /api/v1/shelved/{id}` has the text of a note, and `DELETE` takes it off. A token needs `shelf:read` and `shelf:write`.
 
 A plan uses the routes of the paths, which begin with `/api/v1/paths`. Send the id of the channel as `channel` to `POST /api/v1/paths` to make its plan, or as a parameter to `POST /api/v1/paths/{id}/copy` to use a path that you have. `GET /api/v1/plans/{channel}` has the plan of a channel, and `GET /api/v1/plans` lists the plans of your groups that you did not finish. A token needs `study:read` and `study:write`.
+
+The routes for meetings begin with `/api/v1/meetings`. `GET /api/v1/meetings` lists the next meetings of all your groups, or of one channel with `channel`, and with `past=true` the ones of this channel that are over. `POST /api/v1/meetings` makes a meeting, or one in each week with `weeks`. To change a meeting, send the `version` that you read. `DELETE /api/v1/meetings/{id}?later=true` also deletes the later ones of its series. A token needs `meetings:read` and `meetings:write`.

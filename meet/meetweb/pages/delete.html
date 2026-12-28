@@ -1,0 +1,12 @@
+{{define "title"}}{{t "delete_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "delete_title"}}</h1>
+<p>{{t "delete_text"}}</p>
+<div class="quoted"><b>{{$d.Title}}</b><br>{{template "hours" $d}}</div>
+<form class="stack" method="post" action="{{$d.URL}}/delete">
+{{if $d.Series}}<fieldset><legend>{{t "which"}}</legend>
+<label class="check"><input type="radio" name="which" value="one" checked> <span>{{t "only_this"}}</span></label>
+<label class="check"><input type="radio" name="which" value="later"> <span>{{t "and_later"}}</span></label></fieldset>{{end}}
+<div class="actions"><button class="bad">{{t "delete"}}</button> <a class="button" href="{{$d.URL}}">{{t "keep"}}</a></div>
+</form>
+{{end}}

@@ -1,6 +1,7 @@
 package pathweb
 
 import (
+	"html/template"
 	"net/http"
 	"slices"
 	"strings"
@@ -20,6 +21,9 @@ type planData struct {
 	New   string // the address of the form for a new plan
 	Own   []path.Path
 	Path  string // the own path that the viewer chose
+
+	Meetings string // the page with the meetings, or empty
+	Next     template.HTML
 }
 
 // PartOf returns the page of the group.
@@ -41,6 +45,14 @@ func (a *Web) planData(r *http.Request) (d planData, err error) {
 	d.Channel = c
 	if a.opt.Aside != nil {
 		d.Aside = a.opt.Aside(x)
+	}
+	if a.opt.Meetings != nil {
+		d.Meetings = a.opt.Meetings(x)
+	}
+	if a.opt.Next != nil {
+		if d.Next, err = a.opt.Next(r, x); err != nil {
+			return d, err
+		}
 	}
 	if p == nil {
 		if !c.Rights.Edit || !v.SignedIn() {

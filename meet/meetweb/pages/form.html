@@ -1,0 +1,30 @@
+{{define "head"}}<script type="module" src="{{asset "meet.js"}}"></script>{{end}}
+{{define "title"}}{{if .Data.Edit}}{{t "change_meeting"}}{{else}}{{t "new_meeting"}}{{end}}{{end}}
+{{define "main"}}{{$x := .Data}}
+<p class="quiet"><a href="{{$x.Channel.Group.URL}}">{{$x.Channel.Group.Title}}</a></p>
+<h1>{{if $x.Edit}}{{t "change_meeting"}}{{else}}{{t "new_meeting"}}{{end}}</h1>
+{{if $x.Series}}<p>{{t "one_of_series"}}</p>{{end}}
+{{template "problem" .}}
+<form class="stack" method="post" action="{{$x.URL}}" autocomplete="off">
+{{with $x.Version}}<input type="hidden" name="version" value="{{.}}">{{end}}
+<label for="title">{{t "title"}}</label>
+<input id="title" name="title" maxlength="120" value="{{$x.Title}}" required {{wrong . "title"}}>
+<label for="starts">{{t "starts"}}</label>
+<input id="starts" name="starts" type="datetime-local" value="{{$x.Starts}}" required {{wrong . "starts"}}>
+<label for="zone">{{t "zone"}}</label>
+<input id="zone" name="zone" maxlength="64" value="{{$x.Zone}}" list="zones"{{if $x.Guess}} data-guess{{end}} {{wrong . "zone"}}>
+<datalist id="zones"></datalist>
+<p class="hint">{{t "zone_hint"}}</p>
+<label for="minutes">{{t "minutes_long"}}</label>
+<input id="minutes" name="minutes" type="number" min="5" max="1440" value="{{$x.Minutes}}" required {{wrong . "minutes"}}>
+{{if not $x.Edit}}<label for="weeks">{{t "weeks"}}</label>
+<input id="weeks" name="weeks" type="number" min="1" max="52" value="{{$x.Weeks}}" required {{wrong . "weeks"}}>
+<p class="hint">{{t "weeks_hint"}}</p>{{end}}
+<label for="place">{{t "place"}}</label>
+<input id="place" name="place" maxlength="500" value="{{$x.Place}}" {{wrong . "place"}}>
+<p class="hint">{{t "place_hint"}}</p>
+<label for="note">{{t "note"}}</label>
+<textarea id="note" name="note" rows="2" maxlength="2000" {{wrong . "note"}}>{{$x.Note}}</textarea>
+<div class="actions"><button class="main">{{if $x.Edit}}{{t "save"}}{{else}}{{t "make"}}{{end}}</button> <a class="button" href="{{$x.Back}}">{{t "cancel"}}</a></div>
+</form>
+{{end}}

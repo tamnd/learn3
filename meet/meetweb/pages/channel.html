@@ -1,0 +1,16 @@
+{{define "title"}}{{t "meetings"}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$c := $d.Channel}}
+{{if eq .Done "delete"}}<p class="done" role="status">{{t "deleted"}}</p>{{end}}
+<header class="who"><div class="names"><h1>{{t "meetings"}}</h1>
+<p class="quiet facts"><a href="{{$c.Group.URL}}">{{$c.Group.Title}}</a>{{with $d.Home}} <a href="{{.}}">{{$c.Name}}</a>{{end}}</p></div>
+{{if $c.Rights.Edit}}<a class="button main" href="{{$d.All}}/new">{{t "new_meeting"}}</a>{{end}}</header>
+{{if $d.Next}}<ul class="rows">
+{{range $d.Next}}{{template "row" .}}
+{{end}}</ul>{{else if not $d.Before}}<p class="empty">{{t "none"}}</p>{{end}}
+{{if $d.Past}}<h2>{{t "past"}}</h2>
+<ul class="rows">
+{{range $d.Past}}<li><a class="thing" href="{{.URL}}"><b>{{.Title}}</b><br>
+<span class="quiet">{{template "hours" .}}</span></a></li>
+{{end}}</ul>{{else if $d.Before}}<p class="empty">{{t "no_more"}}</p>{{end}}
+{{with $d.Older}}<nav class="older"><a href="{{.}}">{{t "older"}}</a></nav>{{end}}
+{{end}}

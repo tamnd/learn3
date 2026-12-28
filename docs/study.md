@@ -48,7 +48,7 @@ A group can have one path for all its members, see [the plan of a group](groups.
 
 ## Today
 
-The page Today has the next step of each path and of the plans of your groups, the cards for now, and the exercises that you began. It ends, and it says when nothing waits for you. There are no streaks and no points.
+The page Today has the [meetings](groups.md#meetings) of the next 24 hours, the next step of each path and of the plans of your groups, the cards for now, and the exercises that you began. It ends, and it says when nothing waits for you. There are no streaks and no points.
 
 ## Near your study
 

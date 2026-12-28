@@ -7,6 +7,33 @@ for (const t of document.querySelectorAll("time[datetime]")) t.title = full.form
 // Where the hour matters, as for the versions of a text, a time shows the clock of the reader.
 for (const t of document.querySelectorAll("[data-clock] time")) t.textContent = new Date(t.dateTime).toLocaleString(document.documentElement.lang, { dateStyle: "medium", timeStyle: t.closest("[data-clock]").dataset.clock || "medium" });
 
+// From one hour to another, as for a meeting, a text shows the clock of the reader. When this is not the clock of the place, the title keeps the first text.
+for (const t of document.querySelectorAll("[data-from]")) {
+  const lang = document.documentElement.lang.replace(/^en$/, "en-GB"); // the server writes the day before the month too
+  const say = (more) => {
+    const [from, to] = [new Date(t.dataset.from), new Date(t.dataset.to)];
+    const [day, hour] = [{ weekday: "long", day: "numeric", month: "long", year: "numeric" }, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...more }];
+    const days = new Intl.DateTimeFormat(lang, { ...day, timeZone: more?.timeZone });
+    // Some languages write the hour first. The day is more important here, so it stands first in all of them.
+    if (days.format(from) === days.format(to)) return `${days.format(from)}, ${new Intl.DateTimeFormat(lang, hour).formatRange(from, to)}`;
+    return new Intl.DateTimeFormat(lang, { ...day, ...hour }).formatRange(from, to);
+  };
+  try {
+    if (say() === say({ timeZone: t.dataset.zone })) t.lastElementChild.hidden = true;
+    else [t.title, t.textContent] = [t.textContent, say({ timeZoneName: "short" })];
+  } catch {} // an old browser does not know the time zone, and the text of the server stays
+}
+
+// A secret address is on the page only once, so one button copies it.
+for (const b of document.querySelectorAll("button[data-copy]")) {
+  if (!navigator.clipboard) continue; // the person can still select the address
+  b.hidden = false;
+  b.onclick = async () => {
+    await navigator.clipboard.writeText(b.dataset.copy);
+    b.textContent = b.dataset.done;
+  };
+}
+
 // The two choices at the end of the page work at once, so the button is not necessary.
 const look = document.querySelector('.foot form[action="/look"]');
 if (look) {
