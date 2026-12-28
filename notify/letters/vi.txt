@@ -18,6 +18,11 @@
 {{- else if eq .What "followed"}}{{template "who" .}} bắt đầu theo dõi bạn
 {{- else if eq .What "asked"}}{{template "who" .}} xin theo dõi bạn
 {{- else if eq .What "accepted"}}{{template "who" .}} đã nhận bạn làm người theo dõi
+{{- else if eq .What "applied"}}{{template "who" .}} xin vào nhóm của bạn
+{{- else if eq .What "admitted"}}{{template "who" .}} đã nhận bạn vào nhóm
+{{- else if eq .What "ranked"}}{{template "who" .}} đã đổi vai trò của bạn trong nhóm
+{{- else if eq .What "owns"}}Giờ bạn là chủ của nhóm này
+{{- else if eq .What "removed"}}Một người quản lý nhóm đã xóa tin nhắn của bạn
 {{- else if eq .What "tagged"}}Có bài mới về
 {{- else if eq .What "offered"}}Có lẽ bạn trả lời được câu hỏi này
 {{- else if eq .What "acted"}}Người kiểm duyệt đã có quyết định về bạn hoặc một bài của bạn

@@ -78,7 +78,7 @@ func TopicURL(x id.ID) string { return "/topics/" + x.String() }
 // MessageURL is the address that leads to a message in its topic.
 func MessageURL(x id.ID) string { return "/messages/" + x.String() }
 
-// Resolve returns the cards of topics and messages. A message has its first words as the title.
+// Resolve returns the cards of topics and messages. A message has its first words as the title, and a topic whose messages all moved has the card of the one where they are now.
 func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
 	ids := map[ref.Kind][]id.ID{}
 	for _, r := range refs {
@@ -92,9 +92,23 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	}
 	var topics []topicRow
 	var said []messageRow
-	if err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		if topics, err = tx.All[topicRow]("SELECT "+topicColumns+" FROM chat_topic t WHERE t.id {{in ids}}", db.List(ids[ref.Topic])); err != nil {
+	asked := map[id.ID][]id.ID{} // the ids that lead to a topic
+	if err := s.db.Read(ctx, func(tx *db.Tx) error {
+		rows, err := tx.All[topicRow]("SELECT "+topicColumns+" FROM chat_topic t WHERE t.id {{in ids}}", db.List(ids[ref.Topic]))
+		if err != nil {
 			return err
+		}
+		for _, t := range rows {
+			x := t.ID
+			if t.Moved != 0 {
+				if t, err = follow(tx, t.Moved); err != nil {
+					return err
+				}
+			}
+			if asked[t.ID] == nil {
+				topics = append(topics, t)
+			}
+			asked[t.ID] = append(asked[t.ID], x)
 		}
 		said, err = tx.All[messageRow]("SELECT "+messageColumns+" FROM chat_message m WHERE m.id {{in ids}} AND m.deleted = 0", db.List(ids[ref.Message]))
 		return err
@@ -138,8 +152,10 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 				title = c.Heading()
 			}
 		}
-		r := ref.Of(ref.Topic, t.ID)
-		out[r] = ref.Card{Ref: r, Title: title, Subtitle: p.Name, URL: TopicURL(t.ID), Author: t.Author}
+		for _, x := range asked[t.ID] {
+			r := ref.Of(ref.Topic, x)
+			out[r] = ref.Card{Ref: r, Title: title, Subtitle: p.Name, URL: TopicURL(t.ID), Author: t.Author}
+		}
 	}
 	list := make([]id.ID, len(said))
 	for i, m := range said {

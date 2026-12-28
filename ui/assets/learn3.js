@@ -404,6 +404,7 @@ if (stream) {
   };
   document.addEventListener("live", ({ detail: { kind } }) => {
     const links = [...document.querySelectorAll("a[data-live]")].filter((a) => a.dataset.live === kind || (kind === "ready" && performance.now() > 10_000));
-    if (links.length) badges(links);
+    // Perhaps the open page shows the new thing itself, as a chat does. A moment later the server knows that the reader saw it.
+    if (links.length) setTimeout(badges, kind === "ready" ? 0 : 1000, links);
   });
 }

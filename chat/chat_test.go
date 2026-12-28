@@ -3,6 +3,7 @@ package chat
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -635,6 +636,18 @@ func TestResolve(t *testing.T) {
 		if cards, err = w.Resolve(w.ctx, as(thu), refs); err != nil || len(cards) != 0 {
 			t.Errorf("a new person without the history sees %v, %v", cards, err)
 		}
+
+		// A topic whose messages all moved has the card of the new one, also when somebody asks for both.
+		w.may(minh, staff)
+		w.move(minh, long, Move{Topic: about.Topic, What: Whole})
+		old, now := ref.Of(ref.Topic, long.Topic), ref.Of(ref.Topic, about.Topic)
+		for _, refs := range [][]ref.Ref{{old}, {old, now}} {
+			cards, err := w.Resolve(w.ctx, as(lan), refs)
+			w.ok(err)
+			if c := cards[old]; len(cards) != len(refs) || c.Ref != old || c.Title != "The rank" || c.URL != TopicURL(about.Topic) {
+				t.Errorf("the cards of %v are %+v", refs, cards)
+			}
+		}
 	})
 }
 
@@ -748,4 +761,56 @@ func TestSignals(t *testing.T) {
 		t.Errorf("there is one more signal: %s", text)
 	default:
 	}
+}
+
+// TestRead checks what the program hears when somebody reads.
+func TestRead(t *testing.T) {
+	each(t, func(w *world) {
+		var got []Mark
+		var fail error
+		w.opt.Read = func(_ *db.Tx, p id.ID, marks []Mark) error {
+			if p != lan {
+				t.Errorf("%v reads", p)
+			}
+			got = append(got, marks...)
+			return fail
+		}
+		a := w.say(kim, "Rank", "One")
+		b := w.say(kim, "Rank", "Two")
+		c := w.say(kim, "Trace", "Three")
+		hears := func(want ...Mark) {
+			t.Helper()
+			slices.SortFunc(got, func(a, b Mark) int { return cmp.Compare(a.Message, b.Message) })
+			if !slices.Equal(got, want) {
+				t.Errorf("the program hears %v, want %v", got, want)
+			}
+			got = nil
+		}
+		has := func(m Message, want bool) {
+			t.Helper()
+			if yes, err := w.HasRead(w.ctx, lan, m.Topic, m.ID); err != nil || yes != want {
+				t.Errorf("read is %v, %v, want %v", yes, err, want)
+			}
+		}
+		got = nil // Kim read their own messages
+		has(a, false)
+		w.ok(w.Read(w.ctx, as(lan), a.Topic, a.ID))
+		hears(Mark{a.Topic, a.ID})
+		has(a, true)
+		has(b, false)
+		w.ok(w.Read(w.ctx, as(lan), a.Topic, a.ID))
+		hears()
+
+		fail = errors.New("no")
+		if err := w.ReadAll(w.ctx, as(lan), talk); !errors.Is(err, fail) {
+			t.Errorf("the error is %v", err)
+		}
+		has(b, false)
+		got, fail = nil, nil
+		w.ok(w.ReadAll(w.ctx, as(lan), talk))
+		hears(Mark{b.Topic, b.ID}, Mark{c.Topic, c.ID})
+		has(c, true)
+		w.ok(w.ReadAll(w.ctx, as(lan), talk))
+		hears()
+	})
 }

@@ -31,6 +31,11 @@
 {{- else if eq .What "followed"}}{{template "who" .}} {{t "followed"}}
 {{- else if eq .What "asked"}}{{template "who" .}} {{t "asked"}}
 {{- else if eq .What "accepted"}}{{template "who" .}} {{t "accepted"}}
+{{- else if eq .What "applied"}}{{template "who" .}} {{t "applied"}}
+{{- else if eq .What "admitted"}}{{template "who" .}} {{t "admitted"}}
+{{- else if eq .What "ranked"}}{{template "who" .}} {{t "ranked"}}
+{{- else if eq .What "owns"}}{{t "owns"}}
+{{- else if eq .What "removed"}}{{t "removed"}}
 {{- else if eq .What "tagged"}}{{t "tagged"}} <b>{{.Title}}</b>
 {{- else if eq .What "offered"}}{{t "offered"}}
 {{- else if eq .What "acted"}}{{t "acted"}}

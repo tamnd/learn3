@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -64,6 +65,7 @@ func usual() Settings {
 			Checks:     {true, Digest, true},
 			Thanks:     {true, NoMail, false},
 			Followers:  {true, NoMail, false},
+			Groups:     {true, Digest, false},
 			Tags:       {true, Digest, false},
 			Questions:  {false, NoMail, false},
 			Moderation: {true, Soon, true},
@@ -132,9 +134,8 @@ func (s *Service) Settings(ctx context.Context, v access.Viewer) (x Settings, er
 
 // trim takes the topics away that this site does not have.
 func (s *Service) trim(x Settings) {
-	if s.opt.Offer == nil {
-		delete(x.Topics, Questions)
-	}
+	has := s.Topics()
+	maps.DeleteFunc(x.Topics, func(t Topic, _ Channel) bool { return !slices.Contains(has, t) })
 }
 
 func (c Change) check(all []Topic) error {

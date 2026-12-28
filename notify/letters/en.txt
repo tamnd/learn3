@@ -18,6 +18,11 @@
 {{- else if eq .What "followed"}}{{template "who" .}} started to follow you
 {{- else if eq .What "asked"}}{{template "who" .}} asked to follow you
 {{- else if eq .What "accepted"}}{{template "who" .}} accepted you as a follower
+{{- else if eq .What "applied"}}{{template "who" .}} asked to join your group
+{{- else if eq .What "admitted"}}{{template "who" .}} accepted you into the group
+{{- else if eq .What "ranked"}}{{template "who" .}} changed your roles in the group
+{{- else if eq .What "owns"}}You are the owner of this group now
+{{- else if eq .What "removed"}}Somebody who runs the group deleted a message of yours
 {{- else if eq .What "tagged"}}There are new texts about
 {{- else if eq .What "offered"}}You can perhaps answer this question
 {{- else if eq .What "acted"}}A moderator made a decision about you or a text of yours

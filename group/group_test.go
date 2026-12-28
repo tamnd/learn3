@@ -749,3 +749,30 @@ func TestMakeRoles(t *testing.T) {
 		w.kind(errs.Conflict, err)
 	})
 }
+
+// TestAble lists the people who can let others in.
+func TestAble(t *testing.T) {
+	each(t, func(w *world) {
+		g := w.make(Class, lan, minh, thu)
+		able := func(r Rights, want ...id.ID) {
+			t.Helper()
+			got, err := w.Able(w.ctx, g, r)
+			w.ok(err)
+			slices.Sort(got)
+			if !slices.Equal(got, want) {
+				t.Errorf("%v can %v, want %v", got, r.Names(), want)
+			}
+		}
+		able(Accept, kim)
+		w.ok(w.Give(w.ctx, as(kim), g, lan, w.role(g, "Assistant"), true))
+		w.ok(w.Give(w.ctx, as(kim), g, lan, w.role(g, "Teacher"), true))
+		w.ok(w.Co(w.ctx, as(kim), g, minh, true))
+		able(Accept, kim, lan, minh)
+		able(View, kim, lan, minh) // each member has it, and that does not count
+		w.ok(w.Leave(w.ctx, as(lan), g))
+		able(Accept|ManageRoles, kim, minh)
+		if got, err := w.Able(w.ctx, 999, Accept); err != nil || len(got) != 0 {
+			t.Errorf("a group that is not there has %v, %v", got, err)
+		}
+	})
+}

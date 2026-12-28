@@ -68,6 +68,12 @@ const (
 
 	Offered What = "offered" // a question that the person can perhaps answer
 
+	Applied  What = "applied"  // a person who asks to join a group that the person looks after
+	Admitted What = "admitted" // a person who let the person into a group
+	Ranked   What = "ranked"   // a person who changed what the person may do in a group
+	Owns     What = "owns"     // a group that the person owns now
+	Removed  What = "removed"  // a message of the person that somebody else deleted. It is about the topic of the message
+
 	Acted What = "acted" // a moderator decided something about the person or a text of theirs
 )
 
@@ -80,14 +86,15 @@ const (
 	Checks     Topic = "checks"
 	Thanks     Topic = "thanks"
 	Followers  Topic = "followers"
+	Groups     Topic = "groups"
 	Tags       Topic = "tags"
 	Questions  Topic = "questions"  // one question a day that the person can perhaps answer. It is off until the person wants it
 	Moderation Topic = "moderation" // nobody can switch it off
 )
 
-// Topics returns all topics, in the order of the settings. A site without questions to offer does not have all of them, see Service.Topics.
+// Topics returns all topics, in the order of the settings. A site does not always have all of them, see Service.Topics.
 func Topics() []Topic {
-	return []Topic{Replies, Checks, Thanks, Followers, Tags, Questions, Moderation}
+	return []Topic{Replies, Checks, Thanks, Followers, Groups, Tags, Questions, Moderation}
 }
 
 var topics = map[What]Topic{
@@ -95,6 +102,7 @@ var topics = map[What]Topic{
 	Reviewed: Checks, Decided: Checks, Agreed: Checks, Confirmed: Checks, Differs: Checks, Sorted: Checks, Revised: Checks,
 	Helped: Thanks, Solved: Thanks,
 	Followed: Followers, Asked: Followers, Accepted: Followers,
+	Applied: Groups, Admitted: Groups, Ranked: Groups, Owns: Groups, Removed: Groups,
 	Tagged:  Tags,
 	Offered: Questions,
 	Acted:   Moderation,
@@ -114,6 +122,12 @@ type News struct {
 
 	// Once is the name of this piece of news. A person gets news with the same name one time. When it is empty, it is the name of the object: a text that is an answer and has the name of the person in it is one piece of news, and an edit of it is none.
 	Once string
+
+	// Wait is for news that the person perhaps reads at this moment, as a message in a chat. Its push message goes out with the next run of the job, and only when the person did not see it until then.
+	Wait bool
+
+	// Seen is for news that the person already read. It is a line in the list, and no letter and no push message.
+	Seen bool
 }
 
 // Options has what the service needs from the program.
@@ -123,6 +137,9 @@ type Options struct {
 
 	// News says whom an event is for. For one person, the first piece of news about an object counts. It is necessary.
 	News func(ctx context.Context, e event.Event) ([]News, error)
+
+	// Without has the topics that this site has no news for. The settings do not show them.
+	Without []Topic
 
 	// Offer returns a question that the viewer can perhaps answer, and that is not one of had. The service fills Person, What and Once. Zero news means that there is none today. Without it, the topic Questions is not there.
 	Offer func(ctx context.Context, v access.Viewer, had []ref.Ref) (News, error)
@@ -310,7 +327,7 @@ func (s *Service) tell(ctx context.Context, n News, at time.Time) error {
 	if err != nil || len(cards) < len(refs) {
 		return err
 	}
-	seen := s.now().Sub(at) > oldNews
+	seen := n.Seen || s.now().Sub(at) > oldNews
 	if seen {
 		mails, push = 0, false
 	}
@@ -322,7 +339,7 @@ func (s *Service) tell(ctx context.Context, n News, at time.Time) error {
 	}
 	err = write(ctx, "INSERT INTO notify_item (id, person, what, about, object, actor, more, once, at, shown, seen, mail, push) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person, once) DO NOTHING",
 		s.opt.IDs.Next(), n.Person, string(n.What), n.About, n.Object, n.Actor, n.More, n.Once, at, c.Page, seen, mails, push)
-	if err != nil || !push || set.quiet(s.now()) {
+	if err != nil || !push || n.Wait || set.quiet(s.now()) {
 		return err
 	}
 	return s.push(ctx, n.Person)

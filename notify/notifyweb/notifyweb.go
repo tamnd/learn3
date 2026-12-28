@@ -158,6 +158,10 @@ func (a *Web) line(i notify.Item) line {
 		l.Icon = "check"
 	case notify.Sorted, notify.Revised:
 		l.Icon = "report"
+	case notify.Owns:
+		l.Icon = "groups"
+	case notify.Removed:
+		l.Icon = "delete"
 	}
 	if len(i.People) == 0 && l.Icon == "" {
 		l.Icon = "bell"

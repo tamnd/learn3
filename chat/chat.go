@@ -98,6 +98,9 @@ type Options struct {
 	// MayWrite returns an error for a person who cannot write now, as moderate.Service.MayWrite does. Without it, everybody with an account can.
 	MayWrite func(ctx context.Context, v access.Viewer) error
 
+	// Read hears that a person read some topics, each one up to a message. It is in the transaction that keeps this, so an error undoes it. The program can then take away the news about these messages.
+	Read func(tx *db.Tx, person id.ID, marks []Mark) error
+
 	// Pace is the speed of a person. A message uses 1. The default is 30 in a minute, and 30 at once.
 	Pace *pace.Limiter
 
@@ -105,6 +108,12 @@ type Options struct {
 	IDs *id.Source
 
 	Now func() time.Time
+}
+
+// Mark is the newest message that a person read in a topic.
+type Mark struct {
+	Topic   id.ID
+	Message id.ID `db:"last"`
 }
 
 // Service has the messages.

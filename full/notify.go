@@ -7,8 +7,11 @@ import (
 	"time"
 
 	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/chat"
+	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/discuss"
 	"github.com/tamnd/learn3/event"
+	"github.com/tamnd/learn3/group"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/library"
 	"github.com/tamnd/learn3/moderate"
@@ -24,6 +27,8 @@ type news struct {
 	questions *discuss.Service // nil when the site does not have it
 	tags      *tag.Service     // the same
 	content   *library.Service // the same
+	groups    *group.Service   // the same
+	talk      *chat.Service    // the same
 }
 
 // told has the events that somebody can hear of, and gone the ones that take a line away.
@@ -35,8 +40,10 @@ var (
 		"react.added",
 		"account.followed", "account.follow_asked", "account.follow_accepted",
 		"moderate.acted",
+		"group.asked", "group.accepted", "group.role", "group.owner",
+		"message.created", "message.edited", "message.deleted",
 	}
-	gone = []string{"post.deleted", "article.deleted", "thread.deleted", "comment.deleted", "note.deleted"}
+	gone = []string{"post.deleted", "article.deleted", "thread.deleted", "comment.deleted", "note.deleted", "message.deleted", "group.deleted"}
 )
 
 // lines collects the news of one event. A person has one line for an event, the first one.
@@ -93,6 +100,10 @@ func (n news) of(ctx context.Context, e event.Event) ([]notify.News, error) {
 			what, once = notify.Accepted, "accept"
 		}
 		l.add(person, what, ref.Ref{}, "", fmt.Sprintf("%s:%v", once, e.Actor))
+	case "group.asked", "group.accepted", "group.role", "group.owner":
+		err = n.group(ctx, l)
+	case "message.created", "message.edited", "message.deleted":
+		err = n.message(ctx, l)
 	case "moderate.acted":
 		var d moderate.Details
 		if d, err = e.Decode[moderate.Details](); err == nil {
@@ -104,6 +115,81 @@ func (n news) of(ctx context.Context, e event.Event) ([]notify.News, error) {
 		return nil, err
 	}
 	return l.list, n.tagged(ctx, l)
+}
+
+// group is for the members of a group and the people who want to be in it.
+func (n news) group(ctx context.Context, l *lines) error {
+	if n.groups == nil {
+		return nil
+	}
+	e := l.e
+	once := fmt.Sprintf("%s:%d", e.Kind, e.Seq) // a person can ask and get a role more than one time
+	switch e.Kind {
+	case "group.asked":
+		x, _ := e.Object.ID()
+		people, err := n.groups.Able(ctx, x, group.Accept)
+		if err != nil {
+			return err
+		}
+		for _, p := range people {
+			l.add(p, notify.Applied, ref.Ref{}, "", once)
+		}
+	case "group.accepted":
+		l.add(e.Author, notify.Admitted, ref.Ref{}, "", once)
+	case "group.role":
+		l.add(e.Author, notify.Ranked, ref.Ref{}, "", once)
+	case "group.owner":
+		l.e.Actor = 0 // the account of the old owner is perhaps deleted
+		l.add(e.Author, notify.Owns, ref.Ref{}, "", once)
+	}
+	return nil
+}
+
+// message is for a message in a chat. The person perhaps has the page open and reads it now.
+func (n news) message(ctx context.Context, l *lines) error {
+	if n.talk == nil {
+		return nil
+	}
+	e := l.e
+	d, err := e.Decode[chat.Details]()
+	if err != nil {
+		return err
+	}
+	in := ref.Of(ref.Topic, d.Topic)
+	if e.Kind == "message.deleted" {
+		if e.Actor != e.Author {
+			l.e.Object, l.e.Actor = ref.Ref{}, 0
+			l.add(e.Author, notify.Removed, in, "", fmt.Sprintf("removed:%v", e.Object))
+		}
+		return nil
+	}
+	if e.Kind == "message.created" {
+		l.add(d.ReplyAuthor, notify.Replied, in, "", "")
+	}
+	for _, p := range d.Mentions {
+		l.add(p, notify.Named, in, "", "")
+	}
+	x, _ := e.Object.ID()
+	for i := range l.list {
+		m := &l.list[i]
+		m.Wait = true
+		if m.Seen, err = n.talk.HasRead(ctx, m.Person, d.Topic, x); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// passed takes away the news about messages that a person read.
+func passed(bell *notify.Service, tx *db.Tx, person id.ID, marks []chat.Mark) error {
+	if bell == nil {
+		return nil
+	}
+	upto := make(map[ref.Ref]id.ID, len(marks))
+	for _, m := range marks {
+		upto[ref.Of(ref.Topic, m.Topic)] = m.Message
+	}
+	return bell.Passed(tx, person, upto)
 }
 
 // thread is for a question, a report or a proof.

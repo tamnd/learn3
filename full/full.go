@@ -378,8 +378,10 @@ func New(opt Options) (*Site, error) {
 		}
 		things[ref.Group] = group.Moderated{Service: groups}
 	}
+	var bell *notify.Service
 	if has("chat") {
-		if talk, err = chat.New(opt.DB, chat.Options{People: accounts, Place: room(groups), Cards: cards, Subject: subject, Math: math, MayWrite: mayWrite, IDs: ids, Pace: speed}); err != nil {
+		read := func(tx *db.Tx, person id.ID, marks []chat.Mark) error { return passed(bell, tx, person, marks) }
+		if talk, err = chat.New(opt.DB, chat.Options{Read: read, People: accounts, Place: room(groups), Cards: cards, Subject: subject, Math: math, MayWrite: mayWrite, IDs: ids, Pace: speed}); err != nil {
 			return nil, err
 		}
 	}
@@ -431,10 +433,9 @@ func New(opt Options) (*Site, error) {
 		}
 	}
 
-	var bell *notify.Service
 	if has("notify") {
 		o := notify.Options{
-			Kinds: told, News: news{questions, tags, content}.of, Gone: gone, Cards: cards, People: accounts, Viewer: accounts.ViewerOf,
+			Kinds: told, News: news{questions, tags, content, groups, talk}.of, Gone: gone, Cards: cards, People: accounts, Viewer: accounts.ViewerOf,
 			Mail: opt.Mail, Address: accounts.Address, URL: opt.URL, Site: opt.Name, IDs: ids,
 			Push: opt.Push,
 			Sessions: func(ctx context.Context, person id.ID) (map[id.ID]string, error) {
@@ -448,6 +449,9 @@ func New(opt Options) (*Site, error) {
 		}
 		if questions != nil && content != nil && known != nil {
 			o.Offer = offer(questions)
+		}
+		if groups == nil {
+			o.Without = []notify.Topic{notify.Groups}
 		}
 		if bell, err = notify.New(opt.DB, o); err != nil {
 			return nil, err
