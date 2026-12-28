@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.4.0 (2026-12-28)
+
+Articles, and learn3 for one person. You can write articles with drafts, series, corrections, translations and feeds. `learn3 serve --single` runs the library and your notes on your own computer, with no account and no settings file. `--features` takes only the parts that you want, for example a small blog. This version closes the milestone for writing.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - Articles. The package `blog` has drafts, publishing now or at a time that you choose, and an address with your name and the title for each article. An old address leads to the new one. Readers see a change only after you publish it. The page `/articles` shows the articles of all people, and the page of a tag, a concept or a theorem shows the articles about it.
