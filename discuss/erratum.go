@@ -326,7 +326,7 @@ func (s *Service) Reports(ctx context.Context, v access.Viewer, things []ref.Ref
 	if len(things) == 0 || s.opt.Passage == nil {
 		return nil, nil
 	}
-	list, err := s.list(ctx, v, "= 'erratum'", "t.about {{in texts}} AND "+withErratum+unfinished+") ORDER BY t.active DESC LIMIT ?", db.List(words(things)), min(limit, mostNamed))
+	list, err := s.list(ctx, v, "= 'erratum'", "t.about <> '' AND t.about {{in texts}} AND "+withErratum+unfinished+") ORDER BY t.active DESC LIMIT ?", db.List(words(things)), min(limit, mostNamed))
 	if err != nil {
 		return nil, err
 	}

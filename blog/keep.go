@@ -209,7 +209,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			return err
 		}
 		for _, x := range list {
-			ids, err := tx.All[id.ID]("SELECT id FROM blog_article WHERE series = ? ORDER BY part, id", x.ID)
+			ids, err := tx.All[id.ID]("SELECT id FROM blog_article WHERE series > 0 AND series = ? ORDER BY part, id", x.ID)
 			if err != nil {
 				return err
 			}

@@ -210,7 +210,7 @@ func (s *Service) Talk(ctx context.Context, v access.Viewer, post, from id.ID) (
 			}
 		}
 	}
-	where, args := "p.root = ?", []any{root.ID}
+	where, args := "p.root > 0 AND p.root = ?", []any{root.ID}
 	if len(hidden) > 0 {
 		where += " AND NOT (p.author {{in ids}})"
 		args = append(args, db.List(hidden))

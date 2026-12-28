@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Channels with threads. In such a channel the members of a group ask questions and mark the answer that helps them, or start a discussion with comments in the order of time. The person who makes a channel chooses between messages and threads. A new class and a new community have the channel "Questions". People who look after the group can delete texts, and can close a thread and open it again. A program uses the parameter `channel` of `/api/v1/threads`. Run `learn3 migrate` after the update.
 - Channels with notes and articles. A member puts a note or an article on the shelf of a group, and everybody who can read the channel can read it there. They see the note as it is now and cannot edit it. The members write comments under it. The author can take the note off at any time, and the notes of a person who leaves the group go off its shelves. A new study circle has the channel "Notes". A program uses `/api/v1/shelf`, with the new scopes `shelf:read` and `shelf:write`.
 
+### Fixed
+
+- On SQLite, the pages of a series, of the comments, of a channel with threads and of a long talk did not use their index, and the program read the whole table for each of them. Now they do, and a test finds such a query.
+
 ## 0.6.3 (2026-12-29)
 
 Messages between people, and more for the chat. You can write to one person or to a few people outside of a group, and a first message from a person whom you do not know waits as a request. In a channel you can edit, move and delete messages, and the bell tells you when somebody answers you or writes your name.
