@@ -18,6 +18,7 @@ Run `learn3 migrate` after the update, because this version has new tables.
 - A note has the links "Make a post" and "Make an article". They fill the form with the text of the note, and nothing is public before you press the button.
 - `learn3 serve --single` is for one person on one computer. It has the library and the notes, with no account and no settings file. It answers only this computer.
 - `--features` takes only some parts of learn3, for example `account,blog` for a small blog. The other parts have no pages, no routes and no tables.
+- The address of a Postgres database can have the parameter `pool_max_conns`. It is the largest number of connections that learn3 opens.
 
 ### Fixed
 

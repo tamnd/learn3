@@ -151,7 +151,7 @@ Each setting comes from the flag, or from the environment, or from the settings 
 | --- | --- | --- |
 | `--config` | `learn3.toml` when it is there | The settings file. This setting cannot be in the file |
 | `--data` | `data` | The folder for the database and the pictures. In the file, the path starts from the folder of the file |
-| `--database` | `sqlite:learn3.db`, in the data folder | The address of the database. For Postgres it is as `postgres://learn3@localhost/learn3` |
+| `--database` | `sqlite:learn3.db`, in the data folder | The address of the database. For Postgres it is as `postgres://learn3@localhost/learn3`. With `?pool_max_conns=10` at the end, learn3 opens at most 10 connections, and without it 20 |
 | `--backups` | `backups`, in the data folder | The folder for the backup of each night. An empty value switches it off |
 | `--listen` | `127.0.0.1:4330` | The address of the server |
 | `--log` | `text` | The form of the log, `text` or `json` |
