@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Fixed
+
+- The cards of theorems, concepts and books are in the language of the page, also for a person who chose the language only in the browser. They were in English.
+
 ## 0.3.0 (2026-12-28)
 
 The books and the posts come together. A post can be about a theorem, an exercise, a section, a concept or a volume, and it shows a card with the first words. The page of a theorem, an exercise and a concept shows the posts about it. Each volume and each concept has a map. This version closes the milestone for reading.

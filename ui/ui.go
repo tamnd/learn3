@@ -579,14 +579,22 @@ func (u *UI) Lang(r *http.Request) string {
 	if l := access.From(r.Context()).Lang; slices.Contains(u.langs, l) {
 		return l
 	}
+	return cmp.Or(u.Asked(r), u.langs[0])
+}
+
+// Asked returns the language that the cookie or the browser asks for, or nothing when the shell does not have it. An app gives it to a viewer who has no language, so that the cards on a page are in the language of the page.
+func (u *UI) Asked(r *http.Request) string {
 	if c, err := r.Cookie("lang"); err == nil && slices.Contains(u.langs, c.Value) {
 		return c.Value
 	}
 	tags, _, err := language.ParseAcceptLanguage(r.Header.Get("Accept-Language"))
-	if err != nil {
-		return u.langs[0]
+	if err != nil || len(tags) == 0 {
+		return ""
 	}
-	_, i, _ := u.match.Match(tags...)
+	_, i, sure := u.match.Match(tags...)
+	if sure == language.No {
+		return ""
+	}
 	return u.langs[i]
 }
 
