@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/blog"
@@ -199,6 +200,12 @@ type page struct {
 	Facts   map[string]any
 }
 
+// Named is the name of a language in that language.
+func (page) Named(lang string) string { return named(lang) }
+
+// Host is the address of the site.
+func (p page) Host() string { return strings.TrimSuffix(p.Address, p.URL) }
+
 // Main is the address that search engines keep.
 func (p page) Main() string { return cmp.Or(p.Canonical, p.Address) }
 
@@ -209,17 +216,14 @@ func (a *Web) article(w http.ResponseWriter, r *http.Request) error {
 	}
 	ctx, v := r.Context(), viewer(r)
 	x, err := a.s.Named(ctx, v, handle[1:], r.PathValue("slug"))
+	if errs.KindOf(err) == errs.NotFound {
+		return a.series(w, r, handle[1:])
+	}
 	if err != nil {
-		if errs.KindOf(err) == errs.NotFound {
-			return missing()
-		}
 		return err
 	}
-	if r.URL.Path != x.URL {
-		// The author can take the old address for another article, so a browser must ask each time.
-		w.Header().Set("Cache-Control", "no-cache")
-		http.Redirect(w, r, x.URL, http.StatusMovedPermanently)
-		return nil
+	if !here(r, x.URL) {
+		return moved(w, r, x.URL)
 	}
 	if err := a.s.Finish(ctx, v, a.view(r), &x); err != nil {
 		return err
@@ -242,6 +246,20 @@ func (a *Web) article(w http.ResponseWriter, r *http.Request) error {
 	}
 	d.Facts = facts(d)
 	return a.web.Show(w, r, "article", d)
+}
+
+// here says that the request has this address. The request has it as plain text, as /@kim/một.
+func here(r *http.Request, address string) bool {
+	plain, err := url.PathUnescape(address)
+	return err != nil || plain == r.URL.Path
+}
+
+// moved leads from an old address to the one of now.
+func moved(w http.ResponseWriter, r *http.Request, address string) error {
+	// The author can take the old address for another text, so a browser must ask each time.
+	w.Header().Set("Cache-Control", "no-cache")
+	http.Redirect(w, r, address, http.StatusMovedPermanently)
+	return nil
 }
 
 // first returns the first words of a text without its marks.

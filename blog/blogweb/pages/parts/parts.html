@@ -27,3 +27,5 @@
 
 {{define "inspect"}}<div lang="{{.Lang}}"><p><b>{{doc .Heading}}</b></p>
 <div class="text">{{doc .HTML}}</div></div>{{end}}
+
+{{define "state"}}{{if .Hidden}}<span class="mark">{{t "is_hidden"}}</span>{{else if eq .State "draft"}}<span class="mark">{{t "is_draft"}}</span>{{else if eq .State "scheduled"}}<span class="mark">{{t "is_scheduled"}}</span>{{else if .Changed}}<span class="mark">{{t "is_changed"}}</span>{{end}}{{end}}

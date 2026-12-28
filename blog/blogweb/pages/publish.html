@@ -25,13 +25,23 @@
 <option value="CC-BY-4.0"{{if eq $d.Licence "CC-BY-4.0"}} selected{{end}}>{{t "by"}}</option>
 <option value="CC-BY-SA-4.0"{{if eq $d.Licence "CC-BY-SA-4.0"}} selected{{end}}>{{t "by_sa"}}</option>
 </select></label></div>
-<details class="extra"{{if or $d.Canonical $d.When}} open{{end}}><summary>{{t "extra"}}</summary>
+<details class="extra"{{if or $d.Canonical $d.When $d.Draft.Series $d.Origin}} open{{end}}><summary>{{t "extra"}}</summary>
+<label for="series">{{t "in_series"}}</label>
+<input id="series" name="series" value="{{$d.Draft.Series}}" maxlength="200" list="all-series" {{wrong . "series"}}>
+<datalist id="all-series">{{range $d.Series}}<option value="{{.Title}}"></option>{{end}}</datalist>
+<p class="hint">{{t "in_series_hint"}}</p>
+{{if $d.Origins}}<label for="origin">{{t "translation_of"}}</label>
+<select id="origin" name="translation_of" {{wrong . "translation_of"}}><option value="">{{t "no_translation"}}</option>{{range $d.Origins}}<option value="{{.ID}}" lang="{{.Lang}}"{{if eq .ID $d.Origin}} selected{{end}}>{{.Title}} ({{$d.Named .Lang}})</option>{{end}}</select>{{end}}
 <label for="canonical">{{t "canonical"}}</label>
 <input id="canonical" type="url" name="canonical" value="{{$d.Canonical}}" placeholder="https://" {{wrong . "canonical"}}>
 <p class="hint">{{t "canonical_hint"}}</p>
 {{if not $d.Live}}<label for="when">{{t "later"}} <span class="utc">(UTC)</span></label>
 <div class="line"><input id="when" type="datetime-local" name="when" value="{{$d.When}}" data-at="{{$d.At}}" {{wrong . "at"}}><button name="do" value="schedule">{{t "schedule"}}</button></div>
 <input type="hidden" name="at">{{end}}</details>
+{{if $d.Live}}<label for="correction">{{t "correction"}}</label>
+<textarea id="correction" name="correction" maxlength="500" rows="2" {{wrong . "correction"}}>
+{{$d.Wrong}}</textarea>
+<p class="hint">{{t "correction_hint"}}</p>{{end}}
 <div class="actions last"><button name="do" value="save">{{t "save_only"}}</button> <button class="main" name="do" value="publish">{{if $d.Live}}{{t "publish_again"}}{{else}}{{t "publish_now"}}{{end}}</button></div>
 </form>
 {{end}}

@@ -53,6 +53,9 @@ func (s *Service) Get(ctx context.Context, v access.Viewer, article id.ID) (Draf
 // PageSize is the number of articles in a part of a list.
 const PageSize = 50
 
+// brief is columns without the text.
+const brief = "t.id, t.author, t.aud, t.aud_id, t.title, t.summary, '' AS body, t.lang, t.licence, t.canonical, t.about" + others
+
 // Mine returns the articles of the viewer, also the private ones. Before is zero for the first part, and then it is Next of the part before.
 func (s *Service) Mine(ctx context.Context, v access.Viewer, before id.ID) (Drafts, error) {
 	l := Drafts{Drafts: []Draft{}}
@@ -63,7 +66,6 @@ func (s *Service) Mine(ctx context.Context, v access.Viewer, before id.ID) (Draf
 	if err != nil {
 		return l, err
 	}
-	const short = "t.id, t.author, t.aud, t.aud_id, t.title, t.summary, '' AS body, t.lang, t.licence, t.canonical, t.about, t.slug, t.name, t.start, t.version, t.saved, t.published, t.due, t.live, t.hidden, t.changed, t.revision"
 	where, args := "", []any{v.User}
 	if before > 0 {
 		where = " AND t.saved < ?"
@@ -71,7 +73,7 @@ func (s *Service) Mine(ctx context.Context, v access.Viewer, before id.ID) (Draf
 	}
 	var rows []row
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
-		rows, err = tx.All[row]("SELECT "+short+" FROM blog_article t WHERE t.author = ?"+where+" ORDER BY t.saved DESC LIMIT ?", append(args, PageSize+1)...)
+		rows, err = tx.All[row]("SELECT "+brief+" FROM blog_article t WHERE t.author = ?"+where+" ORDER BY t.saved DESC LIMIT ?", append(args, PageSize+1)...)
 		return err
 	})
 	if err != nil {
@@ -104,8 +106,11 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, c Change) (Draft,
 		return Draft{}, err
 	}
 	err := s.db.Write(ctx, func(tx *db.Tx) error {
-		_, err := tx.Exec("INSERT INTO blog_article (id, author, aud, aud_id, title, summary, body, lang, licence, canonical, about, slug, name, start, version, saved, published, due, live, hidden, changed, revision) VALUES (?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, 1, ?, 0, 0, 0, 0, 0, 0)",
-			a.ID, a.Author, a.Title, a.Summary, a.Body, a.Lang, a.Licence, a.Canonical, a.About, a.Slug, a.Start, a.Saved)
+		if err := s.join(tx, &a); err != nil {
+			return err
+		}
+		_, err := tx.Exec("INSERT INTO blog_article (id, author, aud, aud_id, title, summary, body, lang, licence, canonical, about, slug, name, start, version, saved, published, due, live, hidden, changed, revision, origin, series, part) VALUES (?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, 1, ?, 0, 0, 0, 0, 0, 0, ?, ?, ?)",
+			a.ID, a.Author, a.Title, a.Summary, a.Body, a.Lang, a.Licence, a.Canonical, a.About, a.Slug, a.Start, a.Saved, a.Origin, a.Series, a.Part)
 		return err
 	})
 	if err != nil {
@@ -134,14 +139,23 @@ func (s *Service) Save(ctx context.Context, v access.Viewer, article id.ID, c Ch
 		return Draft{}, err
 	}
 	a.Version++
-	a.Saved, a.Changed = s.opt.IDs.Next(), true
+	a.Saved = s.opt.IDs.Next()
+	a.Changed = a.Changed || a.fields != was.fields || a.Slug != was.Slug || a.Origin != was.Origin
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
-		k, err := tx.Exec("UPDATE blog_article SET title = ?, summary = ?, body = ?, lang = ?, licence = ?, canonical = ?, about = ?, slug = ?, start = ?, version = ?, saved = ?, changed = 1 WHERE id = ? AND version = ?",
-			a.Title, a.Summary, a.Body, a.Lang, a.Licence, a.Canonical, a.About, a.Slug, a.Start, a.Version, a.Saved, a.ID, was.Version)
-		if err == nil && k == 0 {
-			err = errBoth
+		if a.SeriesTitle != was.SeriesTitle {
+			if err := s.join(tx, &a); err != nil {
+				return err
+			}
 		}
-		return err
+		k, err := tx.Exec("UPDATE blog_article SET title = ?, summary = ?, body = ?, lang = ?, licence = ?, canonical = ?, about = ?, slug = ?, start = ?, version = ?, saved = ?, changed = ?, origin = ?, series = ?, part = ? WHERE id = ? AND version = ?",
+			a.Title, a.Summary, a.Body, a.Lang, a.Licence, a.Canonical, a.About, a.Slug, a.Start, a.Version, a.Saved, a.Changed, a.Origin, a.Series, a.Part, a.ID, was.Version)
+		if err != nil {
+			return err
+		}
+		if k == 0 {
+			return errBoth
+		}
+		return sweep(tx, a.Author)
 	})
 	if err != nil {
 		return Draft{}, err
@@ -165,8 +179,9 @@ func (s *Service) ready(ctx context.Context, a row, v access.Viewer) error {
 	return nil
 }
 
-// Publish shows the text to everybody. For an article that is public already, readers get the changes. The version is the one that the author looked at.
-func (s *Service) Publish(ctx context.Context, v access.Viewer, article id.ID, version int) (Draft, error) {
+// Publish shows the text to everybody. For an article that is public already, readers get the changes. The version is the one that the author looked at. A correction says what was wrong in the text before. The article shows it, and it stays there. It can be empty.
+func (s *Service) Publish(ctx context.Context, v access.Viewer, article id.ID, version int, correction string) (Draft, error) {
+	correction = oneLine(correction)
 	a, err := s.one(ctx, v, article)
 	if err != nil {
 		return Draft{}, err
@@ -174,7 +189,13 @@ func (s *Service) Publish(ctx context.Context, v access.Viewer, article id.ID, v
 	if version != a.Version {
 		return Draft{}, errBoth
 	}
-	if a.Live && !a.Changed {
+	if correction != "" && a.Published == 0 {
+		return Draft{}, errs.Field("correction", "nobody read this article before, so it has nothing to correct")
+	}
+	if err := limit("correction", correction, MaxSummary); err != nil {
+		return Draft{}, err
+	}
+	if a.Live && !a.Changed && correction == "" {
 		return s.draft(ctx, a)
 	}
 	if err := s.ready(ctx, a, v); err != nil {
@@ -183,14 +204,14 @@ func (s *Service) Publish(ctx context.Context, v access.Viewer, article id.ID, v
 	if err := s.opt.Pace.Person(v.User, 5); err != nil {
 		return Draft{}, err
 	}
-	if err := s.publish(ctx, &a, v.Staff, true); err != nil {
+	if err := s.publish(ctx, &a, correction, v.Staff, true); err != nil {
 		return Draft{}, err
 	}
 	return s.draft(ctx, a)
 }
 
 // publish copies the working text to the public one. With own, the address is what the author asks for or an error, and without it, another free one is good too.
-func (s *Service) publish(ctx context.Context, a *row, staff, own bool) error {
+func (s *Service) publish(ctx context.Context, a *row, correction string, staff, own bool) error {
 	d, before := s.parse(a.Body), a.Live
 	html, _ := s.html.Render(d)
 	about := s.mentions(a.fields)
@@ -200,7 +221,15 @@ func (s *Service) publish(ctx context.Context, a *row, staff, own bool) error {
 				return err
 			}
 		}
-		if err := claim(tx, a, own); err != nil {
+		base, asked := a.Slug, a.Slug != "" && own
+		if base == "" {
+			base = a.Name // the author took the field away, so the address stays
+		}
+		if base == "" {
+			base = doc.Slug(a.Title)
+		}
+		var err error
+		if a.Name, err = claim(tx, a.Author, a.ID, base, asked); err != nil {
 			return err
 		}
 		a.Slug, a.Live, a.Changed, a.Due = a.Name, true, false, time.Time{}
@@ -215,10 +244,10 @@ func (s *Service) publish(ctx context.Context, a *row, staff, own bool) error {
 		if err != nil {
 			return err
 		}
-		if len(last) == 0 || last[0] != a.fields {
+		if len(last) == 0 || last[0] != a.fields || correction != "" {
 			a.Revision++
-			if _, err := tx.Exec("INSERT INTO blog_revision (article, n, title, summary, body, lang, licence, canonical, about, heading, html, html_v, start, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-				a.ID, a.Revision, a.Title, a.Summary, a.Body, a.Lang, a.Licence, a.Canonical, a.About, s.heading(a.Title), html, doc.Version, a.Start, s.now()); err != nil {
+			if _, err := tx.Exec("INSERT INTO blog_revision (article, n, title, summary, body, lang, licence, canonical, about, heading, html, html_v, start, correction, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				a.ID, a.Revision, a.Title, a.Summary, a.Body, a.Lang, a.Licence, a.Canonical, a.About, s.heading(a.Title), html, doc.Version, a.Start, correction, s.now()); err != nil {
 				return err
 			}
 		}
@@ -241,6 +270,11 @@ func (s *Service) publish(ctx context.Context, a *row, staff, own bool) error {
 				continue // a link to a concept does not explain it
 			}
 			if _, err := tx.Exec("INSERT INTO blog_about (kind, name, article) VALUES (?, ?, ?) ON CONFLICT (kind, name, article) DO NOTHING", string(r.Kind), r.Key, a.ID); err != nil {
+				return err
+			}
+		}
+		if a.Origin != 0 {
+			if _, err := tx.Exec("INSERT INTO blog_about (kind, name, article) VALUES (?, ?, ?)", original, a.Origin.String(), a.ID); err != nil {
 				return err
 			}
 		}
@@ -276,33 +310,25 @@ func (s *Service) newcomer(tx *db.Tx, person id.ID) error {
 	return err
 }
 
-// claim gives an article the name for its address. A name that another article had stays with that one, because old links lead there.
-func claim(tx *db.Tx, a *row, own bool) error {
-	base, asked := a.Slug, a.Slug != "" && own
-	if base == "" {
-		base = a.Name // the author took the field away, so the address stays
-	}
-	if base == "" {
-		base = doc.Slug(a.Title)
-	}
+// claim gives an article or a series the name for its address. Without asked, it can get a number at its end. A name that another one had stays with that one, because old links lead there.
+func claim(tx *db.Tx, author, thing id.ID, base string, asked bool) (string, error) {
 	for i := 1; ; i++ {
 		name := base
 		if i > 1 {
 			name += "-" + strconv.Itoa(i)
 		}
-		if _, err := tx.Exec("INSERT INTO blog_name (author, name, article) VALUES (?, ?, ?) ON CONFLICT (author, name) DO NOTHING", a.Author, name, a.ID); err != nil {
-			return err
+		if _, err := tx.Exec("INSERT INTO blog_name (author, name, article) VALUES (?, ?, ?) ON CONFLICT (author, name) DO NOTHING", author, name, thing); err != nil {
+			return "", err
 		}
-		has, err := tx.One[id.ID]("SELECT article FROM blog_name WHERE author = ? AND name = ?", a.Author, name)
+		has, err := tx.One[id.ID]("SELECT article FROM blog_name WHERE author = ? AND name = ?", author, name)
 		if err != nil {
-			return err
+			return "", err
 		}
-		if has == a.ID {
-			a.Name = name
-			return nil
+		if has == thing {
+			return name, nil
 		}
 		if asked {
-			return errs.Field("slug", "another article of yours has this address")
+			return "", errTaken
 		}
 	}
 }
@@ -341,7 +367,7 @@ func (s *Service) Schedule(ctx context.Context, v access.Viewer, article id.ID, 
 				return err
 			}
 			if other > 0 {
-				return errs.Field("slug", "another article of yours has this address")
+				return errTaken
 			}
 		}
 		k, err := tx.Exec("UPDATE blog_article SET due = ? WHERE id = ? AND version = ? AND live = 0", at, a.ID, a.Version)
@@ -382,7 +408,7 @@ func (s *Service) due(ctx context.Context, a row) error {
 	}
 	if err = errGone; handle != "" {
 		if err = s.ready(ctx, a, access.Viewer{User: a.Author}); err == nil {
-			err = s.publish(ctx, &a, false, false)
+			err = s.publish(ctx, &a, "", false, false)
 		}
 	}
 	if err == nil {
@@ -433,7 +459,10 @@ func (s *Service) Delete(ctx context.Context, v access.Viewer, article id.ID) er
 }
 
 func (s *Service) remove(tx *db.Tx, a row) error {
-	if err := purge(tx, "?", a.ID); err != nil || !a.Live {
+	if err := purge(tx, "?", a.ID); err != nil {
+		return err
+	}
+	if err := sweep(tx, a.Author); err != nil || !a.Live {
 		return err
 	}
 	return s.event(tx, "article.deleted", a, nil)

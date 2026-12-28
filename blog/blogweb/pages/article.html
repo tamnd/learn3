@@ -7,17 +7,27 @@
 <meta property="og:url" content="{{$a.Address}}">
 <meta property="og:site_name" content="{{.Site}}">
 <meta property="article:published_time" content="{{$a.Published.UTC.Format "2006-01-02T15:04:05Z07:00"}}">
-<script type="application/ld+json">{{$a.Facts}}</script>{{end}}
+{{if $a.Translations}}<link rel="alternate" hreflang="{{$a.Lang}}" href="{{$a.Address}}">
+{{range $a.Translations}}<link rel="alternate" hreflang="{{.Lang}}" href="{{$a.Host}}{{.URL}}">
+{{end}}{{end}}<script type="application/ld+json">{{$a.Facts}}</script>{{end}}
 {{define "title"}}{{.Data.Title}}{{end}}
 {{define "main"}}{{$a := .Data}}
 {{if $a.Hidden}}<p class="done">{{t "hidden_mine"}} <a href="/moderation">{{t "why_hidden"}}</a></p>{{end}}
 <article class="article">
+{{with $a.Part}}<p class="quiet above"><a href="{{.URL}}">{{doc .Series}}</a> · {{t "place" .N .Of}}</p>{{end}}
 <h1 class="headline" lang="{{$a.Lang}}">{{doc $a.Heading}}</h1>
 <header class="writer">{{template "person" $a.Author}}
 <span class="quiet">{{date $a.Published}}{{if not $a.Edited.IsZero}}<br>{{t "edited"}} {{date $a.Edited}}{{end}}</span>
 {{if $a.Mine}}<a class="button" href="/articles/{{$a.ID}}">{{t "edit"}}</a>{{end}}</header>
+{{with $a.Translations}}<p class="quiet langs">{{t "read_in"}} {{range .}}<a href="{{.URL}}" lang="{{.Lang}}" hreflang="{{.Lang}}" rel="alternate">{{$a.Named .Lang}}</a> {{end}}</p>{{end}}
 <div class="text paper" lang="{{$a.Lang}}">{{doc $a.HTML}}</div>
 <footer>
+{{with $a.Corrections}}<section class="corrections"><h2>{{t "corrections"}}</h2>
+<ul>{{range .}}<li lang="{{$a.Lang}}">{{doc .HTML}} <span class="quiet" lang="{{$.Lang}}">{{date .At}}</span></li>
+{{end}}</ul></section>{{end}}
+{{with $a.Part}}{{if or .Next .Before}}<nav class="steps-on" aria-label="{{t "in_series"}}">
+{{with .Next}}<a class="card" href="{{.URL}}" rel="next"><span class="quiet">{{t "next_part"}}</span> <b lang="{{.Lang}}">{{doc .Heading}}</b></a>{{end}}
+{{with .Before}}<p class="quiet">{{t "part_before"}} <a href="{{.URL}}" rel="prev" lang="{{.Lang}}">{{doc .Heading}}</a></p>{{end}}</nav>{{end}}{{end}}
 {{with $a.Concepts}}<section class="explains"><h2>{{t "explains"}}</h2>
 {{range .}}{{template "card" .}}
 {{end}}</section>{{end}}

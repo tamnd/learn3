@@ -141,6 +141,10 @@ func file(a row, f fields, address string) string {
 	line("lang", f.Lang)
 	line("licence", f.Licence)
 	line("canonical", f.Canonical)
+	line("series", a.SeriesTitle)
+	if a.Origin != 0 {
+		line("translation_of", a.Origin.String())
+	}
 	if list := strings.Fields(f.About); len(list) > 0 {
 		b.WriteString("about: [\"" + strings.Join(list, "\", \"") + "\"]\n")
 	}
@@ -154,26 +158,35 @@ func file(a row, f fields, address string) string {
 // Export writes each article as a Markdown file with the text that readers see. A text that is not public is in the folder drafts. All texts that were public are in one JSON file.
 func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error {
 	type old struct {
-		Article id.ID     `json:"article"`
-		N       int       `json:"n"`
-		Title   string    `json:"title"`
-		Summary string    `json:"summary,omitzero"`
-		Text    string    `json:"text"`
-		At      time.Time `json:"at"`
+		Article id.ID  `json:"article"`
+		N       int    `json:"n"`
+		Title   string `json:"title"`
+		Summary string `json:"summary,omitzero"`
+		Text    string `json:"text"`
+
+		Correction string    `json:"correction,omitzero"`
+		At         time.Time `json:"at"`
+	}
+	type set struct {
+		Title    string  `json:"title"`
+		Name     string  `json:"name"`
+		Summary  string  `json:"summary,omitzero"`
+		Articles []id.ID `json:"articles"`
 	}
 	type revised struct {
 		Article id.ID
 		N       int
 		fields
-		At time.Time
+		Correction string
+		At         time.Time
 	}
-	olds, last := []old{}, map[id.ID]fields{}
+	olds, last, sets := []old{}, map[id.ID]fields{}, []set{}
 	err := s.db.Read(ctx, func(tx *db.Tx) error {
-		for r, err := range tx.Rows[revised]("SELECT t.article, t.n, "+written+", t.at FROM blog_revision t JOIN blog_article a ON a.id = t.article WHERE a.author = ? ORDER BY t.article, t.n", person) {
+		for r, err := range tx.Rows[revised]("SELECT t.article, t.n, "+written+", t.correction, t.at FROM blog_revision t JOIN blog_article a ON a.id = t.article WHERE a.author = ? ORDER BY t.article, t.n", person) {
 			if err != nil {
 				return err
 			}
-			olds = append(olds, old{r.Article, r.N, r.Title, r.Summary, r.Body, r.At})
+			olds = append(olds, old{r.Article, r.N, r.Title, r.Summary, r.Body, r.Correction, r.At})
 			last[r.Article] = r.fields
 		}
 		for a, err := range tx.Rows[row]("SELECT "+columns+" FROM blog_article t WHERE t.author = ? ORDER BY t.id", person) {
@@ -191,15 +204,34 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 				}
 			}
 		}
+		list, err := tx.All[series]("SELECT t.id, t.author, t.name, t.title, t.summary FROM blog_series t WHERE t.author = ? ORDER BY t.id", person)
+		if err != nil {
+			return err
+		}
+		for _, x := range list {
+			ids, err := tx.All[id.ID]("SELECT id FROM blog_article WHERE series = ? ORDER BY part, id", x.ID)
+			if err != nil {
+				return err
+			}
+			sets = append(sets, set{x.Title, x.Name, x.Summary, ids})
+		}
 		return nil
 	})
 	if err != nil {
 		return err
 	}
+	if len(sets) > 0 {
+		if err := f.JSON("series.json", sets); err != nil {
+			return err
+		}
+	}
 	return f.JSON("revisions.json", olds)
 }
 
-// Erase deletes the articles of a person.
+// Erase deletes the articles and the series of a person.
 func (s *Service) Erase(tx *db.Tx, person id.ID) error {
-	return purge(tx, "SELECT id FROM blog_article WHERE author = ?", person)
+	if err := purge(tx, "SELECT id FROM blog_article WHERE author = ?", person); err != nil {
+		return err
+	}
+	return sweep(tx, person)
 }

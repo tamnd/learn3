@@ -120,7 +120,7 @@ func (w *world) create(title, text string) Draft {
 
 func (w *world) publish(a Draft) Draft {
 	w.t.Helper()
-	return w.must(w.Publish(w.ctx, kim, a.ID, a.Version))
+	return w.must(w.Publish(w.ctx, kim, a.ID, a.Version, ""))
 }
 
 func (w *world) save(a Draft, c Change) Draft {
@@ -242,7 +242,7 @@ func TestVersions(t *testing.T) {
 		if err != nil || c.Version != b.Version {
 			t.Errorf("the same save gives %v and version %d", err, c.Version)
 		}
-		_, err = w.Publish(w.ctx, kim, a.ID, a.Version)
+		_, err = w.Publish(w.ctx, kim, a.ID, a.Version, "")
 		w.kind(err, errs.Conflict)
 	})
 }
@@ -254,7 +254,7 @@ func TestAddress(t *testing.T) {
 		w.is("the second address", b.URL, "/@person1/rank-2")
 
 		b = w.save(b, Change{Slug: new("rank")})
-		_, err := w.Publish(w.ctx, kim, b.ID, b.Version)
+		_, err := w.Publish(w.ctx, kim, b.ID, b.Version, "")
 		w.kind(err, errs.Invalid)
 		w.is("the field", field(err), "slug")
 		b = w.publish(w.save(b, Change{Slug: new("Hạng của ma trận")}))
@@ -283,14 +283,14 @@ func TestAddress(t *testing.T) {
 func TestReady(t *testing.T) {
 	each(t, func(w *world) {
 		a := w.must(w.Create(w.ctx, kim, Change{}))
-		_, err := w.Publish(w.ctx, kim, a.ID, a.Version)
+		_, err := w.Publish(w.ctx, kim, a.ID, a.Version, "")
 		w.kind(err, errs.Invalid)
 		a = w.save(a, Change{Title: new("Rank")})
-		_, err = w.Publish(w.ctx, kim, a.ID, a.Version)
+		_, err = w.Publish(w.ctx, kim, a.ID, a.Version, "")
 		w.kind(err, errs.Invalid)
 		a = w.save(a, Change{Text: new("One.")})
 		w.stopped = errs.New(errs.Denied, "stop")
-		_, err = w.Publish(w.ctx, kim, a.ID, a.Version)
+		_, err = w.Publish(w.ctx, kim, a.ID, a.Version, "")
 		w.kind(err, errs.Denied)
 
 		for name, c := range map[string]Change{
@@ -387,7 +387,7 @@ func TestLists(t *testing.T) {
 		}
 		w.publish(a) // it was written first, and it is public last
 		c := w.must(w.Create(w.ctx, lan, Change{Title: new("Kernel"), Text: new("See [[rank]].")}))
-		w.must(w.Publish(w.ctx, lan, c.ID, c.Version))
+		w.must(w.Publish(w.ctx, lan, c.ID, c.Version, ""))
 
 		w.is("all", w.titles(w.All(w.ctx, visitor, 0)), "Kernel, Old, Rank")
 		w.is("by kim", w.titles(w.By(w.ctx, visitor, 1, 0)), "Old, Rank")
@@ -467,7 +467,7 @@ func TestNewcomers(t *testing.T) {
 		person := access.Viewer{User: id.At(w.now.Add(-time.Hour))}
 		publish := func() error {
 			a := w.must(w.Create(w.ctx, person, Change{Title: new("Rank"), Text: new("One.")}))
-			_, err := w.Publish(w.ctx, person, a.ID, a.Version)
+			_, err := w.Publish(w.ctx, person, a.ID, a.Version, "")
 			return err
 		}
 		if err := publish(); err != nil {
@@ -542,8 +542,10 @@ func TestCards(t *testing.T) {
 func TestKeep(t *testing.T) {
 	each(t, func(w *world) {
 		a := w.publish(w.create("Rank", "One."))
+		a = w.save(a, Change{Text: new("One more."), Series: new("Ten days")})
+		a = w.must(w.Publish(w.ctx, kim, a.ID, a.Version, "One was not all."))
 		w.save(a, Change{Text: new("Two."), Licence: new(BY)})
-		b := w.create("A \"new\" text", "Three.")
+		b := w.must(w.Create(w.ctx, kim, Change{Title: new("A \"new\" text"), Text: new("Three."), Lang: new("vi"), Origin: &a.ID}))
 		other := w.must(w.Create(w.ctx, lan, Change{Title: new("Kernel")}))
 
 		var file bytes.Buffer
@@ -575,16 +577,17 @@ func TestKeep(t *testing.T) {
 				}
 			}
 		}
-		has("blog/rank.md", "One.", `slug: "rank"`, "published: 2027-03-01T")
+		has("blog/rank.md", "One more.", `slug: "rank"`, `series: "Ten days"`, "published: 2027-03-01T")
 		has("blog/drafts/"+a.ID.String()+".md", "Two.", `licence: "CC-BY-4.0"`)
-		has("blog/drafts/"+b.ID.String()+".md", "Three.", `title: "A \"new\" text"`)
-		has("blog/revisions.json", "One.")
+		has("blog/drafts/"+b.ID.String()+".md", "Three.", `title: "A \"new\" text"`, `translation_of: "`+a.ID.String())
+		has("blog/revisions.json", "One.", "One was not all.")
+		has("blog/series.json", `"Ten days"`, `"ten-days"`, a.ID.String())
 
 		if err := w.d.Write(w.ctx, func(tx *db.Tx) error { return w.Erase(tx, 1) }); err != nil {
 			t.Fatal(err)
 		}
 		if err := w.d.Read(w.ctx, func(tx *db.Tx) error {
-			for table, want := range map[string]int{"blog_article": 1, "blog_revision": 0, "blog_name": 0, "blog_about": 0} {
+			for table, want := range map[string]int{"blog_article": 1, "blog_revision": 0, "blog_name": 0, "blog_about": 0, "blog_series": 0} {
 				if n, err := tx.One[int]("SELECT COUNT(*) FROM " + table); err != nil || n != want {
 					t.Errorf("%s has %d rows, %v", table, n, err)
 				}

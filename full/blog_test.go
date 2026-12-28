@@ -88,6 +88,62 @@ func TestArticles(t *testing.T) {
 	})
 }
 
+func TestArticleSeries(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim, visitor := enter(t, site, url, "kim", "Kim"), uitest.NewBrowser(t, url)
+		write := func(title, text string, details ...string) {
+			t.Helper()
+			kim.Open("/articles/new").Press("Done", "title", title, "text", text).Is(200).Click("Publish").Press("Publish now", details...)
+		}
+		write("One", "First.", "series", "Ten days of $k$")
+		kim.Is(200)
+		write("Two", "Second.", "series", "Ten days of $k$")
+		kim.Is(200).Misses("What was wrong before?")
+
+		// A translation in the same language keeps all values.
+		first := strings.TrimPrefix(kim.Open("/@kim/one").Click("Edit").URL, url+"/articles/")
+		write("Một", "Bài đầu.", "lang", "en", "translation_of", first, "series", "Vi")
+		kim.Is(422).Sees("Both articles have the same language")
+		if got := kim.Value("series"); got != "Vi" {
+			t.Errorf("the form has the series %q", got)
+		}
+		kim.Press("Publish now", "lang", "vi", "series", "").Is(200)
+
+		visitor.Open("/@kim/one").Is(200).Sees("Ten days of", "1 of 2", "Also in", "Tiếng Việt", "Next", "Two").Misses("Corrections")
+		visitor.Click("Tiếng Việt").Is(200).Sees("Bài đầu.").Click("English").Is(200).Sees("First.")
+		visitor.Open("/@kim/two").Sees("2 of 2", "Before:").Click("One").Is(200)
+
+		// The author changes the names and the order.
+		kim.Open("/articles/"+first).Click("Ten days of $k$").Is(200).Sees("Your series", "One", "Two")
+		kim.PressIn("Two", "Move up", "title", "Two days", "summary", "Slowly.").Is(200)
+		kim.Press("Save", "title", "???").Is(422).Sees("A series has a name with a letter or a number in it")
+		if got := kim.Value("title"); got != "???" {
+			t.Errorf("the form has the title %q", got)
+		}
+		visitor.Open("/@kim/ten-days-of-k").Is(200).Sees("Two days", "Slowly.", "2 articles").Misses("Edit")
+		if visitor.URL != url+"/@kim/two-days" {
+			t.Errorf("the old address leads to %s", visitor.URL)
+		}
+		visitor.Click("Two").Is(200).Sees("1 of 2")
+		visitor.Open("/series/12345").Sees("Password")
+		other := enter(t, site, url, "lan", "Lan")
+		other.Open(strings.TrimPrefix(kim.Open("/@kim/two-days").Click("Edit").URL, url)).Is(404)
+
+		// Without its last article, the series is gone.
+		kim.PressIn("Two", "Take out of the series").Is(200).PressIn("One", "Take out of the series").Is(200).Sees("Write an article")
+		visitor.Open("/@kim/two-days").Is(404)
+	})
+}
+
+func TestCorrectedArticle(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		kim := enter(t, site, url, "kim", "Kim")
+		kim.Open("/articles/new").Press("Done", "title", "Rank", "text", "It is 2.").Is(200).Click("Publish").Press("Publish now").Is(200)
+		kim.Click("Edit").Click("Edit").Press("Done", "text", "It is 3.").Is(200).Click("Publish").Sees("What was wrong before?")
+		kim.Press("Publish the changes", "correction", "The number was wrong.").Is(200).Sees("Corrections", "The number was wrong.")
+	})
+}
+
 func TestScheduledArticle(t *testing.T) {
 	each(t, func(t *testing.T, site *full.Site, url string) {
 		kim := enter(t, site, url, "kim", "Kim")

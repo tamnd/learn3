@@ -8,4 +8,3 @@
 {{end}}</ul>{{else}}<p class="end">{{if $d.Before}}{{t "no_more"}}{{else}}{{t "nothing_mine"}}{{end}}</p>{{end}}
 {{template "next" $d.More}}
 {{end}}
-{{define "state"}}{{if .Hidden}}<span class="mark">{{t "is_hidden"}}</span>{{else if eq .State "draft"}}<span class="mark">{{t "is_draft"}}</span>{{else if eq .State "scheduled"}}<span class="mark">{{t "is_scheduled"}}</span>{{else if .Changed}}<span class="mark">{{t "is_changed"}}</span>{{end}}{{end}}

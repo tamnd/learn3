@@ -76,6 +76,8 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("POST /articles/{id}/unpublish", a.unpublish)
 	m.Page("GET /articles/{id}/delete", a.deletePage, member)
 	m.Page("POST /articles/{id}/delete", a.delete)
+	m.Page("GET /series/{id}", a.arrangePage, member)
+	m.Page("POST /series/{id}", a.arrange)
 	m.Page("GET /{handle}/{slug}", a.article)
 }
 
