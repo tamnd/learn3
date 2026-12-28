@@ -47,6 +47,18 @@ func (f File) Name() string {
 	return strings.TrimSuffix(base, path.Ext(base))
 }
 
+// Body returns the text of the note. The tags that only the top of the file has are at its end.
+func (f File) Body() string {
+	if len(f.Tags) == 0 {
+		return f.Text
+	}
+	text := strings.TrimRight(f.Text, " \n")
+	if text != "" {
+		text += "\n\n"
+	}
+	return text + "#" + strings.Join(f.Tags, " #")
+}
+
 // String returns the text of the file.
 func (f File) String() string {
 	var b strings.Builder

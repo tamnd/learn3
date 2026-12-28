@@ -72,6 +72,12 @@ func TestCommandLine(t *testing.T) {
 		{[]string{"pack", "add", "one.pack", "--yes", "two.pack"}, true, "learn3 pack check <file>"},
 		{[]string{"pack", "add", "math.pack", "--sha256"}, true, "flag needs an argument"},
 		{[]string{"pack", "list", "math"}, true, "learn3 pack check <file>"},
+		{[]string{"note"}, true, "learn3 note sync [folder]"},
+		{[]string{"note", "--help"}, false, "LEARN3_TOKEN"},
+		{[]string{"note", "sync", "a", "b"}, true, "learn3 note sync [folder]"},
+		{[]string{"note", "sync", "--help"}, false, "-token-file"},
+		{[]string{"note", "sync", "."}, true, "--site"},
+		{[]string{"note", "sync", "--site", "https://learn.example"}, true, "LEARN3_TOKEN"},
 		{[]string{"pack", "check", "../../library/pack/testdata/small", "--quiet"}, false, "6 sections, 7 items, 3 concepts, 1 figures, 0 errors"},
 	} {
 		var out bytes.Buffer
