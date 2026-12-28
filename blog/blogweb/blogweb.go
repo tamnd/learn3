@@ -32,6 +32,9 @@ type Options struct {
 	// Write is the address of the form for a post, as "/posts/new". Below an article is then a link to write a post about it.
 	Write string
 
+	// Begin returns the first text of a new article from another thing, as a note of the viewer. The address of the form names the thing in "from". Without it, a new article is empty.
+	Begin func(r *http.Request, from string) (title, text string, err error)
+
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool
 }
@@ -160,7 +163,16 @@ func (d writing) To() string {
 }
 
 func (a *Web) newPage(w http.ResponseWriter, r *http.Request) error {
-	return a.web.Show(w, r, "write", writing{})
+	var d writing
+	if from := r.URL.Query().Get("from"); from != "" && a.opt.Begin != nil {
+		var err error
+		if d.Title, d.Text, err = a.opt.Begin(r, from); errs.KindOf(err) == errs.NotFound {
+			return missing()
+		} else if err != nil {
+			return err
+		}
+	}
+	return a.web.Show(w, r, "write", d)
 }
 
 func (a *Web) editPage(w http.ResponseWriter, r *http.Request) error {

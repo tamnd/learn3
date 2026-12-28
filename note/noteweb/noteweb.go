@@ -5,6 +5,7 @@ import (
 	"embed"
 	"encoding/json/v2"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,6 +35,9 @@ type Web struct {
 type Options struct {
 	// URL is the address of the site for the links that people copy.
 	URL string
+
+	// Post and Article are the addresses of the forms for a new post and a new article, as "/posts/new". Then a note has buttons that begin one with its text: the form gets the id of the note in "from".
+	Post, Article string
 
 	// Report shows the button that reports a note to the moderators.
 	Report bool
@@ -181,6 +185,16 @@ type one struct {
 	Earlier bool   // this page has only the rest of them
 	Last    string // the day before a page of a day, and the day after it
 	Next    string
+	Opt     Options
+}
+
+// Post is the address of the form for a post with the text of the note. The post is about the same thing.
+func (n one) Post() string {
+	q := url.Values{"from": {n.ID.String()}}
+	if p := n.Place; p != nil && p.URL != "" {
+		q.Set("about", p.Ref.String())
+	}
+	return n.Opt.Post + "?" + q.Encode()
 }
 
 func (a *Web) get(r *http.Request) (note.Note, error) {
@@ -210,7 +224,7 @@ func (a *Web) note(w http.ResponseWriter, r *http.Request) error {
 	if n.Kind == note.Margin && n.Place.Title != "" {
 		n.Title = n.Place.Title // it has the number of the current edition
 	}
-	d := one{Note: n, Back: back.Notes, Earlier: before != 0}
+	d := one{Opt: a.opt, Note: n, Back: back.Notes, Earlier: before != 0}
 	if back.Next != 0 {
 		d.More = back.Next.String()
 	}

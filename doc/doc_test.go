@@ -53,6 +53,7 @@ func TestHTML(t *testing.T) {
 		{"markdown", "a *b* **c** `d<e` ~~f~~", "<p>a <em>b</em> <strong>c</strong> <code>d&lt;e</code> <del>f</del></p>", doc.Page, 0},
 		{"new line in a page", "a\nb", "<p>a\nb</p>", doc.Page, 0},
 		{"new line in a post", "a\nb", "<p>a<br>\nb</p>", doc.Post, 0},
+		{"card", "::: card\nWhat?\n---\nThat.\n:::", "<div class=\"block card\"><p class=\"kind\">Card</p>\n<p>What?</p>\n<hr>\n<p>That.</p>\n</div>", doc.Note, 0},
 		{"heading levels", "### One\n\n## Two\n\n#### Three\n\n### Four", "<h2 id=\"h-one\">One</h2>\n<h2 id=\"h-two\">Two</h2>\n<h3 id=\"h-three\">Three</h3>\n<h3 id=\"h-four\">Four</h3>", doc.Page, 0},
 		{"heading", "# One\n\n## One", "<h2 id=\"h-one\">One</h2>\n<h3 id=\"h-one.2\">One</h3>", doc.Page, 0},
 		{"heading in a post is text", "# One", "<p># One</p>", doc.Post, 0},
@@ -325,5 +326,14 @@ func TestFinishAsksOnce(t *testing.T) {
 	c := store("Hello @kim.")
 	if err := doc.Finish(t.Context(), func(context.Context, []ref.Ref) (map[ref.Ref]ref.Card, error) { return nil, failed }, doc.View{}, &c); !errors.Is(err, failed) {
 		t.Fatal(err)
+	}
+}
+
+func TestCopy(t *testing.T) {
+	src := "The [[rank]] of [[my note|this map]] and `[[my note]]`.\n\n::: card\nWhat is [[my note]]?\n---\nA map.\n:::\n\n- One\n  ::: card\n  Two\n  :::\n- [[My note]] ế [[my note]]\n\n| a | b |\n|---|---|\n| [[my note]] | c |\n\n::: proof\n[[my note]]\n:::\n\n::: card\nNo end"
+	want := "The [[rank]] of this map and `[[my note]]`.\n\n\n- One\n  - My note ế my note\n\n| a | b |\n|---|---|\n| my note | c |\n\n::: proof\nmy note\n:::\n\n::: card\nNo end"
+	d, _ := doc.Parse(src, doc.Note.In("math"))
+	if got := d.Copy("card", func(r ref.Ref) bool { return r.Key == "math/my-note" }); got != want {
+		t.Errorf("the copy is %q", got)
 	}
 }

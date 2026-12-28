@@ -210,11 +210,17 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	postWeb, err := postweb.New(posts, shell, postweb.Options{React: reactWeb.React, Starts: content.Starts, Report: true})
+	// A post or an article can begin with the text of a note.
+	begin := func(r *http.Request, from string) (title, text string, err error) {
+		x, _ := id.Parse(from) // no note has the id zero
+		c, err := notes.Extract(r.Context(), access.From(r.Context()), x)
+		return c.Title, c.Text, err
+	}
+	postWeb, err := postweb.New(posts, shell, postweb.Options{React: reactWeb.React, Starts: content.Starts, Begin: begin, Report: true})
 	if err != nil {
 		return nil, err
 	}
-	blogWeb, err := blogweb.New(articles, shell, blogweb.Options{URL: opt.URL, React: reactWeb.React, Write: "/posts/new", Report: true})
+	blogWeb, err := blogweb.New(articles, shell, blogweb.Options{URL: opt.URL, React: reactWeb.React, Write: "/posts/new", Begin: begin, Report: true})
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +241,7 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	noteWeb, err := noteweb.New(notes, shell, noteweb.Options{URL: opt.URL, Report: true})
+	noteWeb, err := noteweb.New(notes, shell, noteweb.Options{URL: opt.URL, Post: "/posts/new", Article: "/articles/new", Report: true})
 	if err != nil {
 		return nil, err
 	}

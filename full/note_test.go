@@ -243,3 +243,29 @@ func TestNotesInTheBook(t *testing.T) {
 		kim.Press("Delete").Is(200).Sees("This note is in the bin.")
 	})
 }
+
+func TestPublishNote(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
+		kim.Open("/notes/new").Press("Done", "title", "My map", "text", "Secret.").Is(200)
+		kim.Open("/notes/new").Press("Done", "title", "On lines", "text", "A [[line]] as on [[my map]].").Is(200)
+		note := strings.TrimPrefix(kim.URL, url)
+		kim.Click("Make a post").Is(200)
+		if got := kim.Value("text"); got != "A [[line]] as on my map." {
+			t.Errorf("the form of the post has %q", got)
+		}
+		kim.Press("Post").Is(200)
+		lan.Open("/@kim").Sees("A line as on my map.")
+		kim.Open(note).Click("Make an article").Is(200)
+		if title, text := kim.Value("title"), kim.Value("text"); title != "On lines" || text != "A [[line]] as on my map." {
+			t.Errorf("the form of the article has %q and %q", title, text)
+		}
+		// The form makes nothing by itself.
+		kim.Open("/articles/mine").Sees("You have no articles yet.")
+		x := strings.TrimPrefix(note, "/notes/")
+		lan.Open("/articles/new?from=" + x).Is(404)
+		lan.Open("/posts/new?from=" + x).Is(404)
+		lan.Open("/posts/new?from=x").Is(404)
+	})
+}

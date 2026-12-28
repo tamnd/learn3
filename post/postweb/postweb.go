@@ -36,6 +36,9 @@ type Options struct {
 	// Starts returns the first words of the things that posts name, as HTML with no link in it. A card shows them below the title. Without it, or for a thing that has none, a card has only the title.
 	Starts func(ctx context.Context, things []ref.Ref, lang string) (map[ref.Ref]string, error)
 
+	// Begin returns the first text of a new post from another thing, as a note of the viewer. The address of the form names the thing in "from". Without it, a new post is empty.
+	Begin func(r *http.Request, from string) (title, text string, err error)
+
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool
 }
@@ -464,6 +467,16 @@ func (a *Web) newPage(w http.ResponseWriter, r *http.Request) error {
 	d, err := a.draft(r, r.URL.Query())
 	if err != nil {
 		return err
+	}
+	if from := r.URL.Query().Get("from"); from != "" && a.opt.Begin != nil {
+		title, text, err := a.opt.Begin(r, from)
+		if errs.KindOf(err) == errs.NotFound {
+			return errs.New(errs.NotFound, "this page does not exist")
+		}
+		if err != nil {
+			return err
+		}
+		d.Text = cmp.Or(text, title)
 	}
 	return a.web.Show(w, r, "write", write{d})
 }

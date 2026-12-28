@@ -21,6 +21,7 @@ var kindRef = ast.NewNodeKind("Ref")
 type refNode struct {
 	ast.BaseInline
 	ref     ref.Ref
+	at      int    // where it starts in the source
 	written string // as in the source
 	text    string // the words that the writer chose
 }
@@ -168,7 +169,7 @@ type wikiLinks struct{}
 func (wikiLinks) Trigger() []byte { return []byte{'['} }
 
 func (wikiLinks) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast.Node {
-	line, _ := block.PeekLine()
+	line, seg := block.PeekLine()
 	if !bytes.HasPrefix(line, []byte("[[")) {
 		return nil
 	}
@@ -185,7 +186,7 @@ func (wikiLinks) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast.Nod
 		words = strings.TrimSpace(target)
 	}
 	block.Advance(end + 2)
-	return &refNode{ref: r, written: string(line[:end+2]), text: words}
+	return &refNode{ref: r, at: seg.Start, written: string(line[:end+2]), text: words}
 }
 
 // Concept reads the target of [[target]]. It is "rank" or "physics/force". The words of a title become a slug, so [[Rank of a matrix]] is the same as [[rank-of-a-matrix]].
