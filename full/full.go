@@ -431,6 +431,9 @@ func New(opt Options) (*Site, error) {
 			return accounts.Edit(ctx, person, account.Edit{Lang: &lang})
 		},
 	}
+	if !opt.Single {
+		look.Live = learn3.Stream
+	}
 	if has("moderate") {
 		look.Notice = func(r *http.Request) (template.HTML, error) { return moderateWeb.Notice(r) }
 	}

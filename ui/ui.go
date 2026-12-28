@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -76,6 +77,9 @@ type Options struct {
 	// Concepts is the address of the JSON route that finds the concepts of the books by their names, as tagapi has it. Then a field for a text offers the concept while a person writes its name after "[[" or "#". Without it, there is no offer.
 	Concepts string
 
+	// Live is the address of the live signals, as learn3.Stream. Then the open pages of a signed-in person hear that something changed. Without it, they stay as they are.
+	Live string
+
 	// Insecure leaves out the mark Secure on cookies. It is for a test on your own computer.
 	Insecure bool
 
@@ -108,6 +112,9 @@ type Link struct {
 
 	// Count returns the number of new things behind the entry. The shell asks for it on each page that a signed-in person opens, and shows it when it is not 0.
 	Count func(r *http.Request) (int, error)
+
+	// Live is the kind of the live signal that says that the number can be another one, as "notify". Then an open page asks for the number again.
+	Live string
 }
 
 // UI is the feature with the shell. Make it first, and give it to learn3.New with the others.
@@ -204,6 +211,28 @@ func (u *UI) Routes(m *httpx.Mux) {
 	m.Page("GET /assets/{file}", u.serveAsset, httpx.Cost(0)) // a page without its style is worse than no page
 	m.Page("GET /app.webmanifest", u.manifest, httpx.Cost(0))
 	m.Page("POST /look", u.look, httpx.Open())
+	m.Page("GET /badge", u.badge, httpx.Member())
+}
+
+// badge answers with the number at one entry of the main bar, as it is on a page. It is empty when nothing is new.
+func (u *UI) badge(w http.ResponseWriter, r *http.Request) error {
+	of := r.URL.Query().Get("of")
+	i := slices.IndexFunc(u.nav, func(n navLink) bool { return n.URL == of && n.Count != nil })
+	if i < 0 || u.nav[i].Staff && !access.From(r.Context()).Staff {
+		return errs.New(errs.NotFound, "this page does not exist")
+	}
+	n, err := u.nav[i].Count(r)
+	if err != nil {
+		return err
+	}
+	html, err := u.self.Part(r, "badge", n)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = io.WriteString(w, string(html)) // an error here means that the client left
+	return nil
 }
 
 // manifest tells a phone how the site looks on its home screen. An iPhone gives push messages only to a site that is there.
@@ -469,7 +498,8 @@ type View struct {
 	Path    string // the address of this page, with its query
 	SignIn  string
 	SignOut string
-	Single  bool // the site has one person and no sign-in
+	Single  bool   // the site has one person and no sign-in
+	Live    string // the address of the live stream
 	Nav     []NavItem
 	Tabs    []NavItem // the entries of the group that this page belongs to
 	Menu    []NavItem
@@ -499,6 +529,7 @@ type NavItem struct {
 	Top             bool // on a phone, the entry is beside the picture of the person
 	Rest            bool // on a phone, the entry is in the menu of the person
 	Count           int  // the new things behind it
+	Live            string
 }
 
 // Choice is a language with its own name.
@@ -554,6 +585,9 @@ func (u *UI) view(r *http.Request, data any) (*View, error) {
 	v := &View{
 		Site: u.opt.Name, Viewer: access.From(r.Context()), Lang: u.Lang(r), Theme: theme(r), Path: r.URL.RequestURI(), SignIn: u.opt.SignIn, SignOut: u.opt.SignOut, Single: u.opt.Single,
 		Done: r.URL.Query().Get("done"), Data: data,
+	}
+	if v.Viewer.SignedIn() {
+		v.Live = u.opt.Live
 	}
 	if v.Viewer.SignedIn() && u.opt.People != nil {
 		people, err := u.opt.People(r.Context(), []id.ID{v.Viewer.User})
@@ -636,6 +670,7 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 				if item.Count, err = n.Count(r); err != nil {
 					return err
 				}
+				item.Live = n.Live
 			}
 			if !n.Top {
 				inBar++

@@ -22,6 +22,8 @@ Things that belong together are one line: "Lan, Minh and 2 others answered your 
 
 When you open the list, all lines in it are seen. When you open the question or the post itself, the lines about it are seen too.
 
+The number at the bell of an open page changes a moment after something is new, and also when you see the news in another window.
+
 ## Who sees what
 
 A line has no copy of a text. The names and the titles come from the question, the post or the proof at the moment when you open the list, with your rights. So a line goes away when somebody deletes the text, or when you cannot read it any more. You get no lines from a person whom you muted or blocked.

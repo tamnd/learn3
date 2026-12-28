@@ -330,3 +330,80 @@ viewer.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") view(row.nextElementSibling?.querySelector("a"));
   if (e.key === "ArrowLeft") view(row.previousElementSibling?.querySelector("a"));
 });
+
+// The server tells an open page that something changed, and the page asks for it. All pages of the site share one stream: a page that the person can see holds it, and it tells the others. A part of a page listens to the event "live", and the kind "ready" means that it can have missed something.
+const stream = document.body.dataset.live;
+if (stream) {
+  const pages = new BroadcastChannel("live");
+  const tell = (detail) => document.dispatchEvent(new CustomEvent("live", { detail }));
+  pages.onmessage = (e) => { if (!document.hidden) tell(e.data); };
+
+  let stop, waiting;
+  const listen = () => new Promise((done) => {
+    let source, timer, wait = 30_000;
+    const open = () => {
+      source = new EventSource(stream);
+      source.onmessage = (e) => {
+        wait = 30_000;
+        const signal = JSON.parse(e.data);
+        tell(signal);
+        pages.postMessage(signal);
+      };
+      source.onerror = () => {
+        if (source.readyState !== EventSource.CLOSED) return; // the browser tries again itself
+        timer = setTimeout(open, wait * (1 + Math.random()));
+        wait = Math.min(2 * wait, 600_000);
+      };
+    };
+    stop = () => {
+      stop = undefined;
+      clearTimeout(timer);
+      source.close();
+      done();
+    };
+    open();
+  });
+  const take = () => {
+    if (document.hidden) {
+      waiting?.abort();
+      stop?.();
+      return;
+    }
+    if (!navigator.locks) return void listen(); // a site without HTTPS has no locks, so each page has its own stream
+    waiting = new AbortController();
+    navigator.locks.request("live", { signal: waiting.signal }, listen).catch(() => {}); // the page is hidden again
+  };
+  document.addEventListener("visibilitychange", () => {
+    take();
+    if (!document.hidden) tell({ kind: "ready" });
+  });
+  if (!document.hidden) take();
+
+  // The numbers in the main bar. A page that has just opened has the right ones.
+  let busy = false, again = false;
+  const badges = async (links) => {
+    again = busy;
+    if (busy) return;
+    busy = true;
+    try {
+      for (const address of new Set(links.map((a) => a.getAttribute("href")))) {
+        const answer = await fetch(`/badge?of=${encodeURIComponent(address)}`);
+        if (!answer.ok || answer.redirected) continue; // the person signed out
+        const html = await answer.text(); // the server made it, as it makes the bar
+        for (const a of links) {
+          if (a.getAttribute("href") !== address) continue;
+          a.querySelector(".badge")?.remove();
+          a.insertAdjacentHTML("beforeend", html);
+        }
+      }
+    } catch {
+      // Without a network the old number stays.
+    }
+    busy = false;
+    if (again) badges(links);
+  };
+  document.addEventListener("live", ({ detail: { kind } }) => {
+    const links = [...document.querySelectorAll("a[data-live]")].filter((a) => a.dataset.live === kind || (kind === "ready" && performance.now() > 10_000));
+    if (links.length) badges(links);
+  });
+}

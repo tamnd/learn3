@@ -2,6 +2,7 @@ package db_test
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"slices"
 	"strings"
@@ -291,4 +292,39 @@ func TestNotify(t *testing.T) {
 		t.Error("a new wait ended at once")
 	default:
 	}
+}
+
+func TestTell(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx, stop := context.WithCancel(t.Context())
+		name := "tell " + rand.Text() // all schemas of a Postgres server share the names
+		ready, got, end := make(chan bool), make(chan string, 10), make(chan error, 1)
+		go func() {
+			end <- d.Hear(ctx, name, func() { close(ready) }, func(text string) { got <- text })
+		}()
+		select {
+		case <-ready:
+		case err := <-end:
+			t.Fatal(err)
+		}
+		no := errors.New("no")
+		for text, want := range map[string]error{"lost": no, "it's here": nil} {
+			err := d.Write(ctx, func(tx *db.Tx) error {
+				if err := errors.Join(tx.Tell(name, text), tx.Tell(name+" other", text)); err != nil {
+					return err
+				}
+				return want
+			})
+			if !errors.Is(err, want) {
+				t.Fatal(err)
+			}
+		}
+		if text := <-got; text != "it's here" || len(got) > 0 {
+			t.Errorf("heard %q, and %d more", text, len(got))
+		}
+		stop()
+		if err := <-end; !errors.Is(err, context.Canceled) {
+			t.Errorf("Hear ends with %v", err)
+		}
+	})
 }

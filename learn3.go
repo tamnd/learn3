@@ -30,6 +30,7 @@ import (
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/job"
+	"github.com/tamnd/learn3/live"
 	"github.com/tamnd/learn3/once"
 	"github.com/tamnd/learn3/ref"
 )
@@ -80,6 +81,9 @@ type Config struct {
 	KeepEvents time.Duration
 }
 
+// Stream is the address of the live signals, for the option Live of the shell.
+const Stream = "/api/v1/stream"
+
 // App is a set of features that share one database and one address.
 type App struct {
 	cfg      Config
@@ -90,6 +94,7 @@ type App struct {
 	mux      *httpx.Mux
 	cards    map[ref.Kind]Resolver
 	handler  http.Handler
+	live     *live.Hub
 }
 
 // New joins features. It returns an error when two features have the same name, when two of them resolve the same kind of reference, or when a feature has tables and is not a Keeper.
@@ -124,6 +129,7 @@ func New(cfg Config, features ...Feature) (*App, error) {
 		jobs:     job.NewRunner(cfg.DB, cfg.Log),
 		mux:      httpx.New(cfg.HTTP),
 		cards:    map[ref.Kind]Resolver{},
+		live:     live.NewHub(cfg.DB, live.Options{Log: cfg.Log, Viewer: cfg.HTTP.Authenticate}),
 	}
 	names := map[string]bool{"event": true, "job": true, "access": true, "once": true}
 	for _, f := range features {
@@ -151,6 +157,7 @@ func New(cfg Config, features ...Feature) (*App, error) {
 		_, _ = w.Write(b) // an error here means that the client left
 		return nil
 	})
+	a.mux.Page("GET "+Stream, a.live.Serve, httpx.Member())
 	a.handler = a.mux.Handler()
 	return a, nil
 }
@@ -216,20 +223,21 @@ func (a *App) Ready(ctx context.Context, features ...string) error {
 	return nil
 }
 
-// Run brings events to their readers and does the jobs, until the context ends. A program that only answers requests can leave it out when another process on the same database runs it.
+// Run brings events to their readers, does the jobs and sends live signals to open pages, until the context ends. A program that only answers requests can leave it out when another process on the same database runs it. Then it runs only Live().Run, or its pages get no signals.
 func (a *App) Run(ctx context.Context) error {
 	if err := a.Ready(ctx); err != nil {
 		return err
 	}
-	// When one of the two stops, the other must stop too.
+	// When one of them stops, the others must stop too.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var wg sync.WaitGroup
-	var errBus, errJobs error
+	var errBus, errJobs, errLive error
 	wg.Go(func() { defer cancel(); errBus = a.bus.Run(ctx) })
 	wg.Go(func() { defer cancel(); errJobs = a.jobs.Run(ctx) })
+	wg.Go(func() { defer cancel(); errLive = a.live.Run(ctx) })
 	wg.Wait()
-	if err := errors.Join(notCanceled(errBus), notCanceled(errJobs)); err != nil {
+	if err := errors.Join(notCanceled(errBus), notCanceled(errJobs), notCanceled(errLive)); err != nil {
 		return err
 	}
 	return ctx.Err()
@@ -247,6 +255,9 @@ func (a *App) Bus() *event.Bus { return a.bus }
 
 // Jobs returns the runner of the jobs, for a host that looks at their state.
 func (a *App) Jobs() *job.Runner { return a.jobs }
+
+// Live returns the hub with the open streams.
+func (a *App) Live() *live.Hub { return a.live }
 
 // Cards returns the titles and addresses of references, for the viewer in the context. A reference that is not in the map does not exist, or the viewer may not see it, or no feature knows its kind. Cards is a ref.Lookup.
 func (a *App) Cards(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
@@ -306,7 +317,7 @@ func (a *App) Erase(ctx context.Context, person id.ID) error {
 				return fmt.Errorf("learn3: erase in %s: %w", a.features[i].Name(), err)
 			}
 		}
-		if err := errors.Join(access.EraseLinks(tx, person), once.Erase(tx, person)); err != nil {
+		if err := errors.Join(access.EraseLinks(tx, person), once.Erase(tx, person), live.End(tx, person)); err != nil {
 			return err
 		}
 		return event.Append(tx, event.Event{Kind: "account.erased", Actor: person, Object: ref.Of(ref.User, person), Author: person}, nil)

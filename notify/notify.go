@@ -19,6 +19,7 @@ import (
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/event"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/live"
 	"github.com/tamnd/learn3/mail"
 	"github.com/tamnd/learn3/ref"
 	"github.com/tamnd/learn3/webpush"
@@ -225,6 +226,20 @@ func (s *Service) exec(ctx context.Context, query string, args ...any) error {
 	})
 }
 
+// Signal is the kind of the live signal for a person whose number of new things is another one.
+const Signal = "notify"
+
+// change is exec with a signal to the open pages of the person when a row changed.
+func (s *Service) change(ctx context.Context, person id.ID, query string, args ...any) error {
+	return s.db.Write(ctx, func(tx *db.Tx) error {
+		n, err := tx.Exec(query, args...)
+		if err != nil || n == 0 {
+			return err
+		}
+		return live.Send(tx, live.Signal{Person: person, Kind: Signal})
+	})
+}
+
 func (s *Service) hear(ctx context.Context, e event.Event) error {
 	list, err := s.opt.News(ctx, e)
 	if err != nil {
@@ -299,7 +314,13 @@ func (s *Service) tell(ctx context.Context, n News, at time.Time) error {
 	if seen {
 		mails, push = 0, false
 	}
-	err = s.exec(ctx, "INSERT INTO notify_item (id, person, what, about, object, actor, more, once, at, shown, seen, mail, push) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person, once) DO NOTHING",
+	write := s.exec
+	if c.Page && !seen {
+		write = func(ctx context.Context, query string, args ...any) error {
+			return s.change(ctx, n.Person, query, args...)
+		}
+	}
+	err = write(ctx, "INSERT INTO notify_item (id, person, what, about, object, actor, more, once, at, shown, seen, mail, push) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person, once) DO NOTHING",
 		s.opt.IDs.Next(), n.Person, string(n.What), n.About, n.Object, n.Actor, n.More, n.Once, at, c.Page, seen, mails, push)
 	if err != nil || !push || set.quiet(s.now()) {
 		return err
