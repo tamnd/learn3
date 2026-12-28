@@ -93,7 +93,14 @@ func (s *Service) Inspect(ctx context.Context, lang string, post id.ID) (Post, e
 	if err != nil {
 		return Post{}, err
 	}
-	return s.show(ctx, access.Viewer{User: p.Author, Spaces: []id.ID{p.Author}, Lang: lang}, p)
+	// The author can be out of the group now, so nobody asks the channel.
+	in := p.Channel
+	p.Channel = 0
+	out, err := s.show(ctx, access.Viewer{User: p.Author, Spaces: []id.ID{p.Author}, Lang: lang}, p)
+	if in != 0 {
+		out.Channel, out.Audience = in, Group
+	}
+	return out, err
 }
 
 // Hide hides a post from everybody but its author, or shows it to its old audience again. The replies of other people stay.

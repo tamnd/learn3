@@ -52,8 +52,8 @@ func (a *API) Name() string { return "post.api" }
 // Routes adds the routes.
 func (a *API) Routes(m *httpx.Mux) {
 	read, write := httpx.Scope(Read), httpx.Scope(Write)
-	m.JSON[publicReq, httpx.List[post.Post]]("GET /api/v1/posts", a.public, read, httpx.Summary("The posts for everybody, the newest first. With about, the posts and replies about one thing, as stmt:math/thm:rank-nullity"))
-	m.JSON[post.Draft, post.Post]("POST /api/v1/posts", a.create, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Write a post, a reply or a quote"))
+	m.JSON[publicReq, httpx.List[post.Post]]("GET /api/v1/posts", a.public, read, httpx.Summary("The posts for everybody, the newest first. With about, the posts and replies about one thing, as stmt:math/thm:rank-nullity. With channel, the news in one channel of a group"))
+	m.JSON[post.Draft, post.Post]("POST /api/v1/posts", a.create, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Write a post, a reply or a quote. With channel, the post is news in a channel of a group"))
 	m.JSON[postReq, post.Post]("GET /api/v1/posts/{id}", a.get, read, httpx.Summary("One post"))
 	m.JSON[editReq, post.Post]("PATCH /api/v1/posts/{id}", a.edit, write, httpx.Summary("Change the text of a post. The old text stays in its history"))
 	m.JSON[postReq, httpx.None]("DELETE /api/v1/posts/{id}", a.delete, write, httpx.Summary("Delete a post and its history"))
@@ -80,7 +80,8 @@ type pageReq struct {
 
 type publicReq struct {
 	pageReq
-	About ref.Ref `query:"about" json:"-"`
+	About   ref.Ref `query:"about" json:"-"`
+	Channel id.ID   `query:"channel" json:"-"`
 }
 
 type postReq struct {
@@ -114,6 +115,13 @@ func (a *API) finish(ctx context.Context, posts []post.Post, more ...*post.Post)
 }
 
 func (a *API) public(ctx context.Context, r publicReq) (httpx.List[post.Post], error) {
+	if r.Channel != 0 {
+		if !r.About.IsZero() {
+			return httpx.List[post.Post]{}, errs.Field("about", "use only one of about and channel")
+		}
+		_, p, err := a.s.News(ctx, access.From(ctx), r.Channel, r.Before)
+		return a.list(ctx, p, err)
+	}
 	if !r.About.IsZero() {
 		if a.opt.About == nil {
 			return httpx.List[post.Post]{}, errs.Field("about", "this site cannot find the posts about a thing")

@@ -22,7 +22,7 @@ func top(before id.ID) id.ID {
 	return before
 }
 
-// Following returns the posts of the people whom the viewer follows, and their own. Replies are only in their talks. Before is zero for the newest page.
+// Following returns the posts of the people whom the viewer follows, their own, and the news of their groups. Replies are only in their talks. Before is zero for the newest page.
 func (s *Service) Following(ctx context.Context, v access.Viewer, before id.ID) (Page, error) {
 	if !v.SignedIn() {
 		return Page{}, errs.New(errs.SignIn, "sign in to follow people")
@@ -35,17 +35,28 @@ func (s *Service) Following(ctx context.Context, v access.Viewer, before id.ID) 
 		}
 		people = append(people, list...)
 	}
-	return s.By(ctx, v, people, before)
+	return s.by(ctx, v, people, before, s.opt.Channels != nil)
 }
 
-// By returns the posts of some people that the viewer can read, without replies and without the people whom the viewer blocked or muted. There can be thousands of people.
+// By returns the posts of some people that the viewer can read, without replies, without the ones in channels, and without the people whom the viewer blocked or muted. There can be thousands of people.
 func (s *Service) By(ctx context.Context, v access.Viewer, people []id.ID, before id.ID) (Page, error) {
+	return s.by(ctx, v, people, before, false)
+}
+
+func (s *Service) by(ctx context.Context, v access.Viewer, people []id.ID, before id.ID, news bool) (Page, error) {
 	hidden, err := s.hidden(ctx, v)
 	if err != nil {
 		return Page{}, err
 	}
 	people = slices.DeleteFunc(slices.Clone(people), func(p id.ID) bool { return slices.Contains(hidden, p) })
-	return s.page(ctx, v, hidden, func(tx *db.Tx) ([]row, error) { return newest(tx, v, people, top(before)) })
+	return s.page(ctx, v, hidden, func(tx *db.Tx) ([]row, error) {
+		list, err := newest(tx, v, people, top(before))
+		if err != nil || !news {
+			return list, err
+		}
+		more, err := joined(tx, v, hidden, top(before))
+		return merge(list, more), err
+	})
 }
 
 // newest returns one post more than a page, by people who can be thousands.
@@ -56,7 +67,7 @@ func newest(tx *db.Tx, v access.Viewer, people []id.ID, before id.ID) ([]row, er
 	// nth finds one post of each person, the newest one after skip others.
 	nth := func(people []id.ID, skip int) ([]last, error) {
 		// Postgres would run the inner query two times for each person without MATERIALIZED.
-		return tx.All[last]("WITH x AS MATERIALIZED (SELECT a.v AS author, (SELECT p.id FROM post_post p WHERE p.author = a.v AND p.root = 0 AND p.id < ? AND "+filter+" ORDER BY p.id DESC LIMIT 1 OFFSET ?) AS id FROM {{rows ids}} a) SELECT author, id FROM x WHERE id > 0 ORDER BY id DESC LIMIT ?",
+		return tx.All[last]("WITH x AS MATERIALIZED (SELECT a.v AS author, (SELECT p.id FROM post_post p WHERE p.author = a.v AND p.root = 0 AND p.channel = 0 AND p.id < ? AND "+filter+" ORDER BY p.id DESC LIMIT 1 OFFSET ?) AS id FROM {{rows ids}} a) SELECT author, id FROM x WHERE id > 0 ORDER BY id DESC LIMIT ?",
 			slices.Concat([]any{before}, more, []any{skip, db.List(people), pageSize + 1})...)
 	}
 	list, err := nth(people, 0)
@@ -77,20 +88,20 @@ func newest(tx *db.Tx, v access.Viewer, people []id.ID, before id.ID) ([]row, er
 	if len(list) > 0 {
 		oldest = max(oldest, list[0].ID)
 	}
-	return tx.All[row]("SELECT "+columns+" FROM post_post p WHERE p.author {{in ids}} AND p.root = 0 AND p.id >= ? AND p.id < ? AND "+filter+" ORDER BY p.id DESC LIMIT ?",
+	return tx.All[row]("SELECT "+columns+" FROM post_post p WHERE p.author {{in ids}} AND p.root = 0 AND p.channel = 0 AND p.id >= ? AND p.id < ? AND "+filter+" ORDER BY p.id DESC LIMIT ?",
 		slices.Concat([]any{db.List(few), oldest, before}, more, []any{pageSize + 1})...)
 }
 
 type last struct{ Author, ID id.ID }
 
-// Public returns the posts for everybody.
+// Public returns the posts for everybody, without the ones in channels.
 func (s *Service) Public(ctx context.Context, v access.Viewer, before id.ID) (Page, error) {
 	hidden, err := s.hidden(ctx, v)
 	if err != nil {
 		return Page{}, err
 	}
 	return s.page(ctx, v, hidden, func(tx *db.Tx) ([]row, error) {
-		return tx.All[row]("SELECT "+columns+" FROM post_post p WHERE p.aud = 2 AND p.root = 0 AND p.deleted = 0 AND p.id < ? AND NOT (p.author {{in ids}}) ORDER BY p.id DESC LIMIT ?", top(before), db.List(hidden), pageSize+1)
+		return tx.All[row]("SELECT "+columns+" FROM post_post p WHERE p.aud = 2 AND p.root = 0 AND p.deleted = 0 AND p.channel = 0 AND p.id < ? AND NOT (p.author {{in ids}}) ORDER BY p.id DESC LIMIT ?", top(before), db.List(hidden), pageSize+1)
 	})
 }
 
@@ -189,14 +200,20 @@ func (s *Service) Talk(ctx context.Context, v access.Viewer, post, from id.ID) (
 	if err != nil {
 		return t, err
 	}
-	if !v.CanRead(root.Author, was[root.ID]) {
-		return t, errGone
-	}
-	hidden, err := s.hidden(ctx, v)
+	can, err := s.readable(ctx, v, &root, was[root.ID])
 	if err != nil {
 		return t, err
 	}
-	if v.SignedIn() {
+	if !can {
+		return t, errGone
+	}
+	hidden := []id.ID{}
+	if !root.tends() {
+		if hidden, err = s.hidden(ctx, v); err != nil {
+			return t, err
+		}
+	}
+	if v.SignedIn() && !root.tends() {
 		for _, author := range []id.ID{root.Author, p.Author} {
 			if author == 0 || author == v.User {
 				continue
@@ -210,6 +227,7 @@ func (s *Service) Talk(ctx context.Context, v access.Viewer, post, from id.ID) (
 			}
 		}
 	}
+	// SQLite uses the index only when it sees that the root is not zero.
 	where, args := "p.root > 0 AND p.root = ?", []any{root.ID}
 	if len(hidden) > 0 {
 		where += " AND NOT (p.author {{in ids}})"

@@ -296,10 +296,16 @@ func New(opt Options) (*Site, error) {
 	}
 	var posts *post.Service
 	if has("post") {
-		posts, err = post.New(opt.DB, post.Options{
+		o := post.Options{
 			Pictures: pictures, People: accounts, Follows: accounts.Following, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed, Newcomers: newcomers,
 			MayWrite: mayWrite, Looks: looks,
-		})
+		}
+		if has("group") {
+			o.Channels = func(ctx context.Context, v access.Viewer, channel id.ID) (post.Channel, error) {
+				return bulletin(ctx, groups, v, channel)
+			}
+		}
+		posts, err = post.New(opt.DB, o)
 		if err != nil {
 			return nil, err
 		}
@@ -397,6 +403,9 @@ func New(opt Options) (*Site, error) {
 		}
 		if questions != nil {
 			o.Kinds, moves = append(o.Kinds, forums), append(moves, questions.Shift)
+		}
+		if posts != nil {
+			o.Kinds, moves = append(o.Kinds, bulletins), append(moves, posts.Shift)
 		}
 		if has("shelf") {
 			o.Kinds = append(o.Kinds, racks)
@@ -642,7 +651,11 @@ func New(opt Options) (*Site, error) {
 	var postsAbout func(r *http.Request, thing ref.Ref) (template.HTML, error)
 	var postWeb *postweb.Web
 	if has("post") {
-		if postWeb, err = postweb.New(posts, shell, postweb.Options{React: reactor, Starts: starts, Begin: begin, Opened: opened, Near: nearby, Report: report}); err != nil {
+		o := postweb.Options{React: reactor, Starts: starts, Begin: begin, Opened: opened, Near: nearby, Report: report}
+		if has("group") {
+			o.Aside = groupweb.AboutChannel
+		}
+		if postWeb, err = postweb.New(posts, shell, o); err != nil {
 			return nil, err
 		}
 		show[ref.Post] = postWeb.Inspect
@@ -897,6 +910,9 @@ func New(opt Options) (*Site, error) {
 		}
 		if shared != nil {
 			o.Places = placed(o.Places, racks.Name, shelfweb.URL)
+		}
+		if posts != nil {
+			o.Places = placed(o.Places, bulletins.Name, postweb.NewsURL)
 		}
 		groupWeb, err := groupweb.New(groups, shell, o)
 		if err != nil {
