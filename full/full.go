@@ -34,6 +34,8 @@ import (
 	"github.com/tamnd/learn3/moderate"
 	"github.com/tamnd/learn3/moderate/moderateapi"
 	"github.com/tamnd/learn3/moderate/moderateweb"
+	"github.com/tamnd/learn3/note"
+	"github.com/tamnd/learn3/note/noteapi"
 	"github.com/tamnd/learn3/pace"
 	"github.com/tamnd/learn3/post"
 	"github.com/tamnd/learn3/post/postapi"
@@ -211,7 +213,7 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	tags, err := tag.New(opt.DB, tag.Options{People: accounts, Things: []ref.Kind{ref.Post}})
+	tags, err := tag.New(opt.DB, tag.Options{People: accounts, Things: []ref.Kind{ref.Post, ref.Note}})
 	if err != nil {
 		return nil, err
 	}
@@ -245,6 +247,10 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
+	notes, err := note.New(opt.DB, note.Options{Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed})
+	if err != nil {
+		return nil, err
+	}
 	pages, err := shell.Web("full", files)
 	if err != nil {
 		return nil, err
@@ -258,7 +264,7 @@ func New(opt Options) (*Site, error) {
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: who(accountAPI, shell), ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, append(append(features, opt.More...), shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, content, contentWeb, home{pages, accounts})...)
+	}, append(append(features, opt.More...), shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, content, contentWeb, notes, noteapi.New(notes), home{pages, accounts})...)
 	if err != nil {
 		return nil, err
 	}

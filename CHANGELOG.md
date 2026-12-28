@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Notes. The package `note` holds Markdown texts for one person, with links between them, links back, tags, a log for each day and a bin. It keeps the versions of each note. When two devices change one note, it joins the changes, and it says so when both changed the same lines. The API has the routes under `/api/v1/notes`.
+
 ### Fixed
 
 - The cards of theorems, concepts and books are in the language of the page, also for a person who chose the language only in the browser. They were in English.
