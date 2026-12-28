@@ -275,3 +275,15 @@ func send(w http.ResponseWriter, status int, kind string, b []byte) {
 	w.WriteHeader(status)
 	_, _ = w.Write(b) // an error here means that the client left
 }
+
+// Site returns the address of the site for a link that a person copies, as "https://learn.example.org". Known is the address that the host gave. When it is empty, the address has the name that the browser used, with HTTPS except on the own computer.
+func Site(r *http.Request, known string) string {
+	switch h := r.Host; {
+	case known != "":
+		return known
+	case r.TLS == nil && (strings.HasPrefix(h, "localhost") || strings.HasPrefix(h, "127.0.0.1")):
+		return "http://" + h
+	default:
+		return "https://" + h
+	}
+}

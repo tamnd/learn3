@@ -4,6 +4,7 @@ package noteapi
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/doc"
@@ -42,6 +43,10 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[backReq, httpx.List[note.Note]]("GET /api/v1/notes/{id}/links", a.back, member, read, httpx.Summary("The notes that have a link to a note"))
 	m.JSON[noteReq, httpx.List[note.Version]]("GET /api/v1/notes/{id}/versions", a.versions, member, read, httpx.Summary("The old versions of a note without their texts, the newest first"))
 	m.JSON[versionReq, note.Version]("GET /api/v1/notes/{id}/versions/{n}", a.version, member, read, httpx.Summary("An old version with its text"))
+	m.JSON[noteReq, httpx.List[note.Link]]("GET /api/v1/notes/{id}/shares", a.shares, member, read, httpx.Summary("The secret links of a note, without their secrets"))
+	m.JSON[shareReq, note.Link]("POST /api/v1/notes/{id}/shares", a.share, member, write, httpx.Status(http.StatusCreated), httpx.Summary("Make a secret link. Everybody who has it can read the note on the page /n/ with the secret. Only this answer has the secret"))
+	m.JSON[unshareReq, httpx.None]("DELETE /api/v1/notes/{id}/shares/{share}", a.unshare, member, write, httpx.Summary("Delete a secret link. It stops at once"))
+	m.JSON[sharedReq, note.Shared]("GET /api/v1/shared/{secret}", a.shared, httpx.Summary("The note of a secret link"))
 	m.JSON[namedReq, note.Note]("GET /api/v1/notes/named", a.named, member, read, httpx.Summary("The note that the link [[name]] goes to, with the parameter name"))
 	m.JSON[dayReq, note.Note]("PUT /api/v1/notes/days/{day}", a.day, member, write, httpx.Summary("The page of a day, as 2027-03-01. It is made when it is not there"))
 }
@@ -68,6 +73,20 @@ type backReq struct {
 type versionReq struct {
 	noteReq
 	N int `path:"n" json:"-"`
+}
+
+type shareReq struct {
+	noteReq
+	Ends time.Time `json:"ends,omitzero"` // without it, the link works until it is deleted
+}
+
+type unshareReq struct {
+	noteReq
+	Share string `path:"share" json:"-"`
+}
+
+type sharedReq struct {
+	Secret string `path:"secret" json:"-"`
 }
 
 type namedReq struct {
@@ -136,6 +155,23 @@ func (a *API) versions(ctx context.Context, r noteReq) (httpx.List[note.Version]
 
 func (a *API) version(ctx context.Context, r versionReq) (note.Version, error) {
 	return a.s.Version(ctx, access.From(ctx), r.ID, r.N)
+}
+
+func (a *API) shares(ctx context.Context, r noteReq) (httpx.List[note.Link], error) {
+	l, err := a.s.Links(ctx, access.From(ctx), r.ID)
+	return httpx.List[note.Link]{Items: l}, err
+}
+
+func (a *API) share(ctx context.Context, r shareReq) (note.Link, error) {
+	return a.s.Share(ctx, access.From(ctx), r.ID, r.Ends)
+}
+
+func (a *API) unshare(ctx context.Context, r unshareReq) (httpx.None, error) {
+	return httpx.None{}, a.s.Unshare(ctx, access.From(ctx), r.ID, r.Share)
+}
+
+func (a *API) shared(ctx context.Context, r sharedReq) (note.Shared, error) {
+	return a.s.Read(ctx, access.From(ctx), doc.View{}, r.Secret)
 }
 
 func (a *API) named(ctx context.Context, r namedReq) (note.Note, error) {

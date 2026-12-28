@@ -9,3 +9,5 @@
 <li><a href="/notes"{{if ne . "bin"}} aria-current="page"{{end}}>{{t "notes"}}</a></li>
 <li><a href="/notes/bin"{{if eq . "bin"}} aria-current="page"{{end}}>{{t "bin"}}</a></li>
 </ul></nav>{{end}}
+
+{{define "inspect"}}<div class="text">{{doc .}}</div>{{end}}

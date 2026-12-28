@@ -8,6 +8,16 @@ for (const a of document.querySelectorAll("a[data-today]")) a.href = "/log/" + t
 // The versions of one hour differ in minutes, so they show the clock, also of the place where the person is.
 for (const t of document.querySelectorAll("[data-clock] time")) t.textContent = new Date(t.dateTime).toLocaleString(document.documentElement.lang, { dateStyle: "medium", timeStyle: "medium" });
 
+// The new link is on the page only once, so one button copies it.
+for (const b of document.querySelectorAll("button[data-copy]")) {
+  if (!navigator.clipboard) continue; // the person can still select the address
+  b.hidden = false;
+  b.onclick = async () => {
+    await navigator.clipboard.writeText(b.dataset.copy);
+    b.textContent = b.dataset.done;
+  };
+}
+
 // change finds the one place where two texts differ: the start and the end of it in the first text, and the new words.
 const change = (from, to) => {
   const most = Math.min(from.length, to.length);

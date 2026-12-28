@@ -9,6 +9,7 @@
 <details class="menu round"><summary aria-label="{{t "more"}}">{{icon "more"}}</summary><ul>
 <li><form method="post" action="/notes/{{$n.ID}}/pin"><button name="pinned" value="{{if $n.Pinned}}false{{else}}true{{end}}">{{icon "pin"}}{{if $n.Pinned}}{{t "unpin"}}{{else}}{{t "pin"}}{{end}}</button></form></li>
 <li><a href="/notes/{{$n.ID}}/versions">{{icon "history"}}{{t "versions"}}</a></li>
+<li><a href="/notes/{{$n.ID}}/share">{{icon "link"}}{{t "share"}}</a></li>
 <li><form method="post" action="/notes/{{$n.ID}}/delete"><button class="bad">{{icon "delete"}}{{t "delete"}}</button></form></li>
 </ul></details>{{end}}</div>
 <h1 class="paper">{{template "name" $n}}</h1>

@@ -271,6 +271,7 @@ func TestAWrongPackageDoesNotStart(t *testing.T) {
 		"the word x is in en":          files(map[string]string{"words/en.toml": `x = "y"`, "words/vi.toml": ""}),
 		"no words for the language vi": {"words/en.toml": {Data: []byte(`x = "y"`)}},
 		"has no text for the number 1": files(map[string]string{"words/en.toml": "[a]\nother = \"{0}\"", "words/vi.toml": "[a]\nother = \"{0}\""}),
+		"x must have {0}":              files(map[string]string{"words/en.toml": `x = "%d days"`, "words/vi.toml": `x = "%d"`}),
 		"is a word of the shell":       files(map[string]string{"words/en.toml": `menu = "y"`, "words/vi.toml": `menu = "y"`}),
 		"names the file b.png":         files(map[string]string{"assets/a.css": "a{background:url(b.png)}"}),
 		"two packages have a file":     files(map[string]string{"assets/learn3.js": "1"}),

@@ -22,6 +22,7 @@ import (
 type answer struct {
 	Token   string   `json:"token"`
 	ID      string   `json:"id"`
+	Secret  string   `json:"secret"`
 	Title   string   `json:"title"`
 	Kind    string   `json:"kind"`
 	Text    string   `json:"text"`
@@ -38,7 +39,7 @@ func TestRoutes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		notes, err := note.New(d, note.Options{})
+		notes, err := note.New(d, note.Options{People: people})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,6 +120,17 @@ func TestRoutes(t *testing.T) {
 		if a := do(kim, "GET /notes/named?name=kernel", "", 200); a.ID != kernel.ID {
 			t.Errorf("the note with the name is %+v", a)
 		}
+		do(lan, "POST "+at+"/shares", `{}`, 404)
+		do(kim, "POST "+at+"/shares", `{"ends":"2020-01-01T00:00:00Z"}`, 422)
+		share := do(kim, "POST "+at+"/shares", `{}`, 201)
+		if a := do("", "GET /shared/"+share.Secret, "", 200); a.Title != "Rank" || a.Text != "" || a.HTML == "" {
+			t.Errorf("the shared note is %+v", a)
+		}
+		if a := do(kim, "GET "+at+"/shares", "", 200); len(a.Items) != 1 || a.Items[0].ID != share.ID || a.Items[0].Secret != "" {
+			t.Errorf("the links are %+v", a.Items)
+		}
+		do(kim, "DELETE "+at+"/shares/"+share.ID, "", 204)
+		do("", "GET /shared/"+share.Secret, "", 404)
 		do(kim, "DELETE "+at, "", 204)
 		if a := do(kim, "GET /notes", "", 200); len(a.Items) != 2 {
 			t.Errorf("the list is %+v", a.Items)

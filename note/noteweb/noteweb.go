@@ -25,17 +25,27 @@ var files embed.FS
 // Web is the feature with the pages.
 type Web struct {
 	s   *note.Service
+	opt Options
 	u   *ui.UI
 	web *ui.Web
 }
 
+// Options are the parts that a host can give. All can be empty.
+type Options struct {
+	// URL is the address of the site for the links that people copy.
+	URL string
+
+	// Report shows the button that reports a note to the moderators.
+	Report bool
+}
+
 // New reads the files of the pages.
-func New(s *note.Service, u *ui.UI) (*Web, error) {
+func New(s *note.Service, u *ui.UI, opt Options) (*Web, error) {
 	web, err := u.Web("note", files, ui.Link{URL: "/notes", Word: "notes", Icon: "notes", Order: 17, Member: true, Also: []string{"/log"}})
 	if err != nil {
 		return nil, err
 	}
-	return &Web{s, u, web}, nil
+	return &Web{s, opt, u, web}, nil
 }
 
 // Name returns "note.web".
@@ -64,6 +74,10 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /notes/{id}/versions", a.versions, member)
 	m.Page("GET /notes/{id}/versions/{n}", a.version, member)
 	m.Page("POST /notes/{id}/versions/{n}", a.goBack)
+	m.Page("GET /notes/{id}/share", a.sharePage, member)
+	m.Page("POST /notes/{id}/share", a.share)
+	m.Page("POST /notes/{id}/share/{link}/delete", a.unshare)
+	m.Page("GET /n/{secret}", a.shared)
 }
 
 func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }

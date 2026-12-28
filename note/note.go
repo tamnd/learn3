@@ -41,6 +41,9 @@ type Options struct {
 	// Subject is the subject of a label in a text that does not name one, as "math".
 	Subject string
 
+	// People has the authors. Without it, nobody can open a link to a note.
+	People access.People
+
 	// Math shows the formulas. Without it, they show their source.
 	Math doc.Math
 
@@ -109,6 +112,7 @@ type Note struct {
 	At      time.Time `json:"at"`
 	Saved   time.Time `json:"saved"`
 	Deleted time.Time `json:"deleted,omitzero"` // the note is in the bin
+	Closed  bool      `json:"closed,omitzero"`  // a moderator closed its links
 	Merged  bool      `json:"merged,omitzero"`  // the answer to a save: the text has changes from another device too
 }
 
@@ -133,12 +137,13 @@ type row struct {
 	Pinned      bool
 	Saved       id.ID
 	Deleted     time.Time
+	Closed      bool
 }
 
-const columns = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, t.body, t.html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted"
+const columns = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, t.body, t.html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted, t.closed"
 
 func (n row) note() Note {
-	return Note{ID: n.ID, Kind: n.Kind, Title: n.Title, Name: n.Slug, Start: n.Start, Text: n.Body, HTML: n.HTML, Version: n.Version, Pinned: n.Pinned, At: n.ID.Time(), Saved: n.Saved.Time(), Deleted: n.Deleted}
+	return Note{ID: n.ID, Kind: n.Kind, Title: n.Title, Name: n.Slug, Start: n.Start, Text: n.Body, HTML: n.HTML, Version: n.Version, Pinned: n.Pinned, At: n.ID.Time(), Saved: n.Saved.Time(), Deleted: n.Deleted, Closed: n.Closed}
 }
 
 var (
@@ -269,7 +274,7 @@ func (s *Service) list(ctx context.Context, v access.Viewer, before id.ID, where
 		args = append(args, before)
 	}
 	// A list needs no text, and a text can be long.
-	const short = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, '' AS body, '' AS html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted"
+	const short = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, '' AS body, '' AS html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted, t.closed"
 	var rows []row
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		rows, err = tx.All[row]("SELECT "+short+" FROM note_note t WHERE t.author = ? AND "+where+" ORDER BY t.saved DESC LIMIT ?", append(append(all, args...), PageSize+1)...)

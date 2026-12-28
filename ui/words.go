@@ -50,6 +50,9 @@ func readWords(files fs.FS) (map[string]*words, error) {
 		for key, v := range raw {
 			switch v := v.(type) {
 			case string:
+				if strings.Contains(v, "%d") || strings.Contains(v, "%s") {
+					return nil, fmt.Errorf("ui: %s: %s must have {0} as the place of an argument", name, key)
+				}
 				w.texts[key] = v
 			case map[string]any:
 				if err := w.table(key, v); err != nil {

@@ -63,6 +63,40 @@ func TestNotes(t *testing.T) {
 	})
 }
 
+// A link shows one note to everybody who has it, and to nobody else. The moderators can close it after a report.
+func TestSharedNote(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan") // kim is a moderator
+		lan.Open("/notes/new").Press("Done", "title", "My plan", "text", "Later.").Is(200)
+		lan.Open("/notes/new").Press("Done", "title", "Rank", "text", "See [[line]] and [[my plan]].").Is(200)
+		rank := strings.TrimPrefix(lan.URL, url)
+		kim.Open(rank + "/share").Is(404)
+		lan.Click("Share with a link").Is(200).Misses("Links to this note").Sees("for 7 days").Press("Make a link", "days", "7").Is(200).Sees("it cannot be shown again", "Ends on")
+		link := strings.TrimPrefix(lan.Copy("copy"), url)
+		if !strings.HasPrefix(link, "/n/") {
+			t.Fatalf("the link is %q", link)
+		}
+		lan.Open(rank+"/share").Misses(link, "it cannot be shown again").Sees("Links to this note")
+
+		guest := uitest.NewBrowser(t, url).Open(link).Is(200).Sees("Rank", "See line and my plan.", "Lan", "because you have the link").Misses("Report", "Edit")
+		guest.Click("line").Is(200).Sees("Definition 1.1 (Line).")
+		guest.Open(rank).Sees("Password")
+		guest.Open("/n/WRONG").Is(404).Sees("does not work any more")
+		lan.Open(link).Is(200).Misses("Report")
+
+		// The case has the note and not its secret.
+		kim.Open(link).Is(200).Click("Report").Is(200).Sees("Rank").Press("Send", "reason", "spam").Is(200)
+		kim.Open("/moderation/queue").Click("Rank").Is(200).Sees("Note", "See line and my plan.").Misses(link)
+		kim.Press("Save", "kind", "hide", "reason", "This is not a place for pills.").Is(200)
+		guest.Open(link).Is(404)
+		lan.Open("/moderation").Sees("A moderator hid your text.")
+		lan.Open(rank).Is(200).Sees("Rank").Click("Share with a link").Sees("A moderator closed the links of this note").Press("Make a link").Is(403)
+		kim.Click("Decided").Click("Rank").Sees("See line and my plan.").Press("Save", "kind", "show", "reason", "It is fine.").Is(200)
+		guest.Open(link).Is(200).Sees("Rank")
+	})
+}
+
 // The script of the editor sends the same form, and gets the version, or the text when it has changes from another device.
 func TestSaves(t *testing.T) {
 	each(t, func(t *testing.T, _ *full.Site, base string) {

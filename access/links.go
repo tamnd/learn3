@@ -28,11 +28,12 @@ type Link struct {
 	Ends   time.Time // zero for no end
 }
 
-// NewLink makes a link and returns its token. Only the hash of the token is stored, so the token cannot be shown again. The caller checks that the author may share the object.
-func NewLink(tx *db.Tx, author id.ID, object ref.Ref, ends time.Time) (token string, err error) {
+// NewLink makes a link and returns it with its token. Only the hash of the token is stored, so the token cannot be shown again. The caller checks that the author may share the object.
+func NewLink(tx *db.Tx, author id.ID, object ref.Ref, ends time.Time) (l Link, token string, err error) {
 	token = rand.Text()
-	_, err = tx.Exec("INSERT INTO access_link (hash, object, author, made, ends) VALUES (?, ?, ?, ?, ?)", hash(token), object, author, time.Now(), ends)
-	return token, err
+	l = Link{Hash: hash(token), Object: object, Author: author, Made: time.Now().UTC().Truncate(time.Millisecond), Ends: ends}
+	_, err = tx.Exec("INSERT INTO access_link (hash, object, author, made, ends) VALUES (?, ?, ?, ?, ?)", l.Hash, l.Object, l.Author, l.Made, l.Ends)
+	return l, token, err
 }
 
 // OpenLink returns the object of a token. A token that ended is not found.

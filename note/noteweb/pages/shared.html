@@ -1,0 +1,11 @@
+{{define "head"}}{{template "papers"}}{{end}}
+{{define "title"}}{{template "name" .Data}}{{end}}
+{{define "main"}}{{$n := .Data}}
+<article>
+<div class="tools">{{template "person" $n.Author}}{{with $n.Report}}
+<details class="menu round"><summary aria-label="{{t "more"}}">{{icon "more"}}</summary><ul><li><a href="{{.}}">{{icon "report"}}{{t "report_note"}}</a></li></ul></details>{{end}}</div>
+<h1 class="paper">{{template "name" $n}}</h1>
+{{if $n.HTML}}<div class="text paper">{{doc $n.HTML}}</div>{{else}}<p class="quiet">{{t "no_text"}}</p>{{end}}
+<p class="quiet">{{t "shared_by_link"}} {{t "saved_at"}} {{ago $n.Saved}}.</p>
+</article>
+{{end}}

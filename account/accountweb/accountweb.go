@@ -2,7 +2,6 @@
 package accountweb
 
 import (
-	"cmp"
 	"context"
 	"embed"
 	"html/template"
@@ -489,11 +488,7 @@ type inviteData struct {
 }
 
 func (a *Web) inviteList(r *http.Request) (d inviteData, err error) {
-	// The person copies the address, so it needs the name of the site. When the host did not give it, it is the name that the browser used. A browser takes only HTTPS, except on the own computer.
-	d.Site = cmp.Or(a.s.URL(), "https://"+r.Host)
-	if h := r.Host; a.s.URL() == "" && r.TLS == nil && (strings.HasPrefix(h, "localhost") || strings.HasPrefix(h, "127.0.0.1")) {
-		d.Site = "http://" + h
-	}
+	d.Site = httpx.Site(r, a.s.URL())
 	d.List, err = a.s.Invites(r.Context(), me(r))
 	return d, err
 }

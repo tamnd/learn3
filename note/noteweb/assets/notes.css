@@ -14,6 +14,7 @@
 .paper:is(h1, h2) { margin: 0 0 1rem; font-size: 1.75rem; letter-spacing: -.01em; }
 .text.paper { font-size: 1.0625rem; line-height: 1.6; }
 .text .ref.new { color: inherit; text-decoration: underline dotted var(--ink-3) 1px; text-underline-offset: .22em; }
+.new-link { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .days { margin: 2rem 0; }
 
 .writing .tools { position: sticky; top: 0; z-index: 1; margin: 0 calc(-1 * var(--gutter)) .5rem; padding: .5rem var(--gutter); background: var(--paper); }
