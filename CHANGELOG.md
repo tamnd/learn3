@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.4.2 (2026-12-28)
+
+Cards. Choose cards from the books and write cards in your notes, and they come back before you forget them. You set the minutes for one day. `learn3 review` shows the same cards in the terminal.
+
+Run `learn3 migrate` after the update, because this version has new tables.
+
 ### Added
 
 - Cards with the schedule FSRS-6. They come from the checks, the definitions and the theorems of a book, and from your notes. You set the minutes for one day. A session goes on when the network is away for a short time, and it works with the keys 1 to 4.
