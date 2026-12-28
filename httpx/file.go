@@ -3,6 +3,7 @@ package httpx
 import (
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"time"
@@ -40,4 +41,13 @@ func Form(r *http.Request) (url.Values, error) {
 		return nil, err
 	}
 	return nil, errs.Wrap(errs.Invalid, err, "this form is broken")
+}
+
+// Zip sends a zip file with private data, which the browser stores under a name.
+func Zip(w http.ResponseWriter, name string, data []byte) error {
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	w.Header().Set("Cache-Control", "private, no-store")
+	_, err := w.Write(data)
+	return err
 }

@@ -6,8 +6,9 @@
 {{define "row"}}<li><a class="thing" href="/notes/{{.ID}}"><b>{{template "name" .}}</b> <span class="quiet when">{{if .Pinned}}<span class="mark">{{t "pinned"}}</span> {{end}}{{short .Saved}}</span>{{with .Start}} <span class="quiet start">{{doc .}}</span>{{end}}</a></li>{{end}}
 
 {{define "places"}}<nav class="tabs" aria-label="{{t "notes"}}"><ul>
-<li><a href="/notes"{{if ne . "bin"}} aria-current="page"{{end}}>{{t "notes"}}</a></li>
+<li><a href="/notes"{{if eq . "notes"}} aria-current="page"{{end}}>{{t "notes"}}</a></li>
 <li><a href="/notes/bin"{{if eq . "bin"}} aria-current="page"{{end}}>{{t "bin"}}</a></li>
+<li><a href="/notes/files"{{if eq . "files"}} aria-current="page"{{end}}>{{t "files"}}</a></li>
 </ul></nav>{{end}}
 
 {{define "inspect"}}<div class="text">{{doc .}}</div>{{end}}

@@ -53,14 +53,14 @@ func TestRoutes(t *testing.T) {
 		}
 		srv := httptest.NewServer(app.Handler())
 		t.Cleanup(srv.Close)
-		do := func(token, route, body string, want int) (out answer) {
+		raw := func(token, route, kind, body string, want int) []byte {
 			t.Helper()
 			method, path, _ := strings.Cut(route, " ")
 			r, err := http.NewRequestWithContext(t.Context(), method, srv.URL+"/api/v1"+path, strings.NewReader(body))
 			if err != nil {
 				t.Fatal(err)
 			}
-			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Content-Type", kind)
 			if token != "" {
 				r.Header.Set("Authorization", "Bearer "+token)
 			}
@@ -73,7 +73,11 @@ func TestRoutes(t *testing.T) {
 			if err != nil || resp.StatusCode != want {
 				t.Fatalf("%s: the status is %d, want %d: %s %v", route, resp.StatusCode, want, b, err)
 			}
-			if len(b) > 0 {
+			return b
+		}
+		do := func(token, route, body string, want int) (out answer) {
+			t.Helper()
+			if b := raw(token, route, "application/json", body, want); len(b) > 0 {
 				if err := json.Unmarshal(b, &out); err != nil {
 					t.Fatalf("%s: %v: %s", route, err, b)
 				}
@@ -141,5 +145,20 @@ func TestRoutes(t *testing.T) {
 		if a := do(kim, "POST "+at+"/restore", "", 200); a.Title != "Rank" {
 			t.Errorf("the note from the bin is %+v", a)
 		}
+
+		// All notes of one person go to another one.
+		zipped := string(raw(kim, "GET /notes/export", "", "", 200))
+		if a := do(lan, "GET /notes", "", 200); len(a.Items) != 0 {
+			t.Errorf("the list is %+v", a.Items)
+		}
+		if a := string(raw(lan, "POST /notes/import", "application/zip", zipped, 200)); a != `{"added":3,"there":0,"other":0,"skipped":[]}` {
+			t.Errorf("the import says %s", a)
+		}
+		if a := do(lan, "GET /notes/named?name=rank", "", 200); a.Text != "ONE\n\nTWO [[kernel]]" || a.Version != 3 {
+			t.Errorf("the note came as %+v", a)
+		}
+		raw(lan, "POST /notes/import", "application/zip", "PK\x03\x04", 422)
+		raw(lan, "POST /notes/import", "application/zip", "", 422)
+		raw("", "POST /notes/import", "application/zip", zipped, 401)
 	})
 }

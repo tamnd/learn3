@@ -47,14 +47,22 @@ type words struct {
 	Lang   string `json:"lang,omitzero"`
 }
 
-// where checks the place of a new note, and returns the name of the thing.
-func (s *Service) where(ctx context.Context, v access.Viewer, p Place) (thing string, err error) {
+// check looks at the size of the words.
+func (p Place) check() error {
 	if n := utf8.RuneCountInString(p.Quote); n > MaxQuote {
-		return "", errs.Field("quote", "a quote has at most %d characters, and this one has %d", MaxQuote, n)
+		return errs.Field("quote", "a quote has at most %d characters, and this one has %d", MaxQuote, n)
 	}
 	around := max(utf8.RuneCountInString(p.Before), utf8.RuneCountInString(p.After))
 	if all := p.Quote + p.Before + p.After + p.Lang; around > maxAround || len(p.Lang) > 20 || !utf8.ValidString(all) || strings.ContainsRune(all, 0) {
-		return "", errs.Field("place", "the place of this note is not correct")
+		return errs.Field("place", "the place of this note is not correct")
+	}
+	return nil
+}
+
+// where checks the place of a new note, and returns the name of the thing.
+func (s *Service) where(ctx context.Context, v access.Viewer, p Place) (thing string, err error) {
+	if err := p.check(); err != nil {
+		return "", err
 	}
 	if s.opt.Cards == nil {
 		return p.Ref.Key, nil

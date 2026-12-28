@@ -2,7 +2,9 @@
 package noteapi
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"time"
 
@@ -49,6 +51,8 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[unshareReq, httpx.None]("DELETE /api/v1/notes/{id}/shares/{share}", a.unshare, member, write, httpx.Summary("Delete a secret link. It stops at once"))
 	m.JSON[sharedReq, note.Shared]("GET /api/v1/shared/{secret}", a.shared, httpx.Summary("The note of a secret link"))
 	m.JSON[namedReq, note.Note]("GET /api/v1/notes/named", a.named, member, read, httpx.Summary("The note that the link [[name]] goes to, with the parameter name"))
+	m.Page("GET /api/v1/notes/export", a.export, member, read, httpx.Summary("All your notes as one zip file, with a Markdown file for each note and the old versions as JSON"))
+	m.JSON[importReq, note.Imported]("POST /api/v1/notes/import", a.bring, member, write, httpx.MaxBody(note.MaxUpload), httpx.Summary("Make notes from a zip file with Markdown files. A note that is there never changes, and a file that is equal to it is left out"))
 	m.JSON[dayReq, note.Note]("PUT /api/v1/notes/days/{day}", a.day, member, write, httpx.Summary("The page of a day, as 2027-03-01. It is made when it is not there"))
 }
 
@@ -93,6 +97,10 @@ type sharedReq struct {
 
 type namedReq struct {
 	Name string `query:"name" json:"-"`
+}
+
+type importReq struct {
+	Body io.Reader `body:"application/zip" json:"-"`
 }
 
 type dayReq struct {
@@ -187,4 +195,24 @@ func (a *API) named(ctx context.Context, r namedReq) (note.Note, error) {
 func (a *API) day(ctx context.Context, r dayReq) (note.Note, error) {
 	n, err := a.s.Day(ctx, access.From(ctx), r.Day)
 	return a.one(ctx, n, err)
+}
+
+func (a *API) export(w http.ResponseWriter, r *http.Request) error {
+	var b bytes.Buffer // an error must not leave the person with half a file
+	if err := a.s.Zip(r.Context(), access.From(r.Context()), &b); err != nil {
+		return err
+	}
+	return httpx.Zip(w, "notes.zip", b.Bytes())
+}
+
+func (a *API) bring(ctx context.Context, r importReq) (note.Imported, error) {
+	b, err := io.ReadAll(r.Body)
+	if err != nil {
+		return note.Imported{}, err
+	}
+	var u note.Upload
+	if err := u.Add("notes.zip", bytes.NewReader(b), int64(len(b))); err != nil {
+		return note.Imported{}, err
+	}
+	return a.s.Import(ctx, access.From(ctx), &u)
 }

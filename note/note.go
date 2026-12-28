@@ -122,6 +122,7 @@ type Note struct {
 	Closed  bool      `json:"closed,omitzero"`  // a moderator closed its links
 	Merged  bool      `json:"merged,omitzero"`  // the answer to a save: the text has changes from another device too
 	Place   *Place    `json:"place,omitzero"`   // what the note is about
+	Front   string    `json:"front,omitzero"`   // lines for another program, from the top of the file that the note came from
 }
 
 // List is a part of the notes of a person, the one that was saved last first.
@@ -148,12 +149,21 @@ type row struct {
 	Closed      bool
 	About       ref.Ref
 	Place       string
+	Made        time.Time // zero when it is the time of the id
+	Front       string
 }
 
-const columns = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, t.body, t.html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted, t.closed, t.about, t.place"
+const columns = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, t.body, t.html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted, t.closed, t.about, t.place, t.made, t.front"
 
 func (n row) note() Note {
-	return Note{ID: n.ID, Kind: n.Kind, Title: n.Title, Name: n.Slug, Start: n.Start, Text: n.Body, HTML: n.HTML, Version: n.Version, Pinned: n.Pinned, At: n.ID.Time(), Saved: n.Saved.Time(), Deleted: n.Deleted, Closed: n.Closed, Place: n.place()}
+	return Note{ID: n.ID, Kind: n.Kind, Title: n.Title, Name: n.Slug, Start: n.Start, Text: n.Body, HTML: n.HTML, Version: n.Version, Pinned: n.Pinned, At: n.at(), Saved: n.Saved.Time(), Deleted: n.Deleted, Closed: n.Closed, Place: n.place(), Front: n.Front}
+}
+
+func (n row) at() time.Time {
+	if n.Made.IsZero() {
+		return n.ID.Time()
+	}
+	return n.Made
 }
 
 var (
@@ -177,8 +187,11 @@ type written struct {
 	doc               *doc.Doc
 }
 
+// lines makes all ends of lines the same.
+var lines = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\x00", "")
+
 func (s *Service) read(text string) (w written, err error) {
-	w.body = strings.NewReplacer("\r\n", "\n", "\x00", "").Replace(strings.ToValidUTF8(text, ""))
+	w.body = lines.Replace(strings.ToValidUTF8(text, ""))
 	if n := utf8.RuneCountInString(w.body); n > MaxText {
 		return w, errs.Field("text", "a note has at most %d characters, and this one has %d", MaxText, n)
 	}
@@ -288,7 +301,7 @@ func (s *Service) list(ctx context.Context, v access.Viewer, before id.ID, where
 		args = append(args, before)
 	}
 	// A list needs no text, and a text can be long.
-	const short = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, '' AS body, '' AS html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted, t.closed, t.about, t.place"
+	const short = "t.id, t.author, t.aud, t.aud_id, t.kind, t.slug, t.title, '' AS body, '' AS html, t.html_v, t.start, t.version, t.pinned, t.saved, t.deleted, t.closed, t.about, t.place, t.made, '' AS front"
 	var rows []row
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		rows, err = tx.All[row]("SELECT "+short+" FROM note_note t WHERE t.author = ? AND "+where+" ORDER BY t.saved DESC LIMIT ?", append(append(all, args...), PageSize+1)...)

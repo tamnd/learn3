@@ -81,7 +81,34 @@ changed = "The text changed since you wrote this."
 show = "Show"
 open = "Open"
 remove = "Delete"
+files = "Files"
+bring_in = "Bring notes in"
+bring_in_text = "Choose Markdown files, or one zip file with a whole folder, as a vault of Obsidian. Links between the notes, tags and dates stay. The notes that you have here never change."
+bring_in_now = "Bring them in"
+take_out = "Take your notes out"
+take_out_text = "You get one zip file with a Markdown file for each note, and with all old versions. Other programs can read the notes, and another site with learn3 can take them in."
+take_out_now = "Download"
 
 [link_days]
 one = "for {0} day"
 other = "for {0} days"
+
+[came_in]
+one = "{0} note came in."
+other = "{0} notes came in."
+
+[were_there]
+one = "{0} note was here already."
+other = "{0} notes were here already."
+
+[left_out]
+one = "{0} file is not a note."
+other = "{0} files are not notes."
+
+[not_in]
+one = "{0} file did not come in:"
+other = "{0} files did not come in:"
+
+[not_named]
+one = "And {0} more."
+other = "And {0} more."

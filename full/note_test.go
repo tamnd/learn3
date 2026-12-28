@@ -1,6 +1,8 @@
 package full_test
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/json/v2"
 	"io"
 	"net/http"
@@ -60,6 +62,40 @@ func TestNotes(t *testing.T) {
 		kim.Press("Move to the bin").Open("/notes/bin").Click("Empty the bin").Is(200).Press("Empty the bin").Sees("The bin is empty.")
 		kim.Open(rank).Is(404)
 		kim.Open("/notes/new").Press("Done").Is(422).Sees("A note has a title with a letter or a number in it")
+	})
+}
+
+// The notes of one person go out as files, and a zip file with files of another program comes in.
+func TestNoteFiles(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		kim := enter(t, site, url, "kim", "Kim")
+		var b bytes.Buffer
+		z := zip.NewWriter(&b)
+		for name, text := range map[string]string{
+			"Vault/Rank.md":     "---\ntags: [exam]\n---\nSee [[kernel]] and [[My plan]].",
+			"Vault/My plan.md":  "Later.",
+			"Vault/long.md":     strings.Repeat("a", note.MaxText+1),
+			"Vault/picture.png": "x",
+		} {
+			w, err := z.Create(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write([]byte(text)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := z.Close(); err != nil {
+			t.Fatal(err)
+		}
+		kim.Open("/notes").Click("Files").Is(200).Sees("Bring notes in")
+		kim.Attach("files", b.Bytes()).Press("Bring them in").Is(200).Sees("2 notes came in. 1 file is not a note.", "1 file did not come in:", "Vault/long.md", "A note has at most 100000 characters")
+		kim.Open("/notes").Sees("Rank", "My plan").Click("Rank").Sees("See kernel and My plan.", "#exam").Click("My plan").Sees("Later.")
+		kim.Open("/notes/files").Attach("files", b.Bytes()).Press("Bring them in").Is(200).Sees("0 notes came in. 2 notes were here already.")
+		kim.Attach("files", []byte("text")).Press("Bring them in").Is(422).Sees("There is no Markdown file in this.")
+		kim.Press("Bring them in").Is(422).Sees("There is no Markdown file in this.")
+		uitest.NewBrowser(t, url).Open("/notes/files").Sees("Password")
 	})
 }
 

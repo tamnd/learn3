@@ -54,15 +54,7 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (Note, e
 		if err := s.claim(tx, &n); err != nil {
 			return err
 		}
-		_, err := tx.Exec("INSERT INTO note_note (id, author, aud, aud_id, kind, slug, title, body, html, html_v, start, version, pinned, saved, deleted, about, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, 0, ?, ?)",
-			n.ID, n.Author, n.Level, n.Space, string(n.Kind), n.Slug, n.Title, n.Body, n.HTML, n.HTMLVersion, n.Start, n.Saved, n.About, n.Place)
-		if err != nil {
-			return err
-		}
-		if err := s.link(tx, n, w.doc); err != nil {
-			return err
-		}
-		return s.event(tx, "note.created", n, w.doc)
+		return s.insert(tx, n, w.doc)
 	})
 	if err != nil {
 		return Note{}, err
@@ -70,31 +62,71 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (Note, e
 	return n.note(), nil
 }
 
+// insert stores a new note that has its name.
+func (s *Service) insert(tx *db.Tx, n row, d *doc.Doc) error {
+	_, err := tx.Exec("INSERT INTO note_note (id, author, aud, aud_id, kind, slug, title, body, html, html_v, start, version, pinned, saved, deleted, about, place, made, front) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		n.ID, n.Author, n.Level, n.Space, string(n.Kind), n.Slug, n.Title, n.Body, n.HTML, n.HTMLVersion, n.Start, n.Version, n.Pinned, n.Saved, n.Deleted, n.About, n.Place, n.Made, n.Front)
+	if err != nil {
+		return err
+	}
+	if err := s.link(tx, n, d); err != nil {
+		return err
+	}
+	if !n.Deleted.IsZero() {
+		return nil // it goes into the bin, so nobody hears about it
+	}
+	return s.event(tx, "note.created", n, d)
+}
+
+// base is the name that comes from the title.
+func (n row) base() string {
+	if n.Kind == Margin {
+		return "margin-" + doc.Slug(n.Title)
+	}
+	return doc.Slug(n.Title)
+}
+
 // claim gives a note its name and its kind. The name comes from the title. A number goes behind it when another note has the name now, and a name that is only the old name of a note is free.
 func (s *Service) claim(tx *db.Tx, n *row) error {
-	base := doc.Slug(n.Title)
-	if n.Kind == Margin {
-		base = "margin-" + base
-	}
+	base := n.base()
 	for i := 1; ; i++ {
-		n.Slug = base
-		if n.Kind != Margin {
-			n.Kind = Page
-		}
+		name := base
 		if i > 1 {
-			n.Slug += "-" + strconv.Itoa(i)
-		} else if day(base) {
+			name += "-" + strconv.Itoa(i)
+		}
+		if ok, err := take(tx, n, name); ok || err != nil {
+			return err
+		}
+	}
+}
+
+// claimAs is claim for a note that had a name before. It gets the same name back when it is free and comes from the title.
+func (s *Service) claimAs(tx *db.Tx, n *row, name string) error {
+	if number, ok := strings.CutPrefix(name, n.base()+"-"); ok {
+		if _, err := strconv.ParseUint(number, 10, 31); err == nil {
+			if ok, err := take(tx, n, name); ok || err != nil {
+				return err
+			}
+		}
+	}
+	return s.claim(tx, n)
+}
+
+// take gives a name to a note, when no other note has it now.
+func take(tx *db.Tx, n *row, name string) (bool, error) {
+	taken, err := tx.One[int]("SELECT COUNT(*) FROM note_name m JOIN note_note t ON t.id = m.note WHERE m.author = ? AND m.name = ? AND t.id <> ? AND t.slug = m.name AND t.deleted = 0", n.Author, name, n.ID)
+	if err != nil || taken > 0 {
+		return false, err
+	}
+	n.Slug = name
+	if n.Kind != Margin {
+		n.Kind = Page
+		if day(name) {
 			n.Kind = Log
 		}
-		taken, err := tx.One[int]("SELECT COUNT(*) FROM note_name m JOIN note_note t ON t.id = m.note WHERE m.author = ? AND m.name = ? AND t.id <> ? AND t.slug = m.name AND t.deleted = 0", n.Author, n.Slug, n.ID)
-		if err != nil {
-			return err
-		}
-		if taken == 0 {
-			_, err = tx.Exec("INSERT INTO note_name (author, name, note) VALUES (?, ?, ?) ON CONFLICT (author, name) DO UPDATE SET note = excluded.note", n.Author, n.Slug, n.ID)
-			return err
-		}
 	}
+	_, err = tx.Exec("INSERT INTO note_name (author, name, note) VALUES (?, ?, ?) ON CONFLICT (author, name) DO UPDATE SET note = excluded.note", n.Author, name, n.ID)
+	return err == nil, err
 }
 
 // Day returns the page of a day, as "2027-03-01", and makes it when it is not there.
