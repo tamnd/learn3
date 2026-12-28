@@ -1,7 +1,7 @@
 {{define "title"}}{{t "settings"}}{{end}}
 {{define "main"}}
 <h1>{{t "settings"}}</h1>
-{{template "settings" "profile"}}
+{{if .Single}}{{template "settings_single" "profile"}}{{else}}{{template "settings" "profile"}}{{end}}
 {{template "problem" .}}
 {{if eq .Done "profile"}}<p class="done" role="status">{{t "saved"}}</p>{{end}}
 {{if eq .Done "picture"}}<p class="done" role="status">{{t "picture_saved"}}</p>{{end}}
@@ -27,8 +27,8 @@
 <label for="bio">{{t "bio"}}</label>
 <textarea id="bio" name="bio" aria-describedby="bio_hint" {{wrong . "bio"}}>{{.Data.Bio}}</textarea>
 <p class="hint" id="bio_hint">{{t "bio_hint"}}</p>
-<label class="check"><input type="checkbox" name="approves"{{if .Data.Approves}} checked{{end}}> {{t "approves"}}</label>
-<p class="hint">{{t "approves_hint"}}</p>
+{{if not .Single}}<label class="check"><input type="checkbox" name="approves"{{if .Data.Approves}} checked{{end}}> {{t "approves"}}</label>
+<p class="hint">{{t "approves_hint"}}</p>{{end}}
 <p class="actions"><button class="main">{{t "save"}}</button></p>
 </form>
 {{end}}

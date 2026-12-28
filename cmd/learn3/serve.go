@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"github.com/tamnd/learn3/db"
 	_ "github.com/tamnd/learn3/db/postgres" // postgres:// in --database
 	_ "github.com/tamnd/learn3/db/sqlite"   // sqlite: in --database
+	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/full"
 	"github.com/tamnd/learn3/mail"
 )
@@ -66,7 +68,7 @@ func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error
 	}
 	out.Site, err = full.New(full.Options{
 		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url, Mail: letters,
-		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets,
+		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets, Features: s.parts, Single: s.single,
 		More: []learn3.Feature{nightly{s, files, log}},
 	})
 	if err != nil {
@@ -116,12 +118,20 @@ func serve(ctx context.Context, args []string, env func(string) string, stderr i
 	}
 	defer site.Close()
 	app := site.App
-	if err := app.Ready(ctx); err != nil {
-		return fmt.Errorf("%w. Run learn3 migrate with the same settings", err)
+	if !s.single {
+		if err := ready(ctx, site); err != nil {
+			return err
+		}
 	}
 	l, err := new(net.ListenConfig).Listen(ctx, "tcp", s.listen)
 	if err != nil {
 		return err
+	}
+	defer l.Close() //nolint:errcheck // the server closes it before
+	if s.single {
+		if err := prepare(ctx, s, site, l.Addr(), log); err != nil {
+			return err
+		}
 	}
 	srv := &http.Server{
 		Handler:           handler(app),
@@ -151,6 +161,47 @@ func serve(ctx context.Context, args []string, env func(string) string, stderr i
 		errWork = nil
 	}
 	return errors.Join(errStop, errServe, errWork)
+}
+
+// prepare makes the tables and the account for one person who has not run any other command.
+func prepare(ctx context.Context, s settings, site *site, at net.Addr, log *slog.Logger) error {
+	if a, ok := at.(*net.TCPAddr); !ok || !a.IP.IsLoopback() {
+		return fmt.Errorf("--single has no sign-in, so it does not listen on %s, which other computers can reach. Leave --listen out, or use 127.0.0.1", at)
+	}
+	_, err := site.Accounts.Sole(ctx) // a new database has no tables, which is an error too
+	if site.App.Ready(ctx) != nil {
+		if err == nil && s.backups != "" {
+			name, _, err := s.writeBackup(ctx, site.files)
+			if err != nil {
+				return fmt.Errorf("the backup before the migrations: %w", err)
+			}
+			log.Info("backup is ready", "file", name)
+		}
+		if _, err := site.App.Migrate(ctx); err != nil {
+			return err
+		}
+		_, err = site.Accounts.Sole(ctx)
+	}
+	switch errs.KindOf(err) {
+	case errs.NotFound:
+		// Nobody needs the password, because there is no sign-in. "learn3 user password learner" gives a new one.
+		_, err = site.Accounts.Add(ctx, "learner", "Learner", rand.Text()+rand.Text(), account.Owner)
+	case errs.Conflict:
+		err = fmt.Errorf("%w, so start the server without --single", err)
+	}
+	if err != nil {
+		return err
+	}
+	log.Info("there is no sign-in: each program on this computer has the rights of the only account")
+	return nil
+}
+
+// ready returns an error when the database needs migrations.
+func ready(ctx context.Context, site *site) error {
+	if err := site.App.Ready(ctx); err != nil {
+		return fmt.Errorf("%w. Run learn3 migrate with the same settings", err)
+	}
+	return nil
 }
 
 // handler adds the two addresses for the machine that watches the server: /healthz says that the process lives, and /readyz says that it can work.

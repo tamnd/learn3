@@ -19,6 +19,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/tamnd/learn3/full"
 )
 
 func none(string) string { return "" }
@@ -122,19 +124,9 @@ func TestServe(t *testing.T) {
 		}
 	}
 
-	ctx, cancel := context.WithCancel(t.Context())
-	log, done := new(screen), make(chan error, 1)
-	go func() { done <- run(ctx, serve, none, nil, io.Discard, log) }()
-	address := regexp.MustCompile(`http://127\.0\.0\.1:\d+`)
-	var base string
-	for end := time.Now().Add(20 * time.Second); base == ""; base = address.FindString(log.String()) {
-		if time.Now().After(end) {
-			t.Fatalf("the server did not start: %s", log)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	base, _, stop := started(t, serve...)
 	for path, status := range map[string]int{"/healthz": 200, "/readyz": 200, "/api/v1/openapi.json": 200, "/nothing": 404, "/": 200, "/signin": 200, "/api/v1/account": 401} {
-		r, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path, nil)
+		r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+path, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -147,8 +139,7 @@ func TestServe(t *testing.T) {
 			t.Errorf("%s: got %d, want %d", path, resp.StatusCode, status)
 		}
 	}
-	cancel()
-	if err := <-done; err != nil {
+	if err := stop(); err != nil {
 		t.Errorf("the server ended with %v", err)
 	}
 }
@@ -271,5 +262,98 @@ func TestCompareEditions(t *testing.T) {
 		if got := compareEditions(c.a, c.b); got != c.want {
 			t.Errorf("%s and %s give %d", c.a, c.b, got)
 		}
+	}
+}
+
+// started runs a command that has a server until the end of the test, and returns the address and a function that stops it.
+func started(t *testing.T, args ...string) (base string, log *screen, stop func() error) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	log, done := new(screen), make(chan error, 1)
+	go func() { done <- run(ctx, args, none, nil, io.Discard, log) }()
+	stop = func() error { cancel(); return <-done }
+	address := regexp.MustCompile(`http://127\.0\.0\.1:\d+`)
+	for end := time.Now().Add(20 * time.Second); base == ""; base = address.FindString(log.String()) {
+		if time.Now().After(end) {
+			t.Fatalf("the server did not start: %s, %v", log, stop())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	return base, log, stop
+}
+
+// One command is enough for one person, also after a new version brought migrations.
+func TestSingle(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	single := []string{"serve", "--single", "--data", dir, "--listen", "127.0.0.1:0"}
+	get := func(base, path, want string) {
+		t.Helper()
+		r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != http.StatusOK || !strings.Contains(string(b), want) {
+			t.Errorf("%s: %d %v %.300s", path, resp.StatusCode, err, b)
+		}
+	}
+	base, _, stop := started(t, single...)
+	get(base, "/api/v1/account", `"learner"`)
+	get(base, "/healthz", "ok")
+	if err := stop(); err != nil {
+		t.Fatal(err)
+	}
+	backups := func() []string { list, _ := filepath.Glob(filepath.Join(dir, "backups", "*.zip")); return list }
+	if list := backups(); len(list) > 0 {
+		t.Errorf("a new site has backups: %v", list)
+	}
+
+	// The same person comes back. A feature that was not there before has migrations, and the backup is older than them.
+	base, _, stop = started(t, append(single, "--features", strings.Join(full.Parts(), ","))...)
+	get(base, "/lists", "Learner")
+	if err := stop(); err != nil {
+		t.Fatal(err)
+	}
+	if list := backups(); len(list) != 1 {
+		t.Errorf("the backups are %v", list)
+	}
+
+	for _, c := range []struct {
+		want string
+		args []string
+	}{
+		{"other computers can reach", []string{"--listen", ":0"}},
+		{"cannot go together with url", []string{"--url", "https://learn.example"}},
+		{"cannot go together with url", []string{"--proxies", "127.0.0.1"}},
+	} {
+		var out bytes.Buffer
+		if err := run(t.Context(), append(single, c.args...), none, nil, io.Discard, &out); err == nil || !strings.Contains(out.String()+err.Error(), c.want) {
+			t.Errorf("%v: %v %s", c.args, err, &out)
+		}
+	}
+	if err := run(t.Context(), []string{"user", "add", "lan", "--data", dir}, none, strings.NewReader("a long secret of lan\n"), io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(t.Context(), single, none, nil, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "without --single") {
+		t.Errorf("a site of two people: %v", err)
+	}
+}
+
+func TestFeatures(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	var out bytes.Buffer
+	if err := run(t.Context(), []string{"migrate", "--data", dir, "--features", "account, blog"}, none, nil, &out, io.Discard); err != nil || !strings.Contains(out.String(), "blog 0001") || strings.Contains(out.String(), "post ") {
+		t.Errorf("migrate: %v\n%s", err, &out)
+	}
+	if err := run(t.Context(), []string{"pack", "list", "--data", dir, "--features", "account,blog"}, none, nil, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "no library") {
+		t.Errorf("pack: %v", err)
+	}
+	if err := run(t.Context(), []string{"migrate", "--data", dir, "--features", "blog"}, none, nil, io.Discard, &out); err == nil || !strings.Contains(out.String(), "blog needs account") {
+		t.Errorf("a feature that needs another: %v\n%s", err, &out)
 	}
 }

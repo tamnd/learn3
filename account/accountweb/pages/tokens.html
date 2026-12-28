@@ -1,7 +1,7 @@
 {{define "title"}}{{t "tab_tokens"}}{{end}}
 {{define "main"}}
 <h1>{{t "settings"}}</h1>
-{{template "settings" "tokens"}}
+{{if .Single}}{{template "settings_single" "tokens"}}{{else}}{{template "settings" "tokens"}}{{end}}
 {{template "problem" .}}
 {{if eq .Done "token_end"}}<p class="done" role="status">{{t "token_ended"}}</p>{{end}}
 {{with .Data.New}}<div class="done" role="status"><p>{{t "token_made"}}</p><p><code class="copy">{{.}}</code></p></div>{{end}}

@@ -65,8 +65,8 @@ func user(ctx context.Context, args []string, env func(string) string, stdin io.
 		return err
 	}
 	defer site.Close()
-	if err := site.App.Ready(ctx); err != nil {
-		return fmt.Errorf("%w. Run learn3 migrate with the same settings", err)
+	if err := ready(ctx, site); err != nil {
+		return err
 	}
 	accounts := site.Accounts
 	switch do {
