@@ -34,6 +34,26 @@ type world struct {
 	ctx context.Context
 	d   *db.DB
 	now time.Time
+
+	people people
+}
+
+type others = access.People
+
+// people are the open accounts.
+type people struct {
+	others
+	closed id.ID
+}
+
+func (p *people) People(_ context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
+	out := map[id.ID]access.Person{}
+	for _, x := range ids {
+		if x != p.closed {
+			out[x] = access.Person{ID: x, Handle: fmt.Sprint("person", x)}
+		}
+	}
+	return out, nil
 }
 
 func each(t *testing.T, fn func(w *world)) {
@@ -50,12 +70,12 @@ func each(t *testing.T, fn func(w *world)) {
 			}
 			return out, nil
 		}
-		w.Service, err = New(d, Options{Cards: cards, Subject: "math", Now: func() time.Time { return w.now }, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
+		w.Service, err = New(d, Options{People: &w.people, Cards: cards, Subject: "math", Now: func() time.Time { return w.now }, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		fn(w)
-	}, db.Set{Feature: "note", FS: files}, event.Migrations)
+	}, db.Set{Feature: "note", FS: files}, event.Migrations, access.Migrations)
 }
 
 func (w *world) create(title, text string) Note {

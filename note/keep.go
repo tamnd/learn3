@@ -14,6 +14,7 @@ import (
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/job"
+	"github.com/tamnd/learn3/ref"
 )
 
 // binTime is how long a deleted note stays in the bin.
@@ -88,8 +89,17 @@ func (s *Service) Jobs() []job.Job {
 
 // purge deletes the notes that a query finds, with everything about them.
 func purge(tx *db.Tx, query string, arg any) error {
-	for _, q := range []string{"DELETE FROM note_version WHERE note IN (", "DELETE FROM note_link WHERE note IN (", "DELETE FROM note_name WHERE note IN (", "DELETE FROM note_note WHERE id IN ("} {
-		if _, err := tx.Exec(q+query+")", arg); err != nil {
+	list, err := tx.All[id.ID](query, arg)
+	if err != nil || len(list) == 0 {
+		return err
+	}
+	for _, note := range list {
+		if err := access.DeleteLinksOf(tx, ref.Of(ref.Note, note)); err != nil {
+			return err
+		}
+	}
+	for _, q := range []string{"DELETE FROM note_version WHERE note", "DELETE FROM note_link WHERE note", "DELETE FROM note_name WHERE note", "DELETE FROM note_note WHERE id"} {
+		if _, err := tx.Exec(q+" {{in ids}}", db.List(list)); err != nil {
 			return err
 		}
 	}

@@ -163,7 +163,11 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	moderators, err = moderate.New(opt.DB, moderate.Options{People: accounts, Cards: cards, IDs: ids, Things: map[ref.Kind]moderate.Things{ref.Post: posts, ref.User: accounts}})
+	notes, err := note.New(opt.DB, note.Options{People: accounts, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed})
+	if err != nil {
+		return nil, err
+	}
+	moderators, err = moderate.New(opt.DB, moderate.Options{People: accounts, Cards: cards, IDs: ids, Things: map[ref.Kind]moderate.Things{ref.Post: posts, ref.User: accounts, ref.Note: notes, note.SharedKind: notes}})
 	if err != nil {
 		return nil, err
 	}
@@ -204,9 +208,13 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
+	noteWeb, err := noteweb.New(notes, shell, noteweb.Options{URL: opt.URL, Report: true})
+	if err != nil {
+		return nil, err
+	}
 	moderateWeb, err = moderateweb.New(moderators, shell, moderateweb.Options{
 		People: accounts.Anybody, Cards: cards,
-		Show: map[ref.Kind]func(r *http.Request, object ref.Ref) (template.HTML, error){ref.Post: postWeb.Inspect},
+		Show: map[ref.Kind]func(r *http.Request, object ref.Ref) (template.HTML, error){ref.Post: postWeb.Inspect, ref.Note: noteWeb.Inspect},
 		Closed: func(r *http.Request, handle, password string) (id.ID, error) {
 			return accounts.Closed(r.Context(), handle, password, accountapi.Device(r.Context(), r.UserAgent()))
 		},
@@ -245,14 +253,6 @@ func New(opt Options) (*Site, error) {
 	contentWeb, err := libraryweb.New(content, shell, libraryweb.Options{Write: "/posts/new", Posts: func(r *http.Request, thing ref.Ref) (template.HTML, error) {
 		return postWeb.About(r, thing, about(thing))
 	}})
-	if err != nil {
-		return nil, err
-	}
-	notes, err := note.New(opt.DB, note.Options{Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed})
-	if err != nil {
-		return nil, err
-	}
-	noteWeb, err := noteweb.New(notes, shell)
 	if err != nil {
 		return nil, err
 	}

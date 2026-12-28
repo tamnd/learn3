@@ -153,7 +153,7 @@ button.bad, .menu li button.bad { color: var(--bad); }
 button.round, .round > summary { width: 2.25rem; height: 2.25rem; padding: 0; justify-content: center; background: var(--fill); border-radius: 50%; }
 .round > summary:hover { background: var(--fill-2); }
 .hint { margin: .4rem 0 0; color: var(--ink-3); font-size: .8125rem; }
-.problem, .done { padding: .75rem 1rem; border-radius: var(--round); }
+.problem, .done { margin: 0 0 1rem; padding: .75rem 1rem; border-radius: var(--round); }
 .problem { background: var(--bad-soft); color: var(--bad); }
 .done { background: var(--accent-soft); }
 .done > :last-child { margin: 0; }

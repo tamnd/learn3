@@ -143,15 +143,22 @@ func card(note id.ID, title string) ref.Card {
 	return ref.Card{Ref: ref.Of(ref.Note, note), Title: title, URL: "/notes/" + note.String()}
 }
 
-// Kinds returns the kind of a note.
-func (s *Service) Kinds() []ref.Kind { return []ref.Kind{ref.Note} }
+// Kinds returns the kind of a note, and the kind of a link to one.
+func (s *Service) Kinds() []ref.Kind { return []ref.Kind{ref.Note, SharedKind} }
 
-// Resolve makes cards for the notes of the viewer.
+// Resolve makes cards for the notes of the viewer, and for the links that the viewer has.
 func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
 	out := map[ref.Ref]ref.Card{}
 	var list []id.ID
 	for _, r := range refs {
-		if i, ok := r.ID(); ok {
+		if r.Kind == SharedKind {
+			n, _, err := s.open(ctx, r.Key)
+			if err == nil {
+				out[r] = ref.Card{Ref: r, Title: n.Title, URL: "/n/" + r.Key, Author: n.Author}
+			} else if errs.KindOf(err) != errs.NotFound {
+				return nil, err
+			}
+		} else if i, ok := r.ID(); ok {
 			list = append(list, i)
 		}
 	}

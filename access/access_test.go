@@ -139,11 +139,11 @@ func TestLinks(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		note := ref.Of(ref.Note, 9)
 		err := d.Write(t.Context(), func(tx *db.Tx) error {
-			tok, err := access.NewLink(tx, 1, note, time.Time{})
+			made, tok, err := access.NewLink(tx, 1, note, time.Time{})
 			if err != nil {
 				return err
 			}
-			old, err := access.NewLink(tx, 1, note, time.Now().Add(-time.Second))
+			_, old, err := access.NewLink(tx, 1, note, time.Now().Add(-time.Second))
 			if err != nil {
 				return err
 			}
@@ -158,6 +158,9 @@ func TestLinks(t *testing.T) {
 			list, err := access.Links(tx, note)
 			if err != nil || len(list) != 2 {
 				t.Fatalf("Links = %v, %v", list, err)
+			}
+			if made.Hash == "" || made.Hash != list[0].Hash && made.Hash != list[1].Hash {
+				t.Errorf("the new link %+v is not in %+v", made, list)
 			}
 			if err := access.DeleteLink(tx, 2, list[0].Hash); !errors.Is(err, errs.ErrNotFound) {
 				t.Errorf("another person deletes a link: %v", err)

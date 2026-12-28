@@ -1,0 +1,20 @@
+{{define "head"}}{{template "papers"}}{{end}}
+{{define "title"}}{{t "share"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<p class="quiet"><a href="/notes/{{$d.ID}}">{{t "back"}}</a></p>
+<h1>{{t "share"}}</h1>
+{{template "problem" .}}
+{{with $d.New}}<div class="done" role="status"><p>{{t "link_made"}}</p>
+<p class="new-link"><code class="copy">{{.}}</code> <button type="button" data-copy="{{.}}" data-done="{{t "copied"}}" hidden>{{t "copy"}}</button></p></div>{{end}}
+<p><b>{{template "name" $d}}</b>. {{t "share_text"}}</p>
+{{if $d.Closed}}<p><b>{{t "links_closed"}}</b></p>{{end}}
+<form class="actions" method="post" action="/notes/{{$d.ID}}/share">
+<label>{{t "link_time"}} <select name="days">{{range $d.Times}}<option value="{{.}}"{{if eq . $d.Days}} selected{{end}}>{{if .}}{{t "link_days" .}}{{else}}{{t "link_always"}}{{end}}</option>{{end}}</select></label>
+<button class="main">{{t "make_link"}}</button>
+</form>
+{{if $d.Links}}<section><h2>{{t "links"}}</h2>
+<ul class="rows">
+{{range $d.Links}}<li class="row"><span>{{t "link_from"}} {{date .Made}}<br><span class="quiet">{{if .Ends.IsZero}}{{t "link_open"}}{{else}}{{t "link_ends"}} {{date .Ends}}{{end}}</span></span>
+<form method="post" action="/notes/{{$d.ID}}/share/{{.ID}}/delete"><button>{{t "link_delete"}}</button></form></li>
+{{end}}</ul></section>{{end}}
+{{end}}
