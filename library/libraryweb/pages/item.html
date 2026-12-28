@@ -5,10 +5,11 @@
 {{if $d.Talk.Older}}<h1><a href="?">{{$d.Name}}</a></h1>{{else}}<h1 class="hide">{{$d.Name}}</h1>
 <div class="text book" lang="{{$d.In}}">{{$d.Text}}</div>
 <p class="ways"><a href="{{$d.Section.URL}}">{{t "in_the_text"}} {{with $d.Section.Number}}{{.}} {{end}}{{$d.Section.Name.HTML}}</a>{{template "write" $d.Write}}</p>
-{{range $d.Answers}}<details class="behind"><summary>{{template "kind" .Kind}}</summary>
-<div id="{{.Kind}}" class="text book answer" lang="{{.In}}">{{.Text}}</div>
+{{if $d.Work}}{{$d.Work}}
+{{else}}{{range $d.Answers}}<details class="behind"><summary>{{template "kind" .Kind}}</summary>
+{{template "answer" .}}
 </details>
-{{end}}{{with $d.Lean}}<details class="behind"><summary>{{template "kind" "lean"}}</summary>
+{{end}}{{end}}{{with $d.Lean}}<details class="behind"><summary>{{template "kind" "lean"}}</summary>
 <div id="lean" class="text book answer">{{range .}}
 <pre><code>{{.Statement}}</code></pre>
 <p class="quiet facts"><span>{{if eq .State "complete"}}{{t "lean_complete"}}{{else if eq .State "open"}}{{t "lean_open"}}{{else}}{{t "lean_stated"}}{{end}}</span> {{if .URL}}<a href="{{.URL}}" rel="noopener">{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}</p>{{end}}

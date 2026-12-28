@@ -1,0 +1,7 @@
+{{define "title"}}{{t "your_solution"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1><a href="{{$d.URL}}">{{$d.Heading}}</a></h1>
+{{template "problem" .}}
+{{with $d.Form.Other}}{{template "write_other" .}}{{end}}
+<section class="work">{{template "write" .}}</section>
+{{end}}

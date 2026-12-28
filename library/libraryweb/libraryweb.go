@@ -35,6 +35,12 @@ type Options struct {
 	// Notes returns the notes of the viewer on a page as HTML. The page is about one thing, and a section shows others, as its theorems. Without it, the pages have no notes.
 	Notes func(r *http.Request, page ref.Ref, others ...ref.Ref) (template.HTML, error)
 
+	// Practice returns the place where the viewer works on an exercise, as HTML. It gets the hint and the solution, each empty when there is none, and shows them at the right moment. The page of an exercise has it in the place of the hint and the solution. An empty result, as for a visitor, leaves them as they are.
+	Practice func(r *http.Request, exercise ref.Ref, hint, solution template.HTML) (template.HTML, error)
+
+	// Tries returns the words of the link from an exercise in the text to its page, as "Try it" or "Solved". An exercise without words, as for a visitor, has the links to its hint and its solution.
+	Tries func(r *http.Request, exercises ...ref.Ref) (map[ref.Ref]string, error)
+
 	// Articles returns a section with the articles that explain a concept as HTML, empty when there are none. Without it, the page of a concept has no articles.
 	Articles func(r *http.Request, concept ref.Ref) (template.HTML, error)
 }

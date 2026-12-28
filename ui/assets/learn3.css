@@ -276,6 +276,12 @@ button.count-of:hover { background: var(--fill-2); }
 .seen { padding: .1rem 0; color: var(--ink-3); font-size: .8125rem; text-align: center; }
 .said { white-space: pre-line; overflow-wrap: anywhere; }
 .rows .said, .told p { margin: .25rem 0; }
+/* The work on an exercise. */
+.work { margin-top: 2rem; scroll-margin-top: 4rem; }
+.work .actions { margin: 1rem 0 .5rem; }
+.work .hint button { min-height: 0; padding: .25rem .4rem; background: none; color: var(--accent); font-size: inherit; }
+.work button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.work .behind { margin-top: 1rem; }
 .told { scroll-margin-top: 1rem; }
 .told + .told { margin-top: .75rem; }
 .told summary { width: fit-content; color: var(--ink-3); cursor: pointer; }
