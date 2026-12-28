@@ -13,6 +13,7 @@
 <li><form method="post" action="/notes/{{$n.ID}}/delete"><button class="bad">{{icon "delete"}}{{t "delete"}}</button></form></li>
 </ul></details>{{end}}</div>
 <h1 class="paper">{{template "name" $n}}</h1>
+{{with $n.Place}}{{template "place" .}}{{end}}
 {{if not $n.Earlier}}{{if $n.Text}}<div class="text paper">{{doc $n.HTML}}</div>{{else}}<p class="quiet">{{t "no_text"}}</p>{{end}}{{end}}
 </article>
 {{if $n.Last}}<nav class="days row" aria-label="{{t "other_days"}}"><a href="/log/{{$n.Last}}">{{t "day_before"}}</a> <a href="/log/{{$n.Next}}">{{t "day_after"}}</a></nav>{{end}}

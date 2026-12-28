@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/tamnd/learn3/access"
@@ -17,6 +18,7 @@ import (
 type Draft struct {
 	Title string `json:"title"`
 	Text  string `json:"text"`
+	Place *Place `json:"place,omitzero"` // what the note is about. Then a note without a title has the one of the place, and the text can be empty
 }
 
 // Create makes a note. A note with a date as its title is the page of that day.
@@ -28,20 +30,32 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (Note, e
 	if err != nil {
 		return Note{}, err
 	}
-	if d.Title, err = title(d.Title, w); err != nil {
+	n := row{ID: s.opt.IDs.Next(), Author: v.User, Kind: Page, Body: w.body, HTML: w.html, HTMLVersion: doc.Version, Version: 1}
+	if d.Place != nil && !d.Place.Ref.IsZero() {
+		thing, err := s.where(ctx, v, *d.Place)
+		if err != nil {
+			return Note{}, err
+		}
+		if strings.TrimSpace(d.Title) == "" {
+			d.Title, n.Kind = cut(thing, MaxTitle-1), Margin
+		}
+		if err := n.put(*d.Place); err != nil {
+			return Note{}, err
+		}
+	}
+	if n.Title, err = title(d.Title, w); err != nil {
 		return Note{}, err
 	}
 	if err := s.opt.Pace.Person(v.User, 1); err != nil {
 		return Note{}, err
 	}
-	n := row{ID: s.opt.IDs.Next(), Author: v.User, Title: d.Title, Body: w.body, HTML: w.html, HTMLVersion: doc.Version, Start: w.start, Version: 1}
-	n.Saved = n.ID
+	n.Saved, n.Start = n.ID, s.first(n, w)
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
 		if err := s.claim(tx, &n); err != nil {
 			return err
 		}
-		_, err := tx.Exec("INSERT INTO note_note (id, author, aud, aud_id, kind, slug, title, body, html, html_v, start, version, pinned, saved, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, 0)",
-			n.ID, n.Author, n.Level, n.Space, string(n.Kind), n.Slug, n.Title, n.Body, n.HTML, n.HTMLVersion, n.Start, n.Saved)
+		_, err := tx.Exec("INSERT INTO note_note (id, author, aud, aud_id, kind, slug, title, body, html, html_v, start, version, pinned, saved, deleted, about, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, 0, ?, ?)",
+			n.ID, n.Author, n.Level, n.Space, string(n.Kind), n.Slug, n.Title, n.Body, n.HTML, n.HTMLVersion, n.Start, n.Saved, n.About, n.Place)
 		if err != nil {
 			return err
 		}
@@ -59,8 +73,14 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (Note, e
 // claim gives a note its name and its kind. The name comes from the title. A number goes behind it when another note has the name now, and a name that is only the old name of a note is free.
 func (s *Service) claim(tx *db.Tx, n *row) error {
 	base := doc.Slug(n.Title)
+	if n.Kind == Margin {
+		base = "margin-" + base
+	}
 	for i := 1; ; i++ {
-		n.Slug, n.Kind = base, Page
+		n.Slug = base
+		if n.Kind != Margin {
+			n.Kind = Page
+		}
 		if i > 1 {
 			n.Slug += "-" + strconv.Itoa(i)
 		} else if day(base) {
@@ -152,6 +172,9 @@ func (s *Service) save(ctx context.Context, v access.Viewer, note id.ID, e Save)
 		}
 		if t != base.Title {
 			n.Title = t
+			if n.Kind == Margin {
+				n.Kind = Page
+			}
 		}
 	}
 	if e.Pinned != nil {
@@ -169,7 +192,7 @@ func (s *Service) save(ctx context.Context, v access.Viewer, note id.ID, e Save)
 	if err := s.opt.Pace.Person(v.User, 1); err != nil {
 		return Note{}, false, err
 	}
-	n.Body, n.HTML, n.HTMLVersion, n.Start = w.body, w.html, doc.Version, w.start
+	n.Body, n.HTML, n.HTMLVersion, n.Start = w.body, w.html, doc.Version, s.first(n, w)
 	n.Version++
 	n.Saved = s.opt.IDs.Next()
 	err = s.db.Write(ctx, func(tx *db.Tx) error {

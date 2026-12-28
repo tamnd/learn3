@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"encoding/json/v2"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -115,47 +116,81 @@ func refOf(n name, subject string) ref.Ref {
 
 // Names returns a reference and the ones with the old names of the same thing. So a page can find the texts from the time before a new name. An old name that has a new thing in the current edition is not there.
 func (s *Service) Names(ctx context.Context, r ref.Ref) ([]ref.Ref, error) {
-	out := []ref.Ref{r}
-	if r.Subject() == "" {
+	all, err := s.Olds(ctx, r)
+	delete(all, r)
+	return append([]ref.Ref{r}, slices.SortedFunc(maps.Keys(all), func(a, b ref.Ref) int { return strings.Compare(a.Key, b.Key) })...), err
+}
+
+// Olds is Names for many references. Each name leads to the reference from the call that it belongs to.
+func (s *Service) Olds(ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error) {
+	out, bySubject := map[ref.Ref]ref.Ref{}, map[string]map[name]ref.Ref{}
+	for _, r := range refs {
+		out[r] = r
+		subject := r.Subject()
+		if subject == "" {
+			continue
+		}
+		if bySubject[subject] == nil {
+			bySubject[subject] = map[name]ref.Ref{}
+		}
+		bySubject[subject][nameOf(r)] = r
+	}
+	if len(bySubject) == 0 {
 		return out, nil
 	}
-	err := s.db.Read(ctx, func(tx *db.Tx) error {
-		e, err := s.now(tx, r.Subject())
-		if errs.KindOf(err) == errs.NotFound {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		f := finder{s: s, tx: tx, e: e, items: map[string]*pack.Item{}}
-		last := []string{nameOf(r).name}
-		kind := nameOf(r).kind
-		for range longest {
-			olds, err := tx.All[string]("SELECT name FROM library_moved WHERE subject = ? AND kind = ? AND new_name {{in texts}} ORDER BY name", r.Subject(), string(kind), db.List(last))
+	return out, s.db.Read(ctx, func(tx *db.Tx) error {
+		for subject, last := range bySubject {
+			e, err := s.now(tx, subject)
+			if errs.KindOf(err) == errs.NotFound {
+				continue
+			}
 			if err != nil {
 				return err
 			}
-			names := make([]name, len(olds))
-			for i, old := range olds {
-				names[i] = name{kind, old}
-			}
-			if err := f.load(names); err != nil {
-				return err
-			}
-			last = nil
-			for _, n := range names {
-				old := refOf(n, r.Subject())
-				if _, there := f.card(n); !there && !old.IsZero() && !slices.Contains(out, old) {
-					out, last = append(out, old), append(last, n.name)
+			f := finder{s: s, tx: tx, e: e, items: map[string]*pack.Item{}}
+			for range longest {
+				if last, err = f.olds(last, out); err != nil {
+					return err
 				}
-			}
-			if len(last) == 0 {
-				return nil
+				if len(last) == 0 {
+					break
+				}
 			}
 		}
 		return nil
 	})
-	return out, err
+}
+
+// olds goes one step back: from names to the names that they had before.
+func (f *finder) olds(last map[name]ref.Ref, out map[ref.Ref]ref.Ref) (map[name]ref.Ref, error) {
+	byKind, before := map[NameKind][]string{}, map[name]ref.Ref{}
+	for n := range last {
+		byKind[n.kind] = append(byKind[n.kind], n.name)
+	}
+	type moved struct{ Name, NewName string }
+	for kind, names := range byKind {
+		rows, err := f.tx.All[moved]("SELECT name, new_name FROM library_moved WHERE subject = ? AND kind = ? AND new_name {{in texts}}", f.e.Info.Subject, string(kind), db.List(names))
+		if err != nil {
+			return nil, err
+		}
+		olds := make([]name, len(rows))
+		for i, r := range rows {
+			olds[i] = name{kind, r.Name}
+		}
+		if err := f.load(olds); err != nil {
+			return nil, err
+		}
+		for i, n := range olds {
+			old := refOf(n, f.e.Info.Subject)
+			_, there := f.card(n)
+			_, known := out[old]
+			if !there && !known && !old.IsZero() {
+				out[old] = last[name{kind, rows[i].NewName}]
+				before[n] = out[old]
+			}
+		}
+	}
+	return before, nil
 }
 
 func (f *finder) find(refs []ref.Ref, out map[ref.Ref]Found) error {

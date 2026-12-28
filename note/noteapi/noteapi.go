@@ -11,6 +11,7 @@ import (
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/note"
+	"github.com/tamnd/learn3/ref"
 )
 
 // The scopes of the routes for API tokens.
@@ -34,8 +35,8 @@ func (a *API) Name() string { return "note.api" }
 // Routes adds the routes.
 func (a *API) Routes(m *httpx.Mux) {
 	read, write, member := httpx.Scope(Read), httpx.Scope(Write), httpx.Member()
-	m.JSON[listReq, httpx.List[note.Note]]("GET /api/v1/notes", a.list, member, read, httpx.Summary("Your notes without their texts, the one that you saved last first. With bin, the deleted ones"))
-	m.JSON[note.Draft, note.Note]("POST /api/v1/notes", a.create, member, write, httpx.MaxBody(maxBody), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Write a note"))
+	m.JSON[listReq, httpx.List[note.Note]]("GET /api/v1/notes", a.list, member, read, httpx.Summary("Your notes without their texts, the one that you saved last first. With bin, the deleted ones. With ref, the ones about a thing, as stmt:math/thm:rank-nullity"))
+	m.JSON[note.Draft, note.Note]("POST /api/v1/notes", a.create, member, write, httpx.MaxBody(maxBody), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Write a note. With place, it is about a thing or about words in its text"))
 	m.JSON[noteReq, note.Note]("GET /api/v1/notes/{id}", a.get, member, read, httpx.Summary("One note"))
 	m.JSON[saveReq, note.Note]("PATCH /api/v1/notes/{id}", a.save, member, write, httpx.MaxBody(maxBody), httpx.Summary("Change a note. Send the version that you started from. The answer has the changes of other devices too"))
 	m.JSON[noteReq, httpx.None]("DELETE /api/v1/notes/{id}", a.delete, member, write, httpx.Summary("Put a note in the bin, where it stays for 30 days"))
@@ -52,8 +53,9 @@ func (a *API) Routes(m *httpx.Mux) {
 }
 
 type listReq struct {
-	Before id.ID `query:"before" json:"-"`
-	Bin    bool  `query:"bin" json:"-"`
+	Before id.ID   `query:"before" json:"-"`
+	Bin    bool    `query:"bin" json:"-"`
+	Ref    ref.Ref `query:"ref" json:"-"`
 }
 
 type noteReq struct {
@@ -116,6 +118,9 @@ func (a *API) one(ctx context.Context, n note.Note, err error) (note.Note, error
 func (a *API) list(ctx context.Context, r listReq) (httpx.List[note.Note], error) {
 	if r.Bin {
 		return list(a.s.Bin(ctx, access.From(ctx), r.Before))
+	}
+	if !r.Ref.IsZero() {
+		return list(a.s.About(ctx, access.From(ctx), r.Ref, r.Before))
 	}
 	return list(a.s.Notes(ctx, access.From(ctx), r.Before))
 }

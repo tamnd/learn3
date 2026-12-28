@@ -172,6 +172,14 @@ func (s *Service) file(n row) string {
 		}
 		line("tags", "["+strings.Join(tags, ", ")+"]")
 	}
+	if p := n.place(); p != nil {
+		line("about", quote(p.Ref.String()))
+		for _, part := range [][2]string{{"quote", p.Quote}, {"before", p.Before}, {"after", p.After}, {"lang", p.Lang}} {
+			if part[1] != "" {
+				line(part[0], quote(part[1]))
+			}
+		}
+	}
 	b.WriteString("---\n\n" + n.Body)
 	if !strings.HasSuffix(n.Body, "\n") {
 		b.WriteString("\n")

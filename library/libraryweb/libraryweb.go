@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/library"
@@ -27,6 +28,12 @@ type Options struct {
 
 	// Posts returns the posts about a thing as HTML. The address of the request can have the parameter "before". Without it, the pages have no posts.
 	Posts func(r *http.Request, about ref.Ref) (template.HTML, error)
+
+	// Note is the address of the form for a new note, as "/notes/new". The page of a theorem, an exercise or a concept adds the parameter "ref" with the reference. Without it, there is no link.
+	Note string
+
+	// Notes returns the notes of the viewer on a page as HTML. The page is about one thing, and a section shows others, as its theorems. Without it, the pages have no notes.
+	Notes func(r *http.Request, page ref.Ref, others ...ref.Ref) (template.HTML, error)
 }
 
 // Web is the feature with the pages.
@@ -65,21 +72,42 @@ func (a *Web) Routes(m *httpx.Mux) {
 	}
 }
 
-// write returns the address of the form for a post about something. It is empty for a visitor, who cannot write.
-func (a *Web) write(r *http.Request, about ref.Ref) string {
-	if a.opt.Write == "" || !access.From(r.Context()).SignedIn() {
-		return ""
+// forms are the addresses of the forms for a post and for a note about something. They are empty for a visitor, who cannot write.
+type forms struct{ Post, Note string }
+
+func (a *Web) forms(r *http.Request, about ref.Ref) (f forms) {
+	if !access.From(r.Context()).SignedIn() {
+		return f
 	}
-	return a.opt.Write + "?about=" + url.QueryEscape(about.String())
+	if a.opt.Write != "" {
+		f.Post = a.opt.Write + "?about=" + url.QueryEscape(about.String())
+	}
+	if a.opt.Note != "" {
+		f.Note = a.opt.Note + "?ref=" + url.QueryEscape(about.String())
+	}
+	return f
 }
 
-// talk has the posts about something, for the end of its page.
+func (a *Web) notes(r *http.Request, page ref.Ref, others ...ref.Ref) (template.HTML, error) {
+	if a.opt.Notes == nil {
+		return "", nil
+	}
+	return a.opt.Notes(r, page, others...)
+}
+
+// talk has the notes of the viewer and the posts about something, for the end of its page.
 type talk struct {
+	Notes template.HTML
 	Posts template.HTML
 	Older bool // this is not the first page, so it shows only the posts
 }
 
 func (a *Web) talk(r *http.Request, about ref.Ref) (t talk, err error) {
+	if !r.URL.Query().Has("before") {
+		if t.Notes, err = a.notes(r, about); err != nil {
+			return t, err
+		}
+	}
 	if a.opt.Posts == nil {
 		return t, nil
 	}
@@ -274,6 +302,7 @@ type sectionData struct {
 	Draft bool     // nobody has read this translation
 	Prev  *Link
 	Next  *Link
+	Notes template.HTML
 
 	Rights Rights
 }
@@ -283,7 +312,11 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 	if err != nil {
 		return err
 	}
-	marks, err := a.marks(r, b, p.Section.Path)
+	items, err := a.s.Items(r.Context(), b.Edition, p.Section.Path)
+	if err != nil {
+		return err
+	}
+	marks, err := a.marks(r, b, items)
 	if err != nil {
 		return err
 	}
@@ -310,6 +343,16 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 			l := b.section(x.to.Section, "")
 			*x.link = &l
 		}
+	}
+	page := ref.Ref{Kind: ref.Section, Key: b.Info.Subject + "/" + p.Section.Path}
+	var shown []ref.Ref
+	for _, label := range append([]string{p.Section.Label}, labels(items)...) {
+		if to, ok := doc.Label(label, b.Info.Subject); ok {
+			shown = append(shown, to)
+		}
+	}
+	if d.Notes, err = a.notes(r, page, shown...); err != nil {
+		return err
 	}
 	return a.web.Show(w, r, "section", d)
 }

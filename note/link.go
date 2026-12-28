@@ -72,11 +72,14 @@ func (s *Service) Back(ctx context.Context, v access.Viewer, note, before id.ID)
 	return s.list(ctx, v, before, "t.deleted = 0 AND t.id <> ? AND t.id IN (SELECT l.note FROM note_link l JOIN note_name m ON m.author = l.author AND m.name = l.name WHERE m.note = ?)", note, note)
 }
 
-// Finish puts the titles and the addresses into the HTML of notes. [[rank]] goes to the note of the viewer with that name, else to the concept. When there is none of them, it goes to the page that makes the note, with the class "new".
+// Finish puts the titles and the addresses into the HTML of notes, and fills their places. [[rank]] goes to the note of the viewer with that name, else to the concept. When there is none of them, it goes to the page that makes the note, with the class "new".
 func (s *Service) Finish(ctx context.Context, v access.Viewer, view doc.View, notes ...*Note) error {
 	var texts []*string
 	for _, n := range notes {
 		texts = append(texts, &n.HTML)
+	}
+	if err := s.places(ctx, v, notes); err != nil {
+		return err
 	}
 	return s.finish(ctx, v, view, texts...)
 }

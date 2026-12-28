@@ -38,7 +38,7 @@ const both = (base, mine, other) => {
 
 // The editor saves by itself 2 seconds after the last change, and when the person goes to another page. Until the server has a text, the browser keeps it, so a lost network or a closed window loses nothing.
 const write = (form) => {
-  const { title, text, version } = form.elements;
+  const { title, text, version, ref } = form.elements;
   const say = form.dataset;
   const state = form.querySelector(".state");
   let note = say.note;
@@ -46,7 +46,7 @@ const write = (form) => {
   let on = note && !("unsaved" in say) ? { title: title.value, text: text.value } : {};
   let timer, saving, touched = false, stopped = false;
 
-  const place = () => `note:${say.person}:${note || "new:" + title.defaultValue}`;
+  const place = () => `note:${say.person}:${note || "new:" + (ref?.value ?? "") + title.defaultValue}`;
   const same = () => title.value === on.title && text.value === on.text;
   const nothing = () => !note && !text.value.trim() && title.value === title.defaultValue;
   const keep = () => {
@@ -77,7 +77,7 @@ const write = (form) => {
 
   const send = async () => {
     const sent = { title: title.value, text: text.value };
-    const body = new URLSearchParams({ ...sent, version: version.value }).toString();
+    const body = new URLSearchParams({ ...sent, version: version.value, ref: ref?.value ?? "" }).toString();
     tell(say.saving);
     let again = 2000;
     try {

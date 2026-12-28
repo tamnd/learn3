@@ -25,7 +25,7 @@ type conceptData struct {
 	Opens    near
 	Train    []ref.Card
 	Used     []ref.Card
-	Write    string // the form for a post about it
+	Write    forms
 	Talk     talk
 	Rights   Rights
 }
@@ -84,7 +84,7 @@ func (a *Web) concept(w http.ResponseWriter, r *http.Request, b *book, id string
 	d := conceptData{
 		Name: b.term(c), Map: b.url("map/concepts/" + id),
 		Needs: b.near(b.Graph.Needs(id), len(b.Graph.AllNeeds(id))), Opens: b.near(b.Graph.Opens(id), len(b.Graph.AllOpens(id))),
-		Write: a.write(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}), Rights: b.rights(),
+		Write: a.forms(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}), Rights: b.rights(),
 	}
 	if p, ok := b.Section(c.Home); ok {
 		home := b.section(p.Section, "")
@@ -134,7 +134,11 @@ func (a *Web) define(r *http.Request, b *book, c *pack.Concept, d *conceptData) 
 	if label != "" {
 		d.Home.URL += "#" + label
 	}
-	marks, err := a.marks(r, b, c.Home)
+	items, err := a.s.Items(r.Context(), b.Edition, c.Home)
+	if err != nil {
+		return err
+	}
+	marks, err := a.marks(r, b, items)
 	if err != nil {
 		return err
 	}

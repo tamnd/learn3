@@ -61,6 +61,7 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /notes/new", a.newPage, member)
 	m.Page("POST /notes", a.create, large)
 	m.Page("POST /notes/preview", a.preview, large)
+	m.Page("POST /notes/margin", a.scribble)
 	m.Page("GET /log/{day}", a.day, member)
 	m.Page("GET /notes/bin", a.bin, member)
 	m.Page("GET /notes/bin/empty", a.emptyPage, member)
@@ -203,6 +204,9 @@ func (a *Web) note(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if n.Kind == note.Margin && n.Place.Title != "" {
+		n.Title = n.Place.Title // it has the number of the current edition
+	}
 	d := one{Note: n, Back: back.Notes, Earlier: before != 0}
 	if back.Next != 0 {
 		d.More = back.Next.String()
@@ -219,8 +223,9 @@ type writing struct {
 	Title   string
 	Text    string
 	Version int
-	Day     time.Time  // the title is this day, and nobody can change it
-	Other   *note.Note // the text from another device, which has changes in the same place
+	Day     time.Time   // the title is this day, and nobody can change it
+	Place   *note.Place // what the note is about
+	Other   *note.Note  // the text from another device, which has changes in the same place
 }
 
 // To is the address that takes the form.
@@ -233,7 +238,11 @@ func (d writing) To() string {
 
 func (a *Web) newPage(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
-	return a.web.Show(w, r, "write", writing{Title: q.Get("title"), Text: q.Get("text")})
+	d := writing{Title: q.Get("title"), Text: q.Get("text")}
+	if err := a.about(r, &d, q.Get("ref")); err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "write", d)
 }
 
 // day opens the page of a day. A day that has none gets the empty form, so a look at a day makes no note.
@@ -261,7 +270,10 @@ func (a *Web) editPage(w http.ResponseWriter, r *http.Request) error {
 	if !n.Deleted.IsZero() {
 		return to(w, r, address(n.ID))
 	}
-	return a.web.Show(w, r, "write", writing{ID: n.ID, Title: n.Title, Text: n.Text, Version: n.Version, Day: n.Day()})
+	if err := a.s.Finish(r.Context(), viewer(r), a.view(r), &n); err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "write", writing{ID: n.ID, Title: n.Title, Text: n.Text, Version: n.Version, Day: n.Day(), Place: n.Place})
 }
 
 // read returns the form that a person sends.
@@ -281,7 +293,10 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	n, err := a.s.Create(r.Context(), viewer(r), note.Draft{Title: d.Title, Text: d.Text})
+	if err := a.about(r, &d, r.PostForm.Get("ref")); err != nil {
+		return err
+	}
+	n, err := a.s.Create(r.Context(), viewer(r), note.Draft{Title: d.Title, Text: d.Text, Place: d.Place})
 	return a.answer(w, r, d, n, err)
 }
 
@@ -326,7 +341,7 @@ func (a *Web) answer(w http.ResponseWriter, r *http.Request, d writing, n note.N
 	}
 	if d.ID != 0 {
 		if n, err := a.s.Get(r.Context(), viewer(r), d.ID); err == nil {
-			d.Day = n.Day()
+			d.Day, d.Place = n.Day(), n.Place
 		}
 	}
 	return a.web.Fail(w, r, "write", d, err)

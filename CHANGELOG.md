@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Notes. The package `note` holds Markdown texts for one person, with links between them, links back, tags, a log for each day and a bin. It keeps the versions of each note. When two devices change one note, it joins the changes, and it says so when both changed the same lines. The API has the routes under `/api/v1/notes`.
 - The page `/notes` has your notes, and there is one page for each day, at `/log/` and the date. The editor saves while you write, and it also works without a script. Each note shows the notes that link to it, its old versions, and a preview with formulas and with links to concepts, as `[[rank]]`.
 - You can share a note with a link. Each person with the link can read the note, and nobody else. You can give the link a last day, and you can delete it. A moderator can read a note only when it has a link and somebody reported it.
+- Notes beside the text. Mark some words in a section and write a note about them, and it shows at that place. When a new edition changes the text, the note looks for its words again. When it does not find them, the note stays on the page and says that the text changed.
 
 ### Fixed
 
