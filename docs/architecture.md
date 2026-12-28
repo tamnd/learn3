@@ -223,6 +223,18 @@ A channel is closed when a rule denies the right to see it. It then has its own 
 
 [groups.md](groups.md) has the rules that a person sees.
 
+## Chat
+
+`chat` has the messages in channels. A space of the chat is a channel, but the package does not know groups: `Options.Place` says for each viewer who can read the space, what the viewer can do there and when the viewer came. `full` makes this function from `group.Service.Channel`, and gives the kind `chat` to the groups.
+
+A message is always in one topic. There is one topic for each name, for each thing of the library and for each day (in UTC) in a channel, so two people who write "Exercise 4" at the same moment write in the same topic. The database has the audience one time for each channel and not in each message. When a channel becomes closed or open, one row changes, and a transaction that sends a message compares this row with what the viewer saw before.
+
+A client can send a nonce with a message. When the answer is lost and the client sends the message again, it gets the message that is already there. The table of the unread messages has one row for each person and topic, with the last message that the person read. The service counts to 99 and then stops, so the work stays small in a big channel.
+
+Each message writes the event `message.created` and sends a signal to the open pages of the channel. The signal has only the ids. A page asks for the message with the rights of its reader, so a signal shows no text to a person who cannot read it.
+
+When a group or a channel is deleted, nobody can read its texts from this moment. A reader of the event `chat.gone` then deletes them in steps of 1000 messages. When a person deletes their account, their messages go away. A message that somebody else answered leaves an empty place, so the answer still makes sense.
+
 ## Library
 
 `library` holds the content of the subjects: sections, theorems, exercises, figures and concepts. The content comes from a pack, and [pack.md](pack.md) has its format. The package `library/pack` reads and checks one, and it needs no database.
