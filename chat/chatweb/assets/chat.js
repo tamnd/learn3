@@ -75,6 +75,16 @@ if (topics) {
   });
 }
 
+// A conversation without a message changes with the first one. A sender who waits can write again when somebody accepts.
+const empty = document.querySelector("[data-empty]")?.dataset.empty;
+const waits = document.querySelector("[data-waits]")?.dataset.waits;
+if (empty || waits) {
+  document.addEventListener("live", ({ detail: { kind, data } }) => {
+    if (kind === "chat" && data.channel === empty && !field?.value) location.reload();
+    if (kind === "direct" && data.space === waits) location.reload();
+  });
+}
+
 // The messages of a topic.
 const list = document.querySelector(".messages[data-topic]");
 const bottom = document.querySelector(".bottom");

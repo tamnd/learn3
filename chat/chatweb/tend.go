@@ -24,7 +24,7 @@ func may(v access.Viewer, p chat.Place, m chat.Message) acts {
 		return acts{}
 	}
 	own := m.Author.ID == v.User
-	return acts{Edit: own && p.Rights.Write, Move: p.Rights.Move || own && p.Rights.Write, Delete: p.Rights.Delete || own}
+	return acts{Edit: own && p.Rights.Write, Move: !p.Direct() && (p.Rights.Move || own && p.Rights.Write), Delete: p.Rights.Delete || own}
 }
 
 // turns says what the viewer can do with a topic.
@@ -34,6 +34,9 @@ type turns struct{ Name, Done bool }
 func (t turns) Any() bool { return t.Name || t.Done }
 
 func turn(p chat.Place, t chat.Topic) turns {
+	if p.Direct() {
+		return turns{} // its only topic has no name and is never done
+	}
 	return turns{Name: p.Rights.Move, Done: t.Day == "" && (p.Rights.Resolve || t.Mine && p.Rights.Write)}
 }
 
@@ -82,9 +85,11 @@ func (a *Web) one(r *http.Request) (d tend, err error) {
 	if d.head, err = a.head(r, m.Channel); err != nil {
 		return d, err
 	}
-	if d.Topic.Topic, err = a.s.Topic(r.Context(), viewer(r), m.Topic); err != nil {
+	t, err := a.s.Topic(r.Context(), viewer(r), m.Topic)
+	if err != nil {
 		return d, err
 	}
+	d.Topic = called(d.Place, t)
 	list, err := a.items(r, d.Place, []chat.Message{m}, 0, false)
 	if err != nil {
 		return d, err
@@ -116,6 +121,9 @@ func (a *Web) mine(r *http.Request) (tend, error) {
 	}
 	if d.Message.Author.ID != viewer(r).User {
 		return d, errs.New(errs.Denied, "only the author can change this message")
+	}
+	if !d.Message.May.Edit && d.Place.Direct() {
+		return d, errs.New(errs.Denied, "you cannot write in this conversation")
 	}
 	if !d.Message.May.Edit {
 		return d, errs.New(errs.Denied, "you cannot write in this channel")

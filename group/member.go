@@ -264,6 +264,15 @@ func (s *Service) Able(ctx context.Context, group id.ID, r Rights) (out []id.ID,
 	return out, err
 }
 
+// Together reports whether two people are members of one group.
+func (s *Service) Together(ctx context.Context, a, b id.ID) (yes bool, err error) {
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		yes, err = tx.One[bool]("SELECT EXISTS (SELECT 1 FROM group_member x JOIN group_member y ON y.grp = x.grp WHERE x.person = ? AND y.person = ?)", a, b)
+		return err
+	})
+	return yes, err
+}
+
 // Answer lets a person who waits into the group, or refuses them. The person can ask again. It needs the right Accept.
 func (s *Service) Answer(ctx context.Context, v access.Viewer, group, person id.ID, yes bool) error {
 	if err := s.begin(ctx, v, false); err != nil {

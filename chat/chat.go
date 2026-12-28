@@ -1,6 +1,6 @@
 // Package chat has the short messages that people write to each other in a channel.
 //
-// A space is a channel. It has topics, and each message is in one topic. A person who writes without a topic writes in the topic of the day. The package does not know who is in a channel and what each person may do there: the program says it with the option Place, and the service asks it before it shows or changes something.
+// A space is a channel or a conversation of some people. A conversation has one list of messages. A channel has topics, and each message is in one topic. A person who writes without a topic writes in the topic of the day. The package does not know who is in a channel and what each person may do there: the program says it with the option Place, and the service asks it before it shows or changes something.
 //
 //	talk, err := chat.New(d, chat.Options{People: accounts, Place: place})
 //	m, err := talk.Send(ctx, viewer, channel, chat.Draft{Name: "Exercise 4", Text: "Who has the second step?"})
@@ -60,6 +60,23 @@ type Place struct {
 	Audience access.Audience // everybody who can read the texts
 	Rights   Rights
 	Since    id.ID // the id of the moment when the viewer joined. Zero for a person who only looks, and this person has no unread messages
+
+	// People has the people of a conversation, and it is empty for a channel. A conversation has one topic, without a name. Its signals go to these people, because nobody else can know that it is there.
+	People []access.Person
+
+	// Waiting says that the viewer wrote in a conversation and nobody accepted it until now. The viewer then has no right to write.
+	Waiting bool
+}
+
+// Direct reports whether the space is a conversation and not a channel.
+func (p Place) Direct() bool { return len(p.People) > 0 }
+
+// silent is the error for a viewer without the right to write.
+func (p Place) silent() error {
+	if p.Direct() {
+		return errSilent
+	}
+	return errWrite
 }
 
 // floor is the id below which the viewer sees nothing.
@@ -101,6 +118,12 @@ type Options struct {
 	// Read hears that a person read some topics, each one up to a message. It is in the transaction that keeps this, so an error undoes it. The program can then take away the news about these messages.
 	Read func(tx *db.Tx, person id.ID, marks []Mark) error
 
+	// Sent hears of each new message in a conversation. It is in the transaction that writes the message, so an error stops the message.
+	Sent func(tx *db.Tx, space, author, message id.ID) error
+
+	// Deleted hears that messages of a conversation went away, with the newest one that is left, or zero. It is in the same transaction too.
+	Deleted func(tx *db.Tx, space, last id.ID) error
+
 	// Pace is the speed of a person. A message uses 1. The default is 30 in a minute, and 30 at once.
 	Pace *pace.Limiter
 
@@ -112,6 +135,7 @@ type Options struct {
 
 // Mark is the newest message that a person read in a topic.
 type Mark struct {
+	Space   id.ID `db:"-"`
 	Topic   id.ID
 	Message id.ID `db:"last"`
 }
@@ -157,6 +181,7 @@ var (
 	errGone   = errs.New(errs.NotFound, "this message does not exist, or you cannot see it")
 	errTopic  = errs.New(errs.NotFound, "this topic does not exist, or you cannot see it")
 	errWrite  = errs.New(errs.Denied, "you cannot write in this channel")
+	errSilent = errs.New(errs.Denied, "you cannot write in this conversation")
 	errPlace  = errs.New(errs.NotFound, "this channel does not exist, or you cannot see it")
 )
 
@@ -229,14 +254,14 @@ func (s *Service) fresh(body, html string, version int) string {
 	return html
 }
 
-// words returns the first words of a text in one line.
-func (s *Service) words(body string) string {
+// words returns the first words of a text in one line, with at most n characters.
+func (s *Service) words(body string, n int) string {
 	d, _ := doc.Parse(body, s.profile)
 	words := []rune(strings.Join(strings.Fields(d.Text()), " "))
-	if len(words) <= fewWords {
+	if len(words) <= n {
 		return string(words)
 	}
-	cut := string(words[:fewWords])
+	cut := string(words[:n])
 	if i := strings.LastIndexByte(cut, ' '); i > len(cut)/2 {
 		cut = cut[:i]
 	}

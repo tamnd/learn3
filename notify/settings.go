@@ -62,6 +62,7 @@ func usual() Settings {
 	return Settings{
 		Topics: map[Topic]Channel{
 			Replies:    {true, Digest, true},
+			Messages:   {true, Digest, true},
 			Checks:     {true, Digest, true},
 			Thanks:     {true, NoMail, false},
 			Followers:  {true, NoMail, false},

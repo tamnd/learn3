@@ -16,6 +16,7 @@ import (
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/notify"
+	"github.com/tamnd/learn3/ref"
 	"github.com/tamnd/learn3/ui"
 	"github.com/tamnd/learn3/webpush"
 )
@@ -147,6 +148,10 @@ func (a *Web) line(i notify.Item) line {
 			l.URL = a.opt.Waiting
 		} else if i.What == notify.Followed && i.Count > 1 {
 			l.URL = a.opt.Followers
+		}
+	case notify.Wrote, notify.Requested:
+		if thing.Ref.Kind == ref.Conversation {
+			l.Title = "" // the names again
 		}
 	case notify.Acted:
 		l.URL, l.Icon = a.opt.Decisions, "moderate"

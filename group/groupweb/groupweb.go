@@ -34,9 +34,6 @@ type Options struct {
 
 	// Places returns the pages of some channels. A channel without one is not in the list on the page of its group. Without this function there is no list.
 	Places func(ctx context.Context, v access.Viewer, channels []group.Channel) (map[id.ID]Place, error)
-
-	// Also has the first parts of the addresses at which the entry of the main bar is the current one, as "/chat" for the pages of the channels.
-	Also []string
 }
 
 // Place is the page of a channel.
@@ -57,7 +54,7 @@ func New(s *group.Service, u *ui.UI, opt Options) (*Web, error) {
 	if opt.Find == nil {
 		return nil, errs.New(errs.Internal, "groupweb: the options need Find")
 	}
-	web, err := u.Web("group", files, ui.Link{URL: "/groups", Word: "groups", Icon: "groups", Order: 11, Also: append([]string{"/join", "/channels"}, opt.Also...)})
+	web, err := u.Web("group", files, ui.Link{URL: "/groups", Word: "groups", Icon: "groups", Order: 11, Also: []string{"/join", "/channels"}})
 	if err != nil {
 		return nil, err
 	}

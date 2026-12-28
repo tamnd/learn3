@@ -219,7 +219,7 @@ func (s *Service) topics(ctx context.Context, v access.Viewer, p Place, rows []t
 			return nil, err
 		}
 	}
-	shorts, err := s.shorts(ctx, last, 0, hidden)
+	shorts, err := s.shorts(ctx, last, fewWords, 0, hidden)
 	if err != nil {
 		return nil, err
 	}
@@ -236,8 +236,27 @@ func (s *Service) topics(ctx context.Context, v access.Viewer, p Place, rows []t
 	return out, nil
 }
 
-// shorts returns the beginnings of messages. The ones up to floor stay hidden.
-func (s *Service) shorts(ctx context.Context, ids []id.ID, floor id.ID, hidden []id.ID) (map[id.ID]*Short, error) {
+// Shorts returns the beginnings of messages, each with at most n characters. It does not ask whether the viewer can see the space of a message, so the caller must know it. A message that is not there, or that is from a person whom the viewer hides, is not in the result.
+func (s *Service) Shorts(ctx context.Context, v access.Viewer, n int, ids ...id.ID) (map[id.ID]Short, error) {
+	hidden, err := s.opt.People.Hidden(ctx, v.User)
+	if err != nil {
+		return nil, err
+	}
+	list, err := s.shorts(ctx, ids, n, 0, hidden)
+	if err != nil {
+		return nil, err
+	}
+	out := map[id.ID]Short{}
+	for x, m := range list {
+		if !m.Hidden && !m.Removed {
+			out[x] = *m
+		}
+	}
+	return out, nil
+}
+
+// shorts returns the beginnings of messages, with at most n characters. The ones up to floor stay hidden.
+func (s *Service) shorts(ctx context.Context, ids []id.ID, n int, floor id.ID, hidden []id.ID) (map[id.ID]*Short, error) {
 	out := map[id.ID]*Short{}
 	if len(ids) == 0 {
 		return out, nil
@@ -269,7 +288,7 @@ func (s *Service) shorts(ctx context.Context, ids []id.ID, floor id.ID, hidden [
 		if person, ok := persons[r.Author]; !ok || !r.Deleted.IsZero() {
 			*out[r.ID] = Short{ID: r.ID, At: r.ID.Time(), Removed: true}
 		} else if !slices.Contains(hidden, r.Author) {
-			out[r.ID] = &Short{ID: r.ID, At: r.ID.Time(), Topic: r.Topic, Author: person, Text: s.words(r.Body)}
+			out[r.ID] = &Short{ID: r.ID, At: r.ID.Time(), Topic: r.Topic, Author: person, Text: s.words(r.Body, n)}
 		}
 	}
 	return out, nil
@@ -375,7 +394,7 @@ func (s *Service) messages(ctx context.Context, v access.Viewer, p Place, rows [
 	if err != nil {
 		return nil, err
 	}
-	shorts, err := s.shorts(ctx, replies, p.floor(), hidden)
+	shorts, err := s.shorts(ctx, replies, fewWords, p.floor(), hidden)
 	if err != nil {
 		return nil, err
 	}
@@ -480,6 +499,9 @@ func (s *Service) reads(ctx context.Context, v access.Viewer, what Signal, from 
 			return err
 		}
 		if s.opt.Read != nil {
+			for i := range marks {
+				marks[i].Space = what.Channel
+			}
 			if err := s.opt.Read(tx, v.User, marks); err != nil {
 				return err
 			}

@@ -38,6 +38,8 @@ The page of notifications tells you who answered you, checked your proof or foll
 
 People who study together make a group: a circle of friends, a class or a community. They let others in with an invite, on request, or without a question. [docs/groups.md](docs/groups.md) has the roles, the invites and the limits.
 
+Two or more people can also write to each other outside of a group. A first message from a person whom you do not know waits until you accept it. [docs/messages.md](docs/messages.md) says who can write to you and who can read the messages.
+
 For one person on one computer, `learn3 serve --single` is enough. It has the library, the notes and your study, with no account and no settings file.
 
 ## Use as a library

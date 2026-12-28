@@ -11,7 +11,6 @@ import (
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/event"
 	"github.com/tamnd/learn3/id"
-	"github.com/tamnd/learn3/live"
 	"github.com/tamnd/learn3/ref"
 )
 
@@ -27,6 +26,7 @@ var (
 	errNoDelete = errs.New(errs.Denied, "you cannot delete this message")
 	errNoMove   = errs.New(errs.Denied, "you cannot move this message")
 	errNoSettle = errs.New(errs.Denied, "only the person who started the topic can do this, or a person with the right for it")
+	errNoTopics = errs.New(errs.Invalid, "a conversation has no topics")
 	errSame     = errs.Field("name", "the messages are in this topic already")
 )
 
@@ -83,7 +83,7 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, x id.ID, e Edit) (M
 		return Message{}, errNotYours
 	}
 	if !p.Rights.Write {
-		return Message{}, errWrite
+		return Message{}, p.silent()
 	}
 	text, html, parsed, err := s.clean(e.Text)
 	if err != nil {
@@ -142,7 +142,7 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, x id.ID, e Edit) (M
 
 // changed tells the open pages about a message, or about a whole topic when the message is zero.
 func changed(tx *db.Tx, p Place, topic, x id.ID) error {
-	return live.Send(tx, live.Signal{Space: p.Audience.Space, Kind: ChangeKind, Data: Signal{p.ID, topic, x}})
+	return signal(tx, p, ChangeKind, Signal{p.ID, topic, x})
 }
 
 // Version is one text of a message.
@@ -242,6 +242,9 @@ func (s *Service) Delete(ctx context.Context, v access.Viewer, x id.ID) error {
 		if _, err := tx.Exec(recount, db.List([]id.ID{m.Topic})); err != nil {
 			return err
 		}
+		if err := s.fewer(tx, []id.ID{m.Topic}); err != nil {
+			return err
+		}
 		e := event.Event{Kind: "message.deleted", Actor: v.User, Object: ref.Of(ref.Message, x), Author: m.Author, Audience: p.Audience, At: s.now()}
 		if err := event.Append(tx, e, Details{Space: p.ID, Topic: m.Topic, Reply: m.Reply}); err != nil {
 			return err
@@ -292,10 +295,13 @@ func (s *Service) Move(ctx context.Context, v access.Viewer, x id.ID, mv Move) (
 	if err != nil {
 		return Message{}, err
 	}
+	if p.Direct() {
+		return Message{}, errNoTopics
+	}
 	if !p.Rights.Move && (mv.What != One || m.Author != v.User || !p.Rights.Write) {
 		return Message{}, errNoMove
 	}
-	to, err := s.target(ctx, v, Draft{Topic: mv.Topic, Name: mv.Name, About: mv.About})
+	to, err := s.target(ctx, v, p, Draft{Topic: mv.Topic, Name: mv.Name, About: mv.About})
 	if err != nil {
 		return Message{}, err
 	}
@@ -441,6 +447,9 @@ func (s *Service) Settle(ctx context.Context, v access.Viewer, topic id.ID, done
 	p, t, err := s.find(ctx, v, topic)
 	if err != nil {
 		return Topic{}, err
+	}
+	if p.Direct() {
+		return Topic{}, errNoTopics
 	}
 	if !p.Rights.Resolve && (t.Author != v.User || !p.Rights.Write) {
 		return Topic{}, errNoSettle

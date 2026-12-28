@@ -1,0 +1,14 @@
+{{define "title"}}{{t "settings"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "settings"}}</h1>
+<p class="quiet"><a href="/direct">{{t "messages"}}</a></p>
+{{if eq .Done "saved"}}<p class="done" role="status">{{t "done_saved"}}</p>{{end}}
+<form class="stack" method="post" action="/direct/settings">
+{{template "problem" .}}
+<fieldset><legend>{{t "who_first"}}</legend>
+{{range $d.Choices}}<label class="check"><input type="radio" name="who" value="{{.}}"{{if eq . $d.Who}} checked{{end}}> {{if eq . "followed"}}{{t "followed"}}{{else if eq . "together"}}{{t "together"}}{{else}}{{t "anybody"}}{{end}}</label>
+{{end}}</fieldset>
+<p class="hint">{{t "who_hint"}}</p>
+<div class="actions"><button class="main">{{t "save"}}</button></div>
+</form>
+{{end}}

@@ -1,0 +1,6 @@
+{{define "title"}}{{if .Data.Pair}}{{t "delete_title"}}{{else}}{{t "leave_title"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{if $d.Pair}}{{t "delete_title"}}{{else}}{{t "leave_title"}}{{end}}</h1>
+<p>{{if $d.Pair}}{{t "delete_text"}}{{else}}{{t "leave_text"}}{{end}}</p>
+<form class="actions" method="post" action="/direct/{{$d.ID}}/leave"><button class="bad">{{if $d.Pair}}{{t "delete_pair"}}{{else}}{{t "leave"}}{{end}}</button> <a class="button" href="{{$d.URL}}">{{t "stay"}}</a></form>
+{{end}}

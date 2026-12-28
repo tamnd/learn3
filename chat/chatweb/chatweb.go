@@ -26,11 +26,11 @@ var files embed.FS
 
 // Options connects the pages with other features.
 type Options struct {
-	// Above returns the name and the address of the thing that a channel belongs to, as a group. It is necessary.
-	Above func(ctx context.Context, v access.Viewer, channel id.ID) (ref.Card, error)
+	// Above returns the name and the address of the thing that a channel belongs to, as a group. For a conversation it is the page with all of them, and the name can be empty. It is necessary.
+	Above func(ctx context.Context, v access.Viewer, p chat.Place) (ref.Card, error)
 
-	// About returns the address of the page about a channel, which tells a member what they can do there. Without it there is no link.
-	About func(channel id.ID) string
+	// About returns the address of the page about a channel or a conversation, which tells a member what they can do there. Without it there is no link.
+	About func(p chat.Place) string
 
 	// Opened says which exercises the viewer finished. A solution of another exercise is closed, and a click opens it.
 	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
@@ -111,6 +111,14 @@ func to(w http.ResponseWriter, r *http.Request, address string) error {
 // topic is a topic with its day as a time, for the name of a topic without a name.
 type topic struct{ chat.Topic }
 
+// called returns a topic with its name on a page. The one of a conversation has the names of the people.
+func called(p chat.Place, t chat.Topic) topic {
+	if p.Direct() {
+		t.Name = p.Name
+	}
+	return topic{t}
+}
+
 func (t topic) URL() string { return chat.TopicURL(t.ID) }
 
 // Date returns the day of the messages without a topic.
@@ -144,14 +152,20 @@ func (h head) Joined() bool { return h.Place.Since != 0 }
 
 func (h head) URL() string { return URL(h.Place.ID) }
 
+// PartOf returns the page of the group, or the one with all conversations.
+func (h head) PartOf() string { return h.Above.URL }
+
 func (a *Web) head(r *http.Request, channel id.ID) (h head, err error) {
 	if h.Place, err = a.s.Place(r.Context(), viewer(r), channel); err != nil {
 		return h, err
 	}
 	if a.opt.About != nil && h.Joined() {
-		h.About = a.opt.About(channel)
+		h.About = a.opt.About(h.Place)
 	}
-	h.Above, err = a.opt.Above(r.Context(), viewer(r), channel)
+	h.Above, err = a.opt.Above(r.Context(), viewer(r), h.Place)
+	if h.Place.Direct() && h.Above.Title == "" {
+		h.Above.Title = a.web.Word(r, "messages")
+	}
 	return h, err
 }
 
@@ -199,9 +213,17 @@ func (a *Web) channelData(r *http.Request) (d channelData, err error) {
 	}
 	if d.Place.Rights.Write {
 		d.Form = blank(d.URL())
-		d.Form.Start = d.Place.Rights.Start
+		d.Form.Start = d.Place.Rights.Start && !d.Place.Direct()
 	}
 	return d, a.list(r, &d)
+}
+
+// page returns the name of the page. A conversation shows its messages at once, so its own page is only for one without messages.
+func (d channelData) page() string {
+	if d.Place.Direct() {
+		return "begin"
+	}
+	return "channel"
 }
 
 func (a *Web) channel(w http.ResponseWriter, r *http.Request) error {
@@ -209,7 +231,10 @@ func (a *Web) channel(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "channel", d)
+	if d.Place.Direct() && len(d.Topics) > 0 {
+		return to(w, r, d.Topics[0].URL()+"#new")
+	}
+	return a.web.Show(w, r, d.page(), d)
 }
 
 // topics writes the list of a channel without the page around it, for the script.
@@ -244,6 +269,9 @@ func (a *Web) all(w http.ResponseWriter, r *http.Request) error {
 	d := channelData{All: true}
 	if d.head, err = a.head(r, x); err != nil {
 		return err
+	}
+	if d.Place.Direct() {
+		return to(w, r, d.URL())
 	}
 	talk, err := a.s.All(r.Context(), viewer(r), x, where(r))
 	if err != nil {
@@ -343,12 +371,14 @@ func (a *Web) topicData(r *http.Request) (d topicData, err error) {
 	if err != nil {
 		return d, err
 	}
-	if d.Topic.Topic, err = a.s.Topic(r.Context(), viewer(r), x); err != nil {
+	t, err := a.s.Topic(r.Context(), viewer(r), x)
+	if err != nil {
 		return d, err
 	}
-	if d.head, err = a.head(r, d.Topic.Channel); err != nil {
+	if d.head, err = a.head(r, t.Channel); err != nil {
 		return d, err
 	}
+	d.Topic = called(d.Place, t)
 	if d.Place.Rights.Write {
 		d.Form = blank(d.Topic.URL())
 		d.Form.Topic = d.Topic.ID
@@ -510,7 +540,7 @@ func (a *Web) start(w http.ResponseWriter, r *http.Request) error {
 	if broken != nil {
 		return broken
 	}
-	return a.show(w, r, "channel", d, d.Form, f, err)
+	return a.show(w, r, d.page(), d, d.Form, f, err)
 }
 
 // show writes the page of a form again, with a preview or with what is wrong.

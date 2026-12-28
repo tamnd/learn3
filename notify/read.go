@@ -177,7 +177,7 @@ func (s *Service) Seen(ctx context.Context, v access.Viewer, until id.ID) error 
 	return s.change(ctx, v.User, "UPDATE notify_item SET seen = 1, mail = 0 WHERE person = ? AND id <= ? AND seen = 0 AND shown = 1", v.User, until)
 }
 
-// Passed says that a person read the parts of some things, each one up to a part with an id. The lines about these parts are not new any more. A feature with a chat calls it in the transaction that keeps what the person read.
+// Passed says that a person read the parts of some things, each one up to a part with an id. The lines about these parts are not new any more, and neither are the lines about a whole thing. A feature with a chat calls it in the transaction that keeps what the person read.
 func (s *Service) Passed(tx *db.Tx, person id.ID, upto map[ref.Ref]id.ID) error {
 	var about []string
 	for r := range upto {
@@ -188,7 +188,7 @@ func (s *Service) Passed(tx *db.Tx, person id.ID, upto map[ref.Ref]id.ID) error 
 		if err != nil {
 			return err
 		}
-		if x, ok := r.Object.ID(); ok && x <= upto[r.About] {
+		if x, ok := r.Object.ID(); !ok || x <= upto[r.About] {
 			saw = append(saw, r.ID)
 		}
 	}

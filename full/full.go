@@ -30,6 +30,9 @@ import (
 	"github.com/tamnd/learn3/chat/chatapi"
 	"github.com/tamnd/learn3/chat/chatweb"
 	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/direct"
+	"github.com/tamnd/learn3/direct/directapi"
+	"github.com/tamnd/learn3/direct/directweb"
 	"github.com/tamnd/learn3/discuss"
 	"github.com/tamnd/learn3/discuss/discussapi"
 	"github.com/tamnd/learn3/discuss/discussweb"
@@ -145,11 +148,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "group", "chat", "search", "notify", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "group", "direct", "chat", "search", "notify", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"chat": {"group"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
+var needs = map[string][]string{"chat": {"group", "direct"}, "direct": {"chat"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -221,6 +224,7 @@ func New(opt Options) (*Site, error) {
 	// A person in a group can read what is in it.
 	var groups *group.Service
 	var talk *chat.Service
+	var letters *direct.Service
 	var spaces func(ctx context.Context, person id.ID) ([]id.ID, error)
 	if has("group") {
 		spaces = func(ctx context.Context, person id.ID) ([]id.ID, error) { return groups.Spaces(ctx, person) }
@@ -379,9 +383,40 @@ func New(opt Options) (*Site, error) {
 		things[ref.Group] = group.Moderated{Service: groups}
 	}
 	var bell *notify.Service
+	if has("direct") {
+		o := direct.Options{
+			People: accounts, Follows: accounts.Following, MayWrite: mayWrite, IDs: ids, Pace: speed,
+			Texts: func(ctx context.Context, v access.Viewer, n int, messages []id.ID) (map[id.ID]direct.Text, error) {
+				return words(talk)(ctx, v, n, messages)
+			},
+			Answered: func(tx *db.Tx, person, space id.ID) error {
+				return passed(bell, tx, person, []chat.Mark{{Space: space}})
+			},
+			Gone: func(tx *db.Tx, space id.ID) error { return talk.Shift(tx, space, access.Audience{}) },
+		}
+		if groups != nil {
+			o.Together = groups.Together
+		}
+		if letters, err = direct.New(opt.DB, o); err != nil {
+			return nil, err
+		}
+	}
 	if has("chat") {
-		read := func(tx *db.Tx, person id.ID, marks []chat.Mark) error { return passed(bell, tx, person, marks) }
-		if talk, err = chat.New(opt.DB, chat.Options{Read: read, People: accounts, Place: room(groups), Cards: cards, Subject: subject, Math: math, MayWrite: mayWrite, IDs: ids, Pace: speed}); err != nil {
+		o := chat.Options{People: accounts, Place: room(groups, letters), Cards: cards, Subject: subject, Math: math, MayWrite: mayWrite, IDs: ids, Pace: speed}
+		o.Read = func(tx *db.Tx, person id.ID, marks []chat.Mark) error {
+			if letters != nil {
+				for _, m := range marks {
+					if err := letters.Read(tx, person, m.Space, m.Message); err != nil {
+						return err
+					}
+				}
+			}
+			return passed(bell, tx, person, marks)
+		}
+		if letters != nil {
+			o.Sent, o.Deleted = letters.Sent, letters.Deleted
+		}
+		if talk, err = chat.New(opt.DB, o); err != nil {
 			return nil, err
 		}
 	}
@@ -435,7 +470,7 @@ func New(opt Options) (*Site, error) {
 
 	if has("notify") {
 		o := notify.Options{
-			Kinds: told, News: news{questions, tags, content, groups, talk}.of, Gone: gone, Cards: cards, People: accounts, Viewer: accounts.ViewerOf,
+			Kinds: told, News: news{questions, tags, content, groups, talk, letters}.of, Gone: gone, Cards: cards, People: accounts, Viewer: accounts.ViewerOf,
 			Mail: opt.Mail, Address: accounts.Address, URL: opt.URL, Site: opt.Name, IDs: ids,
 			Push: opt.Push,
 			Sessions: func(ctx context.Context, person id.ID) (map[id.ID]string, error) {
@@ -451,7 +486,10 @@ func New(opt Options) (*Site, error) {
 			o.Offer = offer(questions)
 		}
 		if groups == nil {
-			o.Without = []notify.Topic{notify.Groups}
+			o.Without = append(o.Without, notify.Groups)
+		}
+		if letters == nil {
+			o.Without = append(o.Without, notify.Messages)
 		}
 		if bell, err = notify.New(opt.DB, o); err != nil {
 			return nil, err
@@ -657,6 +695,9 @@ func New(opt Options) (*Site, error) {
 	accountOptions := accountweb.Options{
 		Cards: cards, Export: true, Feed: has("blog"), Scopes: func() []string { return app.Scopes() }, Lists: has("list"), Report: report, Home: start, Single: opt.Single,
 	}
+	if letters != nil {
+		accountOptions.Message = "/direct/new?to="
+	}
 	if has("post") || has("blog") {
 		accountOptions.More = func(r *http.Request, person id.ID) (template.HTML, error) {
 			var t tabs
@@ -791,7 +832,7 @@ func New(opt Options) (*Site, error) {
 	if has("group") {
 		o := groupweb.Options{Find: accounts.Find, URL: opt.URL, Report: report}
 		if has("chat") {
-			o.Places, o.Also = doors(talk), []string{"/chat", "/topics"}
+			o.Places = doors(talk)
 		}
 		groupWeb, err := groupweb.New(groups, shell, o)
 		if err != nil {
@@ -799,8 +840,18 @@ func New(opt Options) (*Site, error) {
 		}
 		features = append(features, groups, groupapi.New(groups, accounts.Find), groupWeb)
 	}
+	if letters != nil {
+		letterWeb, err := directweb.New(letters, shell, directweb.Options{Find: accounts.Find, Open: chatweb.URL, Max: chat.MaxText, Send: func(ctx context.Context, v access.Viewer, space id.ID, text, nonce string) error {
+			_, err := talk.Send(ctx, v, space, chat.Draft{Text: text, Nonce: nonce})
+			return err
+		}})
+		if err != nil {
+			return nil, err
+		}
+		features = append(features, letters, directapi.New(letters, accounts.Find), letterWeb)
+	}
 	if has("chat") {
-		chatWeb, err := chatweb.New(talk, shell, chatweb.Options{Above: above(groups), About: groupweb.AboutChannel, Opened: opened})
+		chatWeb, err := chatweb.New(talk, shell, chatweb.Options{Above: above(groups), About: aside, Opened: opened})
 		if err != nil {
 			return nil, err
 		}

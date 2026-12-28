@@ -23,6 +23,8 @@
 {{- else if eq .What "ranked"}}{{template "who" .}} changed your roles in the group
 {{- else if eq .What "owns"}}You are the owner of this group now
 {{- else if eq .What "removed"}}Somebody who runs the group deleted a message of yours
+{{- else if eq .What "wrote"}}{{template "who" .}} wrote to you
+{{- else if eq .What "requested"}}{{template "who" .}} wants to write to you
 {{- else if eq .What "tagged"}}There are new texts about
 {{- else if eq .What "offered"}}You can perhaps answer this question
 {{- else if eq .What "acted"}}A moderator made a decision about you or a text of yours

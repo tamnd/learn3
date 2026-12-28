@@ -14,6 +14,7 @@
 {{else if $p.Asked}}<button name="do" value="unfollow">{{t "take_back"}}</button>
 {{else if $p.Approves}}<button class="main" name="do" value="follow">{{t "ask_follow"}}</button>
 {{else}}<button class="main" name="do" value="follow">{{t "follow"}}</button>{{end}}
+{{with $p.Message}}<a class="button" href="{{.}}">{{t "message"}}</a>{{end}}
 <details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
 {{if $p.Lists}}<li><a href="/people/{{$p.Handle}}/lists">{{t "add_to_list"}}</a></li>{{end}}
 <li>{{if $p.Muted}}<button name="do" value="unmute">{{t "unmute"}}</button>{{else}}<button name="do" value="mute">{{t "mute"}}</button>{{end}}</li>

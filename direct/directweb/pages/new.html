@@ -1,0 +1,14 @@
+{{define "title"}}{{t "new_message"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "new_message"}}</h1>
+<form class="stack" method="post" action="/direct/new" autocomplete="off">
+{{template "problem" .}}
+<input type="hidden" name="nonce" value="{{$d.Nonce}}">
+<label>{{t "to"}} <input name="to" value="{{$d.To}}" required autocapitalize="none" spellcheck="false" placeholder="@kim" {{wrong . "to"}}{{if not $d.To}} autofocus{{end}}></label>
+<p class="hint">{{t "to_hint"}}</p>
+<div class="compose"><div class="paper">{{template "editor" (editor . (t "write") $d.Editor)}}
+<div class="send"><span class="count quiet" hidden></span><button class="main">{{t "send"}}</button></div></div></div>
+</form>
+<p class="hint">{{t "first_hint"}}</p>
+<p class="hint">{{t "not_secret"}}</p>
+{{end}}

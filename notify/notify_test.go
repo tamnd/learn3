@@ -677,17 +677,22 @@ func TestPassed(t *testing.T) {
 		w.counts(kim, 4)
 		passed(kim, map[ref.Ref]id.ID{topic: 11})
 		w.counts(kim, 3)
-		passed(kim, map[ref.Ref]id.ID{topic: 10, question: 0})
+		passed(kim, map[ref.Ref]id.ID{topic: 10})
 		w.counts(kim, 3)
 		passed(kim, nil)
 		passed(kim, map[ref.Ref]id.ID{topic: 12, other: 20})
+		w.counts(kim, 1)
+		// A line without a part is about the whole thing.
+		w.ok(w.tell(w.ctx, News{Person: kim, What: Requested, Actor: minh, About: topic}, w.now))
+		w.counts(kim, 2)
+		passed(kim, map[ref.Ref]id.ID{topic: 0})
 		w.counts(kim, 1)
 		w.counts(lan, 1)
 
 		// A person who has the page open read the message already.
 		says(kim, topic, 14, true)
 		w.counts(kim, 1)
-		w.reads(kim, "replied minh x3", "answered lan *", "replied minh")
+		w.reads(kim, "replied minh x3", "requested minh", "answered lan *", "replied minh")
 
 		// Only what is new goes into the letter.
 		w.now = w.now.Add(24 * time.Hour)

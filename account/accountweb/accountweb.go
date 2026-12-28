@@ -43,6 +43,9 @@ type Options struct {
 	// Feed says that the site has a feed for each person with the address /@{handle}/atom.xml, as blogweb does.
 	Feed bool
 
+	// Message is the address of a form for a message, to which the page of a person adds the handle, as "/direct/new?to=". Without it there is no button for it.
+	Message string
+
 	// Report says that the site has the page /report for a person, and /moderation/closed for a person whose account a moderator closed, as moderateweb does.
 	Report bool
 
@@ -246,6 +249,8 @@ type personData struct {
 	Report bool
 	Feed   string // the address of the feed
 	More   template.HTML
+
+	Message string // the address of the form for a message to the person, or empty
 }
 
 // person shows the page of a person at /@kim.
@@ -267,6 +272,9 @@ func (a *Web) person(w http.ResponseWriter, r *http.Request) error {
 	d := personData{Profile: p, Lists: a.opt.Lists, Report: a.opt.Report}
 	if a.opt.Feed {
 		d.Feed = "/@" + p.Handle + "/atom.xml"
+	}
+	if a.opt.Message != "" && !p.Me && !p.Blocked && me(r) != 0 {
+		d.Message = a.opt.Message + url.QueryEscape(p.Handle)
 	}
 	if a.opt.More != nil && !p.Blocked {
 		if d.More, err = a.opt.More(r, p.ID); err != nil {

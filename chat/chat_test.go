@@ -795,7 +795,7 @@ func TestRead(t *testing.T) {
 		got = nil // Kim read their own messages
 		has(a, false)
 		w.ok(w.Read(w.ctx, as(lan), a.Topic, a.ID))
-		hears(Mark{a.Topic, a.ID})
+		hears(Mark{talk, a.Topic, a.ID})
 		has(a, true)
 		has(b, false)
 		w.ok(w.Read(w.ctx, as(lan), a.Topic, a.ID))
@@ -808,7 +808,7 @@ func TestRead(t *testing.T) {
 		has(b, false)
 		got, fail = nil, nil
 		w.ok(w.ReadAll(w.ctx, as(lan), talk))
-		hears(Mark{b.Topic, b.ID}, Mark{c.Topic, c.ID})
+		hears(Mark{talk, b.Topic, b.ID}, Mark{talk, c.Topic, c.ID})
 		has(c, true)
 		w.ok(w.ReadAll(w.ctx, as(lan), talk))
 		hears()

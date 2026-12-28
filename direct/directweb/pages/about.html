@@ -1,0 +1,12 @@
+{{define "title"}}{{t "about"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "about"}}</h1>
+<p class="quiet"><a href="{{$d.URL}}">{{t "back"}}</a></p>
+<ul class="rows">
+<li>{{template "person" .Me}}</li>
+{{range $d.People}}<li class="row">{{template "person" .Person}}{{if not .In}} <span class="quiet">{{t "not_yet"}}</span>{{end}}</li>
+{{end}}</ul>
+{{if $d.Pair}}<p class="hint">{{t "pair_hint"}}</p>{{end}}
+<p class="hint">{{t "not_secret"}}</p>
+<p class="actions"><a class="button bad" href="/direct/{{$d.ID}}/leave">{{if $d.Pair}}{{t "delete_pair"}}{{else}}{{t "leave"}}{{end}}</a></p>
+{{end}}

@@ -227,13 +227,13 @@ func (s *Service) letter(ctx context.Context, r personRow, rows []row) error {
 	return s.opt.Mail.Send(ctx, mail.Message{To: to, Subject: subject, Text: text, Stop: data.End})
 }
 
-// title returns the name of the thing that a line is about. A post and a message have no title, and their cards have the first words of the text. They are not in a letter, because a letter goes through the computers of others.
+// title returns the name of the thing that a line is about. A post and a message have no title, and their cards have the first words of the text. The title of a conversation has the names of its people. None of this is in a letter, because a letter goes through the computers of others.
 func title(i Item) string {
 	c := i.About
 	if c.Ref.IsZero() || i.What.daily() {
 		c = i.Object
 	}
-	if slices.Contains([]ref.Kind{"", ref.Post, ref.Message, ref.User}, c.Ref.Kind) {
+	if slices.Contains([]ref.Kind{"", ref.Post, ref.Message, ref.User, ref.Conversation}, c.Ref.Kind) {
 		return ""
 	}
 	t := []rune(strings.Join(strings.Fields(c.Title), " "))
