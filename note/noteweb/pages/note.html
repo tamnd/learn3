@@ -1,0 +1,23 @@
+{{define "head"}}{{template "papers"}}{{end}}
+{{define "title"}}{{template "name" .Data}}{{end}}
+{{define "main"}}{{$n := .Data}}{{$gone := not $n.Deleted.IsZero}}
+{{if $gone}}<div class="done row"><p>{{t "in_the_bin"}}</p>
+<form method="post" action="/notes/{{$n.ID}}/restore"><button class="main">{{t "restore"}}</button></form></div>{{end}}
+<article>
+<div class="tools"><span class="quiet">{{t "saved_at"}} {{ago $n.Saved}}{{if $n.Pinned}} <span class="mark">{{t "pinned"}}</span>{{end}}</span>
+{{if not $gone}}<a class="button" href="/notes/{{$n.ID}}/edit">{{t "edit"}}</a>
+<details class="menu round"><summary aria-label="{{t "more"}}">{{icon "more"}}</summary><ul>
+<li><form method="post" action="/notes/{{$n.ID}}/pin"><button name="pinned" value="{{if $n.Pinned}}false{{else}}true{{end}}">{{icon "pin"}}{{if $n.Pinned}}{{t "unpin"}}{{else}}{{t "pin"}}{{end}}</button></form></li>
+<li><a href="/notes/{{$n.ID}}/versions">{{icon "history"}}{{t "versions"}}</a></li>
+<li><form method="post" action="/notes/{{$n.ID}}/delete"><button class="bad">{{icon "delete"}}{{t "delete"}}</button></form></li>
+</ul></details>{{end}}</div>
+<h1 class="paper">{{template "name" $n}}</h1>
+{{if not $n.Earlier}}{{if $n.Text}}<div class="text paper">{{doc $n.HTML}}</div>{{else}}<p class="quiet">{{t "no_text"}}</p>{{end}}{{end}}
+</article>
+{{if $n.Last}}<nav class="days row" aria-label="{{t "other_days"}}"><a href="/log/{{$n.Last}}">{{t "day_before"}}</a> <a href="/log/{{$n.Next}}">{{t "day_after"}}</a></nav>{{end}}
+{{if $n.Back}}<section><h2>{{t "links_here"}}</h2>
+<ul class="rows papers">
+{{range $n.Back}}{{template "row" .}}
+{{end}}</ul></section>{{end}}
+{{template "older" $n.More}}
+{{end}}

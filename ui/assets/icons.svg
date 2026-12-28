@@ -11,6 +11,8 @@
 <symbol id="leave" viewBox="0 0 24 24"><path d="M10 4.500H6.500A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.500H10M14.5 8l4 4-4 4M18 12H10"/></symbol>
 <symbol id="picture" viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="15" rx="3"/><circle cx="8.700" cy="9.500" r="1.500"/><path d="m4 17 4.500-4 3.200 2.700 3.500-3.200 5 4.500"/></symbol>
 <symbol id="poll" viewBox="0 0 24 24"><path d="M5 6.500h9M5 12h14M5 17.500h5.500"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M9 4h6M10 4v5.500l-3 3.700v1.300h10v-1.300l-3-3.700V4M12 14.500V20"/></symbol>
+<symbol id="history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.300"/><path d="M12 7.300V12l3.200 2"/></symbol>
 <symbol id="check" viewBox="0 0 24 24"><path d="m5.500 12.500 4.300 4.300 8.700-9.600"/></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="m6.500 6.500 11 11M17.500 6.500l-11 11"/></symbol>
 <symbol id="more" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="2.8"/></symbol>

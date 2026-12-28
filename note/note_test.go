@@ -96,7 +96,7 @@ func titles(notes []Note) string {
 func TestCreate(t *testing.T) {
 	each(t, func(w *world) {
 		n := w.create("  Rank  of a matrix ", "The rank is $r$. #linear-algebra")
-		if n.Title != "Rank of a matrix" || n.Name != "rank-of-a-matrix" || n.Kind != Page || n.Version != 1 || n.Start != "The rank is r. #linear-algebra" {
+		if n.Title != "Rank of a matrix" || n.Name != "rank-of-a-matrix" || n.Kind != Page || n.Version != 1 || n.Start != `The rank is <code class="tex">r</code>. #linear-algebra` {
 			t.Errorf("the note is %+v", n)
 		}
 		if n := w.create("", "# The kernel\n\nIt is a subspace."); n.Title != "The kernel" {

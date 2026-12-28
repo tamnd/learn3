@@ -1,0 +1,28 @@
+{{define "head"}}{{template "papers"}}{{end}}
+{{define "title"}}{{if .Data.ID}}{{t "edit"}}{{else}}{{t "new_note"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1 class="hide">{{if $d.ID}}{{t "edit"}}{{else}}{{t "new_note"}}{{end}}</h1>
+{{template "problem" .}}
+{{with $d.Other}}<section class="other"><h2>{{t "other_text"}}</h2>
+<p class="quiet">{{t "other_hint"}}</p>
+<pre tabindex="0">{{.Text}}</pre></section>
+<h2>{{t "your_text"}}</h2>{{end}}
+<form class="writing" method="post" action="{{$d.To}}" autocomplete="off" data-note="{{if $d.ID}}{{$d.ID}}{{end}}"{{if .Problem}} data-unsaved{{end}} data-person="{{.Viewer.User}}" data-saving="{{t "saving"}}" data-saved="{{t "saved"}}" data-lost="{{t "lost"}}" data-both="{{t "both"}}" data-found="{{t "found"}}">
+<input type="hidden" name="version" value="{{$d.Version}}">
+<div class="tools"><span class="quiet state"></span> <button class="main">{{t "save"}}</button></div>
+{{if $d.Day.IsZero}}<input class="title" name="title" value="{{$d.Title}}" maxlength="200" placeholder="{{t "title"}}" aria-label="{{t "title"}}" {{wrong . "title"}}>
+{{else}}<input type="hidden" name="title" value="{{$d.Title}}">
+<h2 class="paper">{{day $d.Day}}</h2>{{end}}
+<textarea id="text" name="text" placeholder="{{t "text"}}" aria-label="{{t "text"}}" {{wrong . "text"}}>
+{{$d.Text}}</textarea>
+<section class="preview text" aria-label="{{t "looks"}}" hidden></section>
+</form>
+{{end}}
+{{define "side"}}<section class="help"><h2>{{t "help"}}</h2>
+<dl>
+<dt><code>[[{{t "help_name"}}]]</code></dt><dd>{{t "help_link"}}</dd>
+<dt><code>$x^2 + 1$</code></dt><dd>{{t "help_math"}}</dd>
+<dt><code>#{{t "help_word"}}</code></dt><dd>{{t "help_tag"}}</dd>
+<dt><code>## {{t "help_head"}}</code></dt><dd>{{t "help_part"}}</dd>
+<dt><code>- {{t "help_item"}}</code></dt><dd>{{t "help_list"}}</dd>
+</dl></section>{{end}}

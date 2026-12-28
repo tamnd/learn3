@@ -346,47 +346,64 @@ func (d *Doc) Text() string {
 
 func (d *Doc) textOf(root ast.Node) string {
 	var b strings.Builder
+	write := func(s string) bool { b.WriteString(s); return true }
+	d.words(root, write, write)
+	return b.String()
+}
+
+// words gives the text of a part to text, and the TeX of each formula to math, in their order. It stops when one of them returns false.
+func (d *Doc) words(root ast.Node, text, math func(string) bool) {
+	lines := func(n ast.Node) bool {
+		for i := range n.Lines().Len() {
+			s := n.Lines().At(i)
+			if !text(string(s.Value(d.source))) {
+				return false
+			}
+		}
+		return true
+	}
 	_ = ast.Walk(root, func(n ast.Node, in bool) (ast.WalkStatus, error) {
+		next, on := ast.WalkContinue, true
 		if !in {
 			if n.Type() == ast.TypeBlock {
-				b.WriteByte('\n')
+				on = text("\n")
 			}
-			return ast.WalkContinue, nil
+		} else {
+			switch n := n.(type) {
+			case *ast.Text:
+				s := n.Segment.Value(d.source)
+				if !n.IsRaw() {
+					s = unescape(s)
+				}
+				on = text(string(s))
+				if on && (n.SoftLineBreak() || n.HardLineBreak()) {
+					on = text(" ")
+				}
+			case *ast.String:
+				on = text(string(n.Value))
+			case *ast.AutoLink:
+				on = text(string(n.Label(d.source)))
+			case *mathNode:
+				on = math(n.tex)
+			case *mathBlock:
+				on = math(n.tex(d.source)) && text(n.tail)
+			case *refNode:
+				on = text(n.words())
+			case *ast.FencedCodeBlock, *ast.CodeBlock:
+				on = lines(n)
+			case *div:
+				if n.kind == "spoiler" && n.allowed {
+					next, on = ast.WalkSkipChildren, text("(hidden)\n")
+				} else {
+					on = text(n.title + "\n")
+				}
+			}
 		}
-		switch n := n.(type) {
-		case *ast.Text:
-			if n.IsRaw() {
-				b.Write(n.Segment.Value(d.source))
-			} else {
-				b.Write(unescape(n.Segment.Value(d.source)))
-			}
-			if n.SoftLineBreak() || n.HardLineBreak() {
-				b.WriteByte(' ')
-			}
-		case *ast.String:
-			b.Write(n.Value)
-		case *ast.AutoLink:
-			b.Write(n.Label(d.source))
-		case *mathNode:
-			b.WriteString(n.tex)
-		case *mathBlock:
-			b.WriteString(n.tex(d.source))
-			b.WriteString(n.tail)
-		case *refNode:
-			b.WriteString(n.words())
-		case *ast.FencedCodeBlock, *ast.CodeBlock:
-			writeLines(&b, n, d.source)
-		case *div:
-			if n.kind == "spoiler" && n.allowed {
-				b.WriteString("(hidden)\n")
-				return ast.WalkSkipChildren, nil
-			}
-			b.WriteString(n.title)
-			b.WriteByte('\n')
+		if !on {
+			next = ast.WalkStop
 		}
-		return ast.WalkContinue, nil
+		return next, nil
 	})
-	return b.String()
 }
 
 func writeLines(b *strings.Builder, n ast.Node, src []byte) {

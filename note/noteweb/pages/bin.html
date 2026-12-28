@@ -1,0 +1,11 @@
+{{define "head"}}{{template "papers"}}{{end}}
+{{define "title"}}{{t "bin"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1 class="hide">{{t "bin"}}</h1>
+<div class="row places">{{template "places" "bin"}}{{if $d.Notes}}<p class="actions"><a class="button" href="/notes/bin/empty">{{t "empty_bin"}}</a></p>{{end}}</div>
+{{if $d.Notes}}<p class="quiet">{{t "bin_time"}}</p>
+<ul class="rows papers">
+{{range $d.Notes}}{{template "row" .}}
+{{end}}</ul>{{else}}<p class="end">{{t "bin_nothing"}}</p>{{end}}
+{{template "older" $d.Next}}
+{{end}}

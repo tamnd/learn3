@@ -1,0 +1,9 @@
+{{define "head"}}{{template "papers"}}{{end}}
+{{define "title"}}{{t "old_version"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<div class="done row"><p>{{t "old_version"}} {{ago $d.One.At}}</p>
+{{if $d.Deleted.IsZero}}<form method="post" action="/notes/{{$d.ID}}/versions/{{$d.One.N}}"><button class="main">{{t "use_it"}}</button></form>{{end}}</div>
+<h1 class="paper">{{$d.One.Title}}</h1>
+<div class="text paper">{{doc $d.HTML}}</div>
+<p class="actions"><a class="button" href="/notes/{{$d.ID}}/versions">{{t "versions"}}</a> <a class="button" href="/notes/{{$d.ID}}">{{t "back"}}</a></p>
+{{end}}
