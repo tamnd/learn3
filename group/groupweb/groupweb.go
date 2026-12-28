@@ -31,6 +31,18 @@ type Options struct {
 
 	// Report shows the link to the form that tells the moderators about a group.
 	Report bool
+
+	// Places returns the pages of some channels. A channel without one is not in the list on the page of its group. Without this function there is no list.
+	Places func(ctx context.Context, v access.Viewer, channels []group.Channel) (map[id.ID]Place, error)
+
+	// Also has the first parts of the addresses at which the entry of the main bar is the current one, as "/chat" for the pages of the channels.
+	Also []string
+}
+
+// Place is the page of a channel.
+type Place struct {
+	URL  string
+	News int // things in the channel that the viewer did not read
 }
 
 // Web is the feature with the pages.
@@ -45,7 +57,7 @@ func New(s *group.Service, u *ui.UI, opt Options) (*Web, error) {
 	if opt.Find == nil {
 		return nil, errs.New(errs.Internal, "groupweb: the options need Find")
 	}
-	web, err := u.Web("group", files, ui.Link{URL: "/groups", Word: "groups", Icon: "groups", Order: 11, Also: []string{"/join"}})
+	web, err := u.Web("group", files, ui.Link{URL: "/groups", Word: "groups", Icon: "groups", Order: 11, Also: append([]string{"/join"}, opt.Also...)})
 	if err != nil {
 		return nil, err
 	}
@@ -190,6 +202,18 @@ type groupData struct {
 	Words  string // of a person who asks to join
 	Code   string // of the invite
 	By     access.Person
+	Parts  []part // the channels
+}
+
+// part is a heading with its channels. The first one has no name.
+type part struct {
+	Name     string
+	Channels []channel
+}
+
+type channel struct {
+	group.Channel
+	Place
 }
 
 func (d groupData) URL() string { return group.URL(d.ID) }
@@ -241,7 +265,35 @@ func (a *Web) full(r *http.Request) (d groupData, err error) {
 			d.People = d.People[:min(len(d.People), firstMembers)]
 		}
 	}
-	return d, nil
+	d.Parts, err = a.parts(r, d.Group)
+	return d, err
+}
+
+// parts returns the channels of a group that have a page.
+func (a *Web) parts(r *http.Request, g group.Group) (out []part, err error) {
+	if a.opt.Places == nil || !g.Reads() {
+		return nil, nil
+	}
+	list, err := a.s.Channels(r.Context(), viewer(r), g.ID)
+	if err != nil {
+		return nil, err
+	}
+	places, err := a.opt.Places(r.Context(), viewer(r), list)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range list {
+		p, ok := places[c.ID]
+		if !ok {
+			continue
+		}
+		if len(out) == 0 || out[len(out)-1].Name != c.Heading {
+			out = append(out, part{Name: c.Heading})
+		}
+		last := &out[len(out)-1]
+		last.Channels = append(last.Channels, channel{c, p})
+	}
+	return out, nil
 }
 
 func (a *Web) join(w http.ResponseWriter, r *http.Request) error {

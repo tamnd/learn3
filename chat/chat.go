@@ -53,6 +53,7 @@ type Rights struct {
 type Place struct {
 	ID       id.ID
 	Name     string
+	About    string          // some words about it
 	Audience access.Audience // everybody who can read the texts
 	Rights   Rights
 	Since    id.ID // the id of the moment when the viewer joined. Zero for a person who only looks, and this person has no unread messages
@@ -153,6 +154,11 @@ func (s *Service) place(ctx context.Context, v access.Viewer, space id.ID) (Plac
 		err = errPlace
 	}
 	return p, err
+}
+
+// Place returns a space as the viewer sees it.
+func (s *Service) Place(ctx context.Context, v access.Viewer, space id.ID) (Place, error) {
+	return s.place(ctx, v, space)
 }
 
 type topicRow struct {

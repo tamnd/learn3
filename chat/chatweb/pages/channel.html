@@ -1,0 +1,19 @@
+{{define "head"}}{{template "files"}}{{end}}
+{{define "title"}}{{.Data.Place.Name}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<header class="who"><div class="names"><h1>{{$d.Place.Name}}</h1>
+<p class="quiet facts"><a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a></p></div>
+{{if $d.News}}<form method="post" action="{{$d.URL}}/read"><button>{{t "read_all"}}</button></form>{{end}}</header>
+{{with $d.Place.About}}<p>{{.}}</p>{{end}}
+{{if not $d.All}}{{template "write" .}}{{end}}
+<nav class="tabs small" aria-label="{{t "views"}}"><ul>
+<li><a href="{{$d.URL}}"{{if not $d.All}} aria-current="page"{{end}}>{{t "topics"}}</a></li>
+<li><a href="{{$d.URL}}/all#new"{{if $d.All}} aria-current="page"{{end}}>{{t "all"}}</a></li>
+</ul></nav>
+{{if $d.All}}{{if $d.Older}}<nav class="older"><a href="?before={{$d.Older}}">{{t "older_messages"}}</a></nav>{{end}}
+{{if $d.Items}}<ol class="messages">
+{{template "messages" $d.Items}}</ol>{{else}}<p class="empty">{{t "no_messages"}}</p>{{end}}
+{{if $d.Newer}}<nav class="older"><a href="?after={{$d.Newer}}">{{t "newer_messages"}}</a></nav>{{end}}
+<div class="bottom" id="new"></div>
+{{else}}<section id="topics" aria-label="{{t "topics"}}"{{if not $d.Before}} data-from="{{$d.URL}}/topics" data-channel="{{$d.Place.ID}}"{{end}}>{{template "topics" $d}}</section>{{end}}
+{{end}}

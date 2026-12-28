@@ -111,6 +111,36 @@ func (s *Service) Topics(ctx context.Context, v access.Viewer, space, before id.
 	return out, err
 }
 
+// Of returns the topics of some messages of one space, by their ids. A page that shows messages of the whole space has the names from here.
+func (s *Service) Of(ctx context.Context, v access.Viewer, space id.ID, messages []Message) (map[id.ID]Topic, error) {
+	out := map[id.ID]Topic{}
+	if len(messages) == 0 {
+		return out, nil
+	}
+	p, err := s.place(ctx, v, space)
+	if err != nil {
+		return nil, err
+	}
+	var ids []id.ID
+	for _, m := range messages {
+		if !slices.Contains(ids, m.Topic) {
+			ids = append(ids, m.Topic)
+		}
+	}
+	var rows []topicRow
+	if err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		rows, err = tx.All[topicRow]("SELECT "+topicColumns+" FROM chat_topic t WHERE t.space = ? AND t.last > ? AND t.id {{in ids}}", space, p.floor(), db.List(ids))
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	list, err := s.topics(ctx, v, p, rows)
+	for _, t := range list {
+		out[t.ID] = t
+	}
+	return out, err
+}
+
 // Topic returns one topic.
 func (s *Service) Topic(ctx context.Context, v access.Viewer, topic id.ID) (Topic, error) {
 	p, t, err := s.find(ctx, v, topic)

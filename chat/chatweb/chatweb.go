@@ -1,0 +1,533 @@
+// Package chatweb has the pages of the chat: a channel with its topics, all messages of a channel, and a topic with its messages.
+//
+// Each page works without a script. With one, new messages come to an open page, and a message goes out without a new load.
+package chatweb
+
+import (
+	"context"
+	"crypto/rand"
+	"embed"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/chat"
+	"github.com/tamnd/learn3/doc"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/ui"
+)
+
+//go:embed pages words assets
+var files embed.FS
+
+// Options connects the pages with other features.
+type Options struct {
+	// Above returns the name and the address of the thing that a channel belongs to, as a group. It is necessary.
+	Above func(ctx context.Context, v access.Viewer, channel id.ID) (ref.Card, error)
+
+	// Opened says which exercises the viewer finished. A solution of another exercise is closed, and a click opens it.
+	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+}
+
+// Web is the feature with the pages.
+type Web struct {
+	s   *chat.Service
+	u   *ui.UI
+	web *ui.Web
+	opt Options
+}
+
+// New reads the files of the pages.
+func New(s *chat.Service, u *ui.UI, opt Options) (*Web, error) {
+	if opt.Above == nil {
+		return nil, errs.New(errs.Internal, "chatweb: the options need Above")
+	}
+	web, err := u.Web("chat", files)
+	if err != nil {
+		return nil, err
+	}
+	return &Web{s, u, web, opt}, nil
+}
+
+// Name returns "chat.web".
+func (a *Web) Name() string { return "chat.web" }
+
+// Routes adds the pages.
+func (a *Web) Routes(m *httpx.Mux) {
+	m.Page("GET /chat/{id}", a.channel)
+	m.Page("POST /chat/{id}", a.start)
+	m.Page("GET /chat/{id}/topics", a.topics)
+	m.Page("GET /chat/{id}/all", a.all)
+	m.Page("POST /chat/{id}/read", a.readAll)
+	m.Page("GET /topics/{id}", a.topic)
+	m.Page("POST /topics/{id}", a.send)
+	m.Page("GET /topics/{id}/since", a.since)
+	m.Page("GET /messages/{id}", a.message)
+}
+
+// URL is the address of the page of a channel.
+func URL(channel id.ID) string { return "/chat/" + channel.String() }
+
+func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
+
+// number reads the id in the address. A broken one is a page that does not exist.
+func number(r *http.Request) (id.ID, error) {
+	x, err := id.Parse(r.PathValue("id"))
+	if err != nil {
+		return 0, errs.New(errs.NotFound, "this page does not exist")
+	}
+	return x, nil
+}
+
+// asked reads an id from the query. A broken one is as none.
+func asked(r *http.Request, name string) id.ID {
+	x, _ := id.Parse(r.URL.Query().Get(name))
+	return x
+}
+
+func to(w http.ResponseWriter, r *http.Request, address string) error {
+	http.Redirect(w, r, address, http.StatusSeeOther)
+	return nil
+}
+
+// topic is a topic with its day as a time, for the name of a topic without a name.
+type topic struct{ chat.Topic }
+
+func (t topic) URL() string { return chat.TopicURL(t.ID) }
+
+// Date returns the day of the messages without a topic.
+func (t topic) Date() (time.Time, error) { return time.Parse(time.DateOnly, t.Day) }
+
+// form is the form for a message.
+type form struct {
+	To     string // the address
+	Start  bool   // the form has a field for the name of a new topic
+	Name   string
+	Reply  *chat.Message
+	Nonce  string
+	Editor ui.Editor
+	Topic  id.ID // zero in the form of a channel
+}
+
+func blank(address string) *form {
+	return &form{To: address, Nonce: rand.Text(), Editor: ui.Editor{Name: "text", Profile: "message", Max: chat.MaxText}}
+}
+
+// head is what all pages of a channel have.
+type head struct {
+	Place chat.Place
+	Above ref.Card
+	Form  *form // nil when the viewer cannot write
+}
+
+// Joined reports whether the viewer belongs to the channel and does not only look.
+func (h head) Joined() bool { return h.Place.Since != 0 }
+
+func (h head) URL() string { return URL(h.Place.ID) }
+
+func (a *Web) head(r *http.Request, channel id.ID) (h head, err error) {
+	if h.Place, err = a.s.Place(r.Context(), viewer(r), channel); err != nil {
+		return h, err
+	}
+	h.Above, err = a.opt.Above(r.Context(), viewer(r), channel)
+	return h, err
+}
+
+type channelData struct {
+	head
+	All    bool // the page with the messages of all topics
+	Topics []topic
+	Before bool // this is not the first page
+	Next   id.ID
+	Items  []item
+	Older  id.ID
+	Newer  id.ID
+}
+
+// News reports whether a topic on the page has a message that the viewer did not read.
+func (d channelData) News() bool {
+	for _, t := range d.Topics {
+		if t.Unread > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *Web) list(r *http.Request, d *channelData) error {
+	before := asked(r, "before")
+	p, err := a.s.Topics(r.Context(), viewer(r), d.Place.ID, before)
+	if err != nil {
+		return err
+	}
+	for _, t := range p.Topics {
+		d.Topics = append(d.Topics, topic{t})
+	}
+	d.Before, d.Next = before != 0, p.Next
+	return nil
+}
+
+func (a *Web) channelData(r *http.Request) (d channelData, err error) {
+	x, err := number(r)
+	if err != nil {
+		return d, err
+	}
+	if d.head, err = a.head(r, x); err != nil {
+		return d, err
+	}
+	if d.Place.Rights.Write {
+		d.Form = blank(d.URL())
+		d.Form.Start = d.Place.Rights.Start
+	}
+	return d, a.list(r, &d)
+}
+
+func (a *Web) channel(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.channelData(r)
+	if err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "channel", d)
+}
+
+// topics writes the list of a channel without the page around it, for the script.
+func (a *Web) topics(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	d := channelData{head: head{Place: chat.Place{ID: x}}}
+	if err := a.list(r, &d); err != nil {
+		return err
+	}
+	return a.part(w, r, "topics", d)
+}
+
+func (a *Web) part(w http.ResponseWriter, r *http.Request, name string, data any) error {
+	html, err := a.web.Part(r, name, data)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, err = w.Write([]byte(html))
+	return err
+}
+
+// all shows the messages of all topics in one list.
+func (a *Web) all(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	d := channelData{All: true}
+	if d.head, err = a.head(r, x); err != nil {
+		return err
+	}
+	talk, err := a.s.All(r.Context(), viewer(r), x, where(r))
+	if err != nil {
+		return err
+	}
+	names, err := a.s.Of(r.Context(), viewer(r), x, talk.Messages)
+	if err != nil {
+		return err
+	}
+	if d.Items, err = a.items(r, talk.Messages, 0, false); err != nil {
+		return err
+	}
+	var last id.ID
+	for i := range d.Items {
+		m := &d.Items[i]
+		if t, ok := names[m.Topic]; ok && m.Topic != last {
+			m.Under, m.Joined = &topic{t}, false
+		}
+		last = m.Topic
+	}
+	d.Older, d.Newer = talk.Older, talk.Newer
+	return a.web.Show(w, r, "channel", d)
+}
+
+func where(r *http.Request) chat.Range {
+	return chat.Range{Before: asked(r, "before"), After: asked(r, "after"), At: asked(r, "at")}
+}
+
+func (a *Web) readAll(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	if err := a.s.ReadAll(r.Context(), viewer(r), x); err != nil {
+		return err
+	}
+	return to(w, r, URL(x))
+}
+
+// item is a message in a list.
+type item struct {
+	chat.Message
+	Joined bool   // it stands under the message before it without the name of the author
+	New    bool   // the first one that the viewer did not read
+	Under  *topic // the topic, in the list of all messages, when it is another one than before
+	Answer bool   // the viewer can answer it
+}
+
+// There reports whether the viewer can read the message, and does not only see its place.
+func (m item) There() bool { return !m.Removed && !m.Hidden }
+
+// Named reports whether a script can put the next message of the same author under this one.
+func (m item) Named() bool { return m.There() && m.Author.ID != 0 }
+
+// Messages of one author stand together when there is not more than this time between them. The script has the same number.
+const together = 5 * time.Minute
+
+func (a *Web) items(r *http.Request, list []chat.Message, first id.ID, answer bool) ([]item, error) {
+	texts := make([]*chat.Message, len(list))
+	for i := range list {
+		texts[i] = &list[i]
+	}
+	if err := a.s.Finish(r.Context(), a.view(r), texts...); err != nil {
+		return nil, err
+	}
+	out := make([]item, len(list))
+	for i, m := range list {
+		out[i] = item{Message: m, New: m.ID == first}
+		out[i].Answer = answer && out[i].There()
+		if i > 0 && out[i].Named() && m.Reply == nil && !out[i].New {
+			before := out[i-1]
+			out[i].Joined = before.Named() && before.Author.ID == m.Author.ID && m.At.Sub(before.At) < together
+		}
+	}
+	return out, nil
+}
+
+func (a *Web) view(r *http.Request) doc.View {
+	return doc.View{Word: a.u.Word(r), Opened: a.opt.Opened}
+}
+
+type topicData struct {
+	head
+	Topic topic
+	Items []item
+	New   bool // one of the messages is new
+	Older id.ID
+	Newer id.ID
+}
+
+func (a *Web) topicData(r *http.Request) (d topicData, err error) {
+	x, err := number(r)
+	if err != nil {
+		return d, err
+	}
+	if d.Topic.Topic, err = a.s.Topic(r.Context(), viewer(r), x); err != nil {
+		return d, err
+	}
+	if d.head, err = a.head(r, d.Topic.Channel); err != nil {
+		return d, err
+	}
+	if d.Place.Rights.Write {
+		d.Form = blank(d.Topic.URL())
+		d.Form.Topic = x
+		if err := a.answer(r, d.Form, asked(r, "reply")); err != nil {
+			return d, err
+		}
+	}
+	first, err := a.s.FirstUnread(r.Context(), viewer(r), x)
+	if err != nil {
+		return d, err
+	}
+	part := where(r)
+	talk, err := a.s.Messages(r.Context(), viewer(r), x, part)
+	if err != nil {
+		return d, err
+	}
+	if part == (chat.Range{}) && first != 0 && len(talk.Messages) > 0 && first < talk.Messages[0].ID {
+		// More than one page is new, so the page starts where the person stopped.
+		if talk, err = a.s.Messages(r.Context(), viewer(r), x, chat.Range{At: first}); err != nil {
+			return d, err
+		}
+	}
+	d.Older, d.Newer = talk.Older, talk.Newer
+	d.Items, err = a.items(r, talk.Messages, first, d.Form != nil)
+	for _, m := range d.Items {
+		d.New = d.New || m.New
+	}
+	return d, err
+}
+
+// answer puts the message that the viewer answers into the form. One that is not there any more, or in another topic, changes nothing.
+func (a *Web) answer(r *http.Request, f *form, x id.ID) error {
+	if x == 0 {
+		return nil
+	}
+	m, err := a.s.Get(r.Context(), viewer(r), x)
+	if errs.KindOf(err) == errs.NotFound || err == nil && (m.Topic != f.Topic || m.Hidden || m.Removed) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	f.Reply = &m
+	return nil
+}
+
+func (a *Web) topic(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.topicData(r)
+	if err != nil {
+		return err
+	}
+	if n := len(d.Items); n > 0 && d.Joined() {
+		if err := a.s.Read(r.Context(), viewer(r), d.Topic.ID, d.Items[n-1].ID); err != nil {
+			return err
+		}
+	}
+	return a.web.Show(w, r, "topic", d)
+}
+
+// late is how far the script looks back. Two messages that come at the same moment can be visible in another order than the one of their ids.
+const late = 10 * time.Second
+
+// since writes the messages after the last one that a page has, for the script. Some of them can be there already. With "seen", the person saw them.
+func (a *Web) since(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	after := asked(r, "after")
+	if after != 0 {
+		after = max(1, id.At(after.Time().Add(-late)))
+	} else {
+		after = 1
+	}
+	talk, err := a.s.Messages(r.Context(), viewer(r), x, chat.Range{After: after})
+	if err != nil {
+		return err
+	}
+	if n := len(talk.Messages); n > 0 && r.URL.Query().Has("seen") {
+		if err := a.s.Read(r.Context(), viewer(r), x, talk.Messages[n-1].ID); err != nil {
+			return err
+		}
+	}
+	list, err := a.items(r, talk.Messages, 0, r.URL.Query().Has("answer"))
+	if err != nil {
+		return err
+	}
+	if talk.Newer != 0 {
+		w.Header().Set("X-More", "1")
+	}
+	return a.part(w, r, "messages", list)
+}
+
+func (a *Web) message(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	m, err := a.s.Get(r.Context(), viewer(r), x)
+	if err != nil {
+		return err
+	}
+	return to(w, r, chat.TopicURL(m.Topic)+"?at="+m.ID.String()+"#m"+m.ID.String())
+}
+
+// write sends the message of a form.
+func (a *Web) write(r *http.Request, channel id.ID, d chat.Draft) (chat.Message, error) {
+	m, err := a.s.Send(r.Context(), viewer(r), channel, d)
+	if errs.KindOf(err) == errs.Conflict {
+		// The browser went back to a form that was already sent, or the channel changed at this moment. Both are over with a new word.
+		d.Nonce = ""
+		m, err = a.s.Send(r.Context(), viewer(r), channel, d)
+	}
+	return m, err
+}
+
+// again fills a form with what the person sent.
+func (a *Web) again(r *http.Request, f *form, sent url.Values) (err error) {
+	f.Name, f.Editor.Text = sent.Get("name"), sent.Get("text")
+	if nonce := sent.Get("nonce"); nonce != "" && len(nonce) <= chat.MaxNonce {
+		f.Nonce = nonce
+	}
+	if sent.Get("do") == "preview" {
+		f.Editor.Preview, err = a.s.Preview(r.Context(), a.view(r), f.Editor.Text)
+	}
+	return err
+}
+
+func (a *Web) start(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	var m chat.Message
+	if f.Get("do") != "preview" {
+		if m, err = a.write(r, x, chat.Draft{Name: f.Get("name"), Text: f.Get("text"), Nonce: f.Get("nonce")}); err == nil {
+			return to(w, r, chat.TopicURL(m.Topic)+"#new")
+		}
+	}
+	d, broken := a.channelData(r)
+	if broken != nil {
+		return broken
+	}
+	return a.show(w, r, "channel", d, d.Form, f, err)
+}
+
+// show writes the page of a form again, with a preview or with what is wrong.
+func (a *Web) show(w http.ResponseWriter, r *http.Request, page string, data any, into *form, sent url.Values, err error) error {
+	if into != nil {
+		if broken := a.again(r, into, sent); err == nil {
+			err = broken
+		}
+	}
+	if err != nil {
+		return a.web.Fail(w, r, page, data, err)
+	}
+	return a.web.Show(w, r, page, data)
+}
+
+func (a *Web) send(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r)
+	if err != nil {
+		return err
+	}
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	reply, _ := id.Parse(f.Get("reply"))
+	var m chat.Message
+	if f.Get("do") != "preview" {
+		t, broken := a.s.Topic(r.Context(), viewer(r), x)
+		if broken != nil {
+			return broken
+		}
+		m, err = a.write(r, t.Channel, chat.Draft{Topic: x, Text: f.Get("text"), Reply: reply, Nonce: f.Get("nonce")})
+	}
+	switch script := r.Header.Get("X-Part") != ""; {
+	case script && err != nil:
+		return err // the script then sends the form as a browser does, and the person sees why
+	case script:
+		list, err := a.items(r, []chat.Message{m}, 0, true)
+		if err != nil {
+			return err
+		}
+		return a.part(w, r, "messages", list)
+	case err == nil && m.ID != 0:
+		return to(w, r, chat.TopicURL(m.Topic)+"#new")
+	}
+	d, broken := a.topicData(r)
+	if broken != nil {
+		return broken
+	}
+	if d.Form != nil {
+		if broken := a.answer(r, d.Form, reply); broken != nil {
+			return broken
+		}
+	}
+	return a.show(w, r, "topic", d, d.Form, f, err)
+}

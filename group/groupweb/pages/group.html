@@ -18,7 +18,12 @@
 {{with $g.About}}<p>{{.}}</p>{{end}}
 {{if not $g.Member}}<p>{{template "person" $g.Owner}}</p>{{end}}
 {{if $g.Waiting}}<p class="done"><a href="{{$g.URL}}/members?list=waiting">{{t "waits" $g.Waiting}}</a></p>{{end}}
-{{template "rules" $g}}
+{{if $g.Parts}}<h2>{{t "channels"}}</h2>
+{{range $g.Parts}}{{with .Name}}<h3>{{.}}</h3>
+{{end}}<ul class="rows">
+{{range .Channels}}<li class="row"><a class="thing" href="{{.URL}}"><b>{{.Name}}</b>{{if .Closed}} <span class="mark">{{t "closed"}}</span>{{end}}{{with .About}} <span class="quiet">{{.}}</span>{{end}}</a>{{template "badge" .News}}</li>
+{{end}}</ul>
+{{end}}{{end}}{{template "rules" $g}}
 {{if $g.Asked}}<div class="state"><p>{{t "you_asked"}}</p>
 <form class="actions tight" method="post" action="{{$g.URL}}/leave"><button>{{t "take_back"}}</button></form></div>
 {{else if and (not $g.Member) .Viewer.SignedIn}}<form class="stack" method="post" action="{{$g.URL}}/join">
