@@ -17,4 +17,5 @@
 {{range $d.Links}}<li class="row"><span>{{t "link_from"}} {{date .Made}}<br><span class="quiet">{{if .Ends.IsZero}}{{t "link_open"}}{{else}}{{t "link_ends"}} {{date .Ends}}{{end}}</span></span>
 <form method="post" action="/notes/{{$d.ID}}/share/{{.ID}}/delete"><button>{{t "link_delete"}}</button></form></li>
 {{end}}</ul></section>{{end}}
+{{$d.Comments}}
 {{end}}

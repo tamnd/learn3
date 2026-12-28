@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - Questions. Each section, theorem, exercise and concept has the button "Ask a question", and the page `/questions` has all questions. Other people answer with a hint, an answer or a solution, and the asker marks the answer that solved it. A solution to an exercise stays closed until you open it. [Questions and answers](https://github.com/tamnd/learn3/blob/main/docs/discussion.md) has the rules.
+- Comments under articles and under notes that somebody shares with a link. The author can close the comments, open them again, and delete each of them. Only the people with a link can see the comments under a note.
+- Talks. Each prompt at the end of a chapter has a link to its own page, where people talk about it. The page `/questions/talks` has all of them. A program uses `GET`, `POST` and `PATCH /api/v1/talk` for comments and talks.
+- The card of a page as "Exercises" or "Summary" names its chapter.
 
 ### Fixed
 

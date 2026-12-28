@@ -15,7 +15,7 @@ import (
 // Kinds returns the kinds of a question and of a comment.
 func (s *Service) Kinds() []ref.Kind { return []ref.Kind{ref.Thread, ref.Comment} }
 
-// Resolve returns the cards of questions and comments. A comment has the title of its question, so the card never gives a solution away.
+// Resolve returns the cards of questions and comments. A comment has the title of its question or of the thing that it is under, so the card never gives a solution away.
 func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
 	ids := map[ref.Kind][]id.ID{}
 	for _, r := range refs {
@@ -34,24 +34,43 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	type row struct {
 		ID, Author id.ID
 		Title      string
+		Kind       Kind
+		About      ref.Ref
+		Place      int
 	}
+	const about = ", t.title, t.kind, t.about, t.place FROM discuss_"
 	filter, more := v.Where("t")
-	filter = " AND t.hidden = 0 AND NOT (t.author {{in ids}}) AND " + filter
+	filter = " AND t.kind = 'question' AND t.hidden = 0 AND NOT (t.author {{in ids}}) AND " + filter
 	asked, said := []row{}, []row{}
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		if list := ids[ref.Thread]; list != nil {
-			if asked, err = tx.All[row]("SELECT t.id, t.author, t.title FROM discuss_thread t WHERE t.id {{in ids}} AND t.deleted = 0"+filter, slices.Concat([]any{db.List(list), db.List(hidden)}, more)...); err != nil {
+			if asked, err = tx.All[row]("SELECT t.id, t.author"+about+"thread t WHERE t.id {{in ids}} AND t.deleted = 0"+filter, slices.Concat([]any{db.List(list), db.List(hidden)}, more)...); err != nil {
 				return err
 			}
 		}
 		if list := ids[ref.Comment]; list != nil {
-			said, err = tx.All[row]("SELECT c.id, c.author, t.title FROM discuss_comment c JOIN discuss_thread t ON t.id = c.thread WHERE c.id {{in ids}} AND c.deleted = 0 AND c.hidden = 0 AND NOT (c.author {{in ids}})"+filter, slices.Concat([]any{db.List(list), db.List(hidden), db.List(hidden)}, more)...)
+			said, err = tx.All[row]("SELECT c.id, c.author"+about+"comment c JOIN discuss_thread t ON t.id = c.thread WHERE c.id {{in ids}} AND c.deleted = 0 AND c.hidden = 0 AND NOT (c.author {{in ids}}) AND (t.kind <> 'question' OR (t.id > 0"+filter+"))", slices.Concat([]any{db.List(list), db.List(hidden), db.List(hidden)}, more)...)
 		}
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
+	// The program says who can see a room.
+	var spots []Spot
+	for _, r := range said {
+		if r.Kind != Question {
+			spots = append(spots, Spot{r.About, r.Place})
+		}
+	}
+	places, err := s.places(ctx, v, spots)
+	if err != nil {
+		return nil, err
+	}
+	said = slices.DeleteFunc(said, func(r row) bool {
+		_, ok := places[Spot{r.About, r.Place}]
+		return r.Kind != Question && !ok
+	})
 	var people []id.ID
 	for _, r := range slices.Concat(asked, said) {
 		people = append(people, r.Author)
@@ -64,6 +83,9 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 		for _, r := range list {
 			if person, ok := persons[r.Author]; ok {
 				c := ref.Card{Ref: ref.Of(kind, r.ID), Title: plain(r.Title), Subtitle: "@" + person.Handle, URL: url(r.ID), Author: r.Author, Helps: kind == ref.Comment}
+				if r.Kind != Question {
+					c.Title = places[Spot{r.About, r.Place}].Title
+				}
 				if c.Title == "" {
 					c.Title = person.Name // the question was deleted
 				}
@@ -76,7 +98,7 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	return out, nil
 }
 
-// Export writes the questions, the answers and the replies of a person, with their old texts.
+// Export writes the questions, the answers, the comments and the replies of a person, with their old texts.
 func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error {
 	type old struct {
 		Title string    `json:"title,omitzero"`
@@ -99,7 +121,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	type answer struct {
 		ID      id.ID     `json:"id"`
 		At      time.Time `json:"at"`
-		Thread  id.ID     `json:"question"`
+		Thread  id.ID     `json:"question,omitzero"`
 		ReplyTo id.ID     `json:"reply_to,omitzero"`
 		Gives   Gives     `json:"gives,omitzero"`
 		Text    string    `json:"text"`
@@ -107,7 +129,11 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Hidden  bool      `json:"hidden,omitzero"` // by a moderator
 		Before  []old     `json:"before,omitzero"`
 	}
-	questions, answers := []question{}, []answer{}
+	type remark struct {
+		answer
+		Spot
+	}
+	questions, answers, remarks := []question{}, []answer{}, []remark{}
 	err := s.db.Read(ctx, func(tx *db.Tx) error {
 		texts := map[id.ID][]old{}
 		for v, err := range tx.Rows[version](versions+"WHERE v.thing IN (SELECT id FROM discuss_thread WHERE author = ? UNION ALL SELECT id FROM discuss_comment WHERE author = ?) ORDER BY v.thing, v.n", person, person) {
@@ -122,11 +148,24 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			}
 			questions = append(questions, question{t.ID, t.ID.Time(), t.About, t.Title, t.Body, t.Tried, t.Marked, t.Edited, t.Hidden, texts[t.ID]})
 		}
+		rooms := map[id.ID]Spot{}
+		for t, err := range tx.Rows[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.kind <> 'question' AND t.id IN (SELECT thread FROM discuss_comment WHERE author = ?)", person) {
+			if err != nil {
+				return err
+			}
+			rooms[t.ID] = Spot{t.About, t.Place}
+		}
 		for c, err := range tx.Rows[comment]("SELECT "+comments+" FROM discuss_comment c WHERE c.author = ? ORDER BY c.id", person) {
 			if err != nil {
 				return err
 			}
-			answers = append(answers, answer{c.ID, c.ID.Time(), c.Thread, c.ReplyTo, c.Gives, c.Body, c.Edited, c.Hidden, texts[c.ID]})
+			a := answer{c.ID, c.ID.Time(), c.Thread, c.ReplyTo, c.Gives, c.Body, c.Edited, c.Hidden, texts[c.ID]}
+			if spot, ok := rooms[c.Thread]; ok {
+				a.Thread = 0
+				remarks = append(remarks, remark{a, spot})
+			} else {
+				answers = append(answers, a)
+			}
 		}
 		return nil
 	})
@@ -136,7 +175,10 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	if err := f.JSON("questions.json", questions); err != nil {
 		return err
 	}
-	return f.JSON("answers.json", answers)
+	if err := f.JSON("answers.json", answers); err != nil {
+		return err
+	}
+	return f.JSON("comments.json", remarks)
 }
 
 // Erase deletes the questions, the answers and the replies of a person. A question that somebody answered, and an answer with replies, leave an empty place.

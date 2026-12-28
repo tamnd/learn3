@@ -80,6 +80,7 @@ type world struct {
 	now    time.Time
 	new    Newcomers // no limits, until a test sets them
 	helped map[ref.Ref]int
+	away   bool // the article is not public any more
 }
 
 func each(t *testing.T, fn func(w *world)) {
@@ -97,6 +98,7 @@ func each(t *testing.T, fn func(w *world)) {
 				}
 				return out, err
 			},
+			Places:    w.places,
 			Helped:    func(context.Context, []ref.Ref) (map[ref.Ref]int, error) { return w.helped, nil },
 			Subject:   "math",
 			Now:       func() time.Time { return w.now },
@@ -152,6 +154,11 @@ func (w *world) sees(person, thread id.ID) string {
 	w.t.Helper()
 	talk, err := w.Talk(w.t.Context(), as(person), thread, 1)
 	w.ok(err)
+	return shown(talk)
+}
+
+// shown returns the texts of a page.
+func shown(talk Talk) string {
 	name := func(c Comment) string {
 		switch {
 		case c.Removed:
@@ -505,10 +512,10 @@ func TestPages(t *testing.T) {
 			t.Errorf("the second page is %d of %d with %d answers", talk.Page, talk.Pages, len(talk.Answers))
 		}
 		r := w.say(minh, q.ID, last.ID, "r", "")
-		thread, page, err := w.Locate(ctx, as(thu), r.ID)
+		address, page, err := w.Locate(ctx, as(thu), r.ID)
 		w.ok(err)
-		if thread != q.ID || page != 2 {
-			t.Errorf("the reply is on the page %d of %s", page, thread)
+		if address != q.URL() || page != 2 {
+			t.Errorf("the reply is on the page %d of %s", page, address)
 		}
 		for i := range pageSize {
 			w.ask(kim, fmt.Sprint(i), ref.Ref{})
@@ -604,6 +611,27 @@ func TestEvents(t *testing.T) {
 	})
 }
 
+// export returns the texts of all files with the data of a person.
+func (w *world) export(person id.ID) (all string) {
+	w.t.Helper()
+	var b bytes.Buffer
+	z := archive.New(&b)
+	w.ok(w.Export(w.t.Context(), person, z.Folder("discuss")))
+	w.ok(z.Close("test"))
+	r, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
+	w.ok(err)
+	for _, f := range r.File {
+		if strings.HasPrefix(f.Name, "discuss/") {
+			in, err := f.Open()
+			w.ok(err)
+			text, err := io.ReadAll(in)
+			w.ok(err)
+			all += string(text)
+		}
+	}
+	return all
+}
+
 func TestExportErase(t *testing.T) {
 	each(t, func(w *world) {
 		ctx := w.t.Context()
@@ -616,22 +644,7 @@ func TestExportErase(t *testing.T) {
 		text := "New."
 		_, err := w.Change(ctx, as(kim), q.ID, Change{Text: &text, Version: 1})
 		w.ok(err)
-		var b bytes.Buffer
-		z := archive.New(&b)
-		w.ok(w.Export(ctx, kim, z.Folder("discuss")))
-		w.ok(z.Close("test"))
-		r, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
-		w.ok(err)
-		var all string
-		for _, f := range r.File {
-			if strings.HasPrefix(f.Name, "discuss/") {
-				in, err := f.Open()
-				w.ok(err)
-				text, err := io.ReadAll(in)
-				w.ok(err)
-				all += string(text)
-			}
-		}
+		all := w.export(kim)
 		for _, want := range []string{"Alone", "New.", "Why?", "mine", "hint", "gone"} {
 			if !strings.Contains(all, want) {
 				t.Errorf("the export has no %q: %s", want, all)

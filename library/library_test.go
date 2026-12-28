@@ -222,7 +222,7 @@ func TestFind(t *testing.T) {
 		for in, want := range map[string]string{
 			"volume:math/L1":                         "Lines in the plane | L1 | /math/L1",
 			"section:math/sec:two-lines":             "Two lines | 1.2 · Lines in the plane | /math/L1/01-lines/02-two-lines",
-			"section:math/L1/01-lines/exercises":     "Exercises | Lines in the plane | /math/L1/01-lines/exercises",
+			"section:math/L1/01-lines/exercises":     "Exercises | 1 Lines · Lines in the plane | /math/L1/01-lines/exercises",
 			"section:math/L1/01-lines/02-meeting":    "Two lines | 1.2 · Lines in the plane | /math/L1/01-lines/02-two-lines",
 			"concept:math/determinant":               "determinant | Lines in the plane | /math/concepts/determinant",
 			"concept:math/plane":                     "plane |  | /math/concepts/plane",

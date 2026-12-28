@@ -1,4 +1,4 @@
-// Package discussapi has the JSON routes of questions and their answers.
+// Package discussapi has the JSON routes of questions, comments and talks.
 package discussapi
 
 import (
@@ -44,7 +44,7 @@ func (a *API) Name() string { return "discuss.api" }
 // Routes adds the routes.
 func (a *API) Routes(m *httpx.Mux) {
 	read, write := httpx.Scope(Read), httpx.Scope(Write)
-	m.JSON[listReq, httpx.List[discuss.Thread]]("GET /api/v1/threads", a.list, read, httpx.Summary("The questions, the one with the newest text first. With about, the questions about one thing, as exercise:math/exr:rank. With open, only the ones without a marked answer"))
+	m.JSON[listReq, httpx.List[discuss.Thread]]("GET /api/v1/threads", a.list, read, httpx.Summary("The questions, the one with the newest text first. With about, the questions about one thing, as exercise:math/exr:rank. With open, only the ones without a marked answer. With talks, the talks about the prompts of a text instead"))
 	m.JSON[discuss.Draft, discuss.Thread]("POST /api/v1/threads", a.ask, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Ask a question"))
 	m.JSON[threadReq, discuss.Thread]("GET /api/v1/threads/{id}", a.get, read, httpx.Summary("One question, without its answers"))
 	m.JSON[changeReq, discuss.Thread]("PATCH /api/v1/threads/{id}", a.change, write, httpx.Summary("Change a question. The old text stays in its history"))
@@ -58,6 +58,9 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[editReq, discuss.Comment]("PATCH /api/v1/comments/{id}", a.edit, write, httpx.Summary("Change an answer or a reply. The old text stays in its history"))
 	m.JSON[threadReq, httpx.None]("DELETE /api/v1/comments/{id}", a.deleteComment, write, httpx.Summary("Delete an answer or a reply and its history"))
 	m.JSON[threadReq, httpx.List[discuss.Version]]("GET /api/v1/comments/{id}/versions", a.commentVersions, read, httpx.Summary("All texts that an answer or a reply had, the oldest first"))
+	m.JSON[roomReq, discuss.Talk]("GET /api/v1/talk", a.room, read, httpx.Summary("A page of the comments under a thing, as article:42. With n, the talk about the prompt with that number at the end of a page of a book"))
+	m.JSON[sayInReq, discuss.Comment]("POST /api/v1/talk", a.sayIn, write, httpx.Cost(3), httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Write a comment, or reply to one"))
+	m.JSON[closeReq, discuss.Thread]("PATCH /api/v1/talk", a.close, write, httpx.Summary("Close the comments under your own text, or open them again"))
 }
 
 type threadReq struct {
@@ -67,12 +70,13 @@ type threadReq struct {
 type listReq struct {
 	About  ref.Ref `query:"about" json:"-"`
 	Open   bool    `query:"open" json:"-"`
+	Talks  bool    `query:"talks" json:"-"`
 	By     string  `query:"by" json:"-"`
 	Before id.ID   `query:"before" json:"-"`
 }
 
 func (a *API) list(ctx context.Context, r listReq) (l httpx.List[discuss.Thread], err error) {
-	q := discuss.Query{Open: r.Open, Before: r.Before}
+	q := discuss.Query{Open: r.Open, Talks: r.Talks, Before: r.Before}
 	if !r.About.IsZero() {
 		q.About = []ref.Ref{r.About}
 		if a.opt.Names != nil {
@@ -162,6 +166,11 @@ type talkReq struct {
 
 func (a *API) talk(ctx context.Context, r talkReq) (discuss.Talk, error) {
 	t, err := a.s.Talk(ctx, access.From(ctx), r.ID, r.Page)
+	return a.page(ctx, t, err)
+}
+
+// page fills the references in a page of a question or a room.
+func (a *API) page(ctx context.Context, t discuss.Talk, err error) (discuss.Talk, error) {
 	if err != nil {
 		return t, err
 	}
@@ -219,4 +228,39 @@ func (a *API) deleteComment(ctx context.Context, r threadReq) (httpx.None, error
 func (a *API) commentVersions(ctx context.Context, r threadReq) (httpx.List[discuss.Version], error) {
 	list, err := a.s.CommentVersions(ctx, access.From(ctx), r.ID)
 	return a.history(ctx, list, err)
+}
+
+type roomReq struct {
+	About ref.Ref `query:"about" json:"-"`
+	N     int     `query:"n" json:"-"`
+	Page  int     `query:"page" json:"-"`
+}
+
+func (a *API) room(ctx context.Context, r roomReq) (discuss.Talk, error) {
+	t, err := a.s.Room(ctx, access.From(ctx), discuss.Spot{About: r.About, N: r.N}, r.Page)
+	return a.page(ctx, t, err)
+}
+
+type sayInReq struct {
+	discuss.Spot
+	discuss.Say
+}
+
+func (a *API) sayIn(ctx context.Context, r sayInReq) (discuss.Comment, error) {
+	c, err := a.s.SayIn(ctx, access.From(ctx), r.Spot, r.Say)
+	return a.said(ctx, c, err)
+}
+
+type closeReq struct {
+	About  ref.Ref `json:"about"`
+	Closed bool    `json:"closed"`
+}
+
+func (a *API) close(ctx context.Context, r closeReq) (discuss.Thread, error) {
+	spot := discuss.Spot{About: r.About}
+	if err := a.s.Close(ctx, access.From(ctx), spot, r.Closed); err != nil {
+		return discuss.Thread{}, err
+	}
+	t, err := a.s.Room(ctx, access.From(ctx), spot, 1)
+	return a.one(ctx, t.Thread, err)
 }

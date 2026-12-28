@@ -303,7 +303,7 @@ func New(opt Options) (*Site, error) {
 	var reactions *react.Service
 	var questions *discuss.Service
 	if has("discuss") {
-		o := discuss.Options{People: accounts, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed, Newcomers: newAskers, MayWrite: mayWrite}
+		o := discuss.Options{People: accounts, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed, Newcomers: newAskers, MayWrite: mayWrite, Places: rooms{articles, notes, content}.places}
 		if has("react") {
 			o.Helped = func(ctx context.Context, answers []ref.Ref) (map[ref.Ref]int, error) {
 				return helped(ctx, reactions, answers)
@@ -456,8 +456,15 @@ func New(opt Options) (*Site, error) {
 		}
 		features = append(features, posts, postapi.New(posts, api), postWeb)
 	}
+	var discussWeb *discussweb.Web // the pages of the articles and the notes have a part of it
 	if has("blog") {
-		if blogWeb, err = blogweb.New(articles, shell, blogweb.Options{URL: opt.URL, React: reactor, Write: newPost, Begin: begin, Opened: opened, Report: report}); err != nil {
+		o := blogweb.Options{URL: opt.URL, React: reactor, Write: newPost, Begin: begin, Opened: opened, Report: report}
+		if has("discuss") {
+			o.Comments = func(r *http.Request, article ref.Ref) (template.HTML, error) {
+				return discussWeb.Comments(r, article, "")
+			}
+		}
+		if blogWeb, err = blogweb.New(articles, shell, o); err != nil {
 			return nil, err
 		}
 		show[ref.Article] = blogWeb.Inspect
@@ -465,19 +472,24 @@ func New(opt Options) (*Site, error) {
 	}
 	var noteWeb *noteweb.Web
 	if has("note") {
-		if noteWeb, err = noteweb.New(notes, shell, noteweb.Options{URL: opt.URL, Post: newPost, Article: newArticle, Opened: opened, Report: report}); err != nil {
+		o := noteweb.Options{URL: opt.URL, Post: newPost, Article: newArticle, Opened: opened, Report: report}
+		if has("discuss") {
+			o.Comments = func(r *http.Request, note ref.Ref, secret string) (template.HTML, error) {
+				return discussWeb.Comments(r, note, secret)
+			}
+		}
+		if noteWeb, err = noteweb.New(notes, shell, o); err != nil {
 			return nil, err
 		}
 		show[ref.Note] = noteWeb.Inspect
 		features = append(features, notes, noteapi.New(notes), noteWeb)
 	}
-	var discussWeb *discussweb.Web
 	if has("discuss") {
 		about := names
 		if content != nil {
 			about = inside(content)
 		}
-		o := discussweb.Options{React: reactor, Names: about, Opened: opened, Report: report}
+		o := discussweb.Options{React: reactor, Names: about, Opened: opened, Report: report, Talks: content != nil}
 		if exercises != nil {
 			o.Work = work(exercises)
 		}
@@ -596,7 +608,7 @@ func New(opt Options) (*Site, error) {
 			on.Articles = blogWeb.About
 		}
 		if has("discuss") {
-			on.Questions = discussWeb.Box
+			on.Questions, on.Talks = discussWeb.Box, discussWeb.Prompts
 		}
 		if has("practice") {
 			practiceWeb, err := practiceweb.New(exercises, shell, practiceweb.Options{Cards: cards, Page: libraryweb.Item})

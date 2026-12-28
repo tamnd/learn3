@@ -1,9 +1,10 @@
-// Package discuss has the questions of learners. A question can be about a thing, as an exercise, and it has answers, replies to them, and one answer that the asker marks.
+// Package discuss has the questions of learners, the comments under a thing, and the talks about the prompts of a text. A question can be about a thing, as an exercise, and it has answers, replies to them, and one answer that the asker marks.
 //
 // A talk has two levels. An answer belongs to the question, and a reply belongs to an answer. A reply to a reply is in the same list, so nobody has to follow a tree.
 package discuss
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"io/fs"
@@ -32,6 +33,9 @@ type Options struct {
 
 	// Cards gives the title and the address of a reference. Without it, a reference shows its own words, and a question can be about any thing.
 	Cards ref.Lookup
+
+	// Places returns what the viewer of the context can see of some spots: the thing with its author, and the words of the prompt. A spot that is not there, or that the viewer cannot see, is absent. Without it, there are only questions.
+	Places func(ctx context.Context, spots []Spot) (map[Spot]Place, error)
 
 	// Helped says how many people an answer helped. Answers that helped more people come first. Without it, the oldest one is the first.
 	Helped func(ctx context.Context, answers []ref.Ref) (map[ref.Ref]int, error)
@@ -120,13 +124,14 @@ const (
 	Solution Gives = "solution"
 )
 
-// Thread is a question as one viewer sees it.
+// Thread is a question or a room as one viewer sees it. A room has no author and no text. Its title is the one of the thing, and its HTML has the prompt.
 type Thread struct {
-	ID        id.ID         `json:"id"`
+	ID        id.ID         `json:"id,omitzero"` // zero for a room without comments
 	Kind      Kind          `json:"kind"`
 	Author    access.Person `json:"author,omitzero"`
 	About     ref.Ref       `json:"about,omitzero"` // the thing that the question is about
 	Card      *ref.Card     `json:"card,omitzero"`  // the card of About, after Finish
+	N         int           `json:"n,omitzero"`     // the number of the prompt, for a talk
 	Title     string        `json:"title"`
 	Heading   string        `json:"title_html"`
 	Text      string        `json:"text"`
@@ -137,16 +142,27 @@ type Thread struct {
 
 	Answers int       `json:"answers"`
 	Marked  id.ID     `json:"marked,omitzero"` // the answer that the asker marked
-	At      time.Time `json:"at"`
+	At      time.Time `json:"at,omitzero"`
 	Active  id.ID     `json:"active"`  // the newest thing in the talk. The lists are in this order, and the id has its time
 	Version int       `json:"version"` // from 1. Send it back with an edit
 	Edited  time.Time `json:"edited,omitzero"`
 	Removed bool      `json:"removed,omitzero"` // only the answers are left
 	Hidden  bool      `json:"hidden,omitzero"`  // a moderator hid it. Its author still sees it, and other people see a place with no text
+	Owner   id.ID     `json:"owner,omitzero"`   // the author of the thing, for a room
+	Closed  bool      `json:"closed,omitzero"`  // nobody can write in the room now
+	Private bool      `json:"private,omitzero"` // not everybody can open the thing that the room is under, as a shared note
 }
 
 // URL returns the address of the page.
-func (t Thread) URL() string { return address(t.ID) }
+func (t Thread) URL() string {
+	if t.Kind != Question {
+		return Spot{t.About, t.N}.URL()
+	}
+	return address(t.ID)
+}
+
+// Spot returns where a room is.
+func (t Thread) Spot() Spot { return Spot{t.About, t.N} }
 
 func address(thread id.ID) string { return "/threads/" + thread.String() }
 
@@ -175,6 +191,8 @@ type thread struct {
 	access.Audience
 	Kind        Kind
 	About       ref.Ref
+	Place       int
+	Closed      bool
 	Title       string
 	Body        string
 	Tried       string
@@ -189,9 +207,12 @@ type thread struct {
 	Edited      time.Time
 	Hidden      bool
 	Deleted     time.Time
+
+	owner id.ID     // the author of the thing, for a room
+	card  *ref.Card // the thing, for a room
 }
 
-const threads = "t.id, t.author, t.aud, t.aud_id, t.kind, t.about, t.title, t.body, t.tried, t.html, t.tried_html, t.html_v, t.lang, t.marked, t.answers, t.active, t.version, t.edited, t.hidden, t.deleted"
+const threads = "t.id, t.author, t.aud, t.aud_id, t.kind, t.about, t.place, t.closed, t.title, t.body, t.tried, t.html, t.tried_html, t.html_v, t.lang, t.marked, t.answers, t.active, t.version, t.edited, t.hidden, t.deleted"
 
 type comment struct {
 	ID          id.ID
@@ -213,7 +234,7 @@ const comments = "c.id, c.thread, c.reply_to, c.author, c.gives, c.body, c.html,
 
 var (
 	errGone    = errs.New(errs.NotFound, "this question does not exist, or you cannot see it")
-	errNoText  = errs.New(errs.NotFound, "this answer does not exist, or you cannot see it")
+	errNoText  = errs.New(errs.NotFound, "this text does not exist, or you cannot see it")
 	errChanged = errs.New(errs.Conflict, "the text changed after you opened it. Look at the new text and try again")
 	errHidden  = errs.New(errs.Denied, "a moderator hid this, so nobody can answer it")
 )
@@ -303,7 +324,7 @@ func (s *Service) mentions(ctx context.Context, author id.ID, docs ...*doc.Doc) 
 type Details struct {
 	Kind         Kind    `json:"kind,omitzero"`
 	Thread       id.ID   `json:"thread,omitzero"`
-	Asker        id.ID   `json:"asker,omitzero"`
+	Asker        id.ID   `json:"asker,omitzero"`         // the person who asked, or the author of the thing that the comments are under
 	Answer       id.ID   `json:"answer,omitzero"`        // the answer that a reply belongs to
 	AnswerAuthor id.ID   `json:"answer_author,omitzero"` // the author of that answer
 	Mentions     []id.ID `json:"mentions,omitzero"`      // people in the text. An edit has all of them, not only the new ones
@@ -345,7 +366,7 @@ func (s *Service) asked(tx *db.Tx, kind string, actor id.ID, t thread, det Detai
 
 // said writes an event about an answer or a reply.
 func (s *Service) said(tx *db.Tx, kind string, actor id.ID, t thread, c comment, det Details, docs ...*doc.Doc) error {
-	det.Kind, det.Thread, det.Asker, det.Answer = t.Kind, t.ID, t.Author, c.ReplyTo
+	det.Kind, det.Thread, det.Asker, det.Answer = t.Kind, t.ID, cmp.Or(t.Author, t.owner), c.ReplyTo
 	e := event.Event{Kind: kind, Actor: actor, Object: ref.Of(ref.Comment, c.ID), Author: c.Author, Audience: t.Audience, At: s.now()}
 	if t.Hidden || c.Hidden {
 		e.Audience = access.Audience{}

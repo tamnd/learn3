@@ -70,6 +70,85 @@ func element(text string) string {
 	}
 }
 
+// Prompts calls a function for each prompt at the end of a page with exercises, and puts the result behind the words of the prompt. The function gets the number of the prompt, from 1, and its HTML.
+//
+// A book ends such a page with a heading and some things to talk about. So this is the part behind the last heading, when it has no exercise in it. Each entry of a list is a prompt, and so is each paragraph below the list. A part without a list has a prompt in each paragraph.
+func Prompts(text string, fn func(n int, prompt string) string) string {
+	at := strings.LastIndex(text, "<h2")
+	if at < 0 || strings.Contains(text[at:], ` data-kind="`) {
+		return text
+	}
+	start := at + len(element(text[at:]))
+	lists := strings.Contains(text[start:], "<ul") || strings.Contains(text[start:], "<ol")
+	var b strings.Builder
+	b.WriteString(text[:start])
+	n, listed := 0, false
+	add := func(prompt, end string) {
+		n++
+		b.WriteString(prompt)
+		b.WriteString(fn(n, prompt))
+		b.WriteString(end)
+	}
+	// each cuts a text into its elements. What is between them stays.
+	each := func(text string, fn func(e string)) {
+		for {
+			i := strings.IndexByte(text, '<')
+			e := ""
+			if i >= 0 {
+				e = element(text[i:])
+			}
+			if e == "" {
+				b.WriteString(text)
+				return
+			}
+			b.WriteString(text[:i])
+			fn(e)
+			text = text[i+len(e):]
+		}
+	}
+	each(text[start:], func(e string) {
+		switch {
+		case strings.HasPrefix(e, "<ul"), strings.HasPrefix(e, "<ol"):
+			listed = true
+			open, end := strings.IndexByte(e, '>')+1, strings.LastIndexByte(e, '<')
+			b.WriteString(e[:open])
+			each(e[open:end], func(li string) {
+				open := strings.IndexByte(li, '>') + 1
+				b.WriteString(li[:open])
+				add(li[open:len(li)-len("</li>")], "</li>")
+			})
+			b.WriteString(e[end:])
+		case strings.HasPrefix(e, "<p>") && (listed || !lists):
+			add(e, "")
+		default:
+			b.WriteString(e)
+		}
+	})
+	return b.String()
+}
+
+// maxPrompt is the number of letters of a prompt in a list.
+const maxPrompt = 120
+
+// PromptAt returns the prompt with the number n of a page, and its first words without marks. Both are empty when the page has no such prompt.
+func PromptAt(text string, n int) (prompt, words string) {
+	Prompts(text, func(i int, p string) string {
+		if i == n {
+			prompt = p
+		}
+		return ""
+	})
+	words = strings.Join(strings.Fields(plain(prompt)), " ")
+	if r := []rune(words); len(r) > maxPrompt {
+		words = string(r[:maxPrompt])
+		if i := strings.LastIndexByte(words, ' '); i > 0 {
+			words = words[:i]
+		}
+		words += "…"
+	}
+	return prompt, words
+}
+
 // Definition returns the part of a text that defines a term, and the label of its item when it has one. A book prints a term in bold letters where it defines it, so this is the definition or the paragraph with the first of the names in bold letters. A paragraph comes with the formulas that belong to it.
 func Definition(text string, names ...string) (part, label string) {
 	at := bold(text, names)

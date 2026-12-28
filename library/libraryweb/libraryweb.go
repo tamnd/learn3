@@ -63,6 +63,9 @@ type Options struct {
 
 	// Questions returns a section with the questions about a thing and the link to ask one, as HTML. For a section of a book it has the questions about the things in the section too. Without it, the pages have no questions.
 	Questions func(r *http.Request, about ref.Ref) (template.HTML, error)
+
+	// Talks returns the link to the talk about each prompt of a page with exercises, from the number of the prompt. The page shows it below the prompt. Without it, the prompts have no links.
+	Talks func(r *http.Request, page ref.Ref) (func(n int) (template.HTML, error), error)
 }
 
 // Web is the feature with the pages.
@@ -421,10 +424,17 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 	if err != nil {
 		return err
 	}
+	page := ref.Ref{Kind: ref.Section, Key: b.Info.Subject + "/" + p.Section.Path}
+	text = library.Marks(text, func(label string) string { return marks[label] })
+	if p.Section.Kind == "exercises" {
+		if text, err = a.prompts(r, page, text); err != nil {
+			return err
+		}
+	}
 	d := sectionData{
 		Volume: b.volume(p.Volume), Chapter: b.chapter(p.Chapter, p.Section.Path),
 		Number: p.Section.Number, Name: b.name(p.Section.Title),
-		Text: template.HTML(library.Marks(text, func(label string) string { return marks[label] })), //nolint:gosec // library makes this HTML from the tokens that a pack can have
+		Text: template.HTML(text), //nolint:gosec // library makes this HTML from the tokens that a pack can have
 		In:   in, Draft: p.Section.State[in] == "draft", Rights: b.rights(),
 	}
 	if p.Section.Kind == "opening" {
@@ -445,7 +455,6 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 			*x.link = &l
 		}
 	}
-	page := ref.Ref{Kind: ref.Section, Key: b.Info.Subject + "/" + p.Section.Path}
 	chapters := []chapter{d.Chapter}
 	if _, err := a.finished(r, chapters); err != nil {
 		return err
@@ -469,6 +478,24 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 		return err
 	}
 	return a.web.Show(w, r, "section", d)
+}
+
+// prompts puts the link to the talk below each prompt.
+func (a *Web) prompts(r *http.Request, page ref.Ref, text string) (string, error) {
+	if a.opt.Talks == nil {
+		return text, nil
+	}
+	link, err := a.opt.Talks(r, page)
+	if err != nil {
+		return "", err
+	}
+	return library.Prompts(text, func(n int, _ string) string {
+		part, wrong := link(n)
+		if err == nil {
+			err = wrong
+		}
+		return string(part)
+	}), err
 }
 
 func (a *Web) ref(w http.ResponseWriter, r *http.Request) error {

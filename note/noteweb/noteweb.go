@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"encoding/json/v2"
+	"html/template"
 	"net/http"
 	"net/url"
 	"slices"
@@ -43,6 +44,9 @@ type Options struct {
 
 	// Opened says which exercises the viewer finished. A hidden text with the solution of such an exercise is open.
 	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+
+	// Comments returns the comments under a note and the form for a new one, as HTML. The secret is the one of the link that a reader has, and the author needs none. Without it, a shared note has no comments.
+	Comments func(r *http.Request, note ref.Ref, secret string) (template.HTML, error)
 
 	// Report shows the button that reports a note to the moderators.
 	Report bool

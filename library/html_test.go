@@ -2,6 +2,7 @@ package library
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -143,5 +144,35 @@ and &lt; <strong id="b">one</strong>.</p></div>`, all, `Two big <em>lines</em>, 
 		if got := Start(c.part, c.most); got != c.start {
 			t.Errorf("the start of %s is\n%s and not\n%s", c.part, got, c.start)
 		}
+	}
+}
+
+func TestPrompts(t *testing.T) {
+	mark := func(n int, prompt string) string { return fmt.Sprintf("[%d:%d]", n, len(prompt)) }
+	const head = `<div class="block" data-kind="exercise"><p>x</p></div><h2>Talk about it</h2>`
+	for _, c := range []struct{ in, want string }{
+		{"\n<ol>\n<li><p>a</p><ul><li>b</li></ul></li>\n<li>c</li>\n</ol>\n", "\n<ol>\n<li><p>a</p><ul><li>b</li></ul>[1:27]</li>\n<li>c[2:1]</li>\n</ol>\n"},
+		{`<p>Choose one.</p><ul><li>a</li></ul><p>Or this.</p>`, `<p>Choose one.</p><ul><li>a[1:1]</li></ul><p>Or this.</p>[2:15]`},
+		{`<p>a</p><p>b <strong>c</strong></p>`, `<p>a</p>[1:8]<p>b <strong>c</strong></p>[2:27]`},
+		{`<div class="block" data-kind="exercise"><p>x</p></div>`, `<div class="block" data-kind="exercise"><p>x</p></div>`},
+		{``, ``},
+		{`<p>no end`, `<p>no end`},
+	} {
+		if got := Prompts(head+c.in, mark); got != head+c.want {
+			t.Errorf("%s\ngives %s\n  not %s", c.in, got, head+c.want)
+		}
+	}
+	page := head + "<ol><li><p>Is\n <l3>a &lt; b</l3>?</p></li><li>" + strings.Repeat("long ", 30) + "</li></ol>"
+	if html, words := PromptAt(page, 1); html != "<p>Is\n <l3>a &lt; b</l3>?</p>" || words != "Is a < b?" {
+		t.Errorf("the prompt is %q with the words %q", html, words)
+	}
+	if _, words := PromptAt(page, 2); words != strings.Repeat("long ", 23)+"long…" {
+		t.Errorf("the long prompt has the words %q", words)
+	}
+	if html, words := PromptAt(page, 3); html != "" || words != "" {
+		t.Errorf("there is no third prompt, and it is %q with the words %q", html, words)
+	}
+	if got := Prompts("<p>no heading</p>", mark); got != "<p>no heading</p>" {
+		t.Error(got)
 	}
 }

@@ -181,7 +181,7 @@ func (a *Web) Work(r *http.Request, exercise ref.Ref, hint, solution template.HT
 		}
 		d.Older = append(d.Older, t)
 	}
-	return a.web.Part(r, "work", &ui.View{Lang: a.u.Lang(r), Viewer: v, Data: d}) // the field for the text needs a View
+	return a.web.Form(r, "work", d)
 }
 
 // Tries returns the words of the link to the work on each exercise, as "Try it" or "Solved". It is nil for a visitor.

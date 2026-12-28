@@ -149,6 +149,10 @@ The page with all tags has the ones of the last 30 days. The tag that somebody u
 
 The table of the threads has the number of the newest visible text. The lists use it for their order and for their pages, so a list needs no count over the answers. A deleted text leaves a row without its content while another text needs its place, and the row goes away with the last of them.
 
+The comments under an article or a shared note, and the talk about a prompt of a book, are threads too. Such a thread is a room: it has no title, no text and no author, and its row comes with the first comment. `discuss` knows only the reference of the thing and the number of the prompt. It asks `Options.Places` each time what the thing is and if the viewer can open it, so a comment is never open to more people than the thing. The address of a shared note has a secret, and `discuss.WithKey` puts it into the context for that question.
+
+`blogweb`, `noteweb` and `libraryweb` have an option for a function that returns HTML, and `full` gives them the comments and the links to the talks. They do not know `discuss`.
+
 [discussion.md](discussion.md) has the rules that a person sees.
 
 ## Library

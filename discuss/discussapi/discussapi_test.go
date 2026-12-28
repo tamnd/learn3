@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/tamnd/learn3"
+	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/account"
 	"github.com/tamnd/learn3/account/accountapi"
 	"github.com/tamnd/learn3/db"
@@ -44,6 +45,23 @@ func names(_ context.Context, x ref.Ref) ([]ref.Ref, error) {
 	return list, nil
 }
 
+// places knows an article of the person who signed up first, and two prompts in a page.
+func places(ctx context.Context, spots []discuss.Spot) (map[discuss.Spot]discuss.Place, error) {
+	out := map[discuss.Spot]discuss.Place{}
+	for _, s := range spots {
+		switch c := (ref.Card{Ref: s.About, Title: "On ranks", URL: "/ranks"}); {
+		case s.About.Kind == ref.Article && s.N == 0:
+			if v := access.From(ctx); v.SignedIn() && s.About == ref.Of(ref.Article, v.User) {
+				c.Author = v.User
+			}
+			out[s] = discuss.Place{Card: c, Title: c.Title, Audience: access.Everybody}
+		case s.About.Kind == ref.Section && s.N > 0 && s.N < 3:
+			out[s] = discuss.Place{Card: c, Title: "Is it true?", HTML: "<p>Is it <b>true</b>?</p>", Audience: access.Everybody}
+		}
+	}
+	return out, nil
+}
+
 type site struct {
 	t   *testing.T
 	url string
@@ -59,7 +77,7 @@ func each(t *testing.T, fn func(s *site)) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		questions, err := discuss.New(d, discuss.Options{IDs: ids, People: people, Cards: cards, Subject: "math", Newcomers: &discuss.Newcomers{}, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
+		questions, err := discuss.New(d, discuss.Options{IDs: ids, People: people, Cards: cards, Places: places, Subject: "math", Newcomers: &discuss.Newcomers{}, Pace: &pace.Limiter{PerMinute: 1e6, Burst: 1e6}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,6 +109,8 @@ type answer struct {
 	Number  any      `json:"answers"` // the number of answers of a question, or the answers of a talk
 	Marked  any      `json:"marked"`
 	Version int      `json:"version"`
+	Closed  bool     `json:"closed"`
+	Kind    string   `json:"kind"`
 	Field   string   `json:"field"`
 	Items   []answer `json:"items"`
 	Next    string   `json:"next"`
@@ -221,5 +241,44 @@ func TestThreads(t *testing.T) {
 		if got := titles(s.do("", "GET /threads", "", 200)); got != "What is a line?" {
 			t.Errorf("the questions are %q", got)
 		}
+	})
+}
+
+func TestRooms(t *testing.T) {
+	each(t, func(s *site) {
+		kim, lan := s.signUp("kim"), s.signUp("lan")
+		me := s.do(kim, "GET /account", "", 200).ID
+		article := "article:" + me
+
+		if a := s.do("", "GET /talk?about="+article, "", 200); a.Title != "" {
+			t.Errorf("the empty room is %+v", a)
+		}
+		s.do("", "GET /talk?about=user:"+me, "", 404)
+		s.do("", "GET /talk?about=section:math/a", "", 404)
+		s.do("", "GET /talk?about=section:math/a&n=3", "", 404)
+		s.do("", "POST /talk", `{"about":"`+article+`","text":"Good."}`, 401)
+		s.do(lan, "POST /talk", `{"about":"`+article+`","text":""}`, 422)
+		first := s.do(lan, "POST /talk", `{"about":"`+article+`","text":"Good."}`, 201)
+		s.do(kim, "POST /talk", `{"about":"`+article+`","text":"Thank you.","reply_to":"`+first.ID+`"}`, 201)
+		s.do(lan, "POST /talk", `{"about":"section:math/a","n":2,"text":"Yes."}`, 201)
+		if list, ok := s.do("", "GET /talk?about="+article, "", 200).Number.([]any); !ok || len(list) != 1 {
+			t.Errorf("the comments are %+v", list)
+		}
+		if got := titles(s.do("", "GET /threads", "", 200)); got != "" {
+			t.Errorf("the questions are %q", got)
+		}
+		if a := s.do("", "GET /threads?talks=true", "", 200); titles(a) != "Is it true?" || a.Items[0].Kind != "talk" {
+			t.Errorf("the talks are %+v", a.Items)
+		}
+
+		s.do(lan, "PATCH /talk", `{"about":"`+article+`","closed":true}`, 403)
+		if a := s.do(kim, "PATCH /talk", `{"about":"`+article+`","closed":true}`, 200); !a.Closed {
+			t.Errorf("the room is %+v", a)
+		}
+		s.do(lan, "POST /talk", `{"about":"`+article+`","text":"More."}`, 403)
+		if a := s.do(kim, "PATCH /talk", `{"about":"`+article+`","closed":false}`, 200); a.Closed {
+			t.Errorf("the room is %+v", a)
+		}
+		s.do(lan, "POST /talk", `{"about":"`+article+`","text":"More."}`, 201)
 	})
 }

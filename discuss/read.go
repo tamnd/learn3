@@ -3,6 +3,7 @@ package discuss
 import (
 	"cmp"
 	"context"
+	"html"
 	"math"
 	"slices"
 	"time"
@@ -36,6 +37,7 @@ type Query struct {
 	Open   bool      // only the questions without a marked answer
 	By     id.ID     // only the questions of one person
 	Before id.ID     // Next of the page before
+	Talks  bool      // the talks about prompts, and no questions. Open and By have no meaning then
 }
 
 // List is a page of questions, the one with the newest text first.
@@ -59,7 +61,11 @@ func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, err
 	if q.About != nil {
 		where, args = where+" AND t.about {{in texts}}", append(args, db.List(words(q.About)))
 	}
-	list, err := s.list(ctx, v, where+" ORDER BY t.active DESC LIMIT ?", append(args, pageSize+1)...)
+	kind := Question
+	if q.Talks {
+		kind, where = Prompt, where+" AND t.answers > 0"
+	}
+	list, err := s.list(ctx, v, kind, where+" ORDER BY t.active DESC LIMIT ?", append(args, pageSize+1)...)
 	if err != nil {
 		return List{}, err
 	}
@@ -67,6 +73,11 @@ func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, err
 	if len(list) > pageSize {
 		list = list[:pageSize]
 		next = list[pageSize-1].Active
+	}
+	if q.Talks {
+		if list, err = s.enterAll(ctx, v, list); err != nil {
+			return List{}, err
+		}
 	}
 	out, err := s.threads(ctx, v, list)
 	return List{out, next}, err
@@ -77,7 +88,7 @@ func (s *Service) Named(ctx context.Context, v access.Viewer, things []ref.Ref, 
 	if len(things) == 0 {
 		return nil, nil
 	}
-	list, err := s.list(ctx, v, "t.about {{in texts}} ORDER BY CASE WHEN t.lang = ? THEN 0 ELSE 1 END, t.active DESC LIMIT ?", db.List(words(things)), v.Lang, min(limit, mostNamed))
+	list, err := s.list(ctx, v, Question, "t.about {{in texts}} ORDER BY CASE WHEN t.lang = ? THEN 0 ELSE 1 END, t.active DESC LIMIT ?", db.List(words(things)), v.Lang, min(limit, mostNamed))
 	if err != nil {
 		return nil, err
 	}
@@ -92,14 +103,14 @@ func words(refs []ref.Ref) []string {
 	return out
 }
 
-// list reads questions for a list. A hidden question is only there for its author.
-func (s *Service) list(ctx context.Context, v access.Viewer, where string, args ...any) (list []thread, err error) {
+// list reads threads of one kind for a list. A hidden question is only there for its author.
+func (s *Service) list(ctx context.Context, v access.Viewer, kind Kind, where string, args ...any) (list []thread, err error) {
 	hidden, err := s.hidden(ctx, v)
 	if err != nil {
 		return nil, err
 	}
 	filter, more := v.Where("t")
-	all := slices.Concat([]any{Question, v.User, db.List(hidden)}, more, args)
+	all := slices.Concat([]any{kind, v.User, db.List(hidden)}, more, args)
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		list, err = tx.All[thread]("SELECT "+threads+" FROM discuss_thread t WHERE t.kind = ? AND t.deleted = 0 AND (t.hidden = 0 OR t.author = ?) AND NOT (t.author {{in ids}}) AND "+filter+" AND "+where, all...)
 		return err
@@ -148,6 +159,10 @@ func (s *Service) Talk(ctx context.Context, v access.Viewer, x id.ID, page int) 
 	if err != nil {
 		return Talk{}, err
 	}
+	return s.talk(ctx, v, t, page)
+}
+
+func (s *Service) talk(ctx context.Context, v access.Viewer, t thread, page int) (Talk, error) {
 	hidden, err := s.hidden(ctx, v)
 	if err != nil {
 		return Talk{}, err
@@ -193,7 +208,7 @@ func (s *Service) Talk(ctx context.Context, v access.Viewer, x id.ID, page int) 
 	return out, nil
 }
 
-// order returns the answers of a question in the order of the page.
+// order returns the answers of a question, or the comments of a room, in the order of the page. Comments have the order of time.
 func (s *Service) order(ctx context.Context, v access.Viewer, t thread, hidden []id.ID) ([]id.ID, error) {
 	type answer struct {
 		ID, Author id.ID
@@ -212,7 +227,7 @@ func (s *Service) order(ctx context.Context, v access.Viewer, t thread, hidden [
 	}
 	// A hidden answer needs a place only for its replies.
 	list = slices.DeleteFunc(list, func(a answer) bool { return a.Hidden && a.Replies == 0 && (a.Author != v.User || !v.SignedIn()) })
-	if s.opt.Helped != nil && len(list) > 1 {
+	if s.opt.Helped != nil && len(list) > 1 && t.Kind == Question {
 		refs := make([]ref.Ref, len(list))
 		for i, a := range list {
 			refs[i] = ref.Of(ref.Comment, a.ID)
@@ -246,21 +261,21 @@ func (s *Service) order(ctx context.Context, v access.Viewer, t thread, hidden [
 	return out, nil
 }
 
-// Locate returns the question of an answer or a reply, and the page of the question that has it.
-func (s *Service) Locate(ctx context.Context, v access.Viewer, x id.ID) (question id.ID, page int, err error) {
+// Locate returns the address of the question or the room that has a text, and the number of its page.
+func (s *Service) Locate(ctx context.Context, v access.Viewer, x id.ID) (address string, page int, err error) {
 	c, t, err := s.both(ctx, v, x)
 	if err != nil {
-		return 0, 0, err
+		return "", 0, err
 	}
 	hidden, err := s.hidden(ctx, v)
 	if err != nil {
-		return 0, 0, err
+		return "", 0, err
 	}
 	order, err := s.order(ctx, v, t, hidden)
 	if err != nil {
-		return 0, 0, err
+		return "", 0, err
 	}
-	return t.ID, max(0, slices.Index(order, cmp.Or(c.ReplyTo, c.ID)))/talkSize + 1, nil
+	return Thread{ID: t.ID, Kind: t.Kind, About: t.About, N: t.Place}.URL(), max(0, slices.Index(order, cmp.Or(c.ReplyTo, c.ID)))/talkSize + 1, nil
 }
 
 // Comment returns one answer or reply.
@@ -295,9 +310,14 @@ func (s *Service) threads(ctx context.Context, v access.Viewer, rows []thread) (
 	}
 	out := make([]Thread, len(rows))
 	for i, t := range rows {
-		o := Thread{ID: t.ID, Kind: t.Kind, About: t.About, Answers: t.Answers, Marked: t.Marked, At: t.ID.Time(), Active: t.Active, Hidden: t.Hidden}
+		o := Thread{ID: t.ID, Kind: t.Kind, About: t.About, N: t.Place, Answers: t.Answers, Marked: t.Marked, Active: t.Active, Hidden: t.Hidden}
+		if t.ID != 0 {
+			o.At = t.ID.Time()
+		}
 		person, ok := persons[t.Author]
 		switch {
+		case t.Kind != Question:
+			o.Title, o.Heading, o.HTML, o.Card, o.Owner, o.Closed, o.Private = t.Title, html.EscapeString(t.Title), t.HTML, t.card, t.owner, t.Closed, t.Audience != access.Everybody
 		case !ok || !t.Deleted.IsZero():
 			o.Removed = true
 		case !t.Hidden || t.Author == v.User:
@@ -444,7 +464,7 @@ func (s *Service) Finish(ctx context.Context, view doc.View, list []*Thread, mor
 	var texts []*string
 	for _, t := range list {
 		texts = append(texts, &t.HTML, &t.TriedHTML)
-		if !t.About.IsZero() {
+		if !t.About.IsZero() && t.Card == nil {
 			refs = append(refs, t.About)
 		}
 	}
@@ -462,7 +482,7 @@ func (s *Service) Finish(ctx context.Context, view doc.View, list []*Thread, mor
 		view.Cards = cards
 	}
 	for _, t := range list {
-		if c, ok := view.Cards[t.About]; ok && !t.About.IsZero() {
+		if c, ok := view.Cards[t.About]; ok && !t.About.IsZero() && t.Card == nil {
 			t.Card = &c
 		}
 	}

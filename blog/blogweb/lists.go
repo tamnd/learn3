@@ -223,6 +223,8 @@ type page struct {
 	Address string // with the name of the site
 	Words   string // what other sites show below the title
 	Facts   map[string]any
+
+	Comments template.HTML
 }
 
 // Named is the name of a language in that language.
@@ -274,6 +276,11 @@ func (a *Web) article(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		d.Reactions = all[thing.Ref]
+	}
+	if a.opt.Comments != nil {
+		if d.Comments, err = a.opt.Comments(r, ref.Of(ref.Article, x.ID)); err != nil {
+			return err
+		}
 	}
 	d.Facts = facts(d)
 	return a.web.Show(w, r, "article", d)

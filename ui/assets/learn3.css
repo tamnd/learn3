@@ -279,6 +279,9 @@ button.count-of:hover { background: var(--fill-2); }
 .mark.best { color: var(--accent); background: var(--accent-soft); }
 .asks .thing .quiet { display: block; margin-top: .1rem; }
 .talk { margin-top: 2.25rem; }
+.say { margin: .25rem 0 1rem; font-size: .875rem; }
+.say a { color: var(--ink-3); }
+.say a:hover { color: var(--ink); }
 .solved { color: var(--accent); }
 .solved .icon { width: 1rem; height: 1rem; vertical-align: -.15em; }
 @media (max-width: 40rem) {
