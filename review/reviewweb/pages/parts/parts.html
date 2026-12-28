@@ -1,0 +1,17 @@
+{{define "deck"}}{{with .}}<link rel="stylesheet" href="{{asset .}}">
+{{end}}<link rel="stylesheet" href="{{asset "review.css"}}">{{end}}
+
+{{define "asks"}}{{$k := printf "%s" .Kind}}{{if eq $k "concept"}}<p class="asks">{{t "what_is"}}</p>{{else if eq $k "stmt"}}<p class="asks">{{t "what_says"}}</p>{{end}}{{end}}
+
+{{define "button"}}<form class="finish make" id="cards" method="post" action="{{if .Card}}/review/cards/{{.Card}}/delete{{else}}/review/cards{{end}}"><input type="hidden" name="back" value="{{.Back}}">
+{{if .Card}}<p>{{icon "check"}} {{t "has_card"}}</p> <button>{{t "remove"}}</button>{{else}}<input type="hidden" name="source" value="{{.Source}}"><button>{{icon "cards"}}{{t "make_one"}}</button>{{end}}
+</form>{{end}}
+
+{{define "offer"}}{{$d := .}}{{if .Cards}}<form class="offer" id="cards" method="post" action="/review/cards"><input type="hidden" name="back" value="{{.Back}}">
+<h2>{{t "offer"}}</h2>
+<p class="quiet">{{t "offer_text"}}</p>
+<ul class="rows">
+{{range $i, $c := .Cards}}<li><input type="checkbox" id="card-{{$i}}" name="source" value="{{.Source}}" checked aria-labelledby="front-{{$i}}"><div class="text book" id="front-{{$i}}"{{with .Lang}} lang="{{.}}"{{end}}>{{.Front}}</div></li>
+{{end}}</ul>
+<div class="actions"><button class="main">{{t "make"}}</button></div>
+</form>{{else}}<div class="offer has" id="cards"><p>{{t "has" .Has}} <a href="/review">{{t "to_cards"}}</a></p></div>{{end}}{{end}}

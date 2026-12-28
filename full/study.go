@@ -2,15 +2,21 @@ package full
 
 import (
 	"context"
+	"html/template"
+	"net/http"
 	"slices"
 
 	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/library"
 	"github.com/tamnd/learn3/library/pack"
+	"github.com/tamnd/learn3/note"
 	"github.com/tamnd/learn3/practice"
 	"github.com/tamnd/learn3/progress"
 	"github.com/tamnd/learn3/progress/progressweb"
 	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/review"
+	"github.com/tamnd/learn3/review/reviewweb"
 )
 
 // The functions here give the content of the library to the features for the study of a person.
@@ -52,7 +58,7 @@ func exercise(content *library.Service) func(ctx context.Context, x ref.Ref) (pr
 	}
 }
 
-// ties finds the concepts that an exercise is about for the progress.
+// ties finds the concepts that an exercise is about for the progress. A person who can say a theorem knows a little of its concepts, and no more.
 func ties(content *library.Service) func(ctx context.Context, x ref.Ref) ([]progress.Tie, error) {
 	return func(ctx context.Context, x ref.Ref) ([]progress.Tie, error) {
 		f, e, err := present(ctx, content, x, noExercise)
@@ -63,7 +69,7 @@ func ties(content *library.Service) func(ctx context.Context, x ref.Ref) ([]prog
 		out := make([]progress.Tie, len(list))
 		for i, t := range list {
 			out[i] = progress.Tie{Concept: ref.Ref{Kind: ref.Concept, Key: e.Info.Subject + "/" + t.Concept}, Weight: progress.Near}
-			if t.Direct {
+			if t.Direct && f.Ref.Kind == ref.Exercise {
 				out[i].Weight = progress.Direct
 			}
 		}
@@ -93,6 +99,20 @@ func section(content *library.Service) func(ctx context.Context, x ref.Ref) (pro
 	}
 }
 
+// current gives the current names of all things in the books.
+func current(content *library.Service) func(ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error) {
+	return func(ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error) {
+		found, err := content.Find(ctx, refs, "")
+		out := make(map[ref.Ref]ref.Ref, len(found))
+		for x, f := range found {
+			if f.Gone == "" {
+				out[x] = f.Ref
+			}
+		}
+		return out, err
+	}
+}
+
 // concepts gives the current names of concepts for the progress.
 func concepts(content *library.Service) func(ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error) {
 	return func(ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error) {
@@ -116,5 +136,63 @@ func volumes(content *library.Service) func(ctx context.Context, sections []ref.
 			out[i] = progressweb.Volume{Ref: x.Volume, Read: x.Read, All: x.All, Next: x.Next}
 		}
 		return out, err
+	}
+}
+
+// faces makes cards from things in the books.
+func faces(content *library.Service) func(ctx context.Context, lang string, sources ...ref.Ref) (map[ref.Ref]review.Face, error) {
+	return func(ctx context.Context, lang string, sources ...ref.Ref) (map[ref.Ref]review.Face, error) {
+		list, err := content.Faces(ctx, lang, sources...)
+		out := make(map[ref.Ref]review.Face, len(list))
+		for x, f := range list {
+			out[x] = review.Face{Source: f.Ref, Title: f.Title, URL: f.URL, Front: f.Front, Back: f.Back, Lang: f.Lang}
+		}
+		return out, err
+	}
+}
+
+// sides gives the cards in a note.
+func sides(notes *note.Service) func(ctx context.Context, person, x id.ID) ([]review.Sides, error) {
+	return func(ctx context.Context, person, x id.ID) ([]review.Sides, error) {
+		list, err := notes.Cards(ctx, person, x)
+		out := make([]review.Sides, len(list))
+		for i, b := range list {
+			out[i].Front, out[i].Back = b.Sides()
+		}
+		return out, err
+	}
+}
+
+// questions finds what a section can make cards from.
+func questions(content *library.Service) func(r *http.Request, section ref.Ref) ([]ref.Ref, error) {
+	return func(r *http.Request, section ref.Ref) ([]ref.Ref, error) {
+		f, e, err := present(r.Context(), content, section, noSection)
+		if errs.KindOf(err) == errs.NotFound {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		p, ok := e.Section(f.Name)
+		if !ok {
+			return nil, nil
+		}
+		return content.Questions(r.Context(), e, p.Section.Path)
+	}
+}
+
+// finish joins the end of a section: the person says that they read it, and then they can make cards from it.
+func finish(known *progressweb.Web, cards *reviewweb.Web) func(r *http.Request, section ref.Ref) (template.HTML, error) {
+	return func(r *http.Request, section ref.Ref) (template.HTML, error) {
+		out, err := known.Finish(r, section)
+		if err != nil {
+			return "", err
+		}
+		read, err := known.Finished(r, section)
+		if err != nil || !read[section] {
+			return out, err
+		}
+		more, err := cards.Offer(r, section)
+		return out + more, err
 	}
 }

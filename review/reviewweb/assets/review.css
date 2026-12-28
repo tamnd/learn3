@@ -1,0 +1,31 @@
+/* The cards. One card is on the page, with much space, and nothing else asks for attention. */
+.deck { margin: 1rem 0; }
+.flash { padding: 1.75rem 1.5rem; border-radius: var(--round); background: var(--fill); scroll-margin-top: 5rem; }
+.flash:focus { outline: none; }
+.flash .text { font-size: 1.125rem; }
+.flash .text > :first-child { margin-top: 0; }
+.flash .text > :last-child { margin-bottom: 0; }
+.flash .text.book .block { margin: 0; padding: 0; background: none; }
+.flash .asks { margin: 0 0 .35rem; color: var(--ink-3); }
+.flash details { margin-top: 1.75rem; }
+.flash summary { list-style: none; }
+.flash summary::-webkit-details-marker { display: none; }
+.flash details[open] > summary { display: none; }
+.flash details[open] { margin-top: 1.25rem; padding-top: 1.25rem; }
+.flash details > .quiet { margin: 1rem 0 0; font-size: .875rem; }
+.flash fieldset { margin: 1.75rem 0 0; padding: 0; border: 0; }
+.flash legend { padding: 0; margin-bottom: .6rem; font-weight: 600; }
+.grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+.grades button { min-height: 2.75rem; padding: .35rem .5rem; background: var(--paper); }
+.grades button:hover { background: var(--fill-2); }
+.keys, .lost { text-align: center; }
+.undo { margin-top: 1rem; text-align: center; }
+.pace { display: flex; align-items: center; gap: .6rem; margin: 1rem 0 .4rem; }
+.pace input { width: 5.5rem; }
+#cards { margin-top: 1.25rem; }
+#cards .row { align-items: flex-start; }
+#cards .row .text { font-size: 1rem; }
+#cards .row .text > * { margin: 0; }
+#cards .row .block { margin: 0; padding: 0; background: none; }
+#cards .row .quiet { margin: .25rem 0 0; font-size: .875rem; }
+@media (hover: none) { .keys { display: none; } }

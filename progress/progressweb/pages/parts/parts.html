@@ -9,7 +9,7 @@
 {{if .At.IsZero}}<button>{{icon "check"}}{{t "mark"}}</button>{{else}}<p>{{icon "check"}} {{t "marked"}} <span class="quiet">{{short .At}}</span></p> <button name="undo" value="yes">{{t "undo"}}</button>{{end}}
 </form>{{end}}
 
-{{define "reason"}}{{$k := printf "%s" .Kind}}{{if eq $k "said"}}{{if ge .Score 1.0}}{{t "you_can"}}{{else}}{{t "you_saw"}}{{end}}{{else}}{{if .Card.URL}}<a href="{{.Card.URL}}">{{.Card.Heading}}</a>{{else}}{{t "gone"}}{{end}}: {{if eq $k "read"}}{{t "read"}}{{else if ge .Score 1.0}}{{t "right"}}{{else if ge .Score 0.75}}{{t "with_hint"}}{{else if ge .Score 0.5}}{{t "in_part"}}{{else}}{{t "wrong"}}{{end}}{{end}}{{end}}
+{{define "reason"}}{{$k := printf "%s" .Kind}}{{if eq $k "said"}}{{if ge .Score 1.0}}{{t "you_can"}}{{else}}{{t "you_saw"}}{{end}}{{else}}{{if .Card.URL}}<a href="{{.Card.URL}}">{{.Card.Heading}}</a>{{else}}{{t "gone"}}{{end}}{{if eq $k "card"}} ({{t "card"}}){{end}}: {{if eq $k "read"}}{{t "read"}}{{else if ge .Score 1.0}}{{t "right"}}{{else if ge .Score 0.75}}{{if eq $k "card"}}{{t "hardly"}}{{else}}{{t "with_hint"}}{{end}}{{else if ge .Score 0.5}}{{t "in_part"}}{{else}}{{t "wrong"}}{{end}}{{end}}{{end}}
 
 {{define "state"}}{{$d := .}}<section class="state" id="state" aria-label="{{t "you_and"}}">
 <div class="row"><p><b>{{template "one" .State}}</b></p>

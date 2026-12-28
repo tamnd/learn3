@@ -37,11 +37,13 @@ const (
 	Comment Kind = "comment"
 	Path    Kind = "path"
 	Attempt Kind = "attempt"
-	Group   Kind = "group"
-	Channel Kind = "channel"
-	Topic   Kind = "topic"
-	Message Kind = "message"
-	List    Kind = "list"
+	// Flashcard is a card for the review. Its name is not Card, because that is the type with a title and a link.
+	Flashcard Kind = "card"
+	Group     Kind = "group"
+	Channel   Kind = "channel"
+	Topic     Kind = "topic"
+	Message   Kind = "message"
+	List      Kind = "list"
 )
 
 // Tag is a free tag. The key is the word.

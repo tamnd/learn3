@@ -9,7 +9,7 @@
 {{else}}{{range $d.Answers}}<details class="behind"><summary>{{template "kind" .Kind}}</summary>
 {{template "answer" .}}
 </details>
-{{end}}{{end}}{{with $d.Lean}}<details class="behind"><summary>{{template "kind" "lean"}}</summary>
+{{end}}{{end}}{{$d.Card}}{{with $d.Lean}}<details class="behind"><summary>{{template "kind" "lean"}}</summary>
 <div id="lean" class="text book answer">{{range .}}
 <pre><code>{{.Statement}}</code></pre>
 <p class="quiet facts"><span>{{if eq .State "complete"}}{{t "lean_complete"}}{{else if eq .State "open"}}{{t "lean_open"}}{{else}}{{t "lean_stated"}}{{end}}</span> {{if .URL}}<a href="{{.URL}}" rel="noopener">{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}</p>{{end}}

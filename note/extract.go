@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/doc"
+	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/ref"
 )
@@ -67,4 +69,23 @@ func markdown(q string) string {
 		b.WriteByte(q[i])
 	}
 	return b.String()
+}
+
+// Cards returns the blocks with a card in a note of a person, in the order of the text. A card without a question or without an answer is not ready, and it is absent. A note that is gone or in the bin has none.
+func (s *Service) Cards(ctx context.Context, person, note id.ID) ([]doc.Block, error) {
+	n, err := s.one(ctx, access.Viewer{User: person}, note)
+	if errs.KindOf(err) == errs.NotFound || err == nil && !n.Deleted.IsZero() {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	d, _ := doc.Parse(n.Body, s.profile)
+	var out []doc.Block
+	for b := range d.Blocks("card") {
+		if front, back := b.Sides(); front != "" && back != "" {
+			out = append(out, b)
+		}
+	}
+	return out, nil
 }

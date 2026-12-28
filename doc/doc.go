@@ -255,6 +255,29 @@ func (d *Doc) Blocks(kind string) iter.Seq[Block] {
 	}
 }
 
+// Sides returns the question and the answer of a card. A line with "---" divides them. Without it, there is no answer.
+func (b Block) Sides() (front, back string) {
+	open := "" // the first letters of the line that began a code block or a formula
+	at := 0
+	for line := range strings.Lines(b.Source) {
+		s := strings.TrimSpace(line)
+		switch {
+		case open != "":
+			if strings.HasPrefix(s, open) || open == "$$" && strings.HasSuffix(s, open) {
+				open = ""
+			}
+		case strings.HasPrefix(s, "```"), strings.HasPrefix(s, "~~~"):
+			open = s[:3]
+		case strings.HasPrefix(s, "$$") && (len(s) == 2 || !strings.HasSuffix(s, "$$")):
+			open = "$$"
+		case len(s) >= 3 && strings.Trim(s, "-") == "":
+			return strings.TrimSpace(b.Source[:at]), strings.TrimSpace(b.Source[at+len(line):])
+		}
+		at += len(line)
+	}
+	return strings.TrimSpace(b.Source), ""
+}
+
 // Copy returns the source for a text of another kind. It leaves out the closed blocks of the kind without, and a link as [[rank]] becomes its words when plain says so.
 func (d *Doc) Copy(without string, plain func(ref.Ref) bool) string {
 	var b strings.Builder

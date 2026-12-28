@@ -1,0 +1,14 @@
+{{define "head"}}{{template "deck" .Data.Reader}}{{end}}
+{{define "title"}}{{t "all_cards"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "all_cards"}}</h1>
+{{template "problem" .}}
+<form class="pace" method="post" action="/review/settings"><label for="minutes">{{t "per_day"}}</label> <input type="number" id="minutes" name="minutes" value="{{$d.Settings.Minutes}}" min="1" max="240" required> <button>{{t "save"}}</button></form>
+<p class="hint">{{t "per_day_hint"}}</p>
+{{if $d.Cards}}<ul class="rows" id="cards">
+{{range $d.Cards}}<li class="row"><div><div class="text{{if not .Note}} book{{end}}"{{with .Lang}} lang="{{.}}"{{end}}>{{.Front}}</div>
+<p class="quiet">{{if .URL}}<a href="{{.URL}}">{{if .Note}}{{t "in_note" .Title}}{{else}}{{t "in_book"}}{{end}}</a> · {{end}}{{if .Due.IsZero}}{{t "new"}}{{else}}{{t "comes"}} {{short .Due}}{{end}}</p></div>
+{{if not .Note}}<form method="post" action="/review/cards/{{.ID}}/delete"><button>{{t "remove"}}</button></form>{{end}}</li>
+{{end}}</ul>{{else}}<p class="empty">{{t "no_cards"}}</p>{{end}}
+{{template "older" $d.Next}}
+{{end}}
