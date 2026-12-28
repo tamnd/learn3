@@ -20,6 +20,7 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"html/template"
@@ -201,7 +202,49 @@ func (u *UI) Langs() []string { return slices.Clone(u.langs) }
 // Routes adds the files and the form for the language and the colours.
 func (u *UI) Routes(m *httpx.Mux) {
 	m.Page("GET /assets/{file}", u.serveAsset, httpx.Cost(0)) // a page without its style is worse than no page
+	m.Page("GET /app.webmanifest", u.manifest, httpx.Cost(0))
 	m.Page("POST /look", u.look, httpx.Open())
+}
+
+// manifest tells a phone how the site looks on its home screen. An iPhone gives push messages only to a site that is there.
+func (u *UI) manifest(w http.ResponseWriter, _ *http.Request) error {
+	type image struct {
+		Src     string `json:"src"`
+		Sizes   string `json:"sizes"`
+		Type    string `json:"type"`
+		Purpose string `json:"purpose"`
+	}
+	var icons []image
+	for _, size := range []string{"192", "512"} {
+		for _, purpose := range []string{"any", "maskable"} {
+			icons = append(icons, image{u.Asset("icon-" + size + ".png"), size + "x" + size, "image/png", purpose})
+		}
+	}
+	b, err := json.Marshal(struct {
+		ID         string  `json:"id"`
+		Name       string  `json:"name"`
+		ShortName  string  `json:"short_name"`
+		StartURL   string  `json:"start_url"`
+		Display    string  `json:"display"`
+		Background string  `json:"background_color"`
+		Theme      string  `json:"theme_color"`
+		Icons      []image `json:"icons"`
+	}{"/", u.opt.Name, u.opt.Name, "/", "standalone", "#ffffff", "#ffffff", icons})
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", kinds[".webmanifest"])
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, _ = w.Write(b) // an error here means that the client left
+	return nil
+}
+
+// Asset returns the address of a file, for an answer that is not a page. It is empty when there is no such file.
+func (u *UI) Asset(name string) string {
+	if a := u.assets[name]; a != nil {
+		return a.url
+	}
+	return ""
 }
 
 // Web shows the pages of one package.

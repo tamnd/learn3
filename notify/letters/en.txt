@@ -44,3 +44,9 @@ Choose what comes by mail:
 Get no more letters like this one:
 {{.End}}
 {{end}}
+
+{{define "many"}}{{.}} new notifications{{end}}
+
+{{define "hello"}}Push notifications are on{{end}}
+
+{{define "hello_more"}}News from {{.}} comes to this device.{{end}}

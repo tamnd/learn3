@@ -44,3 +44,9 @@ Chọn điều gì được gửi qua thư:
 Không nhận những thư như thế này nữa:
 {{.End}}
 {{end}}
+
+{{define "many"}}{{.}} thông báo mới{{end}}
+
+{{define "hello"}}Đã bật thông báo đẩy{{end}}
+
+{{define "hello_more"}}Tin mới từ {{.}} sẽ đến thiết bị này.{{end}}

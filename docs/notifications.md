@@ -4,14 +4,14 @@ The page `/notifications` tells you what other people did that has to do with yo
 
 ## What you hear of
 
-| Topic | You hear of it when | On the page | By mail |
-| --- | --- | --- | --- |
-| Replies and mentions | Somebody answers your question, replies to you, comments on your text, quotes your post, or writes your name as `@kim` | Yes | In the digest |
-| Proofs and reports | Somebody checks your proof, your readers agree or disagree about it, somebody agrees or disagrees with your check, or an editor sorts your report of an error | Yes | In the digest |
-| Thanks | Somebody says that your text helped, or marks your answer as the solution | Yes | No |
-| Followers | Somebody follows you, asks to follow you, or accepts you as a follower | Yes | No |
-| Tags that you follow | Somebody writes for everybody about a tag or a concept that you follow | Yes | In the digest |
-| Decisions of moderators | A moderator decides something about you or about a text of yours | Always | At once |
+| Topic | You hear of it when | On the page | By mail | Push |
+| --- | --- | --- | --- | --- |
+| Replies and mentions | Somebody answers your question, replies to you, comments on your text, quotes your post, or writes your name as `@kim` | Yes | In the digest | Yes |
+| Proofs and reports | Somebody checks your proof, your readers agree or disagree about it, somebody agrees or disagrees with your check, or an editor sorts your report of an error | Yes | In the digest | Yes |
+| Thanks | Somebody says that your text helped, or marks your answer as the solution | Yes | No | No |
+| Followers | Somebody follows you, asks to follow you, or accepts you as a follower | Yes | No | No |
+| Tags that you follow | Somebody writes for everybody about a tag or a concept that you follow | Yes | In the digest | No |
+| Decisions of moderators | A moderator decides something about you or about a text of yours | Always | At once | Always |
 
 You can change each topic at `/notifications/settings`, except the decisions of moderators. You can ask for another look at such a decision, so you must hear of it.
 
@@ -40,16 +40,33 @@ The quiet hours are from 22:00 to 07:00 until you change them. The browser tells
 
 A letter goes through the computers of others. So it has the names of people as `@kim`, and the title of a question or an exercise, but no text of a post, an answer or a comment. Each letter has a link that stops all these letters. It works without a sign-in, and most mail programs show it as a button.
 
+## Push notifications
+
+A push notification comes to your phone or computer at once, also when no page of the site is open. Open `/notifications/settings` and press "Turn on for this device". The browser asks if it can show notifications. Then a first message comes, so you see that it works. Do this on each device where you want them.
+
+On an iPhone or iPad, add the site to the home screen first, and open it from there. Safari gives push notifications only to such a site.
+
+- A message says what happened, as "@lan answered your question", with the title of the question or the exercise. It has no text of a post, an answer or a comment, because other people can see a locked phone. When you press it, the page opens.
+- In your quiet hours no message comes. When they end, you get what you did not see on the site. When there are more than three things, one message has their number.
+- A new message about the same question takes the place of the old one.
+- A message waits at most one day for a device that is off.
+
+The settings show all your devices, and you can turn each of them off. When you sign out, the browser gets no more messages. When you sign in again in the same browser within 90 days and open the notifications, they come again. A person can have 20 devices.
+
+The company that made the browser carries the message to the device. The message is encrypted for your browser, so the company cannot read it. It can see that the site sent something to your browser, and when.
+
 ## For a program
 
-`GET /api/v1/notifications` gives the list and the number of new things. It does not mark them as seen, `POST /api/v1/notifications/seen` does. `GET` and `PUT /api/v1/notifications/settings` read and change the settings. An API token needs the scopes `notify:read` and `notify:write`.
+`GET /api/v1/notifications` gives the list and the number of new things. It does not mark them as seen, `POST /api/v1/notifications/seen` does. `GET` and `PUT /api/v1/notifications/settings` read and change the settings. `GET /api/v1/notifications/devices` has the browsers that get push notifications, and `DELETE` with the id of a device stops them there. An API token needs the scopes `notify:read` and `notify:write`.
 
 `GET /api/v1/tags/following` gives the tags and concepts that you follow. `POST` and `DELETE` change them, with the scope `tags:write`.
 
 ## For the person who runs the server
 
+Push notifications need no account at another company and no key from you. The site makes its own key when somebody opens the settings for the first time, and keeps it in the database. They are there when `url` begins with `https://`, because browsers give them to no other site. The server must reach the push services of the browsers on port 443: `fcm.googleapis.com` for Chrome and the browsers that are built like it, `updates.push.services.mozilla.com` for Firefox, the names below `push.apple.com` for Safari and the names below `notify.windows.com` for Edge on Windows. It sends a message to no other host, so a browser with its own push service cannot get them.
+
 The letters use the same mail server as the sign-in by mail. [Mail](run.md#mail) shows how to set it. The site needs `url` too, because a letter has links.
 
-A job looks each two minutes for letters that are due. When the mail server does not take a letter, the server tries it again for some minutes. A letter that still waits when the server stops is lost, but its lines are on the page.
+A job looks each two minutes for letters that are due. When the mail server does not take a letter, the server tries it again for some minutes. A letter that still waits when the server stops is lost, but its lines are on the page. The same is true for a push notification.
 
-After an update from a version without notifications, the server fills the lists from the events that it still has. Lines that are older than three days are already seen, and they are in no letter.
+After an update from a version without notifications, the server fills the lists from the events that it still has. Lines that are older than three days are already seen, and they are in no letter and no push notification.

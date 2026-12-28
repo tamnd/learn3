@@ -87,7 +87,7 @@ A passkey belongs to the name in the address. When you move the site to another 
 
 ## Mail
 
-With a mail server, a person can add a mail address in the settings. Then the person can ask for a link by mail to sign in on a new device, or to choose a new password. A link works one time and for 15 minutes. The [notifications](notifications.md#mail) can come by mail too, each morning in one letter. learn3 needs no mail server, and without one the pages do not show this.
+With a mail server, a person can add a mail address in the settings. Then the person can ask for a link by mail to sign in on a new device, or to choose a new password. A link works one time and for 15 minutes. The [notifications](notifications.md#mail) can come by mail too, each morning in one letter. Without a mail server, people can still get them as [push notifications](notifications.md#push-notifications). learn3 needs no mail server, and without one the pages do not show this.
 
 Set `url`, the mail server and the address that the mail comes from:
 
@@ -145,7 +145,7 @@ learn3 serve
 | `blog` | Articles, series and feeds | `account` |
 | `discuss` | Questions, comments, talks, reports of errors in the books and checks of proofs | `account` |
 | `search` | One box for the books, the notes and all other texts | One of `library`, `note`, `post`, `blog` and `discuss` |
-| `notify` | [Notifications](notifications.md) on the page and by mail | `account` |
+| `notify` | [Notifications](notifications.md) on the page, by mail and as push notifications | `account` |
 | `moderate` | Reports and the work of the moderators | `account` |
 
 A feature that is not in the list has no tables, no pages and no routes. You can add one later: change the setting and run `learn3 migrate`. All commands must have the same setting, so put it into the settings file.
@@ -167,7 +167,7 @@ Each setting comes from the flag, or from the environment, or from the settings 
 | `--listen` | `127.0.0.1:4330` | The address of the server |
 | `--log` | `text` | The form of the log, `text` or `json` |
 | `--name` | `learn3` | The name of the site, which each page shows |
-| `--url` | none | The address that people use, as `https://learn.example.org`. It switches passkeys on, and links in the mail need it |
+| `--url` | none | The address that people use, as `https://learn.example.org`. It switches passkeys on, and links in the mail need it. With `https://` it switches push notifications on too |
 | `--smtp` | none | The mail server, as `smtp://name:password@mail.example.org:587`. It switches the sign-in by mail and the notifications by mail on |
 | `--sender` | `learn3@` and the name in `url` | The address that the mail comes from, as `Study room <learn3@example.org>` |
 | `--signup` | `invite` | Who can make an account: `invite`, `open` or `closed` |

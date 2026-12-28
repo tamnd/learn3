@@ -76,6 +76,7 @@ import (
 	"github.com/tamnd/learn3/tag/tagapi"
 	"github.com/tamnd/learn3/tag/tagweb"
 	"github.com/tamnd/learn3/ui"
+	"github.com/tamnd/learn3/webpush"
 )
 
 // Options has the settings of an installation.
@@ -92,6 +93,9 @@ type Options struct {
 
 	// Mail sends letters to people. It must return at once, as mail.Queue does. Without it, or without URL, people have no mail address.
 	Mail mail.Sender
+
+	// Push sends push messages to the browsers of people. It must return at once, as webpush.Queue does. Without it, there are no push messages. Browsers take them only from a site with HTTPS.
+	Push webpush.Sender
 
 	// Files keeps the pictures. Without it, posts and people have no pictures.
 	Files blob.Store
@@ -397,6 +401,15 @@ func New(opt Options) (*Site, error) {
 		bell, err = notify.New(opt.DB, notify.Options{
 			Kinds: told, News: news{questions, tags, content}.of, Gone: gone, Cards: cards, People: accounts, Viewer: accounts.ViewerOf,
 			Mail: opt.Mail, Address: accounts.Address, URL: opt.URL, Site: opt.Name, IDs: ids,
+			Push: opt.Push,
+			Sessions: func(ctx context.Context, person id.ID) (map[id.ID]string, error) {
+				list, err := accounts.Sessions(ctx, person, 0)
+				names := make(map[id.ID]string, len(list))
+				for _, x := range list {
+					names[x.ID] = x.Device
+				}
+				return names, err
+			},
 		})
 		if err != nil {
 			return nil, err

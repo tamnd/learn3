@@ -69,7 +69,7 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 		flags.StringVar(&s.listen, "listen", "127.0.0.1:4330", "the `address` for HTTP")
 		flags.StringVar(&s.log, "log", "text", "the `form` of the log, text or json")
 		flags.StringVar(&s.name, "name", "learn3", "the `name` of the site")
-		flags.StringVar(&s.url, "url", "", "the `address` that people use, as https://learn.example. Passkeys belong to it, so do not change it later. Empty means no passkeys and no mail")
+		flags.StringVar(&s.url, "url", "", "the `address` that people use, as https://learn.example. Passkeys belong to it, so do not change it later. Empty means no passkeys, no mail and no push notifications")
 		flags.StringVar(&s.smtp, "smtp", "", "the `address` of a mail server, as smtp://name:password@mail.example.org:587. Then people can sign in with a link by mail. Empty means no mail")
 		flags.StringVar(&s.sender, "sender", "", "the `address` that the mail comes from, as learn3@example.org. Empty means learn3 at the name in url")
 		flags.StringVar(&s.signUp, "signup", string(account.Invite), "`who` can make an account: invite, open or closed")

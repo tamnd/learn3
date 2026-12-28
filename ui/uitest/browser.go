@@ -317,7 +317,16 @@ func (b *Browser) post(form *html.Node, values url.Values) {
 	b.send(http.MethodPost, to, w.FormDataContentType(), body.Bytes())
 }
 
-// do sends a request with the headers of a browser and reads the answer.
+// Script sends the values to an address, as a script of the page does, and returns the status. The page stays.
+func (b *Browser) Script(path string, fields ...string) int {
+	b.t.Helper()
+	values := url.Values{}
+	for i := 0; i+1 < len(fields); i += 2 {
+		values.Add(fields[i], fields[i+1])
+	}
+	return b.do(http.MethodPost, b.address(path), "application/x-www-form-urlencoded", []byte(values.Encode())).status
+}
+
 // answer is what the site sent back, after all redirects.
 type answer struct {
 	status    int
@@ -325,6 +334,7 @@ type answer struct {
 	body      []byte
 }
 
+// do sends a request with the headers of a browser and reads the answer.
 func (b *Browser) do(method, to, kind string, data []byte) answer {
 	b.t.Helper()
 	r, err := http.NewRequestWithContext(b.t.Context(), method, to, bytes.NewReader(data))

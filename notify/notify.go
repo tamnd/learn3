@@ -21,6 +21,7 @@ import (
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/mail"
 	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/webpush"
 )
 
 //go:embed migrations/*.sql
@@ -134,6 +135,12 @@ type Options struct {
 	// Address returns the mail address of a person, or an empty string.
 	Address func(ctx context.Context, person id.ID) (string, error)
 
+	// Push sends push messages to the browsers of people. It must return at once, as webpush.Queue does. It needs Sessions too. Without one of them, there are no push messages.
+	Push webpush.Sender
+
+	// Sessions returns the open sessions of a person, with the names of their browsers. A browser where the person signed out gets no push message.
+	Sessions func(ctx context.Context, person id.ID) (map[id.ID]string, error)
+
 	// URL is the address of the site, as https://learn.example.
 	URL string
 
@@ -232,13 +239,16 @@ func (s *Service) tell(ctx context.Context, n News, at time.Time) error {
 		return nil
 	}
 	n.Once = cmp.Or(n.Once, n.Object.String())
-	var known bool
+	var known, device bool
 	var set Settings
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		if known, err = tx.One[bool]("SELECT COUNT(*) FROM notify_item WHERE person = ? AND once = ?", n.Person, n.Once); err != nil || known {
 			return err
 		}
-		set, _, err = settings(tx, n.Person)
+		if set, _, err = settings(tx, n.Person); err != nil || !s.HasPush() {
+			return err
+		}
+		device, err = tx.One[bool]("SELECT EXISTS (SELECT 1 FROM notify_device WHERE person = ?)", n.Person)
 		return err
 	})
 	if err != nil || known {
@@ -249,7 +259,8 @@ func (s *Service) tell(ctx context.Context, n News, at time.Time) error {
 	if set.Letters == Never || !s.HasMail() {
 		mails = 0
 	}
-	if !c.Page && mails == 0 {
+	push := c.Push && device
+	if !c.Page && mails == 0 && !push {
 		return nil
 	}
 	if n.Actor != 0 {
@@ -277,8 +288,12 @@ func (s *Service) tell(ctx context.Context, n News, at time.Time) error {
 	}
 	seen := s.now().Sub(at) > oldNews
 	if seen {
-		mails = 0
+		mails, push = 0, false
 	}
-	return s.exec(ctx, "INSERT INTO notify_item (id, person, what, about, object, actor, more, once, at, shown, seen, mail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person, once) DO NOTHING",
-		s.opt.IDs.Next(), n.Person, string(n.What), n.About, n.Object, n.Actor, n.More, n.Once, at, c.Page, seen, mails)
+	err = s.exec(ctx, "INSERT INTO notify_item (id, person, what, about, object, actor, more, once, at, shown, seen, mail, push) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person, once) DO NOTHING",
+		s.opt.IDs.Next(), n.Person, string(n.What), n.About, n.Object, n.Actor, n.More, n.Once, at, c.Page, seen, mails, push)
+	if err != nil || !push || set.quiet(s.now()) {
+		return err
+	}
+	return s.push(ctx, n.Person)
 }
