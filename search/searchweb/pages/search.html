@@ -1,0 +1,27 @@
+{{define "title"}}{{with .Data.Q}}{{.}} - {{end}}{{t "search"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "search"}}</h1>
+<form class="line" method="get" action="/search" role="search">
+<input type="search" name="q" value="{{$d.Q}}" maxlength="300" aria-label="{{t "words"}}" placeholder="{{t "words"}}" autocomplete="off"{{if not $d.Q}} autofocus{{end}}>
+{{with $d.In}}<input type="hidden" name="in" value="{{.}}">
+{{end}}<button>{{t "search"}}</button>
+</form>
+{{if not $d.Q}}<p class="hint">{{t "help"}}</p>
+{{else}}<nav class="tabs" aria-label="{{t "parts"}}"><ul>
+<li><a href="/search?q={{$d.Q}}"{{if not $d.In}} aria-current="page"{{end}}>{{t "all"}}</a></li>
+{{if $d.Books}}<li><a href="/search?q={{$d.Q}}&amp;in=books"{{if eq $d.In "books"}} aria-current="page"{{end}}>{{t "books"}}</a></li>
+{{end}}{{if .Viewer.SignedIn}}<li><a href="/search?q={{$d.Q}}&amp;in=yours"{{if eq $d.In "yours"}} aria-current="page"{{end}}>{{t "yours"}}</a></li>
+{{end}}{{if not .Single}}<li><a href="/search?q={{$d.Q}}&amp;in=others"{{if eq $d.In "others"}} aria-current="page"{{end}}>{{t "others"}}</a></li>
+{{end}}</ul></nav>
+{{if $d.Filling}}<p class="say">{{t "filling"}}</p>
+{{end}}{{if and $d.Parts (or (eq $d.Match "most") (eq $d.Match "some"))}}<p class="say">{{if eq $d.Match "most"}}{{t "most"}}{{else}}{{t "some"}}{{end}}</p>
+{{end}}{{range $d.Parts}}{{if eq .Group "names"}}<p class="pills">{{range .Hits}}<a href="{{.URL}}">{{.Name}}</a> {{end}}</p>
+{{else}}{{if not $d.In}}<h2>{{if eq .Group "books"}}{{t "in_books"}}{{else if eq .Group "yours"}}{{t "in_yours"}}{{else}}{{t "in_others"}}{{end}}</h2>
+{{end}}<ul class="rows found">
+{{range .Hits}}<li><a class="thing" href="{{.URL}}"><b>{{.Name}}</b> <span class="quiet facts">{{with .Subtitle}}<span>{{.}}</span> {{end}}{{if not .At.IsZero}}<span>{{short .At}}</span>{{end}}</span></a>
+{{if .Text}}<p{{with .Lang}} lang="{{.}}"{{end}}>{{.Text}}</p>{{end}}</li>
+{{end}}</ul>
+{{with .More}}<p class="say"><a href="{{.}}">{{t "more"}}</a></p>
+{{end}}{{end}}{{else}}<p class="empty">{{if gt $d.Page 1}}{{t "end"}}{{else if $d.Filling}}{{t "nothing_yet"}}{{else}}{{t "nothing"}}{{end}}</p>
+{{end}}{{with $d.Next}}<nav class="older"><a href="{{.}}">{{t "next"}}</a></nav>{{end}}
+{{end}}{{end}}

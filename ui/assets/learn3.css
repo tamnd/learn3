@@ -55,6 +55,7 @@ main:focus { outline: none; }
 code, pre { font-family: var(--mono); font-size: .875em; }
 img { max-width: 100%; height: auto; }
 .quiet { color: var(--ink-3); }
+mark { color: inherit; background: var(--accent-soft); border-radius: 3px; }
 .mark { display: inline-block; color: var(--ink-2); background: var(--fill); font-size: .75rem; font-weight: 500; line-height: 1.6; border-radius: 6px; padding: 0 .4rem; }
 .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: fixed; left: var(--gutter); top: .5rem; z-index: 3; padding: .5rem 1rem; background: var(--strong); color: var(--on-strong); border-radius: var(--round); }
@@ -311,6 +312,7 @@ main > :is(.card, .quoted) + p:not([class]) { margin-top: 1rem; }
 .seen { padding: .1rem 0; color: var(--ink-3); font-size: .8125rem; text-align: center; }
 .said { white-space: pre-line; overflow-wrap: anywhere; }
 .rows .said, .told p { margin: .25rem 0; }
+.found p { margin: .15rem 0 0; color: var(--ink-2); overflow-wrap: anywhere; }
 /* The work on an exercise. */
 .work { margin-top: 2rem; scroll-margin-top: 4rem; }
 .work .actions { margin: 1rem 0 .5rem; }

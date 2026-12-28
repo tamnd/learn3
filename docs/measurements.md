@@ -81,6 +81,31 @@ One warning is a formula that learn3 cannot show yet. A server with 1 GB of memo
 
 Then we took 200 sections at random and compared their words, numbers and formulas with the same places on [math3.tamnd.com](https://math3.tamnd.com). 199 sections were the same. In the last one, the public site shows the source `p^n` in one place and learn3 shows the formula. The comparison reads the text of a page and not its look, and it does not compare the figures.
 
+## Search
+
+The index had 1,000,000 texts of 40 words. A fifth of them were from the books, and the others were posts by 50,000 people. The words came from a list of 50,000 made-up words, in which a few words are in most texts, as in a real language. Each search asked for all groups of results and ran 30 times. Both databases ran on one machine with 6 cores, one after the other. The machine also did other work.
+
+| Search | SQLite: median, 95 percent | Postgres 18: median, 95 percent |
+| --- | --- | --- |
+| The most common word | 36 ms, 77 ms | 217 ms, 335 ms |
+| A common word | 37 ms, 143 ms | 189 ms, 423 ms |
+| A word in one of 100 texts | 51 ms, 120 ms | 179 ms, 361 ms |
+| A rare word | 36 ms, 74 ms | 129 ms, 185 ms |
+| Two common words | 86 ms, 201 ms | 174 ms, 251 ms |
+| Four common words | 94 ms, 169 ms | 201 ms, 339 ms |
+| A common word and a rare word | 128 ms, 362 ms | 171 ms, 249 ms |
+| Two common words in quotes | 147 ms, 351 ms | 324 ms, 401 ms |
+| Four words that no text has together | 171 ms, 634 ms | 651 ms, 875 ms |
+| A word that no text has | 9 ms, 14 ms | 93 ms, 175 ms |
+
+The goal is 100 ms. SQLite is inside the goal for most searches at the median, but not for 95 percent of the searches. Postgres is above the goal.
+
+One search asks the database about ten questions, for the titles and for the texts in each group of results. On Postgres one question to the index of words takes about 30 ms. For a very common word, learn3 reads the newest texts one after the other until it has enough. Without this rule a search for the most common word took up to 13 seconds on Postgres.
+
+To fill the index with these texts took 8 minutes on SQLite and 11 minutes on Postgres. The database file had 923 MB on SQLite, and the tables and indexes had 1,442 MB on Postgres. The full pack of Math 3.0 is much smaller than this.
+
+Run the test yourself with `LEARN3_MEASURE=1000000 go test ./search -run TestMeasureSearch -v -timeout 90m`.
+
 ## Exercises and concepts
 
 learn3 must know which concepts an exercise is about, because this is how a result says something about a person. We counted the ties in the full pack of Math 3.0, with 22,660 exercises, 8,902 short checks and 9,289 concepts.

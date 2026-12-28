@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - One page for a concept, whatever word you write. `[[determinant]]`, `[[determinants]]` and `[[định thức]]` lead to the same concept, and its page has the posts, the articles and the questions about it. The part "Close to this" has texts about the concepts next to it.
 - The editor offers concepts. Write `[[` and the start of a term, in any language of the books, with or without its accents. After a tag with the name of a concept, the editor offers the concept too.
 - The page of a tag has the questions with it, and the page `/tags` has the concepts that people wrote about. A program uses `GET /api/v1/tags`, `/api/v1/concepts` and `/api/v1/concepts/find`.
+- One box finds the books, your notes, the posts, the articles and the questions. You can leave out accents, put words in quotes, and write a name from a formula as `\ker`. A person finds only what they can open. The solutions of the exercises are not in the results. [The search](https://github.com/tamnd/learn3/blob/main/docs/search.md) has the rules. A program uses `GET /api/v1/search`, and `learn3 reindex` makes the index again.
 
 ### Fixed
 

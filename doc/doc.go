@@ -451,7 +451,7 @@ func (d *Doc) words(root ast.Node, text, math func(string) bool) {
 				on = lines(n)
 			case *div:
 				if n.kind == "spoiler" && n.allowed {
-					next, on = ast.WalkSkipChildren, text("(hidden)\n")
+					next, on = ast.WalkSkipChildren, text(hiddenText)
 				} else {
 					on = text(n.title + "\n")
 				}

@@ -33,6 +33,7 @@ Usage:
   learn3 backup     write a backup of the database and the pictures
   learn3 restore    bring a backup into an empty data folder
   learn3 doctor     look for problems, and say how to correct them
+  learn3 reindex    empty the index of the search, so that the server makes it again
   learn3 pack       install the content of a subject, or check a file with it
   learn3 note       keep a folder of Markdown files and your notes on a site equal
   learn3 review     go through your cards in the terminal
@@ -79,6 +80,8 @@ func run(ctx context.Context, args []string, env func(string) string, stdin io.R
 		err = restore(ctx, rest, env, stdout, stderr)
 	case "doctor":
 		err = doctor(ctx, rest, env, stdout, stderr)
+	case "reindex":
+		err = reindex(ctx, rest, env, stdout, stderr)
 	case "pack":
 		err = packs(ctx, rest, env, stdin, stdout, stderr)
 	case "note":
