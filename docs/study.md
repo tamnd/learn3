@@ -1,0 +1,57 @@
+# How learn3 follows your study
+
+learn3 keeps what you did and works out the rest from it. This page has all rules, so that you can check each line that the pages show. The numbers are choices, not findings. We want to look at them again when many people use learn3.
+
+Only you see this data. The export has it, and it goes away with your account.
+
+## Exercises
+
+You write a solution, and then you compare it with the one of the book. After that you say how it went: right, right in part, or not right. You can also work on paper and only give the result. A hint is there before the solution when the book has one.
+
+When you open the solution first, the attempt has no result, because it does not show what you can do. The exercise then stays in the list "Look at these again".
+
+## What you know of a concept
+
+Each concept has one of five states. The page of a concept shows the state with its reasons, and you can remove a reason that is not right.
+
+| State | When you reach it |
+| --- | --- |
+| New | There is no evidence |
+| Met | You marked its section as read, answered a card or tried an exercise about it, or said "I have seen it" |
+| Practised | You did an exercise about it at least right in part, or said "I can do this" |
+| Known | You did at least two exercises right, their weight is 1.5 or more, 10 hours or more are between two of them, and the last one is not wrong |
+| Solid | An exercise or a card is right 21 days or more after the concept became known |
+
+A wrong exercise moves Known and Solid back to Practised. Time alone never takes a state away. An exercise counts one time, also when you did it more often.
+
+**The weight of an exercise.** An exercise that names the concept has the weight 1. An exercise that uses a theorem about the concept, has the name of the concept in its text, or is a check in the section of the concept, has the weight 0.5. An exercise with no such tie counts as done, and it says nothing about a concept. [Measurements](measurements.md) shows how many exercises have a tie.
+
+Marks for reading are for sections. The number "Sections that you read: 1 of 6" on the page of a book is exact, and the states of the concepts are an estimate.
+
+## Cards
+
+A card comes from a check in the text, from a definition, from a named theorem, or from your own notes. The end of a section offers at most five cards after you marked it as read. learn3 never adds a card by itself.
+
+The schedule is FSRS-6 with its usual weights. A card comes back when the chance to remember it falls to 90 percent. You set the minutes for one day, not a number of cards. The cards that you forget first come first, and the others wait. There is no number that grows when you do not come for a week.
+
+`learn3 review` shows the same cards in the terminal. [Run learn3](run.md) has the command.
+
+## Paths
+
+A path leads to a goal in steps. You choose a concept, a section or a book, and learn3 takes everything that the goal needs, in the order of the books. It leaves out what you know already. A short check asks at most 20 questions and makes the path shorter. You can also make a path by hand, change the steps, and share it. Another person can read a shared path and make a copy, and they do not see what you did.
+
+A step is done when its rule is true: you read the section, you worked with the concept, or you know it. You can also mark it by hand.
+
+## Today
+
+The page Today has the next step of each path, the cards for now, and the exercises that you began. It ends, and it says when nothing waits for you. There are no streaks and no points.
+
+## Near your study
+
+This part of the feed has the public posts and articles about what you study now. The rule is short, and nothing else decides:
+
+1. The next step of each path is what you study. If you have no path, it is the next section of the book that you read last.
+2. The posts are about these steps, about the concepts that they need directly, and about the concepts that you had wrong in an exercise or on a card in the last 14 days.
+3. The newest is first. Each person has at most two on a page, and your own are not there.
+
+Each post says why it is there, for example "About kernel, in Linear Algebra".
