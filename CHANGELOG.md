@@ -22,6 +22,7 @@ Run `learn3 migrate` after the update, because this version has new tables.
 
 ### Fixed
 
+- The queue of the moderators opens when a report is about an article. Before, one such report gave an error on the whole page.
 - A stop of `learn3 serve` in the middle of a transaction is a normal stop now. Before, the command could end with an error.
 
 ## 0.3.2 (2026-12-28)

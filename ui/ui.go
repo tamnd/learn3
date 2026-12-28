@@ -448,6 +448,18 @@ type Problem struct {
 	Field, Text string
 }
 
+// Need gives an error when the feature has no text for one of the words. It is for words that a template puts together from a value, because New cannot find those in the template.
+func (web *Web) Need(words ...string) error {
+	for lang, w := range web.words {
+		for _, word := range words {
+			if !w.has(word) {
+				return fmt.Errorf("%s: there is no word %s in the language %s", web.name, word, lang)
+			}
+		}
+	}
+	return nil
+}
+
 // Show writes a page.
 func (web *Web) Show(w http.ResponseWriter, r *http.Request, page string, data any) error {
 	return web.show(w, r, http.StatusOK, page, data, nil)
