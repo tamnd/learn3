@@ -1,0 +1,11 @@
+{{define "head"}}{{template "papers"}}{{end}}
+{{define "title"}}{{t "notes"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1 class="hide">{{t "notes"}}</h1>
+<div class="row places">{{template "places" "notes"}}<p class="actions"><a class="button" href="/log/{{$d.Today}}" data-today>{{t "today"}}</a> <a class="button main" href="/notes/new">{{t "new_note"}}</a></p></div>
+{{if or $d.Pinned $d.Notes}}<ul class="rows papers">
+{{range $d.Pinned}}{{template "row" .}}
+{{end}}{{range $d.Notes}}{{template "row" .}}
+{{end}}</ul>{{else}}<p class="end">{{if $d.Before}}{{t "no_more"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
+{{template "older" $d.Next}}
+{{end}}

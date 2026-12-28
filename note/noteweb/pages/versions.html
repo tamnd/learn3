@@ -1,0 +1,11 @@
+{{define "head"}}{{template "papers"}}{{end}}
+{{define "title"}}{{t "versions"}}{{end}}
+{{define "main"}}{{$n := .Data}}
+<h1>{{t "versions"}}</h1>
+<p class="quiet">{{t "versions_hint"}}</p>
+<ul class="rows">
+<li><a class="thing" href="/notes/{{$n.ID}}"><b data-clock>{{ago $n.Saved}}</b> <span class="quiet">{{t "version_now"}}</span></a></li>
+{{range $n.Versions}}<li><a class="thing" href="/notes/{{$n.ID}}/versions/{{.N}}"><b data-clock>{{ago .At}}</b>{{if ne .Title $n.Title}} <span class="quiet">{{.Title}}</span>{{end}}</a></li>
+{{end}}</ul>
+<p class="actions"><a class="button" href="/notes/{{$n.ID}}">{{t "back"}}</a></p>
+{{end}}

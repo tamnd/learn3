@@ -24,6 +24,15 @@ import (
 //go:embed migrations/*.sql
 var files embed.FS
 
+// Day is the day of a page of the kind Log. It is the zero time for another note.
+func (n Note) Day() time.Time {
+	if n.Kind != Log {
+		return time.Time{}
+	}
+	t, _ := time.Parse(time.DateOnly, n.Name)
+	return t
+}
+
 // Options has what the service needs from the program. The zero value is enough.
 type Options struct {
 	// Cards gives the title and the address of a reference. Without it, a reference shows its own words, and only links between notes work.
@@ -92,7 +101,7 @@ type Note struct {
 	Kind    Kind      `json:"kind"`
 	Title   string    `json:"title"`
 	Name    string    `json:"name"`  // for a link, as [[rank-of-a-matrix]]
-	Start   string    `json:"start"` // the first words
+	Start   string    `json:"start"` // the first words, as HTML
 	Text    string    `json:"text,omitzero"`
 	HTML    string    `json:"html,omitzero"`
 	Version int       `json:"version"` // from 1. Send it back with a save
@@ -160,7 +169,7 @@ func (s *Service) read(text string) (w written, err error) {
 	}
 	w.doc, _ = doc.Parse(w.body, s.profile)
 	w.html, _ = s.html.Render(w.doc)
-	w.start = cut(w.doc.Text(), startLength)
+	w.start = s.html.Start(w.doc, startLength)
 	return w, nil
 }
 

@@ -1,0 +1,11 @@
+{{define "papers"}}<link rel="stylesheet" href="{{asset "notes.css"}}">
+<script type="module" src="{{asset "notes.js"}}"></script>{{end}}
+
+{{define "name"}}{{if .Day.IsZero}}{{.Title}}{{else}}{{day .Day}}{{end}}{{end}}
+
+{{define "row"}}<li><a class="thing" href="/notes/{{.ID}}"><b>{{template "name" .}}</b> <span class="quiet when">{{if .Pinned}}<span class="mark">{{t "pinned"}}</span> {{end}}{{short .Saved}}</span>{{with .Start}} <span class="quiet start">{{doc .}}</span>{{end}}</a></li>{{end}}
+
+{{define "places"}}<nav class="tabs" aria-label="{{t "notes"}}"><ul>
+<li><a href="/notes"{{if ne . "bin"}} aria-current="page"{{end}}>{{t "notes"}}</a></li>
+<li><a href="/notes/bin"{{if eq . "bin"}} aria-current="page"{{end}}>{{t "bin"}}</a></li>
+</ul></nav>{{end}}

@@ -343,6 +343,7 @@ func (u *UI) funcs(w *words) template.FuncMap {
 		"t":      w.say,
 		"number": w.number,
 		"date":   func(t time.Time) template.HTML { return timeTag(t, w.date(t)) },
+		"day":    w.date, // for a date without a time
 		"ago":    func(t time.Time) template.HTML { return timeTag(t, w.ago(t, u.opt.Now())) },
 		"short":  func(t time.Time) template.HTML { return timeTag(t, w.short(t, u.opt.Now())) },
 		"asset": func(name string) (string, error) {
