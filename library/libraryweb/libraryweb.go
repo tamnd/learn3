@@ -60,6 +60,9 @@ type Options struct {
 
 	// Articles returns a section with the articles that explain a concept as HTML, empty when there are none. Without it, the page of a concept has no articles.
 	Articles func(r *http.Request, concept ref.Ref) (template.HTML, error)
+
+	// Questions returns a section with the questions about a thing and the link to ask one, as HTML. For a section of a book it has the questions about the things in the section too. Without it, the pages have no questions.
+	Questions func(r *http.Request, about ref.Ref) (template.HTML, error)
 }
 
 // Web is the feature with the pages.
@@ -136,12 +139,20 @@ func (a *Web) notes(r *http.Request, page ref.Ref, others ...ref.Ref) (template.
 	return a.opt.Notes(r, page, others...)
 }
 
-// talk has the notes of the viewer, and the articles and posts about something, for the end of its page.
+func (a *Web) questions(r *http.Request, about ref.Ref) (template.HTML, error) {
+	if a.opt.Questions == nil {
+		return "", nil
+	}
+	return a.opt.Questions(r, about)
+}
+
+// talk has the notes of the viewer, and the articles, questions and posts about something, for the end of its page.
 type talk struct {
-	Notes    template.HTML
-	Articles template.HTML
-	Posts    template.HTML
-	Older    bool // this is not the first page, so it shows only the posts
+	Notes     template.HTML
+	Articles  template.HTML
+	Questions template.HTML
+	Posts     template.HTML
+	Older     bool // this is not the first page, so it shows only the posts
 }
 
 func (a *Web) talk(r *http.Request, about ref.Ref) (t talk, err error) {
@@ -153,6 +164,9 @@ func (a *Web) talk(r *http.Request, about ref.Ref) (t talk, err error) {
 			if t.Articles, err = a.opt.Articles(r, about); err != nil {
 				return t, err
 			}
+		}
+		if t.Questions, err = a.questions(r, about); err != nil {
+			return t, err
 		}
 	}
 	if a.opt.Posts == nil {
@@ -387,8 +401,9 @@ type sectionData struct {
 	Prev  *Link
 	Next  *Link
 
-	Finish template.HTML
-	Notes  template.HTML
+	Finish    template.HTML
+	Notes     template.HTML
+	Questions template.HTML
 
 	Rights Rights
 }
@@ -448,6 +463,9 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 		}
 	}
 	if d.Notes, err = a.notes(r, page, shown...); err != nil {
+		return err
+	}
+	if d.Questions, err = a.questions(r, page); err != nil {
 		return err
 	}
 	return a.web.Show(w, r, "section", d)

@@ -19,5 +19,5 @@
 
 {{define "write"}}{{with .Post}} <a href="{{.}}">{{t "write"}}</a>{{end}}{{with .Note}} <a href="{{.}}">{{t "write_note"}}</a>{{end}}{{with .Path}} <a href="{{.}}">{{t "make_path"}}</a>{{end}}{{end}}
 
-{{define "talk"}}{{.Notes}}{{.Articles}}{{if .Posts}}<section class="talk"><h2 id="posts">{{t "posts"}}</h2>
+{{define "talk"}}{{.Notes}}{{.Articles}}{{.Questions}}{{if .Posts}}<section class="talk"><h2 id="posts">{{t "posts"}}</h2>
 {{.Posts}}</section>{{end}}{{end}}

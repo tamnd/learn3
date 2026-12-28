@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Questions. Each section, theorem, exercise and concept has the button "Ask a question", and the page `/questions` has all questions. Other people answer with a hint, an answer or a solution, and the asker marks the answer that solved it. A solution to an exercise stays closed until you open it. [Questions and answers](https://github.com/tamnd/learn3/blob/main/docs/discussion.md) has the rules.
+
 ### Fixed
 
 - `learn3 pack` and `learn3 user` work in the folder of a site for one person. They asked for `learn3 migrate`, because that site does not have the tables of all features.

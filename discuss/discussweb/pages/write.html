@@ -1,0 +1,11 @@
+{{define "title"}}{{template "what" .}}{{end}}
+{{define "what"}}{{with .Data.Form}}{{if .Edit}}{{if .Short}}{{t "edit_reply"}}{{else}}{{t "edit_answer"}}{{end}}{{else if .Reply}}{{t "reply"}}{{else}}{{t "your_answer"}}{{end}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data.Form}}
+<h1>{{template "what" .}}</h1>
+<p><a href="{{$d.Thread.URL}}"{{with $d.Thread.Lang}} lang="{{.}}"{{end}}>{{if $d.Thread.Heading}}{{doc $d.Thread.Heading}}{{else}}{{t "question"}}{{end}}</a></p>
+{{with $d.Reply}}<div class="quoted"><p class="head"><b>{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}}</b> <span class="quiet">{{short .At}}</span></p>
+{{template "words" .}}</div>{{end}}
+{{if $d.Changed}}<h2>{{t "text_now"}}</h2>
+<div class="quoted">{{template "words" $d.Edit}}</div>{{end}}
+{{template "compose" .}}
+{{end}}

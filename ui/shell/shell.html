@@ -21,7 +21,8 @@
 <summary aria-label="{{t "menu"}}">{{template "avatar" .Me}}<span class="names"><b>{{.Me.Name}}</b><span class="quiet">@{{.Me.Handle}}</span></span></summary>
 <ul>
 {{with .Me.Handle}}<li><a href="/@{{.}}">{{icon "person"}}{{t "profile"}}</a></li>{{end}}
-{{range .Menu}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>
+{{range $i, $n := .Nav}}{{if ge $i 5}}<li class="rest"><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>
+{{end}}{{end}}{{range .Menu}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>
 {{end}}{{if not .Single}}<li><form method="post" action="{{.SignOut}}"><button>{{icon "leave"}}{{t "sign_out"}}</button></form></li>{{end}}
 </ul>
 </details>{{else}}<a class="enter button" href="{{.SignIn}}">{{t "sign_in"}}</a>{{end}}

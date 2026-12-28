@@ -37,7 +37,7 @@ func (a *API) Routes(m *httpx.Mux) {
 // PreviewReq is a text that a person writes now.
 type PreviewReq struct {
 	Text    string `json:"text"`
-	Profile string `json:"profile"` // message, post, page or note
+	Profile string `json:"profile"` // message, post, answer, page or note
 }
 
 // Preview is the text as a reader will see it.
@@ -46,12 +46,12 @@ type Preview struct {
 	Problems []doc.Problem `json:"problems"`
 }
 
-var profiles = map[string]doc.Profile{"message": doc.Message, "post": doc.Post, "page": doc.Page, "note": doc.Note}
+var profiles = map[string]doc.Profile{"message": doc.Message, "post": doc.Post, "answer": doc.Answer, "page": doc.Page, "note": doc.Note}
 
 func (a *API) preview(ctx context.Context, r PreviewReq) (Preview, error) {
 	profile, ok := profiles[r.Profile]
 	if !ok {
-		return Preview{}, errs.Field("profile", "the profile is message, post, page or note")
+		return Preview{}, errs.Field("profile", "the profile is message, post, answer, page or note")
 	}
 	d, problems := doc.Parse(r.Text, profile.In(a.opt.Subject))
 	html := doc.Renderer{Math: a.opt.Math}

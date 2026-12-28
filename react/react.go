@@ -1,6 +1,6 @@
 // Package react has the reactions of people: an emoji on a text, and the mark "This helped me" on an answer.
 //
-// It works for the things of every feature. It knows a thing only by its reference, and it asks for the card of the thing to find out whether the viewer can see it. No number of this package puts one text before another, and there is no total for a person.
+// It works for the things of every feature. It knows a thing only by its reference, and it asks for the card of the thing to find out whether the viewer can see it. There is no total for a person. The answers to a question are in the order of the people whom they helped, and no other list uses a number of this package.
 package react
 
 import (

@@ -1,0 +1,530 @@
+// Package discussweb has the pages of questions: the lists, a question with its answers, and the forms.
+package discussweb
+
+import (
+	"context"
+	"embed"
+	"html/template"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/discuss"
+	"github.com/tamnd/learn3/doc"
+	"github.com/tamnd/learn3/errs"
+	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/ui"
+)
+
+//go:embed pages words
+var files embed.FS
+
+// Options connects the pages with other features.
+type Options struct {
+	// React shows the reactions below each text. Without it there are none.
+	React ui.Reactor
+
+	// Names returns all names of a thing, the old ones too. For a section of a book it can also return the things in the section. Without it, a list about a thing has only the questions with its own name.
+	Names func(ctx context.Context, thing ref.Ref) ([]ref.Ref, error)
+
+	// Opened says which exercises the viewer finished. The answers with the solution of another exercise are closed, and a click opens them.
+	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+
+	// Work returns the last text that the viewer wrote about an exercise. The form for a question can take it. It is empty when there is none.
+	Work func(r *http.Request, exercise ref.Ref) (string, error)
+
+	// Report says that the site has the page /report, as moderateweb does.
+	Report bool
+}
+
+// Web is the feature with the pages.
+type Web struct {
+	s   *discuss.Service
+	u   *ui.UI
+	web *ui.Web
+	opt Options
+}
+
+// New reads the files of the pages.
+func New(s *discuss.Service, u *ui.UI, opt Options) (*Web, error) {
+	web, err := u.Web("discuss", files, ui.Link{URL: "/questions", Word: "questions", Icon: "questions", Order: 12, Also: []string{"/threads", "/comments"}})
+	if err != nil {
+		return nil, err
+	}
+	return &Web{s, u, web, opt}, nil
+}
+
+// Name returns "discuss.web".
+func (a *Web) Name() string { return "discuss.web" }
+
+// maxBody is enough for the longest texts of a question, also when each letter has three bytes and the form has nine for each.
+const maxBody = 1 << 20
+
+// Routes adds the pages.
+func (a *Web) Routes(m *httpx.Mux) {
+	m.Page("GET /questions", a.all)
+	m.Page("GET /questions/open", a.open)
+	m.Page("GET /questions/yours", a.yours, httpx.Member())
+
+	m.Page("GET /threads/new", a.askPage, httpx.Member())
+	m.Page("POST /threads", a.ask, httpx.Member(), httpx.Cost(3), httpx.MaxBody(maxBody))
+	m.Page("GET /threads/{id}", a.talk)
+	m.Page("GET /threads/{id}/edit", a.changePage, httpx.Member())
+	m.Page("POST /threads/{id}/edit", a.change, httpx.Member(), httpx.MaxBody(maxBody))
+	m.Page("GET /threads/{id}/delete", a.sureThread, httpx.Member())
+	m.Page("POST /threads/{id}/delete", a.deleteThread, httpx.Member())
+	m.Page("GET /threads/{id}/history", a.threadHistory)
+	m.Page("POST /threads/{id}/mark", a.mark, httpx.Member())
+	m.Page("POST /threads/{id}/comments", a.say, httpx.Member(), httpx.Cost(3), httpx.MaxBody(maxBody))
+
+	m.Page("GET /comments/{id}", a.find)
+	m.Page("GET /comments/{id}/reply", a.replyPage, httpx.Member())
+	m.Page("GET /comments/{id}/edit", a.editPage, httpx.Member())
+	m.Page("POST /comments/{id}/edit", a.edit, httpx.Member(), httpx.MaxBody(maxBody))
+	m.Page("GET /comments/{id}/delete", a.sureComment, httpx.Member())
+	m.Page("POST /comments/{id}/delete", a.deleteComment, httpx.Member())
+	m.Page("GET /comments/{id}/history", a.commentHistory)
+}
+
+func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
+
+func (a *Web) view(r *http.Request) doc.View {
+	return doc.View{Word: a.u.Word(r), Opened: a.opt.Opened}
+}
+
+var errPage = errs.New(errs.NotFound, "this page does not exist")
+
+// number reads an id from an address. A broken one is a page that does not exist.
+func number(s string) (id.ID, error) {
+	if s == "" {
+		return 0, nil
+	}
+	x, err := id.Parse(s)
+	if err != nil {
+		return 0, errPage
+	}
+	return x, nil
+}
+
+// thing reads a reference from an address.
+func thing(s string) (ref.Ref, error) {
+	if s == "" {
+		return ref.Ref{}, nil
+	}
+	x, err := ref.Parse(s)
+	if err != nil {
+		return x, errPage
+	}
+	return x, nil
+}
+
+func (a *Web) names(ctx context.Context, x ref.Ref) ([]ref.Ref, error) {
+	if a.opt.Names == nil {
+		return []ref.Ref{x}, nil
+	}
+	return a.opt.Names(ctx, x)
+}
+
+func to(w http.ResponseWriter, r *http.Request, address string) error {
+	http.Redirect(w, r, address, http.StatusSeeOther)
+	return nil
+}
+
+// questions is a page with a list.
+type questions struct {
+	Tab     string // all, open or yours
+	About   *ref.Card
+	Query   string // the parameter "about" for the links to the other lists
+	Ask     string // the address of the form
+	Threads []discuss.Thread
+	Before  bool // this is not the first page
+	Next    string
+}
+
+func (a *Web) all(w http.ResponseWriter, r *http.Request) error {
+	return a.list(w, r, "all", discuss.Query{})
+}
+
+func (a *Web) open(w http.ResponseWriter, r *http.Request) error {
+	return a.list(w, r, "open", discuss.Query{Open: true})
+}
+
+func (a *Web) yours(w http.ResponseWriter, r *http.Request) error {
+	return a.list(w, r, "yours", discuss.Query{By: viewer(r).User})
+}
+
+func (a *Web) list(w http.ResponseWriter, r *http.Request, tab string, q discuss.Query) (err error) {
+	if q.Before, err = number(r.URL.Query().Get("before")); err != nil {
+		return err
+	}
+	about, err := thing(r.URL.Query().Get("about"))
+	if err != nil {
+		return err
+	}
+	d := questions{Tab: tab, Before: q.Before != 0, Ask: ask(about)}
+	more := url.Values{}
+	if !about.IsZero() {
+		if d.About, err = a.s.About(r.Context(), viewer(r), about); err != nil {
+			return errPage
+		}
+		if q.About, err = a.names(r.Context(), about); err != nil {
+			return err
+		}
+		more.Set("about", about.String())
+		d.Query = "?" + more.Encode()
+	}
+	page, err := a.s.List(r.Context(), viewer(r), q)
+	if err != nil {
+		return err
+	}
+	if d.Threads, err = a.finish(r, page.Threads); err != nil {
+		return err
+	}
+	if page.Next != 0 {
+		more.Set("before", page.Next.String())
+		d.Next = r.URL.Path + "?" + more.Encode()
+	}
+	return a.web.Show(w, r, "questions", d)
+}
+
+// ask returns the address of the form for a question about a thing.
+func ask(about ref.Ref) string {
+	if about.IsZero() {
+		return "/threads/new"
+	}
+	return "/threads/new?about=" + url.QueryEscape(about.String())
+}
+
+// finish fills the cards of questions for a list.
+func (a *Web) finish(r *http.Request, list []discuss.Thread) ([]discuss.Thread, error) {
+	all := make([]*discuss.Thread, len(list))
+	for i := range list {
+		// A list shows no text, so nobody has to find the things in it.
+		list[i].HTML, list[i].TriedHTML = "", ""
+		all[i] = &list[i]
+	}
+	return list, a.s.Finish(r.Context(), a.view(r), all)
+}
+
+// boxSize is the number of questions in the box on the page of a thing.
+const boxSize = 5
+
+type box struct {
+	Threads  []discuss.Thread
+	Ask, All string
+}
+
+// Box returns the questions about a thing and the link to ask one, as HTML for the page of the thing.
+func (a *Web) Box(r *http.Request, about ref.Ref) (template.HTML, error) {
+	list, err := a.named(r, about, boxSize+1)
+	if err != nil {
+		return "", err
+	}
+	d := box{Ask: ask(about)}
+	if len(list) > boxSize {
+		list, d.All = list[:boxSize], "/questions?about="+url.QueryEscape(about.String())
+	}
+	d.Threads = list
+	return a.web.Part(r, "box", &ui.View{Lang: a.u.Lang(r), Viewer: viewer(r), Data: d})
+}
+
+// named returns the newest questions about a thing. Their cards are empty, because the page is about the thing.
+func (a *Web) named(r *http.Request, about ref.Ref, limit int) ([]discuss.Thread, error) {
+	names, err := a.names(r.Context(), about)
+	if err != nil {
+		return nil, err
+	}
+	return a.s.Named(r.Context(), viewer(r), names, limit)
+}
+
+// text is a question, an answer or a reply as a page shows it.
+type text struct {
+	Member bool // the viewer can write
+	Mine   bool
+	Report bool   // the menu has an entry to report it
+	Only   bool   // there are no links to reply, mark and react
+	Back   string // the page and the place in it, for a form in the text
+
+	Reactions template.HTML
+}
+
+// menu is the menu of a text.
+type menu struct {
+	text
+	At     string // the address of the text
+	Object ref.Ref
+}
+
+// question is the first text of a page.
+type question struct {
+	discuss.Thread
+	text
+}
+
+// Menu returns the menu of the question.
+func (q question) Menu() menu { return menu{q.text, q.URL(), ref.Of(ref.Thread, q.ID)} }
+
+// answer is an answer or a reply.
+type answer struct {
+	discuss.Comment
+	text
+	Asker  bool // the person who asked wrote it
+	Closed bool // it has the solution of an exercise that the viewer did not finish
+	Open   bool // the address leads into the closed part
+	Marks  bool // the viewer can mark it, or take the mark away
+
+	Replies []answer
+}
+
+// Menu returns the menu of the answer.
+func (c answer) Menu() menu {
+	return menu{c.text, "/comments/" + c.ID.String(), ref.Of(ref.Comment, c.ID)}
+}
+
+func (a *Web) text(r *http.Request, author id.ID) text {
+	v := viewer(r)
+	mine := v.SignedIn() && author == v.User
+	return text{Member: v.SignedIn(), Mine: mine, Report: a.opt.Report && v.SignedIn() && !mine}
+}
+
+type talk struct {
+	Question question
+	Answers  []answer
+	Page     int
+	Pages    int
+	Prev     string
+	Next     string
+	Form     *draft // nil when the viewer cannot answer
+}
+
+func page(question id.ID, n int) string {
+	address := "/threads/" + question.String()
+	if n > 1 {
+		address += "?page=" + strconv.Itoa(n)
+	}
+	return address
+}
+
+func (a *Web) talk(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	n, _ := strconv.Atoi(r.URL.Query().Get("page")) // the service takes the first page for zero
+	open, _ := id.Parse(r.URL.Query().Get("open"))  // no answer has the id zero
+	t, err := a.s.Talk(r.Context(), viewer(r), x, n)
+	if err != nil {
+		return err
+	}
+	if err := a.s.Finish(r.Context(), a.view(r), []*discuss.Thread{&t.Thread}, t.Comments()...); err != nil {
+		return err
+	}
+	closed, err := a.closed(r, t.Thread)
+	if err != nil {
+		return err
+	}
+	d := talk{Question: question{t.Thread, a.text(r, t.Thread.Author.ID)}, Page: t.Page, Pages: t.Pages}
+	for _, s := range t.Answers {
+		one := a.answer(r, t.Thread, s.Comment, closed)
+		one.Open = open == one.ID
+		for _, c := range s.Replies {
+			one.Replies = append(one.Replies, a.answer(r, t.Thread, c, false))
+		}
+		d.Answers = append(d.Answers, one)
+	}
+	if t.Page > 1 {
+		d.Prev = page(x, t.Page-1)
+	}
+	if t.Page < t.Pages {
+		d.Next = page(x, t.Page+1)
+	}
+	if viewer(r).SignedIn() && !t.Thread.Removed && !t.Thread.Hidden {
+		d.Form = &draft{Thread: t.Thread}
+	}
+	if err := a.react(r, &d); err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "thread", d)
+}
+
+// closed says that the solutions in the answers to a question are closed for the viewer.
+func (a *Web) closed(r *http.Request, t discuss.Thread) (bool, error) {
+	if t.About.Kind != ref.Exercise {
+		return false, nil
+	}
+	if a.opt.Opened == nil {
+		return true, nil
+	}
+	open, err := a.opt.Opened(r.Context(), []ref.Ref{t.About})
+	return !open[t.About], err
+}
+
+func (a *Web) answer(r *http.Request, t discuss.Thread, c discuss.Comment, closed bool) answer {
+	one := answer{Comment: c, text: a.text(r, c.Author.ID)}
+	one.Asker = c.Author.ID != 0 && c.Author.ID == t.Author.ID
+	one.Closed = closed && !one.Mine && c.Gives == discuss.Solution
+	one.Marks = c.ReplyTo == 0 && !c.Removed && !c.Hidden && one.Member && !t.Removed && t.Author.ID == viewer(r).User
+	return one
+}
+
+// react adds the reactions to the texts of a page, and the place to come back to.
+func (a *Web) react(r *http.Request, d *talk) error {
+	// After a reaction the person comes back to the same place, without the message about the last form.
+	u, q := *r.URL, r.URL.Query()
+	q.Del("done")
+	u.RawQuery = q.Encode()
+	here := u.RequestURI()
+
+	var things []ui.Thing
+	rows := map[ref.Ref]*text{}
+	add := func(x ref.Ref, author id.ID, place string, helps, there bool, t *text) {
+		t.Back = here + place
+		if there {
+			rows[x] = t
+			things = append(things, ui.Thing{Ref: x, Author: author, Helps: helps, Back: t.Back})
+		}
+	}
+	asked := &d.Question
+	add(ref.Of(ref.Thread, asked.ID), asked.Author.ID, "", false, !asked.Removed && !asked.Hidden, &asked.text)
+	comment := func(c *answer) {
+		add(ref.Of(ref.Comment, c.ID), c.Author.ID, "#c"+c.ID.String(), true, !c.Removed && !c.Hidden, &c.text)
+	}
+	for i := range d.Answers {
+		comment(&d.Answers[i])
+		for j := range d.Answers[i].Replies {
+			comment(&d.Answers[i].Replies[j])
+		}
+	}
+	if a.opt.React == nil || len(things) == 0 {
+		return nil
+	}
+	all, err := a.opt.React(r, things)
+	for x, t := range rows {
+		t.Reactions = all[x]
+	}
+	return err
+}
+
+// find leads to the place of an answer or a reply.
+func (a *Web) find(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	place, err := a.place(r, x)
+	if err != nil {
+		return err
+	}
+	return to(w, r, place)
+}
+
+// place returns the address of an answer or a reply on the page of its question. The page opens a closed answer that has the reply in it.
+func (a *Web) place(r *http.Request, x id.ID, done ...string) (string, error) {
+	asked, n, err := a.s.Locate(r.Context(), viewer(r), x)
+	if err != nil {
+		return "", err
+	}
+	q := url.Values{}
+	if n > 1 {
+		q.Set("page", strconv.Itoa(n))
+	}
+	// A hidden answer has no text for other people, and its place is still there.
+	c, err := a.s.Comment(r.Context(), viewer(r), x)
+	if err != nil && errs.KindOf(err) != errs.NotFound {
+		return "", err
+	}
+	if c.ReplyTo != 0 {
+		above, err := a.s.Comment(r.Context(), viewer(r), c.ReplyTo)
+		if err != nil && errs.KindOf(err) != errs.NotFound {
+			return "", err
+		}
+		if above.Gives == discuss.Solution {
+			q.Set("open", above.ID.String())
+		}
+	}
+	for _, word := range done {
+		q.Set("done", word)
+	}
+	address := page(asked, 0)
+	if len(q) > 0 {
+		address += "?" + q.Encode()
+	}
+	return address + "#c" + x.String(), nil
+}
+
+// Inspect returns a question, or an answer below the title of its question, as HTML for the page of a report. It is as its author sees it. The caller must check that the viewer is a moderator with a report about it.
+func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error) {
+	t, c, err := a.s.Inspect(r.Context(), a.u.Lang(r), object)
+	if err != nil {
+		return "", err
+	}
+	var more []*discuss.Comment
+	if c != nil {
+		more = append(more, c)
+		c.Hidden = false // the message is for the author
+	}
+	if err := a.s.Finish(r.Context(), a.view(r), []*discuss.Thread{&t}, more...); err != nil {
+		return "", err
+	}
+	t.Hidden = false
+	d := struct {
+		Question question
+		Answer   *answer
+	}{Question: question{t, text{Only: true}}}
+	if c != nil {
+		d.Answer = &answer{Comment: *c, text: text{Only: true}}
+	}
+	return a.web.Part(r, "inspect", d)
+}
+
+// history is a page with all texts of a question or a comment, the newest first.
+type history struct {
+	Author   access.Person
+	Lang     string
+	Back     string
+	Versions []discuss.Version
+}
+
+func (a *Web) threadHistory(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	t, err := a.s.Get(r.Context(), viewer(r), x)
+	if err != nil {
+		return err
+	}
+	list, err := a.s.Versions(r.Context(), viewer(r), x)
+	if err != nil {
+		return err
+	}
+	return a.history(w, r, history{t.Author, t.Lang, t.URL(), list})
+}
+
+func (a *Web) commentHistory(w http.ResponseWriter, r *http.Request) error {
+	x, err := number(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	c, err := a.s.Comment(r.Context(), viewer(r), x)
+	if err != nil {
+		return err
+	}
+	list, err := a.s.CommentVersions(r.Context(), viewer(r), x)
+	if err != nil {
+		return err
+	}
+	return a.history(w, r, history{c.Author, c.Lang, "/comments/" + x.String(), list})
+}
+
+func (a *Web) history(w http.ResponseWriter, r *http.Request, d history) error {
+	if err := a.s.FinishVersions(r.Context(), a.view(r), d.Versions); err != nil {
+		return err
+	}
+	slices.Reverse(d.Versions)
+	return a.web.Show(w, r, "history", d)
+}

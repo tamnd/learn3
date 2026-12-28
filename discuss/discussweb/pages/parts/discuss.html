@@ -1,0 +1,70 @@
+{{define "rows"}}<ul class="rows asks">
+{{range .}}<li><a class="thing" href="{{.URL}}"><b{{with .Lang}} lang="{{.}}"{{end}}>{{doc .Heading}}</b> <span class="quiet">{{if .Marked}}<span class="solved">{{icon "check"}}<span class="hide">{{t "solved"}}</span></span> {{end}}{{t "answers" .Answers}} · {{with .Card}}{{.Heading}} · {{end}}{{if .Author.Handle}}{{.Author.Name}}{{else}}{{t "nobody"}}{{end}} · {{short .At}}</span></a></li>
+{{end}}</ul>{{end}}
+
+{{define "box"}}{{$d := .Data}}{{if or $d.Threads .Viewer.SignedIn}}<section class="talk"><div class="row title"><h2 id="questions">{{t "questions"}}</h2>{{if .Viewer.SignedIn}}<a class="button" href="{{$d.Ask}}">{{t "ask"}}</a>{{end}}</div>
+{{if $d.Threads}}{{template "rows" $d.Threads}}{{else}}<p class="quiet">{{t "nothing_about"}}</p>{{end}}
+{{with $d.All}}<p><a href="{{.}}">{{t "all_about"}}</a></p>{{end}}</section>{{end}}{{end}}
+
+{{define "words"}}{{with .HTML}}<div class="text"{{with $.Lang}} lang="{{.}}"{{end}}>{{doc .}}</div>{{end}}{{end}}
+
+{{define "menu"}}{{if .Mine}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+<li><a href="{{.At}}/edit">{{icon "edit"}}{{t "edit"}}</a></li>
+<li><a class="bad" href="{{.At}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>
+</ul></details>{{else if .Report}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+<li><a href="/report?object={{.Object}}&amp;back={{.Back}}">{{icon "report"}}{{t "report"}}</a></li>
+</ul></details>{{end}}{{end}}
+
+{{define "hidden_mine"}}<p class="quiet">{{t "hidden_mine"}} <a href="/moderation">{{t "why_hidden"}}</a></p>{{end}}
+
+{{define "question"}}<article class="entry asked">
+{{if .Removed}}<p class="quiet">{{t "removed"}}</p>{{else if and .Hidden (not .Mine)}}<p class="quiet">{{t "hidden"}}</p>{{else}}
+<header class="head">{{template "by" .Author}} <span class="quiet">{{short .At}}</span>
+{{- if not .Edited.IsZero}} <a class="quiet" href="{{.URL}}/history">{{t "edited"}}</a>{{end}}
+{{template "menu" .Menu}}</header>
+{{if .Hidden}}{{template "hidden_mine"}}{{end}}
+{{template "words" .}}
+{{if .TriedHTML}}<details class="told"{{if .Only}} open{{end}}><summary>{{t "tried_so_far"}}</summary><div class="text"{{with .Lang}} lang="{{.}}"{{end}}>{{doc .TriedHTML}}</div></details>{{end}}
+{{if and .Reactions (not .Only)}}<ul class="acts">{{.Reactions}}</ul>{{end}}{{end}}
+</article>{{end}}
+
+{{define "answer"}}<article class="entry">
+{{if .Removed}}<p class="quiet">{{t "removed_answer"}}</p>{{else if and .Hidden (not .Mine)}}<p class="quiet">{{t "hidden_answer"}}</p>{{else}}
+<header class="head">{{template "by" .Author}} <a class="quiet" href="/comments/{{.ID}}">{{short .At}}</a>
+{{- if not .Edited.IsZero}} <a class="quiet" href="/comments/{{.ID}}/history">{{t "edited"}}</a>{{end}}
+{{- if and .Marked (not .Marks)}} <span class="mark best">{{t "the_answer"}}</span>{{end}}
+{{- if .Asker}} <span class="mark">{{t "asker"}}</span>{{end}}
+{{- if eq .Gives "hint"}} <span class="mark">{{t "hint"}}</span>{{else if eq .Gives "solution"}} <span class="mark">{{t "solution"}}</span>{{end}}
+{{template "menu" .Menu}}</header>
+{{if .Hidden}}{{template "hidden_mine"}}{{end}}
+{{template "words" .}}
+{{if and (not .Only) (or .Member .Reactions)}}<ul class="acts">
+{{if .Member}}<li><a href="/comments/{{.ID}}/reply" aria-label="{{t "reply"}}" title="{{t "reply"}}">{{icon "reply"}}{{with .Replies}}{{len .}}{{end}}</a></li>
+{{end}}{{if .Marks}}<li><form method="post" action="/threads/{{.Thread}}/mark"><input type="hidden" name="answer" value="{{if not .Marked}}{{.ID}}{{end}}"><button class="count-of" aria-pressed="{{.Marked}}">{{icon "check"}}{{t "mark"}}</button></form></li>
+{{end}}{{.Reactions}}</ul>{{end}}{{end}}
+</article>
+{{with .Replies}}<ol class="entries replies">
+{{range .}}<li id="c{{.ID}}">{{template "answer" .}}</li>
+{{end}}</ol>{{end}}{{end}}
+
+{{define "compose"}}{{$d := .Data.Form}}<form class="compose" method="post" action="{{if $d.Edit}}/comments/{{$d.Edit.ID}}/edit{{else}}/threads/{{$d.Thread.ID}}/comments{{end}}">
+{{template "avatar" .Me}}
+<div class="paper">
+{{template "problem" .}}
+{{if $d.Edit}}<input type="hidden" name="version" value="{{$d.Version}}">{{end}}
+{{with $d.Reply}}<input type="hidden" name="reply" value="{{.ID}}">{{end}}
+{{if $d.Short}}{{template "editor" (editor . (t "write_reply") $d.Editor)}}{{else}}{{template "editor" (editor . (t "write_answer") $d.Editor)}}{{end}}
+<div class="send">
+<span class="choices">{{if $d.Asks}}<select name="gives" aria-label="{{t "gives"}}"><option value="">{{t "gives_nothing"}}</option><option value="hint"{{if eq $d.Gives "hint"}} selected{{end}}>{{t "gives_hint"}}</option><option value="solution"{{if eq $d.Gives "solution"}} selected{{end}}>{{t "gives_solution"}}</option></select>{{else if $d.Edit}}<span class="quiet">{{t "edit_hint"}}</span>{{end}}</span>
+<span class="count quiet" hidden></span>
+<noscript><button name="do" value="preview">{{t "show_preview"}}</button></noscript>
+<button class="main">{{if $d.Edit}}{{t "save"}}{{else if $d.Short}}{{t "reply"}}{{else}}{{t "send"}}{{end}}</button>
+</div>
+</div>
+</form>{{end}}
+
+{{define "said"}}{{if eq .Done "ask"}}<p class="hide" role="status">{{t "done_ask"}}</p>{{else if eq .Done "say"}}<p class="hide" role="status">{{t "done_say"}}</p>{{else if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "mark"}}<p class="hide" role="status">{{t "done_mark"}}</p>{{else if eq .Done "unmark"}}<p class="hide" role="status">{{t "done_unmark"}}</p>{{else if eq .Done "delete"}}<p class="done" role="status">{{t "done_delete"}}</p>{{else if eq .Done "gone"}}<p class="done" role="status">{{t "done_gone"}}</p>{{end}}{{end}}
+
+{{define "inspect"}}<h2{{with .Question.Lang}} lang="{{.}}"{{end}}>{{doc .Question.Heading}}</h2>
+{{with .Question.Card}}{{template "card" .}}{{end}}
+{{if .Answer}}{{template "answer" .Answer}}{{else}}{{template "question" .Question}}{{end}}{{end}}
