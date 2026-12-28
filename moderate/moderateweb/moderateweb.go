@@ -55,6 +55,11 @@ func New(s *moderate.Service, u *ui.UI, opt Options) (*Web, error) {
 	if err != nil {
 		return nil, err
 	}
+	for _, kind := range s.Kinds() {
+		if err := web.Need("kind_of_" + string(kind)); err != nil {
+			return nil, err
+		}
+	}
 	return &Web{s, web, opt}, nil
 }
 

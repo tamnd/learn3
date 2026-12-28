@@ -82,7 +82,10 @@ func TestArticles(t *testing.T) {
 		first.Press("Done").Is(200).Sees("First.")
 
 		// A moderator reads a report and hides it.
-		kim.Open("/@lan/what-is-a-line").Click("Report").Is(200)
+		minh := enter(t, site, url, "minh", "Minh")
+		minh.Open("/@lan/what-is-a-line").Click("Report").Is(200).Press("Send", "reason", "spam").Is(200)
+		kim.Open("/moderation/queue").Is(200).Sees("Article").Click("What is a $k$ line?").Is(200).Sees("never ends").Press("Save", "kind", "hide", "reason", "This is an advertisement.").Is(200)
+		visitor.Open("/@lan/what-is-a-line").Is(404)
 
 		lan.Open(mine).Press("Make it a draft again").Is(200).Sees("A draft.")
 		visitor.Open("/@lan/what-is-a-line").Is(404)

@@ -11,6 +11,7 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -98,6 +99,9 @@ func New(d *db.DB, opt Options) (*Service, error) {
 	}
 	return &Service{d, opt}, nil
 }
+
+// Kinds returns the kinds of things that people can report.
+func (s *Service) Kinds() []ref.Kind { return slices.Sorted(maps.Keys(s.opt.Things)) }
 
 // Name returns "moderate".
 func (s *Service) Name() string { return "moderate" }
