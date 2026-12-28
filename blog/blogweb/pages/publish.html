@@ -1,0 +1,37 @@
+{{define "head"}}{{template "sheets"}}
+<script type="module" src="{{asset "publish.js"}}"></script>{{end}}
+{{define "title"}}{{if .Data.Live}}{{t "details"}}{{else}}{{t "publish"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<p class="quiet"><a href="/articles/{{$d.ID}}">{{t "back"}}</a></p>
+<h1>{{if $d.Live}}{{t "details"}}{{else}}{{t "publish"}}{{end}}</h1>
+{{template "problem" .}}
+<form class="stack publish" method="post" action="/articles/{{$d.ID}}/publish" autocomplete="off">
+<button class="hide" name="do" value="save" tabindex="-1" aria-hidden="true">{{t "save_only"}}</button>
+<input type="hidden" name="version" value="{{$d.Version}}">
+<label for="slug">{{t "address"}}</label>
+<div class="address"><span class="quiet">/@{{.Me.Handle}}/</span><input id="slug" name="slug" value="{{$d.Slug}}" placeholder="{{$d.Auto}}" spellcheck="false" autocapitalize="none" {{wrong . "slug"}}></div>
+{{if $d.Live}}<p class="hint">{{t "address_hint"}}</p>{{end}}
+<label for="summary">{{t "summary"}}</label>
+<textarea id="summary" name="summary" maxlength="500" rows="2" {{wrong . "summary"}}>
+{{$d.Summary}}</textarea>
+<p class="hint">{{t "summary_hint"}}</p>
+<fieldset><legend>{{t "explains"}}</legend>
+{{range $d.Concepts}}<label class="check"><input type="checkbox" name="about" value="{{.Ref}}"{{if .On}} checked{{end}}> <span>{{.Heading}}{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</span></label>
+{{else}}<p class="hint">{{t "explains_none"}}</p>{{end}}
+{{if $d.Concepts}}<p class="hint">{{t "explains_hint"}}</p>{{end}}</fieldset>
+<div class="pair"><label>{{t "text_lang"}} <select name="lang">{{range $d.Langs}}<option value="{{.Value}}" lang="{{.Value}}"{{if eq .Value $d.Lang}} selected{{end}}>{{.Text}}</option>{{end}}</select></label>
+<label>{{t "licence"}} <select name="licence">
+<option value="">{{t "reserved"}}</option>
+<option value="CC-BY-4.0"{{if eq $d.Licence "CC-BY-4.0"}} selected{{end}}>{{t "by"}}</option>
+<option value="CC-BY-SA-4.0"{{if eq $d.Licence "CC-BY-SA-4.0"}} selected{{end}}>{{t "by_sa"}}</option>
+</select></label></div>
+<details class="extra"{{if or $d.Canonical $d.When}} open{{end}}><summary>{{t "extra"}}</summary>
+<label for="canonical">{{t "canonical"}}</label>
+<input id="canonical" type="url" name="canonical" value="{{$d.Canonical}}" placeholder="https://" {{wrong . "canonical"}}>
+<p class="hint">{{t "canonical_hint"}}</p>
+{{if not $d.Live}}<label for="when">{{t "later"}} <span class="utc">(UTC)</span></label>
+<div class="line"><input id="when" type="datetime-local" name="when" value="{{$d.When}}" data-at="{{$d.At}}" {{wrong . "at"}}><button name="do" value="schedule">{{t "schedule"}}</button></div>
+<input type="hidden" name="at">{{end}}</details>
+<div class="actions last"><button name="do" value="save">{{t "save_only"}}</button> <button class="main" name="do" value="publish">{{if $d.Live}}{{t "publish_again"}}{{else}}{{t "publish_now"}}{{end}}</button></div>
+</form>
+{{end}}

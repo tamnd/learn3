@@ -21,10 +21,14 @@ func TestStart(t *testing.T) {
 		most             int
 	}{
 		{"empty", "", "", 20},
-		{"marks go away", "# One\n\nTwo **three**\nfour, [five](https://example.org) & [[six]].", "One Two three four, five &amp; six.", 40},
+		{"marks go away", "# One\n\nTwo **three**\nfour, [five](https://example.org) & [[six]].", "Two three four, five &amp; six.", 40},
 		{"a word that does not fit", "one two three", "one two…", 9},
 		{"the exact length", "one two", "one two", 7},
-		{"a formula counts its letters", "Let $x$-axis and\n\n$$y$$\n\nend", "Let " + x("x") + "-axis and " + x("y") + " end", 21},
+		{"a formula counts its letters", "Let $x$-axis and\n\n$y$\n\nend", "Let " + x("x") + "-axis and " + x("y") + " end", 21},
+		{"it ends before a heading", "One.\n\n## Two\n\nThree.", "One.", 40},
+		{"it ends before a formula on its own line", "Look at\n\n$$y$$\n\nend", "Look at…", 40},
+		{"a formula on its own line comes first", "$$y$$\n\nend", x("y") + " end", 40},
+		{"only a heading", "# One", "One", 40},
 		{"a formula that does not fit", "Let $xyz$ be", "Let…", 6},
 		{"only a long formula", "$xyz$", "…", 2},
 		{"one long word", "abcdefgh", "abcd…", 4},

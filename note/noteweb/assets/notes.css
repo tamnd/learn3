@@ -1,35 +1,4 @@
-/* The pages of the notes. The page is the paper, so the fields of the editor have no look of their own. */
-.papers .thing { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1rem; }
-.papers .thing b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.papers .when { font-size: .8125rem; }
-.papers .start { grid-column: 1 / -1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.places { flex-wrap: wrap; gap: .75rem 1rem; margin-bottom: 1rem; }
-.places > * { flex: none; margin: 0; }
-
-.tools { display: flex; align-items: center; gap: .5rem; min-height: 2.25rem; margin-bottom: 1rem; font-size: .8125rem; }
-.tools > :first-child { margin-right: auto; }
-.tools .menu li :is(a, button) { font-size: .9375rem; }
-.done.row { margin: 0 0 1.25rem; }
-.done.row > p { margin: 0; }
-.paper:is(h1, h2) { margin: 0 0 1rem; font-size: 1.75rem; letter-spacing: -.01em; }
-.text.paper { font-size: 1.0625rem; line-height: 1.6; }
+/* The pages of the notes. The style of the editor and of the lists is in write.css. */
 .text .ref.new { color: inherit; text-decoration: underline dotted var(--ink-3) 1px; text-underline-offset: .22em; }
 .new-link { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .days { margin: 2rem 0; }
-
-.writing .tools { position: sticky; top: 0; z-index: 1; margin: 0 calc(-1 * var(--gutter)) .5rem; padding: .5rem var(--gutter); background: var(--paper); }
-.writing .state.bad { color: var(--bad); }
-.writing input.title:not([type="hidden"]) { margin: 0 0 1rem; padding: 0; background: none; border-radius: 0; font-size: 1.75rem !important; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
-.writing textarea { min-height: 55vh; max-height: none; padding: 0; background: none; border-radius: 0; font-size: 1.0625rem; line-height: 1.6; resize: none; }
-.writing :is(input, textarea):focus-visible { outline: none; }
-.writing ::placeholder { color: var(--ink-3); opacity: 1; }
-.writing .preview { position: sticky; bottom: 1rem; max-height: 40vh; padding: .85rem 1.1rem; background: var(--fill); border-radius: 16px; box-shadow: 0 0 0 .5rem var(--paper); }
-.writing .preview .block { padding: 0; }
-.other pre { max-height: 50vh; margin: 0 0 1.5rem; padding: .85rem 1.1rem; overflow-y: auto; background: var(--fill); border-radius: var(--round); font-family: inherit; font-size: 1rem; line-height: 1.6; white-space: pre-wrap; }
-.help { color: var(--ink-3); font-size: .8125rem; }
-.help h2 { margin: 0 0 .75rem; font-size: .8125rem; color: var(--ink-2); }
-.help dt { color: var(--ink); }
-.help dd { margin: .1rem 0 .75rem; }
-@media (max-width: 43.99rem) { .writing .preview { bottom: 4.5rem; } }
-/* A browser that cannot make the field as high as the text gives it a bar. */
-@supports not (field-sizing: content) { .writing textarea { height: 70vh; resize: vertical; } }

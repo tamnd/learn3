@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Articles. The package `blog` has drafts, publishing now or at a time that you choose, and an address with your name and the title for each article. An old address leads to the new one. Readers see a change only after you publish it. The page `/articles` shows the articles of all people, and the page of a tag, a concept or a theorem shows the articles about it.
+
 ## 0.3.2 (2026-12-28)
 
 Your notes as files. You can take all notes out as Markdown files and bring files in. The command `learn3 note sync` keeps a folder on your computer and your notes on a site equal, so you can write in the editor that you like.

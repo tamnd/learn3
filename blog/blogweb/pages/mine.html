@@ -1,0 +1,11 @@
+{{define "head"}}{{template "sheets"}}{{end}}
+{{define "title"}}{{t "mine_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1 class="hide">{{t "mine_title"}}</h1>
+{{template "top" "mine"}}
+{{if $d.Drafts}}<ul class="rows papers">
+{{range $d.Drafts}}<li><a class="thing" href="/articles/{{.ID}}" lang="{{.Lang}}"><b>{{if .Heading}}{{doc .Heading}}{{else}}{{t "no_title"}}{{end}}</b> <span class="quiet when" lang="{{$.Lang}}">{{template "state" .}} {{short .Saved}}</span>{{template "words" .}}</a></li>
+{{end}}</ul>{{else}}<p class="end">{{if $d.Before}}{{t "no_more"}}{{else}}{{t "nothing_mine"}}{{end}}</p>{{end}}
+{{template "next" $d.More}}
+{{end}}
+{{define "state"}}{{if .Hidden}}<span class="mark">{{t "is_hidden"}}</span>{{else if eq .State "draft"}}<span class="mark">{{t "is_draft"}}</span>{{else if eq .State "scheduled"}}<span class="mark">{{t "is_scheduled"}}</span>{{else if .Changed}}<span class="mark">{{t "is_changed"}}</span>{{end}}{{end}}

@@ -1,0 +1,29 @@
+{{define "sheets"}}<link rel="stylesheet" href="{{asset "write.css"}}">
+<link rel="stylesheet" href="{{asset "articles.css"}}">{{end}}
+
+{{define "places"}}<nav class="tabs" aria-label="{{t "articles"}}"><ul>
+<li><a href="/articles"{{if eq . "all"}} aria-current="page"{{end}}>{{t "all"}}</a></li>
+<li><a href="/articles/followed"{{if eq . "followed"}} aria-current="page"{{end}}>{{t "followed"}}</a></li>
+<li><a href="/articles/mine"{{if eq . "mine"}} aria-current="page"{{end}}>{{t "mine"}}</a></li>
+</ul></nav>{{end}}
+
+{{define "top"}}<div class="row places">{{template "places" .}}<p class="actions"><a class="button main" href="/articles/new">{{t "write_one"}}</a></p></div>{{end}}
+
+{{define "next"}}{{with .}}<nav class="older"><a href="{{.}}">{{t "older"}}</a></nav>{{end}}{{end}}
+
+{{define "words"}}{{with .Summary}}<span class="start">{{.}}</span>{{else}}{{with .Start}}<span class="start">{{doc .}}</span>{{end}}{{end}}{{end}}
+
+{{define "entries"}}<ol class="entries">
+{{range .Articles}}<li><article class="entry"><header class="head">{{template "by" .Author}} <span class="quiet">{{short .Published}}</span></header>
+<a class="thing story" href="{{.URL}}" lang="{{.Lang}}"><b>{{doc .Heading}}</b>{{template "words" .}}</a></article></li>
+{{end}}</ol>{{end}}
+
+{{define "list"}}<link rel="stylesheet" href="{{asset "articles.css"}}">
+{{template "entries" .}}{{template "next" .More}}{{end}}
+
+{{define "section"}}<link rel="stylesheet" href="{{asset "articles.css"}}">
+<section class="articles"><h2 id="articles">{{t "articles"}}</h2>
+{{template "entries" .}}{{with .All}}<p class="older"><a href="{{.}}">{{t "all_articles"}}</a></p>{{end}}</section>{{end}}
+
+{{define "inspect"}}<div lang="{{.Lang}}"><p><b>{{doc .Heading}}</b></p>
+<div class="text">{{doc .HTML}}</div></div>{{end}}

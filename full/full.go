@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/tamnd/learn3"
@@ -20,6 +21,9 @@ import (
 	"github.com/tamnd/learn3/account/accountweb"
 	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/blob/blobapi"
+	"github.com/tamnd/learn3/blog"
+	"github.com/tamnd/learn3/blog/blogapi"
+	"github.com/tamnd/learn3/blog/blogweb"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/doc/docapi"
 	"github.com/tamnd/learn3/doc/mathml"
@@ -109,8 +113,9 @@ func New(opt Options) (*Site, error) {
 	// The features have their own numbers for nil.
 	var speed *pace.Limiter
 	var newcomers *post.Newcomers
+	var newAuthors *blog.Newcomers
 	if opt.NoLimits {
-		opt.Limit, speed, newcomers = nil, &pace.Limiter{PerMinute: 1e6, Burst: 1e6}, &post.Newcomers{}
+		opt.Limit, speed, newcomers, newAuthors = nil, &pace.Limiter{PerMinute: 1e6, Burst: 1e6}, &post.Newcomers{}, &blog.Newcomers{}
 	}
 	// The services and the app need each other. These functions wait for the app, which is there before the first request.
 	var app *learn3.App
@@ -171,7 +176,14 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	moderators, err = moderate.New(opt.DB, moderate.Options{People: accounts, Cards: cards, IDs: ids, Things: map[ref.Kind]moderate.Things{ref.Post: posts, ref.User: accounts, ref.Note: notes, note.SharedKind: notes}})
+	articles, err := blog.New(opt.DB, blog.Options{
+		People: accounts, Follows: accounts.Following, Cards: cards, Names: content.Names, Subject: subject, Math: math, IDs: ids, Pace: speed, Newcomers: newAuthors,
+		MayWrite: func(ctx context.Context, v access.Viewer) error { return moderators.MayWrite(ctx, v) },
+	})
+	if err != nil {
+		return nil, err
+	}
+	moderators, err = moderate.New(opt.DB, moderate.Options{People: accounts, Cards: cards, IDs: ids, Things: map[ref.Kind]moderate.Things{ref.Post: posts, ref.User: accounts, ref.Note: notes, note.SharedKind: notes, ref.Article: articles}})
 	if err != nil {
 		return nil, err
 	}
@@ -202,8 +214,23 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
+	blogWeb, err := blogweb.New(articles, shell, blogweb.Options{URL: opt.URL, React: reactWeb.React, Write: "/posts/new", Report: true})
+	if err != nil {
+		return nil, err
+	}
+	pages, err := shell.Web("full", files)
+	if err != nil {
+		return nil, err
+	}
 	accountWeb, err := accountweb.New(accounts, accountAPI, shell, accountweb.Options{
-		Cards: cards, Export: true, Scopes: func() []string { return app.Scopes() }, Lists: true, Report: true, More: postWeb.Of, Home: "/feed",
+		Cards: cards, Export: true, Scopes: func() []string { return app.Scopes() }, Lists: true, Report: true, Home: "/feed",
+		More: func(r *http.Request, person id.ID) (template.HTML, error) {
+			list, err := articles.By(r.Context(), access.From(r.Context()), person, 0)
+			if err != nil {
+				return "", err
+			}
+			return tabs(pages, r, len(list.Articles) > 0, func() (template.HTML, error) { return postWeb.Of(r, person) }, func() (template.HTML, error) { return blogWeb.Of(r, person) })
+		},
 	})
 	if err != nil {
 		return nil, err
@@ -214,7 +241,7 @@ func New(opt Options) (*Site, error) {
 	}
 	moderateWeb, err = moderateweb.New(moderators, shell, moderateweb.Options{
 		People: accounts.Anybody, Cards: cards,
-		Show: map[ref.Kind]func(r *http.Request, object ref.Ref) (template.HTML, error){ref.Post: postWeb.Inspect, ref.Note: noteWeb.Inspect},
+		Show: map[ref.Kind]func(r *http.Request, object ref.Ref) (template.HTML, error){ref.Post: postWeb.Inspect, ref.Note: noteWeb.Inspect, ref.Article: blogWeb.Inspect},
 		Closed: func(r *http.Request, handle, password string) (id.ID, error) {
 			return accounts.Closed(r.Context(), handle, password, accountapi.Device(r.Context(), r.UserAgent()))
 		},
@@ -222,7 +249,7 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	tags, err := tag.New(opt.DB, tag.Options{People: accounts, Things: []ref.Kind{ref.Post, ref.Note}})
+	tags, err := tag.New(opt.DB, tag.Options{People: accounts, Things: []ref.Kind{ref.Post, ref.Note, ref.Article}})
 	if err != nil {
 		return nil, err
 	}
@@ -237,7 +264,11 @@ func New(opt Options) (*Site, error) {
 		}
 	}
 	tagWeb, err := tagweb.New(tags, shell, tagweb.Options{Write: "/posts/new", Posts: func(r *http.Request, t ref.Ref) (template.HTML, error) {
-		return postWeb.Found(r, about(t))
+		list, err := articles.About(r.Context(), access.From(r.Context()), t, 0)
+		if err != nil {
+			return "", err
+		}
+		return tabs(pages, r, len(list.Articles) > 0, func() (template.HTML, error) { return postWeb.Found(r, about(t)) }, func() (template.HTML, error) { return blogWeb.Tagged(r, t) })
 	}})
 	if err != nil {
 		return nil, err
@@ -250,17 +281,12 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	contentWeb, err := libraryweb.New(content, shell, libraryweb.Options{Write: "/posts/new", Note: "/notes/new", Notes: noteWeb.Margin, Posts: func(r *http.Request, thing ref.Ref) (template.HTML, error) {
+	contentWeb, err := libraryweb.New(content, shell, libraryweb.Options{Write: "/posts/new", Note: "/notes/new", Notes: noteWeb.Margin, Articles: blogWeb.About, Posts: func(r *http.Request, thing ref.Ref) (template.HTML, error) {
 		return postWeb.About(r, thing, about(thing))
 	}})
 	if err != nil {
 		return nil, err
 	}
-	pages, err := shell.Web("full", files)
-	if err != nil {
-		return nil, err
-	}
-
 	postAPI := postapi.New(posts, postapi.Options{Find: accounts.Find, List: lists.Members, About: about, Tagged: func(name string) (post.Find, error) {
 		t, err := tag.Read(name)
 		return about(t), err
@@ -269,11 +295,38 @@ func New(opt Options) (*Site, error) {
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: who(accountAPI, shell), ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, append(append(features, opt.More...), shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, content, contentWeb, notes, noteapi.New(notes), noteWeb, home{pages, accounts})...)
+	}, append(append(features, opt.More...), shell, docAPI, accountWeb, posts, postAPI, postWeb, reactions, reactapi.New(reactions), reactWeb, lists, listapi.New(lists, accounts.Find), listWeb, tags, tagapi.New(tags), tagWeb, moderators, moderateapi.New(moderators), moderateWeb, content, contentWeb, notes, noteapi.New(notes), noteWeb, articles, blogapi.New(articles), blogWeb, home{pages, accounts})...)
 	if err != nil {
 		return nil, err
 	}
 	return &Site{app, accounts, content}, nil
+}
+
+// tabs joins the posts and the articles of a person or a tag. Both lists have pages, so a page shows only one of them. When there are no articles, there are only the posts.
+func tabs(web *ui.Web, r *http.Request, has bool, posts, articles func() (template.HTML, error)) (template.HTML, error) {
+	show := r.URL.Query().Get("show")
+	if !has && show != "articles" {
+		return posts()
+	}
+	d := struct {
+		Articles bool
+		List     template.HTML
+	}{Articles: show == "articles"}
+	var err error
+	if !d.Articles {
+		if d.List, err = posts(); err != nil {
+			return "", err
+		}
+		d.List = template.HTML(strings.TrimSpace(string(d.List))) //nolint:gosec // it is the HTML of the other feature
+		// A person who writes only articles has them on the page at once.
+		d.Articles = d.List == "" && show == "" && !r.URL.Query().Has("before")
+	}
+	if d.Articles {
+		if d.List, err = articles(); err != nil {
+			return "", err
+		}
+	}
+	return web.Part(r, "tabs", d)
 }
 
 // subject is the subject of a reference that does not name one.

@@ -1,4 +1,5 @@
-{{define "papers"}}<link rel="stylesheet" href="{{asset "notes.css"}}">
+{{define "papers"}}<link rel="stylesheet" href="{{asset "write.css"}}">
+<link rel="stylesheet" href="{{asset "notes.css"}}">
 <script type="module" src="{{asset "notes.js"}}"></script>{{end}}
 
 {{define "name"}}{{if .Day.IsZero}}{{.Title}}{{else}}{{day .Day}}{{end}}{{end}}

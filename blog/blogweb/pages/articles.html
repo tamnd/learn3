@@ -1,0 +1,12 @@
+{{define "head"}}{{template "sheets"}}{{end}}
+{{define "title"}}{{with .Data.By}}{{t "articles_of" .Name}}{{else}}{{with .Data.About}}{{t "articles_about" .Title}}{{else}}{{t "articles"}}{{end}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+{{if $d.By}}<h1>{{t "articles_of" $d.By.Name}}</h1>
+<p class="quiet"><a href="/@{{$d.By.Handle}}">{{t "to_person"}}</a></p>
+{{else if $d.About}}<h1>{{t "articles_about" $d.About.Title}}</h1>
+<p class="quiet"><a href="{{$d.About.URL}}">{{t "to_concept"}}</a></p>
+{{else}}<h1 class="hide">{{t "articles"}}</h1>
+{{if .Viewer.SignedIn}}{{template "top" $d.Tab}}{{end}}{{end}}
+{{if $d.Articles}}{{template "entries" $d}}{{else}}<p class="end">{{if $d.Before}}{{t "no_more"}}{{else if eq $d.Tab "followed"}}{{t "nothing_followed"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
+{{template "next" $d.More}}
+{{end}}

@@ -34,6 +34,9 @@ type Options struct {
 
 	// Notes returns the notes of the viewer on a page as HTML. The page is about one thing, and a section shows others, as its theorems. Without it, the pages have no notes.
 	Notes func(r *http.Request, page ref.Ref, others ...ref.Ref) (template.HTML, error)
+
+	// Articles returns a section with the articles that explain a concept as HTML, empty when there are none. Without it, the page of a concept has no articles.
+	Articles func(r *http.Request, concept ref.Ref) (template.HTML, error)
 }
 
 // Web is the feature with the pages.
@@ -63,13 +66,25 @@ func (a *Web) Name() string { return "library.web" }
 // Routes adds the pages.
 func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /library", a.library)
-	m.Page("GET /ref/{ref...}", a.ref)
+	// Two patterns take the place of one with {ref...}, so that another package can have addresses of two words, as /{handle}/{name}.
+	m.Page("GET /ref/{ref}", a.ref)
+	m.Page("GET /ref/{ref}/{more...}", a.ref)
 	for _, subject := range a.s.Subjects() {
 		m.Page("GET /"+subject, a.with(subject, a.subject))
-		m.Page("GET /"+subject+"/{path...}", a.with(subject, a.read))
+		m.Page("GET /"+subject+"/{path}", a.with(subject, a.read))
+		m.Page("GET /"+subject+"/{path}/{more...}", a.with(subject, a.read))
 		m.Page("GET /"+subject+"/item/{label}", a.with(subject, a.item))
 		m.Page("GET /"+subject+"/figures/{name}", a.figure, httpx.Cost(0))
 	}
+}
+
+// rest returns the end of an address that starts with the word of that name.
+func rest(r *http.Request, name string) string {
+	first, more := r.PathValue(name), r.PathValue("more")
+	if more == "" {
+		return first
+	}
+	return first + "/" + more
 }
 
 // forms are the addresses of the forms for a post and for a note about something. They are empty for a visitor, who cannot write.
@@ -95,17 +110,23 @@ func (a *Web) notes(r *http.Request, page ref.Ref, others ...ref.Ref) (template.
 	return a.opt.Notes(r, page, others...)
 }
 
-// talk has the notes of the viewer and the posts about something, for the end of its page.
+// talk has the notes of the viewer, and the articles and posts about something, for the end of its page.
 type talk struct {
-	Notes template.HTML
-	Posts template.HTML
-	Older bool // this is not the first page, so it shows only the posts
+	Notes    template.HTML
+	Articles template.HTML
+	Posts    template.HTML
+	Older    bool // this is not the first page, so it shows only the posts
 }
 
 func (a *Web) talk(r *http.Request, about ref.Ref) (t talk, err error) {
 	if !r.URL.Query().Has("before") {
 		if t.Notes, err = a.notes(r, about); err != nil {
 			return t, err
+		}
+		if a.opt.Articles != nil && about.Kind == ref.Concept {
+			if t.Articles, err = a.opt.Articles(r, about); err != nil {
+				return t, err
+			}
 		}
 	}
 	if a.opt.Posts == nil {
@@ -225,7 +246,7 @@ func (a *Web) subject(w http.ResponseWriter, r *http.Request, b *book) error {
 
 // read shows what an address in a subject means now: a volume, a section, or an old name of one.
 func (a *Web) read(w http.ResponseWriter, r *http.Request, b *book) error {
-	path := r.PathValue("path")
+	path := rest(r, "path")
 	if v := b.Volume(path); v != nil {
 		return a.volume(w, r, b, v)
 	}
@@ -358,7 +379,7 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 }
 
 func (a *Web) ref(w http.ResponseWriter, r *http.Request) error {
-	to, err := ref.Parse(r.PathValue("ref"))
+	to, err := ref.Parse(rest(r, "ref"))
 	if err != nil {
 		return errs.Wrap(errs.NotFound, err, "this address leads to nothing")
 	}
