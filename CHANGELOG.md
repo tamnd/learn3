@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.6.0 (2026-12-28)
+
+Talk that you can find again. A question about an exercise has its answers in one place, the search finds it, and the page of the exercise shows it. This version adds the last part of that work: a page with the open questions that you can probably answer.
+
+Run `learn3 migrate` after the update, because this version has a new table. If you update from 0.5.0, read also the list of changes of 0.5.1.
+
 ### Added
 
 - The page `/questions/near` has the open questions about concepts that you know. The oldest one is the first. You can get one of them a day as a notification, when you turn it on in the settings. A program uses `GET /api/v1/threads` with `near=true`.
