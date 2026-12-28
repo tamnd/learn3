@@ -74,6 +74,13 @@ img.avatar { object-fit: cover; }
 .bar a:hover { color: var(--ink); text-decoration: none; }
 .bar a[aria-current] { color: var(--ink); font-weight: 600; }
 .enter, .menu.me { margin-left: auto; }
+a.up { position: relative; display: flex; margin-left: auto; padding: .5rem; border-radius: 50%; color: var(--ink-2); }
+a.up:hover { background: var(--fill); color: var(--ink); }
+a.up[aria-current] { color: var(--ink); }
+.up ~ .menu.me { margin-left: 0; }
+.badge { min-width: 1.25rem; padding: 0 .35rem; border-radius: 999px; background: var(--accent); color: var(--on-strong); font-size: .75rem; font-weight: 600; line-height: 1.25rem; text-align: center; font-variant-numeric: tabular-nums; }
+.badge i { font-style: normal; }
+a.up .badge { position: absolute; top: 0; right: -.15rem; }
 .menu { position: relative; }
 .menu > summary { display: flex; align-items: center; gap: .6rem; cursor: pointer; list-style: none; border-radius: var(--round); }
 .menu > summary::-webkit-details-marker { display: none; }
@@ -98,28 +105,28 @@ main { max-width: var(--measure); margin: 0 auto; }
   .bar ul { display: flex; justify-content: space-around; }
   .bar li { flex: 1; min-width: 0; }
   .bar a { flex-direction: column; align-items: center; gap: .1rem; padding: .5rem .2rem .4rem; font-size: .6875rem; color: var(--ink-3); }
-  .bar ~ .menu { margin-left: auto; }
   /* Five entries fit on a phone. The others are in the menu of the person. */
-  body:has(.me) .bar li:nth-child(n+6) { display: none; }
+  body:has(.me) .bar .spare, .bar .up { display: none; }
   body:has(.bar) .side { padding-bottom: 5.5rem; }
   /* A smaller text in a field makes a phone zoom into the page. */
   input, select, textarea { font-size: 1rem !important; }
 }
 @media (min-width: 44rem) {
-  .me .rest { display: none; }
+  .me .spare, a.up { display: none; }
   body { display: grid; grid-template: "top page" 1fr "top side" auto / 4.5rem minmax(0, 1fr); min-height: 100vh; padding-right: 4.5rem; }
   .top { grid-area: top; position: sticky; top: 0; height: 100vh; flex-direction: column; align-items: center; gap: 1.25rem; padding: 1.25rem .5rem; }
   .page { grid-area: page; padding-top: 1.5rem; }
   .side { grid-area: side; }
   .name { font-size: .9375rem; }
   .bar li + li { margin-top: .25rem; }
-  .bar a { padding: .75rem; border-radius: var(--round); }
+  .bar a { position: relative; padding: .75rem; border-radius: var(--round); }
   .bar a:hover { background: var(--fill); }
   .enter, .menu.me { margin: auto 0 0; }
   .me > ul { inset: auto auto 100% 0; margin: 0 0 .4rem; }
 }
 @media (min-width: 44rem) and (max-width: 73.99rem) {
   .bar a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bar .badge { position: absolute; top: .3rem; right: .2rem; }
 }
 @media (min-width: 74rem) {
   body { grid-template: "top page side" 1fr / 15rem calc(var(--measure) + 2 * var(--gutter)) 17rem; justify-content: center; padding: 0; }
@@ -128,6 +135,7 @@ main { max-width: var(--measure); margin: 0 auto; }
   .foot { margin-top: auto; }
   .name { font-size: 1.25rem; padding: 0 .75rem; }
   .bar a { align-items: center; gap: 1rem; padding: .7rem .75rem; font-size: 1.125rem; }
+  .bar .badge { margin-left: auto; }
   .me .names { display: block; }
   .me > summary { padding: .5rem .75rem; }
   .me > summary:hover { background: var(--fill); }
@@ -190,6 +198,18 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 .line { display: flex; gap: .5rem; margin: 0 0 1rem; }
 .line > input { flex: 1; min-width: 0; }
 .line > button { min-height: 2.75rem; }
+.news { list-style: none; margin: 0 -.75rem 1.5rem; padding: 0; }
+.news a { display: flex; align-items: center; gap: .75rem; padding: .75rem; border-radius: var(--round); color: var(--ink); }
+.news a:hover { background: var(--fill); text-decoration: none; }
+.news .says { flex: 1; min-width: 0; }
+.news .says > * { display: block; }
+.news .avatar .icon { width: 1.25rem; height: 1.25rem; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fresh { flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: var(--accent); }
+.wish { display: flex; flex: none; align-items: center; gap: 1rem; }
+.wish .check { font-size: .9375rem; }
+.wish select { width: 10.5rem; }
+@media (max-width: 43.99rem) { .wishes > .row:has(.wish) { flex-direction: column; align-items: stretch; } .wish { justify-content: space-between; } }
 .facts { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .facts a { color: inherit; }
 .thing { display: block; color: var(--ink); line-height: 1.35; }

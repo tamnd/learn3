@@ -343,7 +343,7 @@ func (s *Service) Check(ctx context.Context, v access.Viewer, x id.ID, n Checkin
 		list[i].HTML = html
 		docs = append(docs, d)
 	}
-	det := Details{Verdict: n.Verdict}
+	det := Details{Verdict: n.Verdict, Version: p.Version}
 	if det.Mentions, err = s.mentions(ctx, v.User, docs...); err != nil {
 		return Comment{}, err
 	}
@@ -458,11 +458,7 @@ func (s *Service) settle(tx *db.Tx, x id.ID) error {
 	if err != nil {
 		return err
 	}
-	type vote struct {
-		check
-		Hidden bool
-	}
-	votes, err := tx.All[vote]("SELECT k.comment, k.thread, k.person, k.verdict, k.version, k.confirmed, c.hidden FROM discuss_check k JOIN discuss_comment c ON c.id = k.comment WHERE k.thread = ? AND k.version = ? ORDER BY k.comment", x, found[0].Version)
+	votes, err := tx.All[vote](votesOf, x, found[0].Version)
 	if err != nil {
 		return err
 	}
@@ -519,6 +515,67 @@ func (s *Service) settle(tx *db.Tx, x id.ID) error {
 		return err
 	}
 	return s.asked(tx, "proof.checked", 0, t, Details{Stage: p.Stage, Verdict: p.Verdict, Hint: p.Hint, Version: p.Version}, none...)
+}
+
+type vote struct {
+	check
+	Hidden bool
+}
+
+const votesOf = "SELECT k.comment, k.thread, k.person, k.verdict, k.version, k.confirmed, c.hidden FROM discuss_check k JOIN discuss_comment c ON c.id = k.comment WHERE k.thread = ? AND k.version = ? ORDER BY k.comment"
+
+// Tally is how a proof stands, with the checks that count for it.
+type Tally struct {
+	Version int // the version of the proof, or 0 when there is no such proof any more
+	Stage   Stage
+	Verdict Verdict
+	Agreed  bool // the author agreed with the check that has the verdict
+	Votes   []Vote
+}
+
+// Vote is one check of the current version of a proof.
+type Vote struct {
+	Comment id.ID
+	Person  id.ID
+	Verdict Verdict
+}
+
+// Sides returns the votes that are for the verdict of the proof and the ones that are against it. A reader who is not sure is on no side.
+func (t Tally) Sides() (with, against []Vote) {
+	for _, v := range t.Votes {
+		switch v.Verdict.side() {
+		case 0:
+		case t.Verdict.side():
+			with = append(with, v)
+		default:
+			against = append(against, v)
+		}
+	}
+	return with, against
+}
+
+// Tally returns how a proof stands now, for the program and not for a page: it does not ask who can read the proof. A check that a moderator hid is not in it.
+func (s *Service) Tally(ctx context.Context, x id.ID) (out Tally, err error) {
+	return out, s.db.Read(ctx, func(tx *db.Tx) error {
+		found, err := tx.All[standing](proofs+"WHERE p.thread = ?", x)
+		if err != nil || len(found) == 0 {
+			return err
+		}
+		t, err := threadRow(tx, x)
+		if err != nil {
+			return err
+		}
+		out = Tally{Version: found[0].Version, Stage: found[0].Stage, Verdict: found[0].Verdict}
+		list, err := tx.All[vote](votesOf, x, out.Version)
+		for _, k := range list {
+			if k.Hidden {
+				continue
+			}
+			out.Votes = append(out.Votes, Vote{k.Comment, k.Person, k.Verdict})
+			out.Agreed = out.Agreed || k.Comment == t.Marked && k.Verdict.fault()
+		}
+		return err
+	})
 }
 
 // again puts a proof with a new text back to the readers. The checks stay, and they say that they are for an old version.

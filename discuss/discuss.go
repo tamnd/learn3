@@ -342,12 +342,13 @@ type Details struct {
 	Asker        id.ID   `json:"asker,omitzero"`         // the person who asked, or the author of the thing that the comments are under
 	Answer       id.ID   `json:"answer,omitzero"`        // the answer that a reply belongs to
 	AnswerAuthor id.ID   `json:"answer_author,omitzero"` // the author of that answer
+	Under        ref.Ref `json:"under,omitzero"`         // the thing that a comment is under, when there is no question
 	Mentions     []id.ID `json:"mentions,omitzero"`      // people in the text. An edit has all of them, not only the new ones
 	State        State   `json:"state,omitzero"`         // the new state of a report
 	Edition      string  `json:"edition,omitzero"`       // the edition that changed the text of a report
 	Stage        Stage   `json:"stage,omitzero"`         // the new stage of a proof
 	Verdict      Verdict `json:"verdict,omitzero"`       // the verdict of a check, or of all checks of a proof. It is empty when they do not agree, and when the proof was deleted
-	Version      int     `json:"version,omitzero"`       // the version of the proof that has the verdict
+	Version      int     `json:"version,omitzero"`       // the version of the proof that the verdict is for
 	Hint         bool    `json:"hint,omitzero"`          // the author of the proof read a hint
 	Confirmed    bool    `json:"confirmed,omitzero"`     // the check is confirmed now
 }
@@ -389,6 +390,9 @@ func (s *Service) asked(tx *db.Tx, kind string, actor id.ID, t thread, det Detai
 // said writes an event about an answer or a reply.
 func (s *Service) said(tx *db.Tx, kind string, actor id.ID, t thread, c comment, det Details, docs ...*doc.Doc) error {
 	det.Kind, det.Thread, det.Asker, det.Answer = t.Kind, t.ID, cmp.Or(t.Author, t.owner), c.ReplyTo
+	if t.Kind == Under {
+		det.Under = t.About
+	}
 	e := event.Event{Kind: kind, Actor: actor, Object: ref.Of(ref.Comment, c.ID), Author: c.Author, Audience: t.Audience, At: s.now()}
 	if t.Hidden || c.Hidden {
 		e.Audience = access.Audience{}

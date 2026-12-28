@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The editor offers concepts. Write `[[` and the start of a term, in any language of the books, with or without its accents. After a tag with the name of a concept, the editor offers the concept too.
 - The page of a tag has the questions with it, and the page `/tags` has the concepts that people wrote about. A program uses `GET /api/v1/tags`, `/api/v1/concepts` and `/api/v1/concepts/find`.
 - One box finds the books, your notes, the posts, the articles and the questions. You can leave out accents, put words in quotes, and write a name from a formula as `\ker`. A person finds only what they can open. The solutions of the exercises are not in the results. [The search](https://github.com/tamnd/learn3/blob/main/docs/search.md) has the rules. A program uses `GET /api/v1/search`, and `learn3 reindex` makes the index again.
+- Notifications. The bell shows how many new things there are, and the page `/notifications` has the answers, mentions, checks of your proofs, thanks, new followers and decisions of moderators. Things that belong together are one line. With a mail server, a letter each morning has what you did not see on the site, and there is no mail in your quiet hours. Each letter has a link that stops them. [Notifications](https://github.com/tamnd/learn3/blob/main/docs/notifications.md) has the rules. A program uses `/api/v1/notifications`.
+- Follow a tag or a concept with the button on its page, and get one line for each day with new texts about it. A program uses `/api/v1/tags/following`.
 
 ### Fixed
 

@@ -173,6 +173,16 @@ The database gives at most 300 texts for each condition, and Go puts them in ord
 
 A new edition of the books is written next to the old one, in small transactions, and one transaction changes to it. The texts of people from before the search come through events that the search writes for itself. The reader of the other events handles them too, so an old version of a text can never replace a new one.
 
+## Notifications
+
+`notify` keeps one row for each person and each thing that happened to them. The row has the kind of the news, the references of the things, and the person who did it. It has no title and no text. The page asks the features for the cards of the things with the rights of the reader, and it joins the rows that belong together. A thing that the reader cannot open has no card, so its row is not shown.
+
+`notify` does not know the other features. `full` gives it a list of events and a function that says whom an event is for. Each piece of news has a name, and a unique index lets a person get it one time. So an event that comes two times, or an edit of a text, makes no second line.
+
+A row also says if it waits for the digest or for a letter at once. A job looks each two minutes for the people whose letter is due, and it makes one letter from all rows of a person. The rows change after the mail queue took the letter. When a person saw a row on the page, it does not wait any more.
+
+[notifications.md](notifications.md) has the rules that a person sees.
+
 ## Library
 
 `library` holds the content of the subjects: sections, theorems, exercises, figures and concepts. The content comes from a pack, and [pack.md](pack.md) has its format. The package `library/pack` reads and checks one, and it needs no database.

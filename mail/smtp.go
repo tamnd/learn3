@@ -150,7 +150,7 @@ func (s *SMTP) write(w io.Writer, m Message, now time.Time) error {
 		}
 		return r
 	}, m.Subject)
-	for _, h := range [][2]string{
+	head := [][2]string{
 		{"From", s.from.String()},
 		{"To", "<" + m.To + ">"},
 		{"Subject", mime.QEncoding.Encode("utf-8", subject)},
@@ -160,7 +160,19 @@ func (s *SMTP) write(w io.Writer, m Message, now time.Time) error {
 		{"MIME-Version", "1.0"},
 		{"Content-Type", "text/plain; charset=utf-8"},
 		{"Content-Transfer-Encoding", "quoted-printable"},
-	} {
+	}
+	if m.Stop != "" {
+		stop, err := url.Parse(m.Stop)
+		if err != nil {
+			return errors.New("mail: the address that ends the letters is not an address")
+		}
+		head = append(head, [2]string{"List-Unsubscribe", "<" + stop.String() + ">"})
+		if stop.Scheme == "https" {
+			// The mail program sends the POST itself, and no page opens. This is RFC 8058.
+			head = append(head, [2]string{"List-Unsubscribe-Post", "List-Unsubscribe=One-Click"})
+		}
+	}
+	for _, h := range head {
 		b.WriteString(h[0] + ": " + h[1] + "\r\n")
 	}
 	b.WriteString("\r\n")

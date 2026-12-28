@@ -1,0 +1,37 @@
+{{define "head"}}<script type="module" src="{{asset "notify.js"}}"></script>{{end}}
+{{define "title"}}{{t "notifications"}}{{end}}
+{{define "main"}}
+<div class="row title" data-zone="{{.Data.Zone}}"><h1>{{t "notifications"}}</h1><a class="button" href="/notifications/settings">{{t "settings"}}</a></div>
+{{if .Data.Lines}}<ul class="news">
+{{range .Data.Lines}}<li><a href="{{.URL}}">{{if .Icon}}<span class="avatar">{{icon .Icon}}</span>{{else}}{{template "avatar" index .People 0}}{{end}}
+<span class="says"><span>{{template "says" .}} <span class="quiet">{{short .At}}</span></span>{{if and .Title (ne .What "tagged")}}<span class="quiet cut">{{.Title}}</span>{{end}}</span>{{if .New}}<span class="fresh"><span class="hide">{{t "new"}}</span></span>{{end}}</a></li>
+{{end}}</ul>
+{{else if .Data.First}}<p class="empty">{{t "nothing_yet"}}</p>
+{{else}}<p class="empty">{{t "no_more"}}</p>{{end}}
+{{template "older" .Data.Next}}
+{{end}}
+
+{{define "who"}}{{$l := .}}{{range $i, $p := .People}}{{if $i}}{{if and (not $l.Others) (eq $i $l.Last)}} {{t "and"}} {{else}}, {{end}}{{end}}<b>{{$p.Name}}</b>{{end}}{{if .Others}} {{t "and_others" .Others}}{{end}}{{end}}
+
+{{define "says"}}
+{{- if eq .What "replied"}}{{template "who" .}} {{t "replied"}}
+{{- else if eq .What "quoted"}}{{template "who" .}} {{t "quoted"}}
+{{- else if eq .What "named"}}{{template "who" .}} {{t "named"}}
+{{- else if eq .What "answered"}}{{template "who" .}} {{t "answered"}}
+{{- else if eq .What "commented"}}{{template "who" .}} {{t "commented"}}
+{{- else if eq .What "reviewed"}}{{template "who" .}} {{t "reviewed"}}
+{{- else if eq .What "decided"}}{{if eq .More "correct"}}{{t "decided_correct"}}{{else if eq .More "disputed"}}{{t "decided_disputed"}}{{else}}{{t "decided_wrong"}}{{end}}
+{{- else if eq .What "solved"}}{{template "who" .}} {{t "solved"}}
+{{- else if eq .What "agreed"}}{{template "who" .}} {{t "agreed"}}
+{{- else if eq .What "confirmed"}}{{t "confirmed"}}
+{{- else if eq .What "differs"}}{{t "differs"}}
+{{- else if eq .What "sorted"}}{{if eq .More "accepted"}}{{t "sorted_accepted"}}{{else if eq .More "fixed"}}{{t "sorted_fixed"}}{{else if eq .More "declined"}}{{t "sorted_declined"}}{{else}}{{t "sorted_open"}}{{end}}
+{{- else if eq .What "revised"}}{{t "revised"}}
+{{- else if eq .What "helped"}}{{t "helped"}} {{template "who" .}}
+{{- else if eq .What "followed"}}{{template "who" .}} {{t "followed"}}
+{{- else if eq .What "asked"}}{{template "who" .}} {{t "asked"}}
+{{- else if eq .What "accepted"}}{{template "who" .}} {{t "accepted"}}
+{{- else if eq .What "tagged"}}{{t "tagged"}} <b>{{.Title}}</b>
+{{- else if eq .What "acted"}}{{t "acted"}}
+{{- else}}{{t "something"}}
+{{- end}}{{end}}

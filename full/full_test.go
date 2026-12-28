@@ -32,6 +32,10 @@ func each(t *testing.T, fn func(t *testing.T, site *full.Site, url string)) {
 }
 
 func with(t *testing.T, opt full.Options, fn func(t *testing.T, site *full.Site, url string)) {
+	withDB(t, opt, func(t *testing.T, _ *db.DB, site *full.Site, url string) { fn(t, site, url) })
+}
+
+func withDB(t *testing.T, opt full.Options, fn func(t *testing.T, d *db.DB, site *full.Site, url string)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		files, err := blob.NewFolder(t.TempDir())
 		if err != nil {
@@ -55,7 +59,7 @@ func with(t *testing.T, opt full.Options, fn func(t *testing.T, site *full.Site,
 			srv.Close()
 			srv = nil // The package testing keeps this function until all tests end, and a site has many templates in memory.
 		})
-		fn(t, site, srv.URL)
+		fn(t, d, site, srv.URL)
 	})
 }
 

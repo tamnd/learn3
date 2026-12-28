@@ -1,0 +1,7 @@
+{{define "title"}}{{t "stop_title"}}{{end}}
+{{define "main"}}<div class="narrow">
+<h1>{{t "stop_title"}}</h1>
+{{if .Data.Stopped}}<p role="status">{{t "stopped"}}</p>
+{{else}}<p>{{t "stop_why"}}</p>
+<form method="post"><p class="actions"><button class="main">{{t "stop"}}</button></p></form>{{end}}
+</div>{{end}}

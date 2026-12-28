@@ -58,6 +58,9 @@ type Options struct {
 	// Card returns the place where the viewer makes a card from a concept, a theorem or an exercise, as HTML for its page. It is empty for a visitor, and for a thing that cannot be a card.
 	Card func(r *http.Request, thing ref.Ref) (template.HTML, error)
 
+	// Follow returns the button to follow a concept, as HTML for its page. It is empty for a visitor. Without it, nobody can follow a concept there.
+	Follow func(r *http.Request, concept ref.Ref) (template.HTML, error)
+
 	// Articles returns a section with the articles that explain a concept as HTML, empty when there are none. Without it, the page of a concept has no articles.
 	Articles func(r *http.Request, concept ref.Ref) (template.HTML, error)
 

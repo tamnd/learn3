@@ -124,7 +124,7 @@ func (p *post) sender(server string) *SMTP {
 }
 
 func TestSMTP(t *testing.T) {
-	letter := Message{To: "Kim@Example.org", Subject: "Đăng nhập\r\nBcc: lan@example.org", Text: "Chào @kim,\n\n.\nhttps://learn.example/mail/" + strings.Repeat("a", 90) + "\n"}
+	letter := Message{To: "Kim@Example.org", Subject: "Đăng nhập\r\nBcc: lan@example.org", Text: "Chào @kim,\n\n.\nhttps://learn.example/mail/" + strings.Repeat("a", 90) + "\n", Stop: "https://learn.example/stop/x"}
 	for name, c := range map[string]struct {
 		post   post
 		server string
@@ -166,6 +166,9 @@ func TestSMTP(t *testing.T) {
 			}
 			if m.Header.Get("Auto-Submitted") != "auto-generated" || !strings.HasSuffix(m.Header.Get("Message-Id"), "@example.org>") {
 				t.Errorf("the header is %v", m.Header)
+			}
+			if m.Header.Get("List-Unsubscribe") != "<https://learn.example/stop/x>" || m.Header.Get("List-Unsubscribe-Post") != "List-Unsubscribe=One-Click" {
+				t.Errorf("the letter has no way to stop: %v", m.Header)
 			}
 			b, err := io.ReadAll(quotedprintable.NewReader(m.Body))
 			if err != nil || !strings.HasPrefix(strings.ReplaceAll(string(b), "\r\n", "\n"), strings.Replace(letter.Text, "\n.\n", "\n..\n", 1)) {

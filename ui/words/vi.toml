@@ -69,6 +69,9 @@ kind_card = "Thẻ"
 kind_hidden = "Phần được ẩn"
 kind_solution = "Lời giải"
 
+[new_things]
+other = "{0} điều mới"
+
 [minutes]
 other = "{0} phút trước"
 

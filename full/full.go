@@ -46,6 +46,9 @@ import (
 	"github.com/tamnd/learn3/note"
 	"github.com/tamnd/learn3/note/noteapi"
 	"github.com/tamnd/learn3/note/noteweb"
+	"github.com/tamnd/learn3/notify"
+	"github.com/tamnd/learn3/notify/notifyapi"
+	"github.com/tamnd/learn3/notify/notifyweb"
 	"github.com/tamnd/learn3/pace"
 	"github.com/tamnd/learn3/path"
 	"github.com/tamnd/learn3/path/pathapi"
@@ -132,7 +135,7 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "search", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "search", "notify", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
@@ -389,6 +392,17 @@ func New(opt Options) (*Site, error) {
 		}
 	}
 
+	var bell *notify.Service
+	if has("notify") {
+		bell, err = notify.New(opt.DB, notify.Options{
+			Kinds: told, News: news{questions, tags, content}.of, Gone: gone, Cards: cards, People: accounts, Viewer: accounts.ViewerOf,
+			Mail: opt.Mail, Address: accounts.Address, URL: opt.URL, Site: opt.Name, IDs: ids,
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	// Then the pages. They are in one frame, and a page can show a part of another feature.
 	var moderateWeb *moderateweb.Web
 	look := ui.Options{
@@ -602,8 +616,9 @@ func New(opt Options) (*Site, error) {
 		return nil, err
 	}
 	features = append(features, accountWeb)
+	var tagWeb *tagweb.Web
 	if has("tag") {
-		o := tagweb.Options{Write: newPost, Texts: func(r *http.Request, x ref.Ref) (template.HTML, error) {
+		o := tagweb.Options{Write: newPost, Follow: bell != nil, Texts: func(r *http.Request, x ref.Ref) (template.HTML, error) {
 			var t tabs
 			if has("post") {
 				t = append(t, tab{key: "posts", show: func() (template.HTML, error) { return postWeb.Found(r, about(x)) }})
@@ -623,12 +638,11 @@ func New(opt Options) (*Site, error) {
 			}
 			return t.show(r, pages)
 		}}
-		api := tagapi.Options{Subject: subject}
+		api := tagapi.Options{Subject: subject, Follow: bell != nil}
 		if content != nil {
 			o.Concepts, api.Find = book.called, book.find
 		}
-		tagWeb, err := tagweb.New(tags, shell, o)
-		if err != nil {
+		if tagWeb, err = tagweb.New(tags, shell, o); err != nil {
 			return nil, err
 		}
 		features = append(features, tags, tagapi.New(tags, api), tagWeb)
@@ -675,6 +689,7 @@ func New(opt Options) (*Site, error) {
 			on.Articles = blogWeb.About
 		}
 		if has("tag") {
+			on.Follow = tagWeb.Button
 			on.Close = book.close(tags, tagged, cards, accounts.People, pages)
 		}
 		if has("discuss") {
@@ -718,6 +733,14 @@ func New(opt Options) (*Site, error) {
 			return nil, err
 		}
 		features = append(features, finder, searchapi.New(finder), searchWeb)
+	}
+	if bell != nil {
+		o := notifyweb.Options{Address: accounts.Address, AddMail: "/settings/mail", Followers: "/settings/people?list=followers", Waiting: "/settings/people?list=waiting", Decisions: "/moderation"}
+		bellWeb, err := notifyweb.New(bell, shell, o)
+		if err != nil {
+			return nil, err
+		}
+		features = append(features, bell, notifyapi.New(bell), bellWeb)
 	}
 	if has("moderate") {
 		moderateWeb, err = moderateweb.New(moderators, shell, moderateweb.Options{

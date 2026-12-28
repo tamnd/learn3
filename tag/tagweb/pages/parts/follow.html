@@ -1,0 +1,1 @@
+{{define "follow"}}<form class="follow" method="post" action="/tags/follow"><input type="hidden" name="ref" value="{{.Ref}}"><input type="hidden" name="back" value="{{.Back}}">{{if .On}}<button name="follow" value="no">{{t "unfollow"}}</button>{{else}}<button name="follow" value="yes" title="{{t "follow_hint"}}">{{t "follow"}}</button>{{end}}</form>{{end}}

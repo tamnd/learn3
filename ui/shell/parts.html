@@ -33,3 +33,5 @@
 {{define "write_other"}}<section class="other"><h2>{{t "write_other"}}</h2>
 <pre tabindex="0">{{.}}</pre></section>
 <h2>{{t "write_yours"}}</h2>{{end}}
+
+{{define "badge"}}{{if .}}<b class="badge"><i aria-hidden="true">{{if gt . 99}}99+{{else}}{{.}}{{end}}</i><span class="hide">{{t "new_things" .}}</span></b>{{end}}{{end}}

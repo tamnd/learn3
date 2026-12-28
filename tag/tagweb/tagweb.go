@@ -30,6 +30,9 @@ type Options struct {
 
 	// Write is the address of the form for a new post, as "/posts/new". The page adds the parameter "text" with the tag. Without it, there is no button.
 	Write string
+
+	// Follow says that the site tells the followers of a tag about new texts. Without it, there is no button.
+	Follow bool
 }
 
 // Web is the feature with the pages.
@@ -59,6 +62,46 @@ func (a *Web) Name() string { return "tag.web" }
 func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /tags", a.tags)
 	m.Page("GET /tags/{tag}", a.tag)
+	if a.opt.Follow {
+		m.Page("POST /tags/follow", a.follow)
+	}
+}
+
+// Button returns the button to follow a tag or a concept, as HTML for its page. It is empty for a visitor.
+func (a *Web) Button(r *http.Request, x ref.Ref) (template.HTML, error) {
+	v := access.From(r.Context())
+	if !a.opt.Follow || !v.SignedIn() {
+		return "", nil
+	}
+	on, err := a.s.Follows(r.Context(), v, x)
+	if err != nil {
+		return "", err
+	}
+	return a.web.Part(r, "follow", struct {
+		Ref  ref.Ref
+		On   bool
+		Back string
+	}{x, on, r.URL.Path})
+}
+
+func (a *Web) follow(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	x, err := ref.Parse(f.Get("ref"))
+	if err != nil {
+		return errs.New(errs.NotFound, "there is no such tag and no such concept")
+	}
+	do := a.s.Follow
+	if f.Get("follow") == "no" {
+		do = a.s.Unfollow
+	}
+	if err := do(r.Context(), access.From(r.Context()), x); err != nil {
+		return err
+	}
+	http.Redirect(w, r, ui.Local(f.Get("back"), "/tags"), http.StatusSeeOther)
+	return nil
 }
 
 func (a *Web) tags(w http.ResponseWriter, r *http.Request) error {
@@ -72,10 +115,16 @@ func (a *Web) tags(w http.ResponseWriter, r *http.Request) error {
 	if d.Concepts, err = a.s.Concepts(ctx, v); err != nil {
 		return err
 	}
+	if a.opt.Follow && v.SignedIn() {
+		if d.Follows, err = a.s.Following(ctx, v); err != nil {
+			return err
+		}
+	}
 	return a.web.Show(w, r, "tags", d)
 }
 
 type tagsData struct {
+	Follows  []ref.Card
 	Tags     []tag.Tag
 	Concepts []tag.Concept
 }
@@ -83,6 +132,7 @@ type tagsData struct {
 type tagData struct {
 	Tag      string
 	Write    string
+	Follow   template.HTML
 	Concepts []ref.Card // the ones with this name
 	Texts    template.HTML
 	Before   bool // this is not the first page
@@ -108,6 +158,9 @@ func (a *Web) tag(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	d.Texts = template.HTML(strings.TrimSpace(string(d.Texts))) //nolint:gosec // it is the HTML of the other feature
+	if d.Follow, err = a.Button(r, t); err != nil {
+		return err
+	}
 	if a.opt.Write != "" {
 		d.Write = a.opt.Write + "?text=" + url.QueryEscape("#"+t.Key+" ")
 	}

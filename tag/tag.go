@@ -398,11 +398,28 @@ func (s *Service) Resolve(_ context.Context, _ access.Viewer, refs []ref.Ref) (m
 	return out, nil
 }
 
-// Export writes nothing. The table has only what is in the texts of the person, and the features with the texts export them.
-func (s *Service) Export(context.Context, id.ID, *archive.Folder) error { return nil }
+// Export writes the tags that a person follows. The table of the uses has only what is in the texts of the person, and the features with the texts export them.
+func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error {
+	list, err := s.follows(ctx, person)
+	if err != nil {
+		return err
+	}
+	type item struct {
+		Ref   ref.Ref   `json:"ref"`
+		Since time.Time `json:"since"`
+	}
+	out := make([]item, len(list))
+	for i, x := range list {
+		out[i] = item{x.ref(), x.Since}
+	}
+	return f.JSON("following.json", out)
+}
 
-// Erase deletes the uses of a person.
+// Erase deletes the uses of a person, and what the person follows.
 func (s *Service) Erase(tx *db.Tx, person id.ID) error {
+	if _, err := tx.Exec("DELETE FROM tag_follow WHERE person = ?", person); err != nil {
+		return err
+	}
 	_, err := tx.Exec("DELETE FROM tag_use WHERE author = ?", person)
 	return err
 }

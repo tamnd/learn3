@@ -67,6 +67,29 @@ func (w *world) stands(x id.ID) string {
 	return out
 }
 
+// counted returns the tally of a proof as text: the version, the stage, the verdict, and the readers on both sides.
+func (w *world) counted(x id.ID) string {
+	w.t.Helper()
+	t, err := w.Tally(w.t.Context(), x)
+	w.ok(err)
+	out := fmt.Sprint(t.Version, " ", t.Stage, " ", t.Verdict)
+	if t.Agreed {
+		out += " agreed"
+	}
+	names := map[id.ID]string{}
+	for handle, i := range w.names {
+		names[i] = handle
+	}
+	with, against := t.Sides()
+	for _, side := range [][]Vote{with, against} {
+		out += " |"
+		for _, v := range side {
+			out += " " + names[v.Person]
+		}
+	}
+	return out
+}
+
 func TestSubmit(t *testing.T) {
 	each(t, func(w *world) {
 		ctx := w.t.Context()
@@ -189,14 +212,17 @@ func TestVerdicts(t *testing.T) {
 		w.is(w.stands(p.ID), "waiting")
 		w.checks(lan, p.ID, Correct, "")
 		w.is(w.stands(p.ID), "checked correct")
+		w.is(w.counted(p.ID), "1 checked correct | lan |")
 		m := w.checks(minh, p.ID, Wrong, "No.")
 		w.is(w.stands(p.ID), "disputed")
+		w.is(w.counted(p.ID), "1 disputed  | | lan minh")
 		w.checks(thu, p.ID, Gap, "Nearly.")
 		w.is(w.stands(p.ID), "checked gap lan thu")
 
 		// The author agrees with a fault, and this decides.
 		w.ok(w.Mark(ctx, as(kim), p.ID, m.ID))
 		w.is(w.stands(p.ID), "checked wrong minh")
+		w.is(w.counted(p.ID), "1 checked wrong agreed | minh | lan thu")
 		if talk, err := w.Talk(ctx, as(thu), p.ID, 1); err != nil || talk.Answers[0].Author.Handle != "lan" {
 			t.Errorf("the mark changed the order of the checks: %v", err)
 		}
@@ -219,8 +245,11 @@ func TestVerdicts(t *testing.T) {
 		// A hidden check does not count.
 		w.ok(w.d.Write(ctx, func(tx *db.Tx) error { return w.Hide(tx, ref.Of(ref.Comment, l.ID), true) }))
 		w.is(w.stands(p.ID), "checked gap")
+		w.is(w.counted(p.ID), "1 checked gap | thu |")
 		w.ok(w.d.Write(ctx, func(tx *db.Tx) error { return w.Hide(tx, ref.Of(ref.Comment, l.ID), false) }))
 		w.is(w.stands(p.ID), "checked gap lan thu")
+		w.ok(w.Delete(ctx, as(kim), p.ID))
+		w.is(w.counted(p.ID), "0   | |")
 	})
 }
 

@@ -69,6 +69,10 @@ kind_card = "Card"
 kind_hidden = "Hidden text"
 kind_solution = "Solution"
 
+[new_things]
+one = "{0} new thing"
+other = "{0} new things"
+
 [minutes]
 one = "{0} minute ago"
 other = "{0} minutes ago"
