@@ -64,9 +64,9 @@ The page "What happened" shows what the people who run the group did: who accept
 
 ## Channels and topics
 
-The page of a group shows its channels. A new study circle has the channel "Talk". A new class and a new community have also "Questions", and a community has "Off topic" too. A number next to a channel is the number of messages that you did not read, and it stops at 99+. A channel can be closed for some members. They do not see it, and the others see the mark "Closed" next to it.
+The page of a group shows its channels. A new study circle has the channels "Talk" and "Notes". A new class and a new community have also "Questions", and a community has "Off topic" too. A number next to a channel is the number of messages that you did not read, and it stops at 99+. A channel can be closed for some members. They do not see it, and the others see the mark "Closed" next to it.
 
-A member with the right "Make and change channels" sees the button "New channel" on this page. A channel has messages or threads, and this choice stays. It has a name, one line about what it is for, and a heading if you want one. Channels with the same heading stand together. To change these later, open the channel, press the round button at the top, and then "Change". There you can also move the channel up or down between the channels with the same heading, or delete it. When you delete a channel, all its messages and threads go away for everybody.
+A member with the right "Make and change channels" sees the button "New channel" on this page. A channel has messages, threads, or notes and articles, and this choice stays. It has a name, one line about what it is for, and a heading if you want one. Channels with the same heading stand together. To change these later, open the channel, press the round button at the top, and then "Change". There you can also move the channel up or down between the channels with the same heading, or delete it. When you delete a channel, all its messages and threads go away for everybody. The notes and articles that were in it stay with the people who wrote them.
 
 In a channel with messages, the messages stand in topics. When you write in a channel, you can give the topic a name, as "Exercises of week 1". When a topic with this name is there already, your message goes into it. Without a name the message goes to the topic of the day. The day is the day in UTC. "All messages" shows the messages of all topics together, in the order in which people wrote them.
 
@@ -102,6 +102,18 @@ The rights of the channel say who can read, who can answer and who can start a t
 A person with the right "Delete the texts of others" can delete each text in the channel, and also sees the texts of people who blocked them. A person with the right "Close threads and open them again" finds "Close the thread" under the button with three dots at the top. Nobody can write a new text in a closed thread, and the texts that are there stay. The same button opens it again. When the thread is a question, only the person who asked can mark an answer.
 
 Each reader can also report a text of another person to the moderators of the site, who then see this one text.
+
+## Notes and articles
+
+A channel can also be a shelf: a place where members put their notes and articles for the others. Press "Add" on the page of the shelf to choose one of your newest notes and articles. You can also start from the text. For a note, choose to share it, and then "Put it on a shelf". For an article, use the button below it. You can put each published article on a shelf, also when another person wrote it, but only your own notes. A thing can be on many shelves, and only one time on each.
+
+Everybody who can read the channel can read the note there. They see it as it is now, and as you change it later. They cannot edit it. The page where you share a note shows all shelves that it is on. You can take it off at any time, also when you do not see the channel any more. When you leave the group, your notes go off its shelves, and the articles stay. When you put a note in the bin, it goes off all shelves, and it does not come back there when you take it out of the bin.
+
+People who can write in the channel can also write comments under a note. These comments are only for the people of this channel. They are not together with the comments under a link to the same note. A person who can read the channel but cannot write in it can only read the comments. An article has the same comments as on its own page.
+
+A person with the right "Delete the texts of others" can take each thing off the shelf. The note or the article itself stays with its author. Each reader can report the note of another person to the moderators of the site.
+
+The search does not find a note of another person that is on a shelf.
 
 ## Who can do what in a channel
 
@@ -153,6 +165,7 @@ Each person who can see a group can report it, except its owner. A moderator of 
 | Name of a topic | 80 characters |
 | One message | 8000 characters |
 | Messages in one move to another topic | 1000 |
+| Notes and articles on one shelf | 1000 |
 
 ## For programs
 
@@ -161,3 +174,5 @@ The routes begin with `/api/v1/groups`, and the file `/api/v1/openapi.json` of a
 A program can also use the channels of a group and write in them. The routes for channels begin with `/api/v1/groups/{id}/channels` and `/api/v1/channels`. The routes for messages begin with `/api/v1/chat`, `/api/v1/topics` and `/api/v1/messages`, and a token needs `chat:read` and `chat:write` for them. The [conversations between people](messages.md#for-a-program) use the same routes for messages, with two more scopes. Send a `nonce` with each message: when the network breaks and you send the message again, it is there only one time. To change a message, send the `version` that you read: when the message has another one now, the answer is 409. An API token cannot use the live stream of the pages. To get the new messages, ask again with `after` and the id of the last message that you have.
 
 The threads of a channel use the routes of the questions, which begin with `/api/v1/threads`. Give the id of the channel as `channel` to list its threads or to start one, and send `kind` as `question` or `discussion`. `PUT /api/v1/threads/{id}/closed` closes a thread and opens it again. A token needs `threads:read` and `threads:write`.
+
+The routes for shelves begin with `/api/v1/shelf` and `/api/v1/shelved`. `GET /api/v1/shelf` lists the shelves where you can put something, and `POST /api/v1/shelf/{id}` puts a note or an article there. The body is `{"thing": "note:<id>"}` or `{"thing": "article:<id>"}`, and the id of the shelf is the id of the channel. `GET /api/v1/shelved/{id}` has the text of a note, and `DELETE` takes it off. A token needs `shelf:read` and `shelf:write`.

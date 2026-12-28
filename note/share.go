@@ -125,15 +125,74 @@ func (s *Service) open(ctx context.Context, secret string) (n row, author access
 	if err != nil {
 		return row{}, author, err
 	}
-	people, err := s.opt.People.People(ctx, []id.ID{n.Author})
+	author, ok, err := s.author(ctx, n)
+	if err == nil && !ok {
+		err = errLink // the account is closed
+	}
 	if err != nil {
 		return row{}, author, err
 	}
-	author, ok := people[n.Author]
-	if !ok {
-		return row{}, author, errLink // the account is closed
-	}
 	return n, author, nil
+}
+
+func (s *Service) author(ctx context.Context, n row) (access.Person, bool, error) {
+	people, err := s.opt.People.People(ctx, []id.ID{n.Author})
+	p, ok := people[n.Author]
+	return p, ok, err
+}
+
+// Lent returns notes without their texts for people who can read them without a link, as on the shelf of a group. The caller must check that the author gave them. A note in the bin and a note that a moderator closed are left out.
+func (s *Service) Lent(ctx context.Context, notes ...id.ID) (map[id.ID]Shared, error) {
+	out := make(map[id.ID]Shared, len(notes))
+	if s.opt.People == nil || len(notes) == 0 {
+		return out, nil
+	}
+	const short = "t.id, t.author, t.kind, t.slug, t.title, t.saved"
+	var rows []row
+	if err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		rows, err = tx.All[row]("SELECT "+short+" FROM note_note t WHERE t.id {{in ids}} AND t.deleted = 0 AND t.closed = 0", db.List(notes))
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	ids := make([]id.ID, len(rows))
+	for i, n := range rows {
+		ids[i] = n.Author
+	}
+	people, err := s.opt.People.People(ctx, ids)
+	for _, n := range rows {
+		if p, ok := people[n.Author]; ok {
+			out[n.ID] = Shared{ID: n.ID, Title: n.Title, Author: p, Day: n.note().Day(), Saved: n.Saved.Time()}
+		}
+	}
+	return out, err
+}
+
+// ReadLent returns one note of Lent with its text. The caller must check the same.
+func (s *Service) ReadLent(ctx context.Context, v access.Viewer, view doc.View, note id.ID) (Shared, error) {
+	if s.opt.People == nil {
+		return Shared{}, errGone
+	}
+	var n row
+	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		n, err = shared(tx, ref.Of(ref.Note, note))
+		return err
+	})
+	if errs.KindOf(err) == errs.NotFound && err != nil {
+		return Shared{}, errGone
+	}
+	if err != nil {
+		return Shared{}, err
+	}
+	author, ok, err := s.author(ctx, n)
+	if err != nil {
+		return Shared{}, err
+	}
+	if !ok {
+		return Shared{}, errGone
+	}
+	html, err := s.show(ctx, v, view, n)
+	return Shared{ID: n.ID, Title: n.Title, HTML: html, Author: author, Day: n.note().Day(), Saved: n.Saved.Time()}, err
 }
 
 // shared returns a note that has a link which can work.
@@ -174,7 +233,7 @@ func (s *Service) show(ctx context.Context, v access.Viewer, view doc.View, n ro
 	return n.HTML, err
 }
 
-// Copy returns the card and the text of a note for a report to the moderators. A note without a link is private, so it does not exist for them.
+// Copy returns the card and the text of a note for a report to the moderators. A note that nobody shared is private, so it does not exist for them.
 func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error) {
 	var n row
 	if object.Kind == SharedKind {
@@ -188,7 +247,7 @@ func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text
 	return ref.Card{Ref: ref.Of(ref.Note, n.ID), Title: n.Title, Author: n.Author}, n.Body, nil
 }
 
-// Inspect returns the HTML of a note with a link for the page of a report. The caller must check that the viewer is a moderator with a report about it.
+// Inspect returns the HTML of a shared note for the page of a report. The caller must check that the viewer is a moderator with a report about it.
 func (s *Service) Inspect(ctx context.Context, v access.Viewer, view doc.View, object ref.Ref) (string, error) {
 	n, err := s.reported(ctx, object)
 	if err != nil {
@@ -197,10 +256,16 @@ func (s *Service) Inspect(ctx context.Context, v access.Viewer, view doc.View, o
 	return s.show(ctx, v, view, n)
 }
 
-// reported returns a note that has a link, also when a moderator closed it.
+// reported returns a note that other people can read, also when a moderator closed it.
 func (s *Service) reported(ctx context.Context, object ref.Ref) (n row, err error) {
+	var lent bool
+	if s.opt.Lent != nil && object.Kind == ref.Note {
+		if lent, err = s.opt.Lent(ctx, object); err != nil {
+			return n, err
+		}
+	}
 	return n, s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		if n, err = s.find(tx, object); err != nil {
+		if n, err = s.find(tx, object); err != nil || lent {
 			return err
 		}
 		links, err := access.Links(tx, ref.Of(ref.Note, n.ID))
@@ -224,7 +289,7 @@ func (s *Service) find(tx *db.Tx, object ref.Ref) (row, error) {
 	return n, err
 }
 
-// Hide closes the links of a note, or opens them again. The author keeps the note.
+// Hide closes a note for all other people, or opens it again. The author keeps the note.
 func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error {
 	n, err := s.find(tx, object)
 	if err != nil {
@@ -234,11 +299,16 @@ func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error {
 	return err
 }
 
-// Remove deletes all links of a note. The author keeps the note, because it is private again.
+// Remove deletes all links of a note, and takes it back from Options.Lent. The author keeps the note, because it is private again.
 func (s *Service) Remove(tx *db.Tx, object ref.Ref) error {
 	n, err := s.find(tx, object)
 	if err != nil {
 		return err
+	}
+	if s.opt.Withdraw != nil {
+		if err := s.opt.Withdraw(tx, object); err != nil {
+			return err
+		}
 	}
 	return access.DeleteLinksOf(tx, ref.Of(ref.Note, n.ID))
 }

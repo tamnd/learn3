@@ -7,6 +7,7 @@ cmd/learn3     the binary
 full           all features joined
 features       account  post  tag  moderate  library  note  blog  path  practice
                progress  review  discuss  search  notify  group  chat  direct
+               shelf
 learn3         App and the contract of a feature
 kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx
                ui  mail  webpush
@@ -178,6 +179,10 @@ The comments under an article or a shared note, and the talk about a prompt of a
 The threads of a channel of a group have the id of the channel. `discuss` does not know groups: `Options.Forums` says for each viewer what the channel is, who can read it and what the viewer can do there. `full` makes this function from `group.Service.Channel`, and gives the kind `forum` to the groups. The right to read a thread comes only from the channel, never from the author. So a person who leaves the group loses access to their own threads at the same moment.
 
 When a channel becomes closed or open, `Shift` changes the audience of the threads in the transaction of the group, and this decides who can read. A reader of the event `forum.shifted` then writes an event for each text in steps of 200, so that the copies in other features change too. When a channel is deleted, its threads have no reader from this moment, and the same reader deletes them.
+
+`shelf` keeps the notes and the articles that people put in a channel of a group. It keeps only the reference of the thing, the person who put it there and the day. It asks `Options` for everything else: for the channel and the rights of the viewer in it, for the title of a thing and for the text of a note. `full` makes these functions from `group`, `note` and `blog`, so these packages do not know `shelf`. There is no copy of the audience: each request asks the channel again, so a person who leaves the group or cannot see the channel any more has no access from this moment.
+
+`note` has two methods for this, `Lent` and `ReadLent`. They give the title and the text of a note without a question about the reader, because `shelf` asked the channel before. The page where a person shares a note shows its shelves through the option `Shelves` of `noteweb`. When a moderator closes a note, `note` calls `Options.Withdraw`, and the note goes off all shelves. The comments of a shared note on a shelf are a room of `discuss` with the entry as its thing, and not with the note. So each shelf has its own comments.
 
 `blogweb`, `noteweb` and `libraryweb` have an option for a function that returns HTML, and `full` gives them the comments and the links to the talks. They do not know `discuss`.
 

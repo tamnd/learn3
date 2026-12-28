@@ -48,6 +48,12 @@ type Options struct {
 	// People has the authors. Without it, nobody can open a link to a note.
 	People access.People
 
+	// Lent says whether other people can read a note without a link, as on the shelf of a group. Then a reader can report it too.
+	Lent func(ctx context.Context, note ref.Ref) (bool, error)
+
+	// Withdraw takes a note back from the people of Lent, when a moderator removes it.
+	Withdraw func(tx *db.Tx, note ref.Ref) error
+
 	// Math shows the formulas. Without it, they show their source.
 	Math doc.Math
 

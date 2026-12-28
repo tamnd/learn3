@@ -1,0 +1,9 @@
+{{define "called"}}{{if .}}{{.}}{{else}}{{t "no_title"}}{{end}}{{end}}
+
+{{define "of"}}<section><h2>{{t "in_groups"}}</h2>
+<p>{{t "of_text"}}</p>
+{{if .List}}<ul class="rows">
+{{range .List}}<li class="row"><span>{{if .On.ID}}<a href="{{.URL}}">{{.On.Name}}</a><br><span class="quiet">{{.On.Group.Title}}, {{date .At}}</span>{{else}}{{t "lost"}}<br><span class="quiet">{{date .At}}</span>{{end}}</span>
+<form method="post" action="/shelved/{{.ID}}/take"><input type="hidden" name="back" value="{{$.Back}}"><button>{{t "take"}}</button></form></li>
+{{end}}</ul>{{end}}
+{{with .Put}}<p class="actions"><a class="button" href="{{.}}">{{t "put"}}</a></p>{{end}}</section>{{end}}

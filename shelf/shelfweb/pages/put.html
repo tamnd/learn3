@@ -1,0 +1,13 @@
+{{define "title"}}{{t "put"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "put"}}</h1>
+{{template "problem" .}}
+<p><a href="{{$d.Thing.URL}}"><b>{{template "called" $d.Thing.Title}}</b></a></p>
+{{if $d.Shelves}}{{if eq $d.Thing.Ref.Kind "note"}}<p>{{t "live"}}</p>{{end}}
+<form class="stack" method="post" action="/shelf/put"><input type="hidden" name="thing" value="{{$d.Thing.Ref}}">
+<fieldset><legend>{{t "which"}}</legend>
+{{range $d.Shelves}}<label class="check"><input type="radio" name="shelf" value="{{.ID}}"{{if eq .ID $d.Chosen}} checked{{end}}> <span>{{.Name}}<br><span class="quiet">{{.Group.Title}}</span></span></label>
+{{end}}</fieldset>
+<p class="actions"><button class="main">{{t "put_here"}}</button></p></form>
+{{else}}<p class="empty">{{t "no_shelf"}}</p>{{end}}
+{{end}}

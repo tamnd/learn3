@@ -1,0 +1,13 @@
+{{define "title"}}{{t "add_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "add_title"}}</h1>
+<p class="quiet"><a href="{{$d.URL}}">{{$d.Name}}</a> · {{$d.Group.Title}}</p>
+{{template "problem" .}}
+<p>{{t "live"}}</p>
+{{if $d.Things}}<ul class="rows">
+{{range $d.Things}}<li class="row"><a class="thing" href="{{.URL}}"><b>{{template "called" .Title}}</b><br><span class="quiet">{{if eq .Ref.Kind "article"}}{{t "article"}}{{else}}{{t "note"}}{{end}}</span></a>
+<form method="post" action="{{$d.URL}}"><input type="hidden" name="thing" value="{{.Ref}}"><button>{{t "put_here"}}</button></form></li>
+{{end}}</ul>
+<p class="hint">{{t "newest"}}</p>
+{{else}}<p class="empty">{{t "nothing_own"}}</p>{{end}}
+{{end}}

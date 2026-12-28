@@ -52,6 +52,7 @@ type Place struct {
 	HTML     string          // the prompt
 	Names    []ref.Ref       // all names of the thing, the old ones too. It can be empty
 	Audience access.Audience // who can read the thing, for the events
+	Quiet    bool            // the viewer can read the comments, and cannot write one
 }
 
 type keyKey struct{}
@@ -96,7 +97,7 @@ func (s *Service) enter(ctx context.Context, v access.Viewer, t *thread) (Place,
 }
 
 func (t *thread) fill(p Place) {
-	t.Title, t.HTML, t.Audience, t.owner, t.card = p.Title, p.HTML, p.Audience, p.Card.Author, &p.Card
+	t.Title, t.HTML, t.Audience, t.owner, t.card, t.quiet = p.Title, p.HTML, p.Audience, p.Card.Author, &p.Card, p.Quiet
 }
 
 // room returns the room of a spot. Its id is zero before the first comment.

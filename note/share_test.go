@@ -1,6 +1,7 @@
 package note
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -163,5 +164,65 @@ func TestModerate(t *testing.T) {
 		w.opens(l, false)
 		_, _, err = w.Copy(w.ctx, note)
 		w.kind(err, errs.NotFound)
+	})
+}
+
+// A note on the shelf of a group is open for people without a link.
+func TestLent(t *testing.T) {
+	each(t, func(w *world) {
+		lent := map[ref.Ref]bool{}
+		w.opt.Lent = func(_ context.Context, note ref.Ref) (bool, error) { return lent[note], nil }
+		w.opt.Withdraw = func(_ *db.Tx, note ref.Ref) error {
+			delete(lent, note)
+			return nil
+		}
+		w.create("Secret plan", "")
+		n, bin := w.create("Rank", "See [[kernel]] and [[Secret plan]]."), w.create("Old", "")
+		if err := w.Delete(w.ctx, kim, bin.ID); err != nil {
+			t.Fatal(err)
+		}
+		list, err := w.Lent(w.ctx, n.ID, bin.ID, 5)
+		if err != nil || len(list) != 1 || list[n.ID].Title != "Rank" || list[n.ID].Author.ID != kim.User || list[n.ID].Saved.IsZero() || list[n.ID].HTML != "" {
+			t.Fatalf("the notes are %+v, %v", list, err)
+		}
+		s, err := w.ReadLent(w.ctx, lan, doc.View{}, n.ID)
+		if err != nil || !strings.Contains(s.HTML, "/math/concept/kernel") || strings.Contains(s.HTML, "/notes/") || strings.Contains(s.HTML, "<x-") {
+			t.Fatalf("the note is %+v, %v", s, err)
+		}
+		// The people see what the author writes later.
+		w.save(n, n.Version, "It is a number.")
+		if s, err = w.ReadLent(w.ctx, lan, doc.View{}, n.ID); err != nil || !strings.Contains(s.HTML, "It is a number.") {
+			t.Fatalf("the note is %+v, %v", s, err)
+		}
+		_, err = w.ReadLent(w.ctx, lan, doc.View{}, bin.ID)
+		w.kind(err, errs.NotFound)
+
+		note := ref.Of(ref.Note, n.ID)
+		_, _, err = w.Copy(w.ctx, note)
+		w.kind(err, errs.NotFound) // it is private
+		lent[note] = true
+		if _, text, err := w.Copy(w.ctx, note); err != nil || text != "It is a number." {
+			t.Fatalf("the copy is %q, %v", text, err)
+		}
+		act := func(fn func(tx *db.Tx) error) {
+			t.Helper()
+			if err := w.d.Write(w.ctx, fn); err != nil {
+				t.Fatal(err)
+			}
+		}
+		act(func(tx *db.Tx) error { return w.Hide(tx, note, true) })
+		_, err = w.ReadLent(w.ctx, lan, doc.View{}, n.ID)
+		w.kind(err, errs.NotFound)
+		if list, err := w.Lent(w.ctx, n.ID); err != nil || len(list) != 0 {
+			t.Errorf("a closed note is open: %+v, %v", list, err)
+		}
+		if _, err := w.Inspect(w.ctx, lan, doc.View{}, note); err != nil {
+			t.Errorf("a moderator cannot read it: %v", err)
+		}
+		act(func(tx *db.Tx) error { return w.Hide(tx, note, false) })
+		act(func(tx *db.Tx) error { return w.Remove(tx, note) })
+		if lent[note] {
+			t.Error("the note is still on the shelf")
+		}
 	})
 }

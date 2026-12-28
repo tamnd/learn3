@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - Channels with threads. In such a channel the members of a group ask questions and mark the answer that helps them, or start a discussion with comments in the order of time. The person who makes a channel chooses between messages and threads. A new class and a new community have the channel "Questions". People who look after the group can delete texts, and can close a thread and open it again. A program uses the parameter `channel` of `/api/v1/threads`. Run `learn3 migrate` after the update.
+- Channels with notes and articles. A member puts a note or an article on the shelf of a group, and everybody who can read the channel can read it there. They see the note as it is now and cannot edit it. The members write comments under it. The author can take the note off at any time, and the notes of a person who leaves the group go off its shelves. A new study circle has the channel "Notes". A program uses `/api/v1/shelf`, with the new scopes `shelf:read` and `shelf:write`.
 
 ## 0.6.3 (2026-12-29)
 

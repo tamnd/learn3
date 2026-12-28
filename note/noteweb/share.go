@@ -21,7 +21,7 @@ type sharing struct {
 	Times []int
 	Days  int
 
-	Comments template.HTML
+	Comments, Shelves template.HTML
 }
 
 func (a *Web) sharing(r *http.Request) (d sharing, err error) {
@@ -31,6 +31,11 @@ func (a *Web) sharing(r *http.Request) (d sharing, err error) {
 	}
 	if d.Links, err = a.s.Links(r.Context(), viewer(r), d.ID); err != nil {
 		return d, err
+	}
+	if a.opt.Shelves != nil && !d.Closed && d.Deleted.IsZero() {
+		if d.Shelves, err = a.opt.Shelves(r, ref.Of(ref.Note, d.ID)); err != nil {
+			return d, err
+		}
 	}
 	if a.opt.Comments != nil && len(d.Links) > 0 {
 		d.Comments, err = a.opt.Comments(r, ref.Of(ref.Note, d.ID), "")

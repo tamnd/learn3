@@ -217,6 +217,7 @@ type page struct {
 	Mine      bool
 	Report    bool
 	Write     string // the address of the form for a post about it
+	Shelve    string // the address of the form that puts it on the shelf of a group
 	Concepts  []ref.Card
 	Reactions template.HTML
 
@@ -263,6 +264,9 @@ func (a *Web) article(w http.ResponseWriter, r *http.Request) error {
 	}
 	d := page{Article: x, Mine: v.SignedIn() && v.User == x.Author.ID, Address: httpx.Site(r, a.opt.URL) + x.URL, Words: cmp.Or(x.Summary, first(x.Text))}
 	d.Report = a.opt.Report && v.SignedIn() && !d.Mine
+	if a.opt.Shelve != nil && v.SignedIn() {
+		d.Shelve = a.opt.Shelve(ref.Of(ref.Article, x.ID))
+	}
 	if a.opt.Write != "" && v.SignedIn() {
 		d.Write = a.opt.Write + "?about=" + url.QueryEscape(ref.Of(ref.Article, x.ID).String())
 	}

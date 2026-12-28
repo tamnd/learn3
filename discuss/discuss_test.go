@@ -80,7 +80,8 @@ type world struct {
 	now    time.Time
 	new    Newcomers // no limits, until a test sets them
 	helped map[ref.Ref]int
-	away   bool // the article is not public any more
+	away   bool           // the article is not public any more
+	quiet  map[id.ID]bool // the people who cannot write under the note
 	book   map[ref.Ref]Passage
 	work   map[id.ID]Attempt
 	ties   map[ref.Ref][]ref.Ref // the concepts of the things

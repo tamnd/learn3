@@ -1,0 +1,17 @@
+{{define "title"}}{{.Data.Name}}{{end}}
+{{define "main"}}{{$d := .Data}}
+{{if eq .Done "put"}}<p class="done" role="status">{{t "done_put"}}</p>{{else if eq .Done "take"}}<p class="done" role="status">{{t "done_take"}}</p>{{end}}
+<header class="who"><div class="names"><h1>{{$d.Name}}</h1>
+<p class="quiet facts"><a href="{{$d.Group.URL}}">{{$d.Group.Title}}</a></p></div>
+{{if $d.Rights.Write}}<a class="button main" href="{{$d.URL}}/add">{{t "add"}}</a>{{end}}
+{{with $d.Aside}}<a class="button round" href="{{.}}" aria-label="{{t "about_channel"}}" title="{{t "about_channel"}}">{{icon "settings"}}</a>{{end}}</header>
+{{with $d.About}}<p>{{.}}</p>{{end}}
+{{if $d.Entries}}<ul class="rows">
+{{range $d.Entries}}<li class="row"><a class="thing" href="{{.URL}}"><b>{{template "called" .Title}}</b><br>
+<span class="quiet">{{if eq .Thing.Kind "article"}}{{t "article_from" .By.Name}}{{else}}{{t "note_from" .By.Name}}{{end}} · {{short .At}}</span></a>
+{{if .Take}}<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul><li><form method="post" action="/shelved/{{.ID}}/take"><button>{{icon "close"}}{{t "take"}}</button></form></li></ul></details>{{end}}</li>
+{{end}}</ul>
+{{else}}<p class="empty">{{if $d.Before}}{{t "no_more"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
+{{with $d.Next}}<nav class="older"><a href="{{.}}">{{t "older"}}</a></nav>{{end}}
+{{if not $d.Joined}}<p class="quiet"><a href="{{$d.Group.URL}}">{{t "join_first" $d.Group.Title}}</a></p>{{end}}
+{{end}}
