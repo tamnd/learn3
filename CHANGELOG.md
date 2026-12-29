@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.7.0 (2026-12-29)
+
+A study circle or a class has a place to work: groups with channels for a chat, a forum, a plan, a shelf and news, and meetings with a calendar file.
+
+This version also has the guides to install learn3 on a server and to use one feature in your own Go program. Pages are faster with Postgres. A test killed the server again and again for 8 hours while people wrote, and no text was lost.
+
+When a person deletes their account, the server now also deletes them again after you restore an older backup. A list with the ids of deleted accounts, `erased.txt`, is next to the backups for this. Each answer now tells caches when it is for one person only. Before, the answers of the API did not say it, so use this version if you have a cache in front of your site. The page `docs/security.md` is new. It tells a reviewer what the program protects and where to look.
+
+An update from 0.6.7 has no new tables. If you have a program that uses the API, look at the lists of a group: they take `before` now and not `page`.
+
 ### Added
 
 - The guide `docs/start.md` installs a site on a server in 15 minutes, with HTTPS, a backup and an update.
