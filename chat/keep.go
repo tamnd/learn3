@@ -253,7 +253,10 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 // empty takes everything of its author out of a message and leaves its place. The nonce becomes the id, because the messages without an author share this author.
 const empty = "UPDATE chat_message SET author = 0, reply = 0, body = '', html = '', edited = 0, nonce = CAST(id AS TEXT), deleted = ?"
 
-// Erase deletes the messages of a person and what the person read. A message that somebody else answered leaves an empty place.
+// ended finds the topics that a person started with a name and that have no message any more. The name is a text of the person too.
+const ended = "SELECT id FROM chat_topic WHERE author = ? AND name <> '' AND last = 0 AND moved = 0"
+
+// Erase deletes the messages of a person and what the person read. A message that somebody else answered leaves an empty place. A topic that the person started stays only when others have messages in it.
 func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 	topics, err := tx.All[id.ID]("SELECT DISTINCT topic FROM chat_message WHERE author = ? AND deleted = 0", person)
 	if err != nil {
@@ -266,11 +269,16 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		{"DELETE FROM chat_version WHERE message IN (SELECT id FROM chat_message WHERE author = ?)", []any{person}},
 		{"DELETE FROM chat_message WHERE author = ? AND NOT EXISTS (SELECT 1 FROM chat_message a WHERE a.reply = chat_message.id AND a.author <> ? AND a.deleted = 0)", []any{person, person}},
 		{empty + " WHERE author = ?", []any{s.now(), person}},
-		{"UPDATE chat_topic SET author = 0 WHERE author = ?", []any{person}},
 		{"DELETE FROM chat_read WHERE person = ?", []any{person}},
 		{"DELETE FROM chat_away WHERE person = ?", []any{person}},
 		{"UPDATE chat_hook SET maker = 0 WHERE maker = ?", []any{person}},
 		{recount, []any{db.List(topics)}},
+		{"DELETE FROM chat_message WHERE topic IN (" + ended + ")", []any{person}},
+		{"DELETE FROM chat_read WHERE topic IN (" + ended + ")", []any{person}},
+		{"DELETE FROM chat_topic WHERE id IN (" + ended + ")", []any{person}},
+		// The messages of these topics are in another one, and old links lead there.
+		{"UPDATE chat_topic SET name = '', mark = 'old:' || CAST(id AS TEXT) WHERE author = ? AND name <> '' AND moved <> 0", []any{person}},
+		{"UPDATE chat_topic SET author = 0 WHERE author = ?", []any{person}},
 	} {
 		if _, err := tx.Exec(q.sql, q.args...); err != nil {
 			return err

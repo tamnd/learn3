@@ -299,3 +299,42 @@ func TestDrainSaysError(t *testing.T) {
 		t.Error("an event with no kind is accepted")
 	}
 }
+
+// TestForget looks at the names of concepts, which can be words of a person who is gone.
+func TestForget(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		b := event.NewBus(d, quiet)
+		now := time.Now()
+		err := d.Write(t.Context(), func(tx *db.Tx) error {
+			for _, e := range []event.Event{
+				{Kind: "note.created", Author: 1, At: now.Add(-48 * time.Hour)},
+				{Kind: "note.created", Author: 2, At: now.Add(-48 * time.Hour)},
+				{Kind: "note.created", Author: 1, At: now.Add(-time.Hour)},
+				{Kind: "account.erased", Author: 1, At: now.Add(-time.Hour)},
+			} {
+				if e.Kind == "note.created" {
+					e.About = []ref.Ref{{Kind: ref.Concept, Key: "my-secret"}}
+				}
+				if err := event.Append(tx, e, nil); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n, err := b.Forget(t.Context(), now.Add(-24*time.Hour)); err != nil || n != 1 {
+			t.Errorf("%d events lost their concepts, %v", n, err)
+		}
+		if err := d.Read(t.Context(), func(tx *db.Tx) error {
+			left, err := tx.All[int]("SELECT seq FROM event WHERE about <> '' ORDER BY seq")
+			if !slices.Equal(left, []int{2, 3}) {
+				t.Errorf("the events %v have concepts", left)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}, event.Migrations)
+}

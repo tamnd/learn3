@@ -1424,6 +1424,7 @@ errs: var ErrTooLarge
 errs: var ErrTooMany
 event: func (b *Bus) Clean(ctx context.Context, before time.Time) (n int64, err error)
 event: func (b *Bus) Drain(ctx context.Context) error
+event: func (b *Bus) Forget(ctx context.Context, before time.Time) (int64, error)
 event: func (b *Bus) On(name string, kinds []string, fn func(context.Context, Event) error)
 event: func (b *Bus) Retry(ctx context.Context) (done int, err error)
 event: func (b *Bus) Run(ctx context.Context) error

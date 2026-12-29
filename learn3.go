@@ -145,8 +145,9 @@ func New(cfg Config, features ...Feature) (*App, error) {
 		}
 	}
 	clean := job.Job{Name: "event.clean", When: job.Daily(3, 20), Run: func(ctx context.Context) error {
-		_, err := a.bus.Clean(ctx, time.Now().Add(-cfg.KeepEvents))
-		return err
+		_, clean := a.bus.Clean(ctx, time.Now().Add(-cfg.KeepEvents))
+		_, forget := a.bus.Forget(ctx, time.Now().AddDate(0, 0, -1))
+		return errors.Join(clean, forget)
 	}}
 	if err := a.jobs.Add(clean, answers.Clean()); err != nil {
 		return nil, err
