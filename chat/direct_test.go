@@ -140,3 +140,31 @@ func TestDirectSignals(t *testing.T) {
 		t.Errorf("the marks are %v", marks)
 	}
 }
+
+// TestModerateDirect hides a message of a conversation. The open pages of both people hear of it.
+func TestModerateDirect(t *testing.T) {
+	each(t, func(w *world) {
+		w.private()
+		a := w.send(kim, Draft{Text: "Buy my watches"})
+		w.ok(w.Read(w.ctx, as(lan), a.Topic, a.ID))
+		var p Place
+		w.ok(w.d.Read(w.ctx, func(tx *db.Tx) (err error) {
+			p, _, err = found(tx, ref.Of(ref.Message, a.ID))
+			return err
+		}))
+		if !p.Direct() || len(p.People) != 2 || p.People[0].ID != kim || p.People[1].ID != lan {
+			t.Errorf("the signal goes to %+v", p.People)
+		}
+		var last []id.ID
+		w.opt.Deleted = func(_ *db.Tx, _, x id.ID) error {
+			last = append(last, x)
+			return nil
+		}
+		w.hold(a.ID, true)
+		w.see(lan, a.ID, "", true)
+		w.ok(w.d.Write(w.ctx, func(tx *db.Tx) error { return w.Remove(tx, ref.Of(ref.Message, a.ID)) }))
+		if len(last) != 1 || last[0] != 0 {
+			t.Errorf("the program heard %v", last)
+		}
+	})
+}

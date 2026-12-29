@@ -10,6 +10,7 @@ requests_why = "Những người này không nằm trong số người được 
 with = "Cùng với {0}"
 accept = "Đồng ý"
 refuse = "Từ chối"
+report = "Báo cáo"
 alone = "Không còn ai khác ở đây"
 unseen = "Bạn không xem được tin nhắn này."
 new = "Mới"

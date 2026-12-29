@@ -170,6 +170,9 @@ func (c Conversation) Name() string {
 // Empty reports whether the viewer sees no message in it.
 func (c Conversation) Empty() bool { return c.last <= c.Since }
 
+// Message is the id of the newest message.
+func (c Conversation) Message() id.ID { return c.last }
+
 // mine is a conversation with the row of one person.
 type mine struct {
 	ID     id.ID
@@ -351,6 +354,17 @@ func (s *Service) List(ctx context.Context, v access.Viewer, before id.ID) (Page
 // Requests returns the conversations that wait for an answer of the viewer, the newest one first. Each has the words of its message, without pictures and links.
 func (s *Service) Requests(ctx context.Context, v access.Viewer, before id.ID) (Page, error) {
 	return s.list(ctx, v, Asked, before, 500)
+}
+
+// Asks reports whether a message is a request that waits for the viewer.
+func (s *Service) Asks(ctx context.Context, v access.Viewer, message id.ID) (yes bool, err error) {
+	if !v.SignedIn() || message == 0 {
+		return false, nil
+	}
+	return yes, s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		yes, err = tx.One[bool]("SELECT EXISTS (SELECT 1"+from+"WHERE m.state = ? AND s.last = ? AND s.last > m.since)", v.User, Asked, message)
+		return err
+	})
 }
 
 // Counts has the numbers for a badge. They stop at 100.

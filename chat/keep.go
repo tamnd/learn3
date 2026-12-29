@@ -170,12 +170,12 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	if err != nil {
 		return nil, err
 	}
-	shorts, err := s.shorts(ctx, list, fewWords, 0, hidden)
+	shorts, err := s.shorts(ctx, v.User, list, fewWords, 0, hidden)
 	if err != nil {
 		return nil, err
 	}
 	for _, m := range said {
-		if x := shorts[m.ID]; !x.Hidden && !x.Removed {
+		if x := shorts[m.ID]; !x.Hidden && !x.Removed && x.Author.ID != 0 {
 			r := ref.Of(ref.Message, m.ID)
 			out[r] = ref.Card{Ref: r, Title: cmp.Or(x.Text, x.Author.Name), Subtitle: called(x.Author), URL: MessageURL(m.ID), Author: m.Author}
 		}

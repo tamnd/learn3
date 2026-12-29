@@ -506,8 +506,11 @@ func New(opt Options) (*Site, error) {
 			return nil, err
 		}
 	}
+	if talk != nil {
+		things[ref.Message] = talk
+	}
 	if has("moderate") {
-		if moderators, err = moderate.New(opt.DB, moderate.Options{People: accounts, Cards: cards, IDs: ids, Things: things}); err != nil {
+		if moderators, err = moderate.New(opt.DB, moderate.Options{People: accounts, Cards: reported(cards, letters), IDs: ids, Things: things, Closed: []ref.Kind{ref.Message}}); err != nil {
 			return nil, err
 		}
 	}
@@ -978,7 +981,7 @@ func New(opt Options) (*Site, error) {
 		features = append(features, shared, shelfapi.New(shared, shelfapi.Options{Word: shell.WordIn, Opened: opened}), shelfWeb)
 	}
 	if letters != nil {
-		letterWeb, err := directweb.New(letters, shell, directweb.Options{Find: accounts.Find, Open: chatweb.URL, Max: chat.MaxText, Settings: chatweb.SettingsPage, Send: func(ctx context.Context, v access.Viewer, space id.ID, text, nonce string) error {
+		letterWeb, err := directweb.New(letters, shell, directweb.Options{Find: accounts.Find, Open: chatweb.URL, Max: chat.MaxText, Settings: chatweb.SettingsPage, Report: report, Send: func(ctx context.Context, v access.Viewer, space id.ID, text, nonce string) error {
 			_, err := talk.Send(ctx, v, space, chat.Draft{Text: text, Nonce: nonce})
 			return err
 		}})
@@ -988,7 +991,7 @@ func New(opt Options) (*Site, error) {
 		features = append(features, letters, directapi.New(letters, accounts.Find), letterWeb)
 	}
 	if has("chat") {
-		chatWeb, err := chatweb.New(talk, shell, chatweb.Options{Above: above(groups), About: aside, URL: opt.URL, Opened: opened})
+		chatWeb, err := chatweb.New(talk, shell, chatweb.Options{Above: above(groups), About: aside, URL: opt.URL, Opened: opened, Report: report})
 		if err != nil {
 			return nil, err
 		}

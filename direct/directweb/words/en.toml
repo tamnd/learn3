@@ -10,6 +10,7 @@ requests_why = "These people are not on your list of who can write to you first.
 with = "With {0}"
 accept = "Accept"
 refuse = "Refuse"
+report = "Report"
 alone = "Nobody else is here"
 unseen = "You do not see this message."
 new = "New"

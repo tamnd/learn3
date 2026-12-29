@@ -3,6 +3,8 @@
 
 {{define "author"}}{{if or .Handle .Bot}}{{.Name}}{{else}}{{t "nobody"}}{{end}}{{end}}
 
+{{define "absent"}}{{if .Removed}}{{t "removed"}}{{else if .Held}}{{t "held"}}{{else}}{{t "hidden"}}{{end}}{{end}}
+
 {{define "near"}}{{if .Near}} <span id="here" data-chat="{{.Place.ID}}" data-me="{{.Near}}"></span>{{end}}{{end}}
 
 {{define "here"}}{{if .Names}}<span data-names="{{.All}}">{{if .More}}{{t "here_more" .More .Names}}{{else}}{{t "here_now" .Names}}{{end}}</span>{{end}}{{end}}
@@ -18,7 +20,7 @@
 
 {{define "topics"}}{{if .Topics}}<ul class="news">
 {{range .Topics}}<li><a href="{{.URL}}#new">{{with .Last}}{{template "avatar" .Author}}{{end}}
-<span class="says"><b class="title">{{template "heading" .}}</b> {{if not .Resolved.IsZero}}<span class="mark">{{t "resolved"}}</span> {{end}}{{with .Last}}<span class="quiet title">{{if .Removed}}{{t "removed"}}{{else if .Hidden}}{{t "hidden"}}{{else}}{{template "author" .Author}}: {{.Text}}{{end}}</span>{{end}}</span>
+<span class="says"><b class="title">{{template "heading" .}}</b> {{if not .Resolved.IsZero}}<span class="mark">{{t "resolved"}}</span> {{end}}{{with .Last}}<span class="quiet title">{{if or .Removed .Hidden (and .Held (not .Text))}}{{template "absent" .}}{{else}}{{template "author" .Author}}: {{.Text}}{{end}}</span>{{end}}</span>
 <span class="aside quiet">{{with .Last}}{{short .At}}{{end}}{{template "badge" .Unread}}</span></a></li>
 {{end}}</ul>
 {{else}}<p class="empty">{{t "no_messages"}}</p>{{end}}
@@ -30,15 +32,17 @@
 {{end}}{{end}}
 
 {{define "message"}}<li class="msg{{if .Joined}} joined{{end}}" id="m{{.ID}}" data-at="{{.At.UnixMilli}}"{{if .Named}} data-by="{{.Author.ID}}"{{end}}{{with .Reply}} data-reply="{{.ID}}"{{end}}>
-{{if not .There}}<p class="quiet">{{if .Removed}}{{t "removed"}}{{else}}{{t "hidden"}}{{end}}</p>{{else}}
+{{if not .There}}<p class="quiet">{{template "absent" .}}</p>{{else}}
 <p class="head">{{template "by" .Author}} <a class="quiet" href="/topics/{{.Topic}}?at={{.ID}}#m{{.ID}}">{{short .At}}</a></p>
-{{with .Reply}}<p class="replied"><a href="/topics/{{if .Topic}}{{.Topic}}{{else}}{{$.Topic}}{{end}}?at={{.ID}}#m{{.ID}}">{{icon "reply"}} <span class="hide">{{t "answers"}}</span> {{if .Removed}}{{t "removed"}}{{else if .Hidden}}{{t "hidden"}}{{else}}<b>{{template "author" .Author}}</b> {{.Text}}{{end}}</a></p>{{end}}
+{{with .Reply}}<p class="replied"><a href="/topics/{{if .Topic}}{{.Topic}}{{else}}{{$.Topic}}{{end}}?at={{.ID}}#m{{.ID}}">{{icon "reply"}} <span class="hide">{{t "answers"}}</span> {{if or .Removed .Hidden (and .Held (not .Text))}}{{template "absent" .}}{{else}}<b>{{template "author" .Author}}</b> {{.Text}}{{end}}</a></p>{{end}}
 <div class="text">{{doc .HTML}}</div>
+{{if .Held}}<p class="edited quiet">{{t "held_mine"}}</p>{{end}}
 {{if not .Edited.IsZero}}<p class="edited"><a href="/messages/{{.ID}}/history">{{t "edited"}}</a></p>{{end}}
 {{if .May.Any}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
 {{if .Answer}}<li class="touch"><a href="/topics/{{.Topic}}?reply={{.ID}}#text" data-answer>{{icon "reply"}} {{t "reply"}}</a></li>
 {{end}}{{if .May.Edit}}<li><a href="/messages/{{.ID}}/edit">{{icon "edit"}} {{t "edit"}}</a></li>
 {{end}}{{if .May.Move}}<li><a href="/messages/{{.ID}}/move">{{icon "path"}} {{t "move"}}</a></li>
+{{end}}{{if .May.Report}}<li><a href="/report?object=message:{{.ID}}&amp;back={{.Back}}">{{icon "report"}} {{t "report"}}</a></li>
 {{end}}{{if .May.Delete}}<li><a class="bad" href="/messages/{{.ID}}/delete">{{icon "delete"}} {{t "delete"}}</a></li>
 {{end}}</ul></details>
 {{end}}{{if .Answer}}<a class="reply" data-answer href="/topics/{{.Topic}}?reply={{.ID}}#text" aria-label="{{t "reply_to" .Author.Name}}" title="{{t "reply"}}">{{icon "reply"}}</a>{{end}}{{end}}</li>{{end}}

@@ -44,7 +44,7 @@ const (
 func (s *Service) Subscribe(b *event.Bus) {
 	var kinds []string
 	for k, t := range s.opt.Things {
-		if _, ok := t.(Hider); ok {
+		if _, ok := t.(Hider); ok && !slices.Contains(s.opt.Closed, k) {
 			kinds = append(kinds, string(k)+".created", string(k)+".edited")
 		}
 	}

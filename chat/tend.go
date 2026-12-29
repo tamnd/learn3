@@ -159,7 +159,7 @@ func (s *Service) Versions(ctx context.Context, v access.Viewer, x id.ID) (list 
 	if err != nil {
 		return nil, err
 	}
-	if m.Hidden || m.Removed {
+	if !m.There() {
 		return nil, errGone
 	}
 	type old struct {
@@ -217,40 +217,45 @@ func (s *Service) Delete(ctx context.Context, v access.Viewer, x id.ID) error {
 		if m, err = message(tx, x); err != nil {
 			return err
 		}
-		if _, err := tx.Exec("DELETE FROM chat_version WHERE message = ?", x); err != nil {
-			return err
-		}
-		n, err := tx.Exec("DELETE FROM chat_message WHERE id = ? AND NOT EXISTS (SELECT 1 FROM chat_message a WHERE a.reply = chat_message.id AND a.deleted = 0)", x)
-		if err == nil && n == 0 {
-			_, err = tx.Exec(empty+" WHERE id = ?", s.now(), x)
-		}
+		return s.remove(tx, p, v.User, m)
+	})
+}
+
+// remove takes a message out of its topic. The actor is zero for a moderator of the site.
+func (s *Service) remove(tx *db.Tx, p Place, actor id.ID, m messageRow) error {
+	if _, err := tx.Exec("DELETE FROM chat_version WHERE message = ?", m.ID); err != nil {
+		return err
+	}
+	n, err := tx.Exec("DELETE FROM chat_message WHERE id = ? AND NOT EXISTS (SELECT 1 FROM chat_message a WHERE a.reply = chat_message.id AND a.deleted = 0)", m.ID)
+	if err == nil && n == 0 {
+		_, err = tx.Exec(empty+" WHERE id = ?", s.now(), m.ID)
+	}
+	if err != nil {
+		return err
+	}
+	if m.Reply != 0 {
+		// This was perhaps the last answer below an empty place.
+		from, err := tx.All[id.ID]("DELETE FROM chat_message WHERE id = ? AND deleted > 0 AND NOT EXISTS (SELECT 1 FROM chat_message a WHERE a.reply = chat_message.id AND a.deleted = 0) RETURNING topic", m.Reply)
 		if err != nil {
 			return err
 		}
-		if m.Reply != 0 {
-			// This was perhaps the last answer below an empty place.
-			from, err := tx.All[id.ID]("DELETE FROM chat_message WHERE id = ? AND deleted > 0 AND NOT EXISTS (SELECT 1 FROM chat_message a WHERE a.reply = chat_message.id AND a.deleted = 0) RETURNING topic", m.Reply)
-			if err != nil {
+		for _, topic := range from {
+			if err := changed(tx, p, topic, m.Reply); err != nil {
 				return err
 			}
-			for _, topic := range from {
-				if err := changed(tx, p, topic, m.Reply); err != nil {
-					return err
-				}
-			}
 		}
-		if _, err := tx.Exec(recount, db.List([]id.ID{m.Topic})); err != nil {
-			return err
-		}
-		if err := s.fewer(tx, []id.ID{m.Topic}); err != nil {
-			return err
-		}
-		e := event.Event{Kind: "message.deleted", Actor: v.User, Object: ref.Of(ref.Message, x), Author: m.Author, Audience: p.Audience, At: s.now()}
-		if err := event.Append(tx, e, Details{Space: p.ID, Topic: m.Topic, Reply: m.Reply}); err != nil {
-			return err
-		}
-		return changed(tx, p, m.Topic, x)
-	})
+	}
+	if _, err := tx.Exec(recount, db.List([]id.ID{m.Topic})); err != nil {
+		return err
+	}
+	if err := s.fewer(tx, []id.ID{m.Topic}); err != nil {
+		return err
+	}
+	e := event.Event{Kind: "message.deleted", Actor: actor, Object: ref.Of(ref.Message, m.ID), Author: m.Author, Audience: p.Audience, At: s.now()}
+	if err := event.Append(tx, e, Details{Space: p.ID, Topic: m.Topic, Reply: m.Reply}); err != nil {
+		return err
+	}
+	return changed(tx, p, m.Topic, m.ID)
 }
 
 // Span says which messages of a topic move together.

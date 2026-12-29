@@ -186,7 +186,7 @@ func (s *Service) send(ctx context.Context, v access.Viewer, p Place, author id.
 		m.Topic = t.ID
 		det := Details{Space: p.ID, Topic: t.ID, Reply: m.Reply, Mentions: mentions}
 		if m.Reply != 0 {
-			det.ReplyAuthor, err = tx.One[id.ID]("SELECT author FROM chat_message WHERE id = ? AND topic = ? AND id > ? AND deleted = 0", m.Reply, t.ID, p.floor())
+			det.ReplyAuthor, err = tx.One[id.ID]("SELECT author FROM chat_message WHERE id = ? AND topic = ? AND id > ? AND deleted = 0 AND held = 0", m.Reply, t.ID, p.floor())
 			if errs.KindOf(err) == errs.NotFound {
 				err = errs.Field("reply", "the message that you answer is not in this topic")
 			}

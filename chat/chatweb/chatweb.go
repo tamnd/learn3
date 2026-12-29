@@ -37,6 +37,9 @@ type Options struct {
 
 	// Opened says which exercises the viewer finished. A solution of another exercise is closed, and a click opens it.
 	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+
+	// Report says that the site has the page /report, as moderateweb does.
+	Report bool
 }
 
 // Web is the feature with the pages.
@@ -335,8 +338,8 @@ type item struct {
 	May    acts
 }
 
-// There reports whether the viewer can read the message, and does not only see its place.
-func (m item) There() bool { return !m.Removed && !m.Hidden }
+// Back is the address of the message in its topic.
+func (m item) Back() string { return place(m.Message, "") }
 
 // Named reports whether a script can put the next message of the same author under this one.
 func (m item) Named() bool { return m.There() && m.Author.ID != 0 }
@@ -355,8 +358,8 @@ func (a *Web) items(r *http.Request, p chat.Place, list []chat.Message, first id
 	out, v := make([]item, len(list)), viewer(r)
 	for i, m := range list {
 		out[i] = item{Message: m, New: m.ID == first}
-		out[i].Answer = answer && out[i].There()
-		out[i].May = may(v, p, m)
+		out[i].Answer = answer && m.There() && !m.Held
+		out[i].May = a.may(v, p, m)
 		if i > 0 && out[i].Named() && m.Reply == nil && !out[i].New {
 			before := out[i-1]
 			out[i].Joined = before.Named() && before.Author.ID == m.Author.ID && m.At.Sub(before.At) < together
@@ -430,7 +433,7 @@ func (a *Web) answer(r *http.Request, f *form, x id.ID) error {
 		return nil
 	}
 	m, err := a.s.Get(r.Context(), viewer(r), x)
-	if errs.KindOf(err) == errs.NotFound || err == nil && (m.Topic != f.Topic || m.Hidden || m.Removed) {
+	if errs.KindOf(err) == errs.NotFound || err == nil && (m.Topic != f.Topic || !m.There() || m.Held) {
 		return nil
 	}
 	if err != nil {
