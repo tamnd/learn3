@@ -14,7 +14,7 @@ Everything that a person writes can point to a concept, a theorem or an exercise
 - Pages are HTML from the server. There is no Node and no front end build.
 - Each feature can export and erase the data of a person.
 
-[docs/architecture.md](docs/architecture.md) has the packages and the rules between them, and [docs/versions.md](docs/versions.md) says which names stay the same.
+[docs/architecture.md](docs/architecture.md) has the packages and the rules between them, and [docs/versions.md](docs/versions.md) says which names stay the same. [docs/security.md](docs/security.md) says how the site protects people and where to look in the code.
 
 ## Run
 

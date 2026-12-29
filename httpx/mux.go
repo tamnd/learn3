@@ -106,6 +106,15 @@ func (m *Mux) Scopes() []string {
 	return list
 }
 
+// Patterns returns the patterns of all routes, as "GET /notes/{id}", in the order in which they came.
+func (m *Mux) Patterns() []string {
+	list := make([]string, len(m.routes))
+	for i, r := range m.routes {
+		list[i] = r.method + " " + r.path
+	}
+	return list
+}
+
 // Status sets the status of a good answer.
 func Status(code int) Option { return func(r *route) { r.status = code } }
 
