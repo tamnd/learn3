@@ -1760,6 +1760,7 @@ httpx: func (m *Mux) Handler() http.Handler
 httpx: func (m *Mux) JSON[Req, Resp any](pattern string, h func(context.Context, Req) (Resp, error), opts ...Option)
 httpx: func (m *Mux) OpenAPI(title, version string) ([]byte, error)
 httpx: func (m *Mux) Page(pattern string, h func(http.ResponseWriter, *http.Request) error, opts ...Option)
+httpx: func (m *Mux) Patterns() []string
 httpx: func (m *Mux) Scopes() []string
 httpx: func Body(r *http.Request) io.Reader
 httpx: func Client(ctx context.Context) netip.Addr

@@ -1,0 +1,65 @@
+# Security
+
+This page is for a person who reviews learn3. It says what the code must protect, how it does this, and where to look. [SECURITY.md](../SECURITY.md) says how to report a fault.
+
+## What must hold
+
+1. A person sees only what they may see. This includes counts, search results, notifications and the live stream.
+2. Nobody can act as another person.
+3. A text, a picture or a file from one person cannot run a script in the browser of another person.
+4. A program with an API token can do only what its scopes allow.
+5. The server does not send requests to addresses that a person chose, except to known push services.
+
+The people who run the server can read all data. Messages are not encrypted from end to end.
+
+## Sign-in
+
+| Part | How it works | Where |
+| --- | --- | --- |
+| Password | Argon2id with 19 MB and 2 rounds. At least 10 characters, and not one from the list of common passwords | `account/signin.go` |
+| Session | A random token in a cookie. The database has only its hash. It ends after 60 days without use | `account/signin.go` |
+| Cookie | `__Host-learn3` with `Secure`, `HttpOnly` and `SameSite=Lax`. The setting `insecure` is for a computer without HTTPS, and there the name is `learn3` | `account/accountapi` |
+| Wrong tries | After 5 for one name from one address, 30 from one address or 100 for one name, there is a wait. It begins with 10 seconds, doubles, and stops at 15 minutes | `account/signin.go` |
+| Passkey | The challenge works one time and for 5 minutes. The device must check the person | `account/key.go` |
+| Link by mail | It works one time and for 15 minutes. The database has only its hash | `account/mail.go` |
+| API token | The database has only its hash. It works only on routes that name one of its scopes | `account/token.go`, `httpx/mux.go` |
+
+## Requests
+
+`httpx` has the rules for all routes, so a feature cannot forget them. A route that changes something needs an account, unless it says `httpx.Open`. A search for `httpx.Open()` gives the complete list of these routes.
+
+`http.CrossOriginProtection` refuses a request from another site that changes something. It does not look at `GET`, so a `GET` route must change nothing that matters. `TestReadsChangeNothing` in `full/reads_test.go` opens the `GET` routes and compares all tables before and after. The list `marks` in this file has the exceptions: what a person saw, the last use of a session or a token, the look of a moderator at a case, and the push key of the site.
+
+A body has a limit of 1 MB, unless the route sets another one. An unknown field is an error. Each person or address has a limit of speed.
+
+## Who sees what
+
+Each row that a person can read has an audience, and the package `access` turns the viewer into a condition of the SQL query. A page gets only rows that the viewer may see, so it cannot count or show others. Something that is closed gives the same answer as something that does not exist. Some pages say more to a member who has too few rights.
+
+The tests with the names `TestAudience`, `TestHidden`, `TestForumClosed`, `TestNewsClosed`, `TestPlanClosed` and `TestShelfClosed` look at this from the side of a person who may not see something. `TestStudyCircle` in `full/` takes a member out of a group and opens each page that they know.
+
+Some addresses have a secret in them: an invite, the link to a shared note, the calendar of a person, and a webhook. Each person with the address can use it until its owner ends it or its time is over.
+
+## Texts and files from people
+
+A text is Markdown. The package `doc` makes the HTML and lets no HTML of the person through. `TestHostileTexts` has the attacks that we know, and `FuzzDoc` looks for others. A page has a content security policy that allows only scripts and styles from files of the site. So a fault in `doc` alone does not run a script.
+
+A picture is decoded and written again as a new file, after a check of its size. A file from a person or from a pack goes out with a policy of its own that has `sandbox`, and the browser must not guess its type.
+
+There are more fuzz tests for the notes that a person imports, for references, for packs, for formulas, for search words, for pictures and for the rights in a group. `grep -rn "^func Fuzz"` finds all of them.
+
+## Requests of the server
+
+The address of a push service comes from the browser of a person. `webpush/client.go` accepts only known services, does not connect to a private address, and does not follow a redirect. A webhook only receives messages, and learn3 does not call other sites for a link in a text.
+
+## What learn3 does not do
+
+- It does not set `Strict-Transport-Security`. Set it in the proxy that has the certificate.
+- The count of wrong tries and the limits of speed are in the memory of one process. They begin again after a restart, and two processes count apart.
+- A backup has all data in it and is not encrypted. The file can be read only by the user who made it.
+- `serve --single` has no sign-in, because it is for one person on their own computer. It listens only on an address that other computers cannot reach.
+- There is no second step after the password. A person who wants more can use a passkey, but the password still works.
+
+## Where to begin
+
+`go run ./cmd/learn3 serve --single` starts a site for one person. For a review with more accounts, use [start.md](start.md). Begin with `httpx/mux.go` and `httpx/serve.go`, then `access`, then `account`, then `doc`. After these, the routes of each feature are in the packages with names that end with `api` and `web`, and the rules are in the package without this ending.
