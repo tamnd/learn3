@@ -81,6 +81,8 @@ Each open browser keeps one connection for live signals. The server writes a lin
 
 Give the address of the proxy with the setting `proxies`. Without it, all people have the address of the proxy, and then they share one limit of requests. A server in a container sees the address of the Docker network, as `172.17.0.1`.
 
+A proxy can also keep an answer and give it to other people. An answer for one person has the header `Cache-Control: private, no-store`, so do not configure the proxy to ignore this header. Only the files in `/assets/`, the pictures of a subject, the feeds of articles and the manifest say `public`.
+
 ## Passkeys
 
 With a passkey a person signs in with a finger, a face or the PIN of a device, and without a password. Set `url` to the address of the site, and each person can add passkeys in the settings, on the page for the sign-in.

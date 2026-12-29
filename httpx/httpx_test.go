@@ -339,11 +339,13 @@ func TestFiles(t *testing.T) {
 	send := func(body string) *httptest.ResponseRecorder {
 		return do(t, m, call{method: "POST", path: "/api/v1/files/a", body: body, viewer: ann, header: http.Header{"Content-Type": {"image/png"}}})
 	}
-	if w := send("{}"); w.Code != 200 || w.Body.String() != "2" {
-		t.Errorf("the answer is %d %s", w.Code, w.Body)
+	// No cache may give the answer for one person to another one, also when it is an error.
+	const own = "private, no-store"
+	if w := send("{}"); w.Code != 200 || w.Body.String() != "2" || w.Header().Get("Cache-Control") != own {
+		t.Errorf("the answer is %d %s with %v", w.Code, w.Body, w.Header())
 	}
-	if w := send("more than ten"); w.Code != http.StatusRequestEntityTooLarge {
-		t.Errorf("a large file has the status %d", w.Code)
+	if w := send("more than ten"); w.Code != http.StatusRequestEntityTooLarge || w.Header().Get("Cache-Control") != own {
+		t.Errorf("a large file has the status %d with %v", w.Code, w.Header())
 	}
 
 	m.Page("GET /files/{name}", func(w http.ResponseWriter, r *http.Request) error {

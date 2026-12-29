@@ -57,6 +57,7 @@ func (m *Mux) Handler() http.Handler {
 		r = r.WithContext(ctx)
 		w.Header().Set("X-Request-Id", in.id)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "private, no-store") // most answers are for one person, and a route for everybody says so itself
 		defer func() {
 			if p := recover(); p != nil {
 				if err, ok := p.(error); ok && errors.Is(err, http.ErrAbortHandler) {

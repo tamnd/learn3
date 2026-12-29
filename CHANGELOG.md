@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The page `docs/versions.md` says which names of the Go packages, of the API and of the program stay the same from version 1.0. Lists of these names are in the repository, and a test compares them with the code.
 - `db.DB.Share` gives a context whose reads use one transaction. With `httpx.Options.Share`, a `Mux` uses it for each `GET` request, and an app does this by itself.
 - Each operation in the OpenAPI document has a name, as `get_posts_id_talk`. A program that writes a client from the document uses it.
+- The server keeps a list of the deleted accounts in `erased.txt`, in the data folder and next to the backups. After you restore an older backup, it deletes these people again when it starts.
+- The page `docs/security.md` is for a person who reviews the program. It says what the program protects, where to look, and what stays after a person leaves.
 
 ### Changed
 
@@ -27,6 +29,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The page to write a note showed an empty grey box beside the button Done.
 - A command that you start in a folder without the right to read it, as with `sudo -u learn3`, now says how to name the settings file.
 - The commands in `docs/run.md` to install the service did not work for a user who is not root.
+- The answers of the API and some parts of pages did not tell caches that they are for one person. A proxy that keeps answers could give them to another person. The proxy in our guide does not keep answers.
+- When a person deletes the account, the names of the chat topics that they started and that have no messages of others go away too. The names of the concepts of their private notes go out of the log of events after one day.
 
 ## 0.6.7 (2026-12-29)
 

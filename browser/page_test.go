@@ -34,7 +34,8 @@ var chrome context.Context
 
 func TestMain(m *testing.M) {
 	// Chrome opens only the pages of this test, and its sandbox does not work in each container.
-	alloc, stop := chromedp.NewExecAllocator(context.Background(), append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox)...)
+	// A new machine of the CI can need more than 30 seconds for the first start.
+	alloc, stop := chromedp.NewExecAllocator(context.Background(), append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox, chromedp.StartTimeout(2*time.Minute))...)
 	browser, end := chromedp.NewContext(alloc)
 	if err := chromedp.Do(browser); err != nil {
 		fmt.Fprintln(os.Stderr, "Chrome does not start:", err)

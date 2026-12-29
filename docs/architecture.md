@@ -356,6 +356,7 @@ m.JSON[SaveReq, Note]("PATCH /api/v1/notes/{id}", h.save, httpx.Scope("notes:wri
 
 The defaults are strict, so a mistake closes a route and does not open it:
 
+- Each answer has the header `Cache-Control: private, no-store`, because most answers are for one person. A route with an answer for everybody sets another value.
 - A route that changes something needs an account. `httpx.Open` is for the few that do not, as the sign-in.
 - An API token can use only the routes that name a scope, and only with that scope.
 - A request from another site cannot change anything.
