@@ -292,6 +292,31 @@ func TestShift(t *testing.T) {
 	})
 }
 
+// A person quotes news in their own post, and later the channel closes and goes away. The quote then shows nothing of the news to a person who cannot read the channel any more.
+func TestQuoteOfClosedNews(t *testing.T) {
+	each(t, func(w *world) {
+		n := withNews(w)
+		first := n.post(kim, Draft{Text: "Exam on Friday", Channel: board})
+		quote := n.post(lan, Draft{Text: "Look", Quote: first.ID, Audience: Everybody})
+		still := n.in(minh)
+		still.Spaces = append(still.Spaces, board)
+		sees := func(v access.Viewer, want string) {
+			t.Helper()
+			p, err := w.Get(w.ctx, v, quote.ID)
+			w.ok(err)
+			if p.Text != "Look" || p.Quote == nil || p.Quote.Text != want || p.Quote.Hidden != (want == "") {
+				t.Errorf("the post is %q with the quote %+v, want %q", p.Text, p.Quote, want)
+			}
+		}
+		sees(n.in(minh), "Exam on Friday")
+		n.shift(board, access.In(board))
+		sees(n.in(minh), "")
+		sees(still, "Exam on Friday")
+		n.shift(board, access.Audience{})
+		sees(still, "")
+	})
+}
+
 // A channel closes or goes away while a person writes. The new post must not get the old audience.
 func TestShiftWhileWriting(t *testing.T) {
 	each(t, func(w *world) {
