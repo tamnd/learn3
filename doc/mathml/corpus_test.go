@@ -43,7 +43,7 @@ func TestCorpus(t *testing.T) {
 		mu          sync.Mutex
 		all, uses   int
 		bad, badUse int
-		slowest     time.Duration
+		times       []time.Duration
 		reasons     = map[string]failure{}
 		wg          sync.WaitGroup
 		lines       = make(chan [][]byte, 16)
@@ -62,7 +62,7 @@ func TestCorpus(t *testing.T) {
 					_, err := m.MathML(x.TeX, x.Display)
 					took := time.Since(began)
 					mu.Lock()
-					all, uses, slowest = all+1, uses+x.Uses, max(slowest, took)
+					all, uses, times = all+1, uses+x.Uses, append(times, took)
 					if err != nil {
 						bad, badUse = bad+1, badUse+x.Uses
 						why := err.Error()
@@ -92,7 +92,12 @@ func TestCorpus(t *testing.T) {
 	if err := sc.Err(); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("%d formulas in %v, the slowest took %v", all, time.Since(start).Round(time.Millisecond), slowest)
+	if all == 0 {
+		t.Fatal("the file has no formula")
+	}
+	total := time.Since(start).Round(time.Millisecond)
+	slices.Sort(times)
+	t.Logf("%d formulas in %v, median %v, p95 %v, the slowest took %v", all, total, times[all/2], times[all*95/100], times[all-1])
 	t.Logf("%d of them have an error (%.4f%%), and %d of %d uses (%.4f%%)", bad, 100*float64(bad)/float64(all), badUse, uses, 100*float64(badUse)/float64(uses))
 	names := slices.SortedFunc(maps.Keys(reasons), func(a, b string) int { return reasons[b].uses - reasons[a].uses })
 	for _, why := range names[:min(len(names), 25)] {
