@@ -393,7 +393,7 @@ func (s *Service) Open(ctx context.Context, token string) (v access.Viewer, err 
 		Seen    time.Time
 	}
 	var r row
-	err = s.db.Read(ctx, func(tx *db.Tx) error {
+	err = s.view(ctx, &v, func(tx *db.Tx) error {
 		list, err := tx.All[row]("SELECT u.id AS person, u.lang, u.role, t.id AS session, t.seen FROM account_session t JOIN account_user u ON u.id = t.person WHERE t.hash = ? AND t.seen > ? AND "+visible, tokenHash(token), s.now().Add(-keepSession))
 		if err != nil {
 			return err
@@ -414,7 +414,7 @@ func (s *Service) Open(ctx context.Context, token string) (v access.Viewer, err 
 			return access.Viewer{}, err
 		}
 	}
-	return s.spaces(ctx, v)
+	return v, nil
 }
 
 // Sole returns what the only person of a site may read, for a site without a sign-in. With no account it returns an error of the kind NotFound, and with more than one an error of the kind Conflict, because then nobody knows who asks.
@@ -424,7 +424,7 @@ func (s *Service) Sole(ctx context.Context) (v access.Viewer, err error) {
 		Lang string
 		Role Role
 	}
-	err = s.db.Read(ctx, func(tx *db.Tx) error {
+	err = s.view(ctx, &v, func(tx *db.Tx) error {
 		list, err := tx.All[row]("SELECT id, lang, role FROM account_user WHERE " + visible + " ORDER BY id LIMIT 2")
 		if err != nil {
 			return err
@@ -439,10 +439,7 @@ func (s *Service) Sole(ctx context.Context) (v access.Viewer, err error) {
 		v.Spaces, err = circles(tx, v.User)
 		return err
 	})
-	if err != nil {
-		return access.Viewer{}, err
-	}
-	return s.spaces(ctx, v)
+	return v, err
 }
 
 // ViewerOf returns what a person may read, for work that no request of the person started, as a letter. It has no session, so it is not for a change in the name of the person. The error has the kind NotFound when the person is not here any more.
@@ -451,7 +448,7 @@ func (s *Service) ViewerOf(ctx context.Context, person id.ID) (v access.Viewer, 
 		Lang string
 		Role Role
 	}
-	err = s.db.Read(ctx, func(tx *db.Tx) error {
+	err = s.view(ctx, &v, func(tx *db.Tx) error {
 		list, err := tx.All[row]("SELECT lang, role FROM account_user WHERE id = ? AND "+visible, person)
 		if err != nil {
 			return err
@@ -463,23 +460,23 @@ func (s *Service) ViewerOf(ctx context.Context, person id.ID) (v access.Viewer, 
 		v.Spaces, err = circles(tx, person)
 		return err
 	})
-	if err != nil {
-		return access.Viewer{}, err
-	}
-	return s.spaces(ctx, v)
+	return v, err
 }
 
-// spaces adds the spaces of other features to a viewer.
-func (s *Service) spaces(ctx context.Context, v access.Viewer) (access.Viewer, error) {
-	if s.opt.Spaces == nil {
-		return v, nil
-	}
-	more, err := s.opt.Spaces(ctx, v.User)
+// view runs fn, which fills v, and adds the spaces of the other features. With an error, v is empty.
+func (s *Service) view(ctx context.Context, v *access.Viewer, fn func(*db.Tx) error) error {
+	err := s.db.Snapshot(ctx, func(ctx context.Context) error {
+		if err := s.db.Read(ctx, fn); err != nil || s.opt.Spaces == nil {
+			return err
+		}
+		more, err := s.opt.Spaces(ctx, v.User)
+		v.Spaces = append(v.Spaces, more...)
+		return err
+	})
 	if err != nil {
-		return access.Viewer{}, err
+		*v = access.Viewer{}
 	}
-	v.Spaces = append(v.Spaces, more...)
-	return v, nil
+	return err
 }
 
 // SignOut ends the session of a token.

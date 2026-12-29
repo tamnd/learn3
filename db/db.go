@@ -4,7 +4,7 @@
 //
 //	tx.All[Post]("SELECT id, body FROM post_post WHERE author {{in ids}} ORDER BY id DESC", ids)
 //
-// The token {{rows ids}} makes a table of a list of ids, with the column v.
+// The token {{rows ids}} makes a table of a list of ids, with the column v. The token {{hold}} at the end of a query is for WriteLocked.
 //
 // These conventions keep the two databases equal:
 //
@@ -12,7 +12,7 @@
 //   - A time is an integer, in milliseconds of UTC. A time.Time in Go is converted, and the zero time is 0.
 //   - A bool is the integer 0 or 1.
 //   - A parameter is compared with a column, and not with a number. In "? > 0" Postgres makes the parameter a 32-bit number, and a time does not fit.
-//   - All write transactions are serializable, so a write transaction can read, decide and write.
+//   - All transactions of Write are serializable, so they can read, decide and write.
 package db
 
 import (
@@ -74,10 +74,14 @@ type DB struct {
 	queries     sync.Map      // query text to its rewritten text
 	turn        chan struct{} // held by the writer when there is only one, and nil when there can be more
 	strict      bool
+	writers     sync.RWMutex // held for writing by the one that must be alone
 
 	mu      sync.Mutex
 	waiting map[string]chan struct{}
 	hearers []*hearer
+	outbox  []Told // texts that wait for the sender
+	sending bool
+	sender  sync.WaitGroup
 }
 
 // Open opens "sqlite:/path/to/file.db" or "postgres://user:password@host/name". The program must import the package of the driver.
@@ -108,6 +112,7 @@ func (d *DB) Dialect() Dialect { return d.dialect }
 
 // Close closes the database.
 func (d *DB) Close() error {
+	d.sender.Wait()
 	if d.read == d.write {
 		return d.write.Close()
 	}
@@ -119,9 +124,38 @@ func (d *DB) Ping(ctx context.Context) error { return d.read.PingContext(ctx) }
 
 // Read runs fn in a transaction that only reads. All queries in it see the same state.
 //
-// Do not call Read or Write inside fn, also not through another service. Each transaction has a connection, and there are only some of them. When many callers have one and wait for a second one, all of them wait forever.
+// Do not call Read or Write inside fn, also not through another service. Each transaction has a connection, and there are only some of them. When many callers have one and wait for a second one, all of them wait forever. For a call that needs more than one service, see Snapshot.
 func (d *DB) Read(ctx context.Context, fn func(*Tx) error) error {
-	if err := d.alone(); err != nil {
+	if t := d.shared(ctx); t != nil {
+		if err := d.alone(1, true); err != nil {
+			return err
+		}
+		return fn(&Tx{ctx: ctx, tx: t, db: d})
+	}
+	return d.begin(ctx, func(t *sql.Tx) error { return fn(&Tx{ctx: ctx, tx: t, db: d}) })
+}
+
+type snapshot struct{ of *DB }
+
+// shared returns the transaction of a Snapshot, or nil.
+func (d *DB) shared(ctx context.Context) *sql.Tx {
+	t, _ := ctx.Value(snapshot{d}).(*sql.Tx)
+	return t
+}
+
+// Snapshot runs fn with a context that has a transaction. Each Read with this context, also in another service, uses it and starts no transaction. So all of them see the same state, and a page that asks many services needs one connection and less time.
+//
+// fn must not write, because its reads would not see that. It must not use the context after its end, and not in two goroutines at the same time.
+func (d *DB) Snapshot(ctx context.Context, fn func(context.Context) error) error {
+	if d.shared(ctx) != nil {
+		return fn(ctx)
+	}
+	return d.begin(ctx, func(t *sql.Tx) error { return fn(context.WithValue(ctx, snapshot{d}, t)) })
+}
+
+// begin runs fn in a new transaction that only reads.
+func (d *DB) begin(ctx context.Context, fn func(*sql.Tx) error) error {
+	if err := d.alone(2, false); err != nil {
 		return err
 	}
 	opt := &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead}
@@ -133,13 +167,16 @@ func (d *DB) Read(ctx context.Context, fn func(*Tx) error) error {
 		return d.dialect.Translate(err)
 	}
 	defer t.Rollback()
-	if err := fn(&Tx{ctx: ctx, tx: t, db: d}); err != nil {
+	if err := fn(t); err != nil {
 		return err
 	}
 	return d.commit(ctx, t)
 }
 
-const maxTries = 12
+const (
+	maxTries = 12
+	patience = 10 * time.Second // on a busy server, each try takes longer
+)
 
 // Write runs fn in a transaction and commits it when fn returns nil.
 //
@@ -147,18 +184,33 @@ const maxTries = 12
 //
 // Do not call Write or Read inside fn. SQLite has one writer, so a second Write would wait for the first. For Read, see there.
 func (d *DB) Write(ctx context.Context, fn func(*Tx) error) error {
-	if err := d.alone(); err != nil {
+	return d.run(ctx, sql.LevelSerializable, fn)
+}
+
+// WriteLocked is Write for a function that runs very often at the same time, as the one that saves a chat message. On SQLite it is the same as Write.
+//
+// On Postgres a transaction of Write can stop another one that only has its rows on the same page of an index. A transaction of WriteLocked is stopped only when another one changed a row that this one changes or holds. So fn must hold each row that decides if it can write: with a query that ends with {{hold}}, or because it changes the row itself. A row that does not exist cannot be held, so a rule about "there is none" needs a unique index and an INSERT with ON CONFLICT DO NOTHING.
+func (d *DB) WriteLocked(ctx context.Context, fn func(*Tx) error) error {
+	return d.run(ctx, sql.LevelRepeatableRead, fn)
+}
+
+func (d *DB) run(ctx context.Context, level sql.IsolationLevel, fn func(*Tx) error) error {
+	if d.shared(ctx) != nil {
+		return errors.New("db: a Write inside a Snapshot")
+	}
+	if err := d.alone(2, false); err != nil {
 		return err
 	}
+	start := time.Now()
 	for try := 1; ; try++ {
-		after, err := d.writeOnce(ctx, fn)
+		after, err := d.try(ctx, level, fn, try > 3)
 		if err == nil {
 			for _, f := range after {
 				f()
 			}
 			return nil
 		}
-		if try == maxTries || !d.dialect.Retry(err) {
+		if !d.dialect.Retry(err) || try >= maxTries && time.Since(start) > patience {
 			return err
 		}
 		wait := time.Duration(rand.Int64N(int64(time.Millisecond) << min(try, 7)))
@@ -170,18 +222,68 @@ func (d *DB) Write(ctx context.Context, fn func(*Tx) error) error {
 	}
 }
 
-func (d *DB) writeOnce(ctx context.Context, fn func(*Tx) error) ([]func(), error) {
-	if d.turn != nil {
-		// Those who wait on a channel go in the order they came. A pool of database/sql takes any of them, and then some wait very long.
-		select {
-		case d.turn <- struct{}{}:
-			defer func() { <-d.turn }()
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
+// try runs a write transaction one time. Postgres locks whole pages of an index, so in a small table two transactions collide that have nothing in common. A transaction that failed some times then goes alone in this process, and the others wait for it.
+func (d *DB) try(ctx context.Context, level sql.IsolationLevel, fn func(*Tx) error, alone bool) ([]func(), error) {
+	if alone {
+		d.writers.Lock()
+		defer d.writers.Unlock()
+	} else {
+		d.writers.RLock()
+		defer d.writers.RUnlock()
 	}
-	opt := &sql.TxOptions{Isolation: sql.LevelSerializable}
-	t, err := d.write.BeginTx(ctx, opt)
+	return d.writeOnce(ctx, level, fn)
+}
+
+// wait takes the turn of the writer when there is only one. Those who wait on a channel go in the order they came. A pool of database/sql takes any of them, and then some wait very long.
+func (d *DB) wait(ctx context.Context) (done func(), err error) {
+	if d.turn == nil {
+		return func() {}, nil
+	}
+	select {
+	case d.turn <- struct{}{}:
+		return func() { <-d.turn }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// Exec runs one statement that writes, without a transaction around it. It returns the number of rows.
+//
+// It is for a statement that has its whole condition in itself, as an UPDATE of the rows that a process holds. On Postgres it never collides with other transactions, and it needs one message to the server where Write needs three. When a decision needs more than the statement, use Write.
+func (d *DB) Exec(ctx context.Context, query string, args ...any) (int64, error) {
+	if d.shared(ctx) != nil {
+		return 0, errors.New("db: an Exec inside a Snapshot")
+	}
+	if err := d.alone(1, false); err != nil {
+		return 0, err
+	}
+	done, err := d.wait(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer done()
+	t := &Tx{ctx: ctx, db: d}
+	args, err = t.args(args)
+	if err != nil {
+		return 0, err
+	}
+	r, err := d.write.ExecContext(ctx, d.rewrite(query), args...)
+	if err != nil {
+		return 0, t.fail(query, err)
+	}
+	return r.RowsAffected()
+}
+
+func (d *DB) writeOnce(ctx context.Context, level sql.IsolationLevel, fn func(*Tx) error) ([]func(), error) {
+	done, err := d.wait(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	if d.turn != nil {
+		level = sql.LevelSerializable // the only one that SQLite has
+	}
+	t, err := d.write.BeginTx(ctx, &sql.TxOptions{Isolation: level})
 	if err != nil {
 		return nil, d.dialect.Translate(err)
 	}
@@ -199,15 +301,17 @@ func (d *DB) writeOnce(ctx context.Context, fn func(*Tx) error) ([]func(), error
 // Strict makes Read and Write return an error when the caller is in a transaction already. The look at the stack takes time, so this is for tests.
 func (d *DB) Strict() { d.strict = true }
 
-func (d *DB) alone() error {
+// alone gives an error when there is a transaction already above the last callers. With inside, the one of a Snapshot is fine.
+func (d *DB) alone(callers int, inside bool) error {
 	if !d.strict {
 		return nil
 	}
 	pc := make([]uintptr, 200)
-	frames := runtime.CallersFrames(pc[:runtime.Callers(3, pc)]) // without alone and its caller
+	frames := runtime.CallersFrames(pc[:runtime.Callers(2+callers, pc)])
 	for {
 		f, more := frames.Next()
-		if strings.HasSuffix(f.Function, "/db.(*DB).Read") || strings.HasSuffix(f.Function, "/db.(*DB).writeOnce") {
+		_, name, _ := strings.Cut(f.Function, "/db.(*DB).")
+		if name == "Read" || name == "writeOnce" || name == "Snapshot" && !inside {
 			return fmt.Errorf("db: a transaction in a transaction:\n%s", debug.Stack())
 		}
 		if !more {

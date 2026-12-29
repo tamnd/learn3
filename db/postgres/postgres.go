@@ -86,6 +86,8 @@ func (dialect) Rewrite(q string) string {
 			return "(SELECT unnest(" + next() + "::bigint[]) AS v)"
 		case "in texts":
 			return "= ANY(" + next() + "::text[])"
+		case "hold":
+			return "FOR SHARE"
 		}
 		return "{{" + name + "}}"
 	})
@@ -121,9 +123,13 @@ func (dialect) Translate(err error) error {
 	return err
 }
 
-// Tell uses pg_notify, which sends the text at the commit.
-func (dialect) Tell(ctx context.Context, tx *sql.Tx, name, text string) error {
-	_, err := tx.ExecContext(ctx, "SELECT pg_notify($1, $2)", name, text)
+// Tell uses pg_notify. The commit does not wait for the disk, because nobody reads these texts after a crash.
+func (dialect) Tell(ctx context.Context, d *sql.DB, list []db.Told) error {
+	names, texts := make([]string, len(list)), make([]string, len(list))
+	for i, t := range list {
+		names[i], texts[i] = t.Name, t.Text
+	}
+	_, err := d.ExecContext(ctx, "SELECT set_config('synchronous_commit', 'off', true), (SELECT COUNT(pg_notify(name, text)) FROM unnest($1::text[], $2::text[]) AS t (name, text))", names, texts)
 	return err
 }
 

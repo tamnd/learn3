@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"testing/synctest"
@@ -155,11 +157,14 @@ func TestWritesAreSerial(t *testing.T) {
 		if err := d.Write(t.Context(), func(tx *db.Tx) error { return insert(tx, thing{base: base{1, "n"}, Raw: []byte{}}) }); err != nil {
 			t.Fatal(err)
 		}
+		var most atomic.Int64
 		var wg sync.WaitGroup
-		for range 4 {
+		for range 20 {
 			wg.Go(func() {
-				for range 10 {
+				for range 5 {
+					tries := int64(0)
 					err := d.Write(t.Context(), func(tx *db.Tx) error {
+						tries++
 						v, err := tx.One[float64]("SELECT size FROM thing WHERE id = 1")
 						if err != nil {
 							return err
@@ -170,13 +175,81 @@ func TestWritesAreSerial(t *testing.T) {
 					if err != nil {
 						t.Error(err)
 					}
+					for old := most.Load(); tries > old && !most.CompareAndSwap(old, tries); old = most.Load() {
+					}
 				}
 			})
 		}
 		wg.Wait()
+		if n := most.Load(); n > 4 {
+			t.Errorf("a transaction ran %d times, and the fourth time it is alone", n)
+		}
 		_ = d.Read(t.Context(), func(tx *db.Tx) error {
-			if v, err := tx.One[float64]("SELECT size FROM thing WHERE id = 1"); err != nil || v != 40 {
-				t.Errorf("the number is %v, %v, want 40", v, err)
+			if v, err := tx.One[float64]("SELECT size FROM thing WHERE id = 1"); err != nil || v != 100 {
+				t.Errorf("the number is %v, %v, want 100", v, err)
+			}
+			return nil
+		})
+	}, set)
+}
+
+func TestWriteLocked(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		one := func(ctx context.Context, q string) error {
+			return d.Write(ctx, func(tx *db.Tx) error { _, err := tx.Exec(q); return err })
+		}
+		if err := d.Write(t.Context(), func(tx *db.Tx) error {
+			return errors.Join(insert(tx, thing{base: base{1, "a"}, Open: true, Raw: []byte{}}), insert(tx, thing{base: base{2, "b"}, Raw: []byte{}}))
+		}); err != nil {
+			t.Fatal(err)
+		}
+		const held = "SELECT open FROM thing WHERE id = 1 {{hold}}"
+
+		// All of them add to one row and hold the other one.
+		var wg sync.WaitGroup
+		for range 20 {
+			wg.Go(func() {
+				for range 5 {
+					if err := d.WriteLocked(t.Context(), func(tx *db.Tx) error {
+						if open, err := tx.One[bool](held); err != nil || !open {
+							return fmt.Errorf("open: %v, %w", open, err)
+						}
+						_, err := tx.Exec("UPDATE thing SET size = size + 1 WHERE id = 2")
+						return err
+					}); err != nil {
+						t.Error(err)
+					}
+				}
+			})
+		}
+		wg.Wait()
+
+		// The other one closes while this one is at work. It comes before or after, and never between the look and the end.
+		tries := 0
+		err := d.WriteLocked(t.Context(), func(tx *db.Tx) error {
+			tries++
+			if _, err := tx.One[int]("SELECT COUNT(*) FROM thing"); err != nil {
+				return err
+			}
+			if tries == 1 && d.Dialect().Name() == "postgres" {
+				closed := make(chan error)
+				go func() { closed <- one(t.Context(), "UPDATE thing SET open = 0 WHERE id = 1") }()
+				if err := <-closed; err != nil {
+					return err
+				}
+			}
+			open, err := tx.One[bool](held)
+			if err == nil && !open {
+				err = errs.New(errs.Conflict, "closed")
+			}
+			return err
+		})
+		if d.Dialect().Name() == "postgres" && (errs.KindOf(err) != errs.Conflict || tries != 2) || d.Dialect().Name() == "sqlite" && (err != nil || tries != 1) {
+			t.Errorf("after %d tries: %v", tries, err)
+		}
+		_ = d.Read(t.Context(), func(tx *db.Tx) error {
+			if v, err := tx.One[float64]("SELECT size FROM thing WHERE id = 2"); err != nil || v != 100 {
+				t.Errorf("the number is %v, %v, want 100", v, err)
 			}
 			return nil
 		})
@@ -215,11 +288,17 @@ func TestNoTransactionInATransaction(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		type do = func(context.Context, func(*db.Tx) error) error
 		none := func(*db.Tx) error { return nil }
+		outer := func(ctx context.Context, fn func(*db.Tx) error) error {
+			return d.Snapshot(ctx, func(context.Context) error { return fn(nil) })
+		}
 		for what, pair := range map[string][2]do{
 			"read in read":   {d.Read, d.Read},
 			"write in read":  {d.Read, d.Write},
 			"read in write":  {d.Write, d.Read},
 			"write in write": {d.Write, d.Write},
+
+			"read in a snapshot without its context": {outer, d.Read},
+			"write in a snapshot":                    {outer, d.Write},
 		} {
 			err := pair[0](t.Context(), func(*db.Tx) error { return pair[1](t.Context(), none) })
 			if err == nil || !strings.Contains(err.Error(), "a transaction in a transaction") {
@@ -230,6 +309,63 @@ func TestNoTransactionInATransaction(t *testing.T) {
 			t.Errorf("one after the other: %v", err)
 		}
 	})
+}
+
+func TestSnapshot(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		count := func(ctx context.Context) (n int) {
+			t.Helper()
+			err := d.Read(ctx, func(tx *db.Tx) (err error) {
+				n, err = tx.One[int]("SELECT COUNT(*) FROM thing")
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		add := func(ctx context.Context) error {
+			return d.Write(ctx, func(tx *db.Tx) error { return insert(tx, thing{base: base{1, "a"}, Raw: []byte{}}) })
+		}
+		err := d.Snapshot(t.Context(), func(ctx context.Context) error {
+			before := count(ctx)
+			// Another person writes at this moment.
+			other := make(chan error)
+			go func() { other <- add(t.Context()) }()
+			if err := <-other; err != nil {
+				return err
+			}
+			if n := count(ctx); n != before {
+				t.Errorf("%d things and then %d in one snapshot", before, n)
+			}
+			// A snapshot in a snapshot is the same one.
+			err := d.Snapshot(ctx, func(ctx context.Context) error {
+				if n := count(ctx); n != before {
+					t.Errorf("%d things in the inner snapshot, not %d", n, before)
+				}
+				return nil
+			})
+			// The rows of a Read are open while its function runs.
+			nested := d.Read(ctx, func(*db.Tx) error { return d.Read(ctx, func(*db.Tx) error { return nil }) })
+			if nested == nil {
+				t.Error("a read in a read of a snapshot")
+			}
+			if add(ctx) == nil {
+				t.Error("a write in a snapshot")
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := count(t.Context()); n != 1 {
+			t.Errorf("%d things after it", n)
+		}
+		wrong := errors.New("no")
+		if err := d.Snapshot(t.Context(), func(context.Context) error { return wrong }); !errors.Is(err, wrong) {
+			t.Error(err)
+		}
+	}, set)
 }
 
 func TestAWaitingWriteCanStop(t *testing.T) {
@@ -345,7 +481,7 @@ func TestTell(t *testing.T) {
 		if text := <-got; text != "it's here" || len(got) > 0 {
 			t.Errorf("heard %q, and %d more", text, len(got))
 		}
-		if err := errors.Join(d.Tell(ctx, name+" other", "no"), d.Tell(ctx, name, "at once")); err != nil {
+		if err := errors.Join(d.Tell(name+" other", "no"), d.Tell(name, "at once")); err != nil {
 			t.Fatal(err)
 		}
 		if text := <-got; text != "at once" || len(got) > 0 {
@@ -354,6 +490,95 @@ func TestTell(t *testing.T) {
 		stop()
 		if err := <-end; !errors.Is(err, context.Canceled) {
 			t.Errorf("Hear ends with %v", err)
+		}
+	})
+}
+
+// TestTellMany sends texts from many callers. All of them arrive, and those of one caller in their order.
+func TestTellMany(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx, stop := context.WithCancel(t.Context())
+		name := "tell " + rand.Text()
+		ready, got, end := make(chan bool), make(chan string, 1000), make(chan error, 1)
+		go func() {
+			end <- d.Hear(ctx, name, func() { close(ready) }, func(text string) { got <- text })
+		}()
+		<-ready
+		var wg sync.WaitGroup
+		for i := range 5 {
+			wg.Go(func() {
+				for n := range 50 {
+					err := d.Write(ctx, func(tx *db.Tx) error { return tx.Tell(name, fmt.Sprintf("%d %02d", i, n)) })
+					if err != nil {
+						t.Error(err)
+					}
+				}
+			})
+		}
+		wg.Wait()
+		last := map[string]string{}
+		for range 250 {
+			select {
+			case text := <-got:
+				who, n, _ := strings.Cut(text, " ")
+				if n <= last[who] {
+					t.Errorf("%q came after %q", text, last[who])
+				}
+				last[who] = n
+			case <-time.After(20 * time.Second):
+				t.Fatal("a text is missing")
+			}
+		}
+		if err := d.Tell(name, strings.Repeat("a", db.MaxTell+1)); err == nil {
+			t.Error("a text can be too long")
+		}
+		stop()
+		if err := <-end; !errors.Is(err, context.Canceled) {
+			t.Errorf("Hear ends with %v", err)
+		}
+	})
+}
+
+func TestExec(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := t.Context()
+		if err := d.Write(ctx, func(tx *db.Tx) error {
+			_, err := tx.Exec("CREATE TABLE holder (name TEXT PRIMARY KEY, n BIGINT)")
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		for i := range 10 {
+			wg.Go(func() {
+				name := fmt.Sprint("reader ", i)
+				if n, err := d.Exec(ctx, "INSERT INTO holder (name, n) VALUES (?, 0)", name); n != 1 || err != nil {
+					t.Errorf("Exec = %d, %v", n, err)
+				}
+				for range 20 {
+					if n, err := d.Exec(ctx, "UPDATE holder SET n = n + 1 WHERE name = ?", name); n != 1 || err != nil {
+						t.Errorf("Exec = %d, %v", n, err)
+					}
+				}
+			})
+		}
+		wg.Wait()
+		if n, err := d.Exec(ctx, "DELETE FROM holder WHERE n = ?", 20); n != 10 || err != nil {
+			t.Errorf("Exec = %d, %v", n, err)
+		}
+		err := d.Snapshot(ctx, func(ctx context.Context) error {
+			_, err := d.Exec(ctx, "DELETE FROM holder")
+			return err
+		})
+		if err == nil {
+			t.Error("Exec works inside a Snapshot")
+		}
+		err = d.Write(ctx, func(*db.Tx) error {
+			_, err := d.Exec(ctx, "DELETE FROM holder")
+			return err
+		})
+		if err == nil {
+			t.Error("Exec works inside a transaction")
 		}
 	})
 }

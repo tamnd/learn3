@@ -63,18 +63,6 @@ func private(ctx context.Context, letters *direct.Service, v access.Viewer, spac
 	return p, nil
 }
 
-// crowd returns how many members the group of a channel has.
-func crowd(groups *group.Service) func(context.Context, access.Viewer, id.ID) (int, error) {
-	return func(ctx context.Context, v access.Viewer, space id.ID) (int, error) {
-		c, err := groups.Channel(ctx, v, space)
-		if err != nil {
-			return 0, err
-		}
-		g, err := groups.Get(ctx, v, c.Group)
-		return g.Members, err
-	}
-}
-
 // channel shows a channel of a group to the chat.
 func channel(ctx context.Context, groups *group.Service, v access.Viewer, space id.ID) (chat.Place, error) {
 	c, err := groups.Channel(ctx, v, space)
@@ -100,6 +88,7 @@ func channel(ctx context.Context, groups *group.Service, v access.Viewer, space 
 			Hooks:   c.Rights.Has(group.ManageChannels),
 		},
 		Since: c.Since,
+		Crowd: c.Members,
 	}, nil
 }
 

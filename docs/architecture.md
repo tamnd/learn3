@@ -74,11 +74,19 @@ notes, err := tx.All[Note]("SELECT id, title FROM note_note WHERE author = ? ORD
 
 A function in `Read` or `Write` never starts another transaction, also not through the service of another feature. Each transaction holds a connection, and there are only some of them. When all connections are with callers that wait for a second one, the program stands still. So a service first finishes its transaction, and then asks the others. The databases of `dbtest` give an error when a function does not follow this rule, so the tests find it.
 
+A page often asks several services for one answer. `Snapshot` gives them a context with one read transaction. Each `Read` with this context uses it, so all of them see the same state and need one connection. A `Write` in it is an error, because the reads would not see its change.
+
+`Exec` runs one statement that writes, without a transaction around it. It is for a statement that has its whole condition in itself. The readers of events save their places with it, so on Postgres they never stop the transactions of people.
+
+On Postgres two transactions of `Write` can stop each other when they touch the same page of an index, also when they have nothing in common. The database then stops one of them, and `Write` runs it again. After three such tries the transaction runs alone in its process and the others wait for it.
+
+`WriteLocked` is for a function that runs very often at the same time, as the one that saves a message in a channel. Its transactions stop each other only when they change or hold the same row. So the function must hold each row that decides if it can write, with a query that ends with `{{hold}}`. The message holds the row with the audience of its channel, so it cannot get into a channel that closes at this moment. On SQLite, `WriteLocked` is the same as `Write`.
+
 The migrations of a feature are SQL files in its package. A file that ran must not change later, and `Migrate` checks its hash.
 
 ## Events and jobs
 
-Features do not call each other when something happens. `event.Append` writes an event in the same transaction as the change, so there is no event without its change and no change without its event. Each reader has a name and a place in the list of events. It gets the events one at a time and in order.
+Features do not call each other when something happens. `event.Append` writes an event in the same transaction as the change, so there is no event without its change and no change without its event. Each reader has a name and a place in the list of events. It gets the events one at a time and in order. After a quiet time a reader starts at once. On a busy site it waits 100 milliseconds between two looks, so it takes several events with one question to the database.
 
 ```go
 bus.On("tag", []string{"note.created", "note.changed"}, func(ctx context.Context, e event.Event) error {
@@ -100,7 +108,7 @@ err := live.Send(tx, live.Signal{Person: person, Kind: "notify"})
 
 This has three results. The request checks the rights, so a signal gives nobody a text that they cannot read. A lost signal does no harm, because the next request brings everything that is new. And the server keeps no old signals for a browser that comes back.
 
-A signal is for one person or for a space, and it goes out when the transaction commits. On SQLite it stays in the process. On Postgres it uses `NOTIFY`, so it reaches the pages of all processes with the same database. Each process has one more connection for this, which is not in the number of `pool_max_conns`.
+A signal is for one person or for a space, and it goes out after the transaction commits. On SQLite it stays in the process. On Postgres it uses `NOTIFY`, so it reaches the pages of all processes with the same database. Postgres lets only one transaction with a `NOTIFY` commit at a time, so the signals do not go with the transactions. One sender for each process takes all signals that wait and sends them together. When a process stops by force between the commit and the signal, the signal is lost. A page then sees the change at the next signal or when it opens again. The signal that ends the stream of a person can be lost in the same way when there are several processes. Such a stream then shows only the ids of new messages, each request for a text is refused, and the stream ends after one hour at the latest. Each process has one more connection for this, which is not in the number of `pool_max_conns`.
 
 The address `/api/v1/stream` has the signals as server-sent events. All pages of the site in one browser share one stream: a page that the person can see holds it, and it tells the others. A script listens to the event `live` of the document. The kind `ready` means that the page can have missed something and must look once.
 

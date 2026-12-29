@@ -40,6 +40,7 @@ type Channel struct {
 	Closed  bool   `json:"closed,omitzero"`  // some members cannot see it
 	Rights  Rights `json:"rights"`           // of the viewer in this channel
 	Since   id.ID  `json:"-"`                // the id of the moment when the viewer joined the group, zero for a person who is not in it
+	Members int    `json:"-"`                // how many people the group has
 }
 
 // Audience is for a text in the channel that each person may read who sees the channel.
@@ -61,8 +62,8 @@ type channel struct {
 	Own     bool
 }
 
-func (c channel) show(r Rights, since id.ID) Channel {
-	return Channel{c.ID, c.Grp, c.Name, c.About, c.Kind, c.Heading, c.Own, r, since}
+func (c channel) show(r Rights, since id.ID, members int) Channel {
+	return Channel{ID: c.ID, Group: c.Grp, Name: c.Name, About: c.About, Kind: c.Kind, Heading: c.Heading, Closed: c.Own, Rights: r, Since: since, Members: members}
 }
 
 const channelColumns = "id, grp, name, about, kind, heading, place, own"
@@ -244,7 +245,7 @@ func (s *Service) Channels(ctx context.Context, v access.Viewer, group id.ID) (o
 		rules, err := rulesOf(tx, group)
 		for _, c := range all {
 			if r := g.inChannel(me, v.User, c, rules[c.ID]); r.Has(View) {
-				out = append(out, c.show(r, me.since))
+				out = append(out, c.show(r, me.since, g.Members))
 			}
 		}
 		return err
@@ -264,7 +265,7 @@ func (s *Service) Channel(ctx context.Context, v access.Viewer, ch id.ID) (c Cha
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
 		x, err := look(tx, v, ch)
 		if err == nil {
-			c = x.c.show(x.rights, x.me.since)
+			c = x.c.show(x.rights, x.me.since, x.g.Members)
 		}
 		return err
 	})
@@ -423,7 +424,7 @@ func (s *Service) channelled(tx *db.Tx, v access.Viewer, c channel, what string)
 }
 
 func (s *Service) channelEvent(tx *db.Tx, c channel, actor id.ID, what string) error {
-	return event.Append(tx, event.Event{Kind: "channel." + what, Actor: actor, Object: ref.Of(ref.Channel, c.ID), About: []ref.Ref{ref.Of(ref.Group, c.Grp)}, Audience: c.show(0, 0).Audience(), At: s.now()}, nil)
+	return event.Append(tx, event.Event{Kind: "channel." + what, Actor: actor, Object: ref.Of(ref.Channel, c.ID), About: []ref.Ref{ref.Of(ref.Group, c.Grp)}, Audience: c.show(0, 0, 0).Audience(), At: s.now()}, nil)
 }
 
 // ChannelChange has the new values of a channel. A nil or empty value does not change.
@@ -707,7 +708,7 @@ func (s *Service) settle(tx *db.Tx, c *channel, rules []Rule) error {
 		if _, err := tx.Exec("UPDATE group_channel SET own = ? WHERE id = ?", own, c.ID); err != nil {
 			return err
 		}
-		if err := s.shift(tx, c.ID, c.show(0, 0).Audience()); err != nil {
+		if err := s.shift(tx, c.ID, c.show(0, 0, 0).Audience()); err != nil {
 			return err
 		}
 	}

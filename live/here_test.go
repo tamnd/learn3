@@ -18,10 +18,9 @@ func TestHere(t *testing.T) {
 	var clock atomic.Int64
 	clock.Store(1_800_000_000)
 	s := start(t, dbtest.SQLite(t), live.Options{Now: func() time.Time { return time.Unix(clock.Load(), 0) }})
-	ctx := t.Context()
 	come := func(space, person id.ID) {
 		t.Helper()
-		if err := s.hub.Come(ctx, space, person); err != nil {
+		if err := s.hub.Come(space, person); err != nil {
 			t.Fatal(err)
 		}
 		clock.Add(1)
@@ -49,7 +48,7 @@ func TestHere(t *testing.T) {
 	here(7, 1, 2) // the one who was away for a while is the last one
 
 	come(8, 1)
-	if err := s.hub.Leave(ctx, 1); err != nil {
+	if err := s.hub.Leave(1); err != nil {
 		t.Fatal(err)
 	}
 	here(7, 2)
@@ -64,10 +63,10 @@ func TestSay(t *testing.T) {
 		s := start(t, d, live.Options{})
 		one, two := s.stream("user=61&space=67"), s.stream("user=62&space=67")
 		if err := errors.Join(
-			s.hub.Come(t.Context(), 67, 61),
-			s.hub.Leave(t.Context(), 61),
-			s.hub.Say(t.Context(), live.Signal{Space: 67, Kind: "a"}),
-			s.hub.Say(t.Context(), live.Signal{Person: 62, Kind: "b", Data: 1}),
+			s.hub.Come(67, 61),
+			s.hub.Leave(61),
+			s.hub.Say(live.Signal{Space: 67, Kind: "a"}),
+			s.hub.Say(live.Signal{Person: 62, Kind: "b", Data: 1}),
 		); err != nil {
 			t.Fatal(err)
 		}

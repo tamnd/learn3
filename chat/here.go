@@ -39,16 +39,8 @@ func (s *Service) Here(ctx context.Context, v access.Viewer, space, topic id.ID)
 	if p.Since == 0 {
 		return nil, errPlace // a person who only looks
 	}
-	if !p.Direct() {
-		n := MaxHere + 1
-		if s.opt.Crowd != nil {
-			if n, err = s.opt.Crowd(ctx, v, space); err != nil {
-				return nil, err
-			}
-		}
-		if n > MaxHere {
-			return nil, errMany
-		}
+	if !p.Direct() && (p.Crowd == 0 || p.Crowd > MaxHere) {
+		return nil, errMany
 	}
 	hub := s.opt.Live()
 	shown, err := s.Shown(ctx, v)
@@ -56,7 +48,7 @@ func (s *Service) Here(ctx context.Context, v access.Viewer, space, topic id.ID)
 		return nil, err
 	}
 	if shown {
-		if err := hub.Come(ctx, space, v.User); err != nil {
+		if err := hub.Come(space, v.User); err != nil {
 			return nil, err
 		}
 		if topic != 0 && p.Rights.Write && s.typing.Person(v.User, 1) == nil {
@@ -101,13 +93,13 @@ func (s *Service) tellWrites(ctx context.Context, hub *live.Hub, v access.Viewer
 	}
 	data := Writes{t.ID, v.User}
 	if !p.Direct() {
-		return hub.Say(ctx, live.Signal{Space: p.Audience.Space, Kind: WritesKind, Data: data})
+		return hub.Say(live.Signal{Space: p.Audience.Space, Kind: WritesKind, Data: data})
 	}
 	for _, x := range p.People {
 		if x.ID == v.User {
 			continue
 		}
-		if err := hub.Say(ctx, live.Signal{Person: x.ID, Kind: WritesKind, Data: data}); err != nil {
+		if err := hub.Say(live.Signal{Person: x.ID, Kind: WritesKind, Data: data}); err != nil {
 			return err
 		}
 	}
@@ -139,5 +131,5 @@ func (s *Service) Show(ctx context.Context, v access.Viewer, yes bool) error {
 	if err != nil || yes || s.opt.Live == nil {
 		return err
 	}
-	return s.opt.Live().Leave(ctx, v.User)
+	return s.opt.Live().Leave(v.User)
 }

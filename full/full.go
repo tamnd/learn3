@@ -499,9 +499,6 @@ func New(opt Options) (*Site, error) {
 			return passed(bell, tx, person, marks)
 		}
 		o.Live = func() *live.Hub { return app.Live() }
-		if groups != nil {
-			o.Crowd = crowd(groups)
-		}
 		if letters != nil {
 			o.Sent, o.Deleted = letters.Sent, letters.Deleted
 		}

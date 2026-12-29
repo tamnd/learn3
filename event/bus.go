@@ -18,6 +18,7 @@ const (
 	batch    = 100
 	lease    = 30 * time.Second
 	maxTries = 20
+	rest     = 100 * time.Millisecond // between two looks of a reader on a busy site
 )
 
 // Bus brings events to readers.
@@ -75,11 +76,7 @@ func (b *Bus) Run(ctx context.Context) error {
 func (b *Bus) release() {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	err := b.db.Write(ctx, func(tx *db.Tx) error {
-		_, err := tx.Exec("UPDATE event_reader SET holder = '', until = 0 WHERE holder = ?", b.holder)
-		return err
-	})
-	if err != nil {
+	if _, err := b.db.Exec(ctx, "UPDATE event_reader SET holder = '', until = 0 WHERE holder = ?", b.holder); err != nil {
 		b.log.Warn("event: release the readers", "err", err)
 	}
 }
@@ -87,7 +84,7 @@ func (b *Bus) release() {
 func (b *Bus) follow(ctx context.Context, r *reader) {
 	for ctx.Err() == nil {
 		// Take the channel before the read, so that an event between the two wakes this loop.
-		changed := b.db.Changed(topic)
+		start, changed := time.Now(), b.db.Changed(topic)
 		more, wait, err := b.step(ctx, r)
 		if err != nil && ctx.Err() == nil {
 			b.log.Error("event: reader stopped for a moment", "reader", r.name, "err", err)
@@ -104,6 +101,11 @@ func (b *Bus) follow(ctx context.Context, r *reader) {
 		select {
 		case <-ctx.Done():
 		case <-changed:
+			// On a busy site the reader takes the events of a short time together. The first event after a quiet time does not wait.
+			select {
+			case <-ctx.Done():
+			case <-time.After(time.Until(start.Add(rest))):
+			}
 		case <-time.After(wait):
 		}
 	}
@@ -194,20 +196,21 @@ func (b *Bus) take(ctx context.Context, name string) (pos position, ok bool, err
 			return pos, false, nil
 		}
 	}
-	err = b.db.Write(ctx, func(tx *db.Tx) error {
-		ok = false
-		if _, err := tx.Exec("INSERT INTO event_reader (name, xid, seq, tries, holder, until) VALUES (?, 0, 0, 0, '', 0) ON CONFLICT (name) DO NOTHING", name); err != nil {
-			return err
+	// Many readers write at the same time into this small table. In transactions of Write, Postgres sees collisions between them that are not there.
+	if len(list) == 0 {
+		if _, err := b.db.Exec(ctx, "INSERT INTO event_reader (name, xid, seq, tries, holder, until) VALUES (?, 0, 0, 0, '', 0) ON CONFLICT (name) DO NOTHING", name); err != nil {
+			return pos, false, err
 		}
-		n, err := tx.Exec("UPDATE event_reader SET holder = ?, until = ? WHERE name = ? AND (holder = ? OR holder = '' OR until <= ?)", b.holder, now.Add(lease), name, b.holder, now)
-		if err != nil || n == 0 {
-			return err
-		}
-		ok = true
+	}
+	n, err := b.db.Exec(ctx, "UPDATE event_reader SET holder = ?, until = ? WHERE name = ? AND (holder = ? OR holder = '' OR until <= ?)", b.holder, now.Add(lease), name, b.holder, now)
+	if err != nil || n == 0 {
+		return pos, false, err
+	}
+	err = b.db.Read(ctx, func(tx *db.Tx) (err error) {
 		pos, err = tx.One[position](q, name)
 		return err
 	})
-	return pos, ok, err
+	return pos, err == nil, err
 }
 
 // read returns the next events. On Postgres, an event of a later transaction can commit first. So the order is the transaction and then the number, and events wait until all older transactions have ended.
@@ -229,13 +232,11 @@ func (b *Bus) save(ctx context.Context, name string, pos position, needed bool) 
 	if !needed {
 		return nil
 	}
-	return b.db.Write(ctx, func(tx *db.Tx) error {
-		n, err := tx.Exec("UPDATE event_reader SET xid = ?, seq = ?, tries = ? WHERE name = ? AND holder = ?", pos.XID, pos.Seq, pos.Tries, name, b.holder)
-		if err == nil && n == 0 {
-			return errLost
-		}
-		return err
-	})
+	n, err := b.db.Exec(ctx, "UPDATE event_reader SET xid = ?, seq = ?, tries = ? WHERE name = ? AND holder = ?", pos.XID, pos.Seq, pos.Tries, name, b.holder)
+	if err == nil && n == 0 {
+		return errLost
+	}
+	return err
 }
 
 func (b *Bus) fail(ctx context.Context, name string, seq int64, cause error) error {

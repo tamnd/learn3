@@ -69,6 +69,9 @@ type Place struct {
 	// People has the people of a conversation, and it is empty for a channel. A conversation has one topic, without a name. Its signals go to these people, because nobody else can know that it is there.
 	People []access.Person
 
+	// Crowd is how many people a channel is for. When it is zero or more than MaxHere, nobody sees who is there.
+	Crowd int
+
 	// Waiting says that the viewer wrote in a conversation and nobody accepted it until now. The viewer then has no right to write.
 	Waiting bool
 }
@@ -131,9 +134,6 @@ type Options struct {
 
 	// Live returns the hub that knows who has a chat open. Without it, nobody sees who is there and who writes.
 	Live func() *live.Hub
-
-	// Crowd returns how many people a channel is for. When there are more than MaxHere, nobody sees who is there. Without it, only conversations show it.
-	Crowd func(ctx context.Context, v access.Viewer, channel id.ID) (int, error)
 
 	// Pace is the speed of a person. A message uses 1. The default is 30 in a minute, and 30 at once.
 	Pace *pace.Limiter

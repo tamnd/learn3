@@ -2,7 +2,6 @@ package live
 
 import (
 	"cmp"
-	"context"
 	"maps"
 	"slices"
 	"time"
@@ -17,13 +16,13 @@ const Stay = 90 * time.Second
 type visit struct{ since, last time.Time }
 
 // Come says that a person looks at a space now. It works only while the hub runs.
-func (h *Hub) Come(ctx context.Context, space, person id.ID) error {
-	return h.tell(ctx, message{Here: space, Person: person})
+func (h *Hub) Come(space, person id.ID) error {
+	return h.tell(message{Here: space, Person: person})
 }
 
 // Leave says that a person is in no space any more.
-func (h *Hub) Leave(ctx context.Context, person id.ID) error {
-	return h.tell(ctx, message{Person: person, Away: true})
+func (h *Hub) Leave(person id.ID) error {
+	return h.tell(message{Person: person, Away: true})
 }
 
 // Here returns the people who are in a space now, with the one who is there for the longest time first. After the start of a process the list needs a moment until it is complete.
@@ -37,20 +36,20 @@ func (h *Hub) Here(space id.ID) []id.ID {
 }
 
 // Say sends a signal at once, about something that the database does not have, as a person who writes.
-func (h *Hub) Say(ctx context.Context, s Signal) error {
+func (h *Hub) Say(s Signal) error {
 	m, err := s.message()
 	if err != nil {
 		return err
 	}
-	return h.tell(ctx, m)
+	return h.tell(m)
 }
 
-func (h *Hub) tell(ctx context.Context, m message) error {
+func (h *Hub) tell(m message) error {
 	text, err := m.text()
 	if err != nil {
 		return err
 	}
-	return h.db.Tell(ctx, channel, text)
+	return h.db.Tell(channel, text)
 }
 
 // come keeps a visit, and sometimes it takes the old ones away. The caller holds the lock.

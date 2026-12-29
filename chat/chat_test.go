@@ -333,6 +333,28 @@ func TestNonce(t *testing.T) {
 	})
 }
 
+// TestLateID holds the writer of the database while a person sends a message. The message must get its id after the wait, or an open page can look past it.
+func TestLateID(t *testing.T) {
+	w := start(t, dbtest.SQLite(t, sets...))
+	var before id.ID
+	sent := make(chan Message, 1)
+	w.ok(w.d.Write(w.ctx, func(*db.Tx) error {
+		go func() {
+			m, err := w.Send(w.ctx, as(kim), talk, Draft{Name: "Rank", Text: "late"})
+			if err != nil {
+				t.Error(err)
+			}
+			sent <- m
+		}()
+		time.Sleep(200 * time.Millisecond)
+		before = w.opt.IDs.Next()
+		return nil
+	}))
+	if m := <-sent; m.ID < before {
+		t.Errorf("the id %v is older than %v", m.ID, before)
+	}
+}
+
 // TestTogether lets people write in a new topic at the same moment.
 func TestTogether(t *testing.T) {
 	each(t, func(w *world) {

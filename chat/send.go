@@ -130,9 +130,9 @@ func (s *Service) send(ctx context.Context, v access.Viewer, p Place, author id.
 	if len(d.Nonce) > MaxNonce || !utf8.ValidString(d.Nonce) || strings.ContainsRune(d.Nonce, 0) {
 		return m, errs.Field("nonce", "the nonce is a word of at most %d bytes", MaxNonce)
 	}
-	m = messageRow{ID: s.opt.IDs.Next(), Space: p.ID, Author: author, Reply: d.Reply, Body: text, HTML: html, HTMLVersion: doc.Version, Version: 1}
+	m = messageRow{Space: p.ID, Author: author, Reply: d.Reply, Body: text, HTML: html, HTMLVersion: doc.Version, Version: 1}
 	if d.Nonce == "" {
-		d.Nonce = m.ID.String()
+		d.Nonce = s.opt.IDs.Next().String()
 	}
 	var old []messageRow
 	if err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
@@ -160,7 +160,13 @@ func (s *Service) send(ctx context.Context, v access.Viewer, p Place, author id.
 	if err := s.opt.Pace.Person(author, 1); err != nil {
 		return m, err
 	}
-	err = s.db.Write(ctx, func(tx *db.Tx) error {
+	write := s.db.WriteLocked
+	if p.Direct() {
+		write = s.db.Write // Sent reads the tables of another feature
+	}
+	err = write(ctx, func(tx *db.Tx) error {
+		// The wait for the writer can be long, so the id comes after it. A page looks back only some seconds for a message with an older id than the last one.
+		m.ID = s.opt.IDs.Next()
 		if first != nil {
 			if err := first(tx); err != nil {
 				return err
@@ -188,10 +194,11 @@ func (s *Service) send(ctx context.Context, v access.Viewer, p Place, author id.
 				return err
 			}
 		}
-		if _, err := tx.Exec("INSERT INTO chat_message (id, space, topic, author, reply, body, html, html_v, nonce, version, edited, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0)",
+		if _, err := tx.Exec("INSERT INTO chat_message (id, space, topic, author, reply, body, html, html_v, nonce, version, edited, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0) ON CONFLICT (author, nonce) DO NOTHING",
 			m.ID, m.Space, m.Topic, m.Author, m.Reply, m.Body, m.HTML, m.HTMLVersion, d.Nonce); err != nil {
 			return err
 		}
+		// This also holds the topic. When somebody moved or deleted it at this moment, the transaction runs again.
 		if _, err := tx.Exec("UPDATE chat_topic SET messages = messages + 1, last = CASE WHEN last < ? THEN ? ELSE last END, moved = 0 WHERE id = ?", m.ID, m.ID, t.ID); err != nil {
 			return err
 		}
@@ -249,14 +256,14 @@ func sent(tx *db.Tx, m messageRow, nonce string) ([]messageRow, error) {
 	return old, err
 }
 
-// hold checks that a space is still as the viewer saw it a moment before. When the channel was closed or deleted since then, the message must not go into it. The transactions of the database are serial, so nothing changes until the end of this one.
+// hold checks that a space is still as the viewer saw it a moment before. When the channel was closed or deleted since then, the message must not go into it. The row is held, so it does not change until the end of this transaction.
 func hold(tx *db.Tx, p Place) error {
-	is, err := tx.All[access.Audience]("SELECT aud, aud_id FROM chat_space WHERE id = ?", p.ID)
+	is, err := tx.All[access.Audience]("SELECT aud, aud_id FROM chat_space WHERE id = ? {{hold}}", p.ID)
 	if err != nil {
 		return err
 	}
 	if len(is) == 0 {
-		_, err = tx.Exec("INSERT INTO chat_space (id, aud, aud_id) VALUES (?, ?, ?)", p.ID, p.Audience.Level, p.Audience.Space)
+		_, err = tx.Exec("INSERT INTO chat_space (id, aud, aud_id) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING", p.ID, p.Audience.Level, p.Audience.Space)
 		return err
 	}
 	if is[0] != p.Audience {
@@ -283,7 +290,7 @@ func (s *Service) enter(tx *db.Tx, person id.ID, p Place, to target) (topicRow, 
 		return t, errs.New(errs.Denied, "you cannot start a topic in this channel")
 	}
 	t = topicRow{ID: s.opt.IDs.Next(), Space: p.ID, Author: person, Name: to.name, About: to.about, Day: to.day}
-	_, err = tx.Exec("INSERT INTO chat_topic (id, space, author, name, about, day, mark, messages, last, resolved) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0)", t.ID, t.Space, t.Author, t.Name, t.About, t.Day, to.mark)
+	_, err = tx.Exec("INSERT INTO chat_topic (id, space, author, name, about, day, mark, messages, last, resolved) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0) ON CONFLICT (space, mark) DO NOTHING", t.ID, t.Space, t.Author, t.Name, t.About, t.Day, to.mark)
 	return t, err
 }
 

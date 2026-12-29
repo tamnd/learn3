@@ -21,13 +21,13 @@ import (
 	"github.com/tamnd/learn3/errs"
 )
 
-func init() { db.Register("sqlite", driver{}) }
+func init() { db.Register("sqlite", engine{}) }
 
-type driver struct{}
+type engine struct{}
 
-func (driver) Dialect() db.Dialect { return dialect{} }
+func (engine) Dialect() db.Dialect { return dialect{} }
 
-func (driver) Open(ctx context.Context, addr string) (read, write *sql.DB, err error) {
+func (engine) Open(ctx context.Context, addr string) (read, write *sql.DB, err error) {
 	file, query, _ := strings.Cut(strings.TrimPrefix(addr, "sqlite:"), "?")
 	if file == "" || file == ":memory:" {
 		return nil, nil, errors.New("the address needs a file, as sqlite:learn3.db")
@@ -66,10 +66,11 @@ func (driver) Open(ctx context.Context, addr string) (read, write *sql.DB, err e
 func open(ctx context.Context, file, lock string, pragmas []string) (*sql.DB, error) {
 	q := url.Values{"_txlock": {lock}, "_pragma": pragmas}
 	u := url.URL{Scheme: "file", Opaque: (&url.URL{Path: file}).EscapedPath(), RawQuery: q.Encode()}
-	d, err := sql.Open("sqlite", u.String())
+	c, err := connect(u.String())
 	if err != nil {
 		return nil, err
 	}
+	d := sql.OpenDB(c)
 	if err := d.PingContext(ctx); err != nil {
 		d.Close()
 		return nil, err
@@ -88,6 +89,8 @@ func (dialect) Rewrite(q string) string {
 			return "IN (SELECT value FROM json_each(?))"
 		case "rows ids":
 			return "(SELECT value AS v FROM json_each(?))"
+		case "hold":
+			return "" // there is only one writer
 		}
 		return "{{" + name + "}}"
 	})
@@ -126,7 +129,7 @@ func (dialect) Translate(err error) error {
 
 // Backup writes a complete copy of the open database to a new file. The server can continue to run.
 func Backup(ctx context.Context, addr, to string) error {
-	r, w, err := driver{}.Open(ctx, addr)
+	r, w, err := engine{}.Open(ctx, addr)
 	if err != nil {
 		return err
 	}

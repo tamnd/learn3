@@ -2,7 +2,6 @@ package chat
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -21,12 +20,11 @@ import (
 // near is a world whose pages say who is there.
 type near struct {
 	*world
-	got   chan string // the signals that a person writes
-	crowd int
+	got chan string // the signals that a person writes
 }
 
 func withHub(t *testing.T) *near {
-	n := &near{world: start(t, dbtest.SQLite(t, sets...)), got: make(chan string, 10), crowd: MaxHere}
+	n := &near{world: start(t, dbtest.SQLite(t, sets...)), got: make(chan string, 10)}
 	hub := live.NewHub(n.d, live.Options{Log: slog.New(slog.DiscardHandler)})
 	go func() { _ = hub.Run(t.Context()) }()
 	ready := make(chan bool)
@@ -42,8 +40,16 @@ func withHub(t *testing.T) *near {
 		time.Sleep(time.Millisecond)
 	}
 	n.opt.Live = func() *live.Hub { return hub }
-	n.opt.Crowd = func(context.Context, access.Viewer, id.ID) (int, error) { return n.crowd, nil }
+	n.of(MaxHere)
 	return n
+}
+
+// of gives the channels a number of people.
+func (n *near) of(crowd int) {
+	for at, p := range n.places {
+		p.Crowd = crowd
+		n.places[at] = p
+	}
 }
 
 // finds says that a person has a space open, and checks who else is there.
@@ -124,10 +130,10 @@ func TestHere(t *testing.T) {
 	}
 
 	// A large group does not show it.
-	n.crowd = MaxHere + 1
+	n.of(MaxHere + 1)
 	_, err := n.Here(n.ctx, as(kim), talk, 0)
 	n.kind(errs.Off, err)
-	n.opt.Crowd = nil
+	n.of(0)
 	_, err = n.Here(n.ctx, as(kim), talk, 0)
 	n.kind(errs.Off, err)
 	n.opt.Live = nil
@@ -138,10 +144,10 @@ func TestHere(t *testing.T) {
 // TestHereDirect has a conversation, which shows only the people who are in it.
 func TestHereDirect(t *testing.T) {
 	n := withHub(t)
-	n.opt.Crowd = nil
+	n.of(0)
 	n.private()
 	n.finds(lan, talk, 0)
-	n.ok(n.opt.Live().Come(n.ctx, talk, minh))
+	n.ok(n.opt.Live().Come(talk, minh))
 	topic := n.say(kim, "", "Hello").Topic
 	n.finds(kim, talk, topic, "lan")
 	n.writes(fmt.Sprintf(`{"person":"%v"`, lan))
