@@ -42,6 +42,9 @@ type Options struct {
 	// MaxBody is the largest body of a request in bytes, 1 MB when zero. A route can have its own limit.
 	MaxBody int64
 
+	// Share prepares the context of a GET request, so that all services read in one transaction. It is db.DB.Share. The Mux calls done when the answer begins, so a slow client or an open stream does not keep a connection to the database.
+	Share func(ctx context.Context) (shared context.Context, done func())
+
 	// ErrorURL is the start of the type of a problem, as "https://learn3.example.org/errors/".
 	ErrorURL string
 }

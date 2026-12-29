@@ -9,10 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The guide `docs/start.md` installs a site on a server in 15 minutes, with HTTPS, a backup and an update.
 - The guide `docs/library.md` puts one feature into your own Go program with your own accounts. The program `examples/notes` shows it with the notes.
 - The page `docs/versions.md` says which names of the Go packages, of the API and of the program stay the same from version 1.0. Lists of these names are in the repository, and a test compares them with the code.
+- `db.DB.Share` gives a context whose reads use one transaction. With `httpx.Options.Share`, a `Mux` uses it for each `GET` request, and an app does this by itself.
 - Each operation in the OpenAPI document has a name, as `get_posts_id_talk`. A program that writes a client from the document uses it.
 
 ### Changed
 
+- All parts of a page now read in one transaction, and the same question goes to the database one time. A topic of a chat sends 24 queries and not 53.
 - The lists of members, requests, removed people and actions of a group take `before` and not `page`, as all other lists of the API.
 - In the OpenAPI document, the name of a type begins with its package, as `chat_Message`. Before this, a new type could change the name of an old one.
 

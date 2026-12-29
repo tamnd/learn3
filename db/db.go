@@ -130,16 +130,23 @@ func (d *DB) Read(ctx context.Context, fn func(*Tx) error) error {
 		if err := d.alone(1, true); err != nil {
 			return err
 		}
-		return fn(&Tx{ctx: ctx, tx: t, db: d})
+		return fn(&Tx{ctx: ctx, tx: t.Tx, db: d, open: t})
 	}
-	return d.begin(ctx, func(t *sql.Tx) error { return fn(&Tx{ctx: ctx, tx: t, db: d}) })
+	return d.begin(ctx, func(t *opened) error { return fn(&Tx{ctx: ctx, tx: t.Tx, db: d, open: t}) })
+}
+
+// opened is a transaction that only reads.
+type opened struct {
+	*sql.Tx
+	failed bool          // a statement had an error, and after it Postgres refuses all others in this transaction
+	kept   map[asked]any // the answers of the transaction of Share, and nil in the others
 }
 
 type snapshot struct{ of *DB }
 
 // shared returns the transaction of a Snapshot, or nil.
-func (d *DB) shared(ctx context.Context) *sql.Tx {
-	t, _ := ctx.Value(snapshot{d}).(*sql.Tx)
+func (d *DB) shared(ctx context.Context) *opened {
+	t, _ := ctx.Value(snapshot{d}).(*opened)
 	return t
 }
 
@@ -150,27 +157,40 @@ func (d *DB) Snapshot(ctx context.Context, fn func(context.Context) error) error
 	if d.shared(ctx) != nil {
 		return fn(ctx)
 	}
-	return d.begin(ctx, func(t *sql.Tx) error { return fn(context.WithValue(ctx, snapshot{d}, t)) })
+	return d.begin(ctx, func(t *opened) error { return fn(context.WithValue(ctx, snapshot{d}, t)) })
 }
 
-// begin runs fn in a new transaction that only reads.
-func (d *DB) begin(ctx context.Context, fn func(*sql.Tx) error) error {
+// begin runs fn in a transaction that only reads: the one of Share, or a new one.
+func (d *DB) begin(ctx context.Context, fn func(*opened) error) error {
 	if err := d.alone(2, false); err != nil {
 		return err
 	}
+	if s := d.sharing(ctx); s != nil {
+		if ok, err := s.read(ctx, fn); ok {
+			return err
+		}
+	}
+	t, err := d.open(ctx)
+	if err != nil {
+		return err
+	}
+	defer t.Rollback()
+	if err := fn(t); err != nil {
+		return err
+	}
+	return d.commit(ctx, t.Tx)
+}
+
+func (d *DB) open(ctx context.Context) (*opened, error) {
 	opt := &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead}
 	if d.read != d.write {
 		opt.Isolation = sql.LevelDefault
 	}
 	t, err := d.read.BeginTx(ctx, opt)
 	if err != nil {
-		return d.dialect.Translate(err)
+		return nil, d.dialect.Translate(err)
 	}
-	defer t.Rollback()
-	if err := fn(t); err != nil {
-		return err
-	}
-	return d.commit(ctx, t)
+	return &opened{Tx: t}, nil
 }
 
 const (
@@ -201,9 +221,16 @@ func (d *DB) run(ctx context.Context, level sql.IsolationLevel, fn func(*Tx) err
 	if err := d.alone(2, false); err != nil {
 		return err
 	}
+	s := d.sharing(ctx)
+	if s != nil {
+		s.pause()
+	}
 	start := time.Now()
 	for try := 1; ; try++ {
 		after, err := d.try(ctx, level, fn, try > 3)
+		if s != nil {
+			s.pause() // another goroutine can have started a transaction that does not see this write
+		}
 		if err == nil {
 			for _, f := range after {
 				f()
@@ -256,6 +283,10 @@ func (d *DB) Exec(ctx context.Context, query string, args ...any) (int64, error)
 	}
 	if err := d.alone(1, false); err != nil {
 		return 0, err
+	}
+	if s := d.sharing(ctx); s != nil {
+		s.pause()
+		defer s.pause() // another goroutine can have started a transaction that does not see this write
 	}
 	done, err := d.wait(ctx)
 	if err != nil {
@@ -372,6 +403,7 @@ type Tx struct {
 	ctx    context.Context
 	tx     *sql.Tx
 	db     *DB
+	open   *opened // nil in a transaction that writes
 	writes bool
 	after  []func()
 	lost   error // of a query whose caller did not read all rows
@@ -406,6 +438,9 @@ func (t *Tx) Exec(query string, args ...any) (int64, error) {
 func (t *Tx) Raw() *sql.Tx { return t.tx }
 
 func (t *Tx) fail(query string, err error) error {
+	if t.open != nil {
+		t.open.failed = true
+	}
 	err = t.db.dialect.Translate(err)
 	if errs.KindOf(err) != errs.Internal || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err

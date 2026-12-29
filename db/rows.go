@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"iter"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -143,6 +144,12 @@ func (t *Tx) Rows[T any](query string, args ...any) iter.Seq2[T, error] {
 
 // All returns all rows of a query.
 func (t *Tx) All[T any](query string, args ...any) ([]T, error) {
+	key, keeps := t.asks[T](query, true, args)
+	if keeps {
+		if had, ok := t.open.kept[key].([]T); ok {
+			return slices.Clone(had), nil
+		}
+	}
 	var out []T
 	for v, err := range t.Rows[T](query, args...) {
 		if err != nil {
@@ -150,11 +157,20 @@ func (t *Tx) All[T any](query string, args ...any) ([]T, error) {
 		}
 		out = append(out, v)
 	}
+	if keeps && len(out) <= keepRows {
+		t.open.kept[key] = slices.Clone(out)
+	}
 	return out, nil
 }
 
 // One returns the first row of a query. With no row, the error is of the kind errs.NotFound.
 func (t *Tx) One[T any](query string, args ...any) (T, error) {
+	key, keeps := t.asks[T](query, false, args)
+	if keeps {
+		if had, ok := t.open.kept[key].(T); ok {
+			return had, nil
+		}
+	}
 	var out T
 	err := errs.New(errs.NotFound, "not found")
 	for v, e := range t.Rows[T](query, args...) {
@@ -163,6 +179,9 @@ func (t *Tx) One[T any](query string, args ...any) (T, error) {
 	}
 	if t.lost != nil {
 		return out, t.lost
+	}
+	if keeps && err == nil {
+		t.open.kept[key] = out
 	}
 	return out, err
 }

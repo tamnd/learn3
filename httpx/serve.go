@@ -49,8 +49,12 @@ func (m *Mux) Handler() http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		in := &requestInfo{id: strings.ToLower(rand.Text()[:13]), client: m.client(r)}
-		r = r.WithContext(context.WithValue(r.Context(), infoKey{}, in))
-		w := &writer{ResponseWriter: rw}
+		ctx, w := context.WithValue(r.Context(), infoKey{}, in), &writer{ResponseWriter: rw, begins: func() {}}
+		if m.opt.Share != nil && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			ctx, w.begins = m.opt.Share(ctx)
+			defer w.begins()
+		}
+		r = r.WithContext(ctx)
 		w.Header().Set("X-Request-Id", in.id)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		defer func() {
@@ -126,8 +130,9 @@ func (m *Mux) log(r *http.Request, w *writer, in *requestInfo, d time.Duration) 
 
 type writer struct {
 	http.ResponseWriter
-	code int
-	n    int64
+	begins func() // called before each part of the answer
+	code   int
+	n      int64
 }
 
 func (w *writer) status() int {
@@ -138,6 +143,7 @@ func (w *writer) status() int {
 }
 
 func (w *writer) WriteHeader(c int) {
+	w.begins()
 	if w.code == 0 && c >= 200 {
 		w.code = c
 	}
@@ -145,6 +151,7 @@ func (w *writer) WriteHeader(c int) {
 }
 
 func (w *writer) Write(b []byte) (int, error) {
+	w.begins()
 	if w.code == 0 {
 		w.code = http.StatusOK
 	}
@@ -153,7 +160,16 @@ func (w *writer) Write(b []byte) (int, error) {
 	return n, err
 }
 
-// Unwrap lets http.ResponseController flush a stream.
+// FlushError is for http.ResponseController.
+func (w *writer) FlushError() error {
+	w.begins()
+	if w.code == 0 {
+		w.code = http.StatusOK
+	}
+	return http.NewResponseController(w.ResponseWriter).Flush()
+}
+
+// Unwrap is for the other methods of http.ResponseController.
 func (w *writer) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (m *Mux) client(r *http.Request) netip.Addr {
