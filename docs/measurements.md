@@ -123,3 +123,27 @@ A tie of only the chapter is weak, because a chapter has 7 concepts in the middl
 With this rule, about 66 percent of the exercises and 73 percent of the checks say something about a concept. The others count only as done. An exercise can name its concepts with the attribute `concepts=` in the pack, and this is the way to better numbers. No exercise of the pack has it yet.
 
 This count does not show that a tie is right for the learner. Only people who use learn3 can show that.
+
+## Many open pages
+
+Each open page holds a stream for the signals of the server. We wanted 10,000 of them in one process with 1 GB of memory, and 200 ms from the moment when a person sends a message to the moment when another person sees it.
+
+The test has 200 groups with 50 people, and each person has one page open. In each group, five of them have the chat open, so their pages also ask for the text of each new message. All others get only the signal. The writers send their messages through the API, and each speed ran for 30 seconds. The machine had 4 cores and also did other work, with a load average of 6 to 14. The program that made the load ran on the same machine, and so did Postgres.
+
+| Messages each second | SQLite: answer to the writer | SQLite: text on the other pages | Postgres 18: answer to the writer | Postgres 18: text on the other pages |
+| --- | --- | --- | --- | --- |
+| 25 | 19 ms, 782 ms | 37 ms, 1,082 ms | 317 ms, 1,382 ms | 536 ms, 2,222 ms |
+| 50 | 117 ms, 632 ms | 219 ms, 1,202 ms | 7 s, 14 s | 11 s, 19 s |
+| 100 | 2.5 s, 4.4 s | 6 s, 10 s | 12 s, 23 s | 17 s, 29 s |
+
+The two numbers are the median and the time that 95 percent of the messages need. The writers wait for each answer, so when the server was too slow they sent less than the table says: 67 messages a second in the last row for SQLite and 42 for Postgres.
+
+**Memory.** The goal holds. The process needs about 100 MB without streams and 560 to 600 MB with 10,000 of them. Under load it had 924 MB at most with SQLite and 979 MB with Postgres.
+
+**Time.** The goal holds only in part. With SQLite, the median is below 200 ms up to 25 messages a second and a little above it at 50. With Postgres it is above the goal at each speed on this machine. At 100 messages a second, both databases have more work than this machine can do. Nothing got lost at any speed: each message was saved, and each signal and each text came to all pages.
+
+25 messages a second are 90,000 in an hour. We expect much less from 10,000 people in study groups, so we did not go on with the speed for now.
+
+The first run of this test found faults that the other tests did not find. On Postgres, all messages waited for one lock, and some of them got an error. Some pages of groups stopped the whole site when many people opened them at the same moment. All of this is repaired.
+
+This test does not show what a quiet machine can do, or a server with the database on another machine. Run it on your own Linux machine with `LEARN3_MEASURE=30s go test -v -run TestLoad ./cmd/learn3`. The program must be allowed to open more than 10,000 files. For Postgres, set `LEARN3_TEST_POSTGRES` to the address of a server for tests.

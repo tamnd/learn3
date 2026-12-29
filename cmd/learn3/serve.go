@@ -51,6 +51,9 @@ func (s *site) Close() error {
 // pictures is the folder in the data folder for the pictures of people.
 const pictures = "files"
 
+// noLimits switches off the limits of speed. Only the tests that measure or kill a server set it.
+var noLimits bool
+
 // open makes the site. The caller closes it.
 func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error) {
 	if err := os.MkdirAll(s.data, 0o700); err != nil {
@@ -79,7 +82,7 @@ func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error
 	}
 	out.Site, err = full.New(full.Options{
 		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url, Mail: letters, Push: pushes,
-		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets, Features: s.parts, Single: s.single,
+		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets, Features: s.parts, Single: s.single, NoLimits: noLimits,
 		More: []learn3.Feature{nightly{s, files, log}},
 	})
 	if err != nil {

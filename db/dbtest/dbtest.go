@@ -41,6 +41,12 @@ func SQLite(t testing.TB, sets ...db.Set) *db.DB {
 // Postgres returns a new schema on the server of Env. The schema is deleted after the test. With no Env, the test is skipped.
 func Postgres(t testing.TB, sets ...db.Set) *db.DB {
 	t.Helper()
+	return open(t, Address(t), sets)
+}
+
+// Address makes a new schema as Postgres does and returns its address, for a test that starts a server of its own.
+func Address(t testing.TB) string {
+	t.Helper()
 	addr := os.Getenv(Env)
 	if addr == "" {
 		t.Skip("set " + Env + " to run this test on Postgres")
@@ -75,7 +81,7 @@ func Postgres(t testing.TB, sets ...db.Set) *db.DB {
 	q.Set("search_path", schema)
 	q.Set("pool_max_conns", "5")
 	u.RawQuery = q.Encode()
-	return open(t, u.String(), sets)
+	return u.String()
 }
 
 func open(t testing.TB, addr string, sets []db.Set) *db.DB {
