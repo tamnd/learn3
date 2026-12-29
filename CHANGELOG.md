@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 - On Postgres, a busy chat could refuse a message with an error of the server, and all messages waited for each other. Now the signals to the open pages go out after the message is saved, and a write that the database stopped three times runs alone.
 - In a very busy chat, an open page could miss a message until the next time it opened, because the message had an older id than one that was already there.
+- On Postgres, some changes gave an error of the server when two of them met, where the site had to try again. The database can send an error after the first row of an answer, and learn3 did not read it.
 
 ## 0.6.6 (2026-12-29)
 

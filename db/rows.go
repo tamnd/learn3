@@ -128,6 +128,10 @@ func (t *Tx) Rows[T any](query string, args ...any) iter.Seq2[T, error] {
 				return
 			}
 			if !yield(v, nil) {
+				// Postgres can send an error after some rows, and the transaction is broken then.
+				if err := rows.Close(); err != nil {
+					t.lost = t.fail(query, err)
+				}
 				return
 			}
 		}
@@ -151,11 +155,16 @@ func (t *Tx) All[T any](query string, args ...any) ([]T, error) {
 
 // One returns the first row of a query. With no row, the error is of the kind errs.NotFound.
 func (t *Tx) One[T any](query string, args ...any) (T, error) {
-	for v, err := range t.Rows[T](query, args...) {
-		return v, err
+	var out T
+	err := errs.New(errs.NotFound, "not found")
+	for v, e := range t.Rows[T](query, args...) {
+		out, err = v, e
+		break
 	}
-	var zero T
-	return zero, errs.New(errs.NotFound, "not found")
+	if t.lost != nil {
+		return out, t.lost
+	}
+	return out, err
 }
 
 // plan says where each column goes.
