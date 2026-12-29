@@ -96,7 +96,7 @@ func (p *people) signIn(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	p.sessions[session] = person
 	p.mu.Unlock()
-	http.SetCookie(w, &http.Cookie{Name: "session", Value: session, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: "session", Value: session, Path: "/", Secure: secure, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 

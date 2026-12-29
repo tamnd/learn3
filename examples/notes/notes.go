@@ -43,11 +43,11 @@ func open(ctx context.Context, d *db.DB, p *people) (*site, error) {
 		return nil, err
 	}
 	// The next two are for the pages. A program that needs only the JSON routes leaves them out.
-	shell, err := ui.New(ui.Options{Name: "My site", People: p.People, Live: learn3.Stream, Insecure: true})
+	shell, err := ui.New(ui.Options{Name: "My site", People: p.People, Live: learn3.Stream, Insecure: !secure})
 	if err != nil {
 		return nil, err
 	}
-	pages, err := noteweb.New(notes, shell, noteweb.Options{URL: "http://" + address})
+	pages, err := noteweb.New(notes, shell, noteweb.Options{URL: base})
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,14 @@ func (s *site) front(w http.ResponseWriter, r *http.Request) {
 	show(w, frontPage, map[string]any{"Name": s.people.name(v.User), "Notes": list.Notes[:min(5, len(list.Notes))]})
 }
 
-const address = "127.0.0.1:8080"
+const (
+	listen = "127.0.0.1:8080"
+
+	// base is the address that people see. When yours begins with https://, a browser sends the cookies only through a safe connection.
+	base = "http://" + listen
+)
+
+var secure = strings.HasPrefix(base, "https://")
 
 func main() {
 	ctx := context.Background()
@@ -105,7 +112,7 @@ func main() {
 		log.Fatal(err)
 	}
 	go func() { log.Fatal(s.app.Run(ctx)) }()
-	log.Printf("the site is at http://%s", address)
-	srv := http.Server{Addr: address, Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second}
+	log.Printf("the site is at %s", base)
+	srv := http.Server{Addr: listen, Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }

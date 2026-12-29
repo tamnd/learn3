@@ -36,7 +36,7 @@ func TestNotes(t *testing.T) {
 		lan.Open("/signin").Press("Lan").Sees("Hello Lan").Misses("Rank")
 		lan.Open(page).Is(http.StatusNotFound)
 		kim.Open(page + "/share").Press("Make a link")
-		lan.Open(strings.TrimPrefix(kim.Copy("new-link"), "http://"+address)).Sees("Kim", "The rank is at most")
+		lan.Open(strings.TrimPrefix(kim.Copy("new-link"), base)).Sees("Kim", "The rank is at most")
 
 		var file bytes.Buffer
 		if err := s.app.Export(t.Context(), 1, &file); err != nil {

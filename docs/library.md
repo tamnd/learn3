@@ -105,7 +105,7 @@ http.ListenAndServe(":8080", mux)
 
 These addresses are for your program to answer:
 
-- `/signin`, where a visitor goes who opens a page for members, and `/signout`, which gets a `POST`. You can give other addresses in `ui.Options`.
+- `/signin`, where a visitor goes who opens a page for members, and `/signout`, which gets a `POST`. You can give other addresses in `ui.Options`. On a site with HTTPS, give your session cookie the attributes `Secure` and `HttpOnly`, as the example does.
 - `/@kim`, the page of a person. The menu and each mention in a text link to it.
 - `/`, which the name of the site links to.
 
