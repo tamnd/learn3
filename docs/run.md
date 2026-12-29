@@ -259,6 +259,8 @@ The server decodes each picture and writes it again in at most two sizes, so not
 
 The server ends open requests when it gets SIGTERM, and then it stops. To update, stop the server, run `learn3 backup`, change the program, run `learn3 migrate` and start the server again. The changes of the database go in one direction only. To go back to an older version, restore the backup too.
 
+You can update from each older version in one step. The tests of each change make a site with the last release of each minor version, update it, and check that the API gives the same data as before. An old site can use SQLite or Postgres.
+
 ## Check a download
 
 Each release has the file `checksums.txt`, a list of dependencies for each file (SBOM), and an attestation that shows which workflow made the file.

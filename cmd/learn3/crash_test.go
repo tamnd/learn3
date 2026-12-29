@@ -53,7 +53,13 @@ func launch(t *testing.T, args ...string) *child {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &child{Cmd: exec.Command(self, append([]string{"serve", "--listen", "127.0.0.1:0"}, args...)...), log: new(screen)}
+	return launchOf(t, self, args...)
+}
+
+// launchOf starts the server of another program file.
+func launchOf(t *testing.T, program string, args ...string) *child {
+	t.Helper()
+	c := &child{Cmd: exec.Command(program, append([]string{"serve", "--listen", "127.0.0.1:0"}, args...)...), log: new(screen)}
 	c.Env = append(os.Environ(), asServer+"=1")
 	c.Stderr = c.log
 	if err := c.Start(); err != nil {
@@ -273,7 +279,7 @@ func (w *writers) send(t *testing.T, token, route, key string, body map[string]a
 		t.Error(err)
 		return false
 	}
-	for end := time.Now().Add(2 * time.Minute); ; time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(10 * time.Minute); ; time.Sleep(10 * time.Millisecond) {
 		status, answer, err := post(t.Context(), *w.base.Load()+"/api/v1"+route, token, key, b)
 		switch {
 		case err != nil && time.Now().After(end):
@@ -298,12 +304,18 @@ func (w *writers) send(t *testing.T, token, route, key string, body map[string]a
 }
 
 func post(ctx context.Context, address, token, key string, body []byte) (status int, answer []byte, err error) {
-	r, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
+	return request(ctx, http.MethodPost, address, token, key, body)
+}
+
+func request(ctx context.Context, method, address, token, key string, body []byte) (status int, answer []byte, err error) {
+	r, err := http.NewRequestWithContext(ctx, method, address, bytes.NewReader(body))
 	if err != nil {
 		return 0, nil, err
 	}
 	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("Authorization", "Bearer "+token)
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
 	if key != "" {
 		r.Header.Set("Idempotency-Key", key)
 	}

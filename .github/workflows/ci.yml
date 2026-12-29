@@ -99,6 +99,38 @@ jobs:
             GOOS="${t%/*}" GOARCH="${t#*/}" go build -trimpath ./...
           done
 
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: learn3
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: the last release of each minor version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/old.sh "$RUNNER_TEMP/old"
+      - name: update a site of each old release
+        env:
+          LEARN3_OLD: ${{ runner.temp }}/old
+          LEARN3_TEST_POSTGRES: postgres://postgres:learn3@127.0.0.1:5432/postgres?sslmode=disable
+        run: go test -v -run '^TestUpgrade$' ./cmd/learn3
+
   vuln:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -116,7 +148,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [lint, test, race, build, vuln]
+    needs: [lint, test, race, upgrade, build, vuln]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
