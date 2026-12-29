@@ -4,7 +4,7 @@ This page has the tests that decided something in the design. Each part says wha
 
 ## Formulas
 
-**All formulas of one large text.** We converted the 592,343 different formulas of the Math 3.0 handbook from TeX to MathML. 14 of them have an error, which is 0.0024 percent. All 14 have a mistake in the source, or a formula inside text, which the converter does not support.
+**All formulas of one large text.** We converted the 592,343 different formulas of the Math 3.0 handbook from TeX to MathML. 14 of them have an error, which is 0.0024 percent. All 14 have a mistake in the source, or a formula inside text, which the converter does not support. One formula takes 6 µs (median), and 95 percent of them are ready in 28 µs.
 
 **Pictures.** We took 300 formulas from the same text by chance, 150 inline and 150 display, and showed them next to KaTeX 0.19.3 in Chromium 161, Firefox 162 and WebKit 27.2. One reader looked for formulas that a person can misread. The limit was 3 percent. Above it, we would send KaTeX to the browser as a second way.
 
@@ -77,9 +77,27 @@ The pack had all volumes of Math 3.0 that have text on 2026-12-28, in English an
 | Memory during the installation | 700 MB at most |
 | The data folder after it | 463 MB in 112,156 files |
 
-One warning is a formula that learn3 cannot show yet. A server with 1 GB of memory is at the limit during the installation, so install the pack on a larger machine or stop other programs first. For reading, the server needs much less. We did not measure the installation with Postgres.
+One warning is a formula that learn3 cannot show yet. A server with 1 GB of memory is at the limit during the installation, so install the pack on a larger machine or stop other programs first. For reading, the server needs much less. With Postgres on the same machine, the installation took 5 to 7 minutes.
 
 Then we took 200 sections at random and compared their words, numbers and formulas with the same places on [math3.tamnd.com](https://math3.tamnd.com). 199 sections were the same. In the last one, the public site shows the source `p^n` in one place and learn3 shows the formula. The comparison reads the text of a page and not its look, and it does not compare the figures.
+
+## Pages and the start
+
+We measured the time that the server needs for a page, with the frame of the page and without the network. The site had the pack of the books above, and the 200 sections came by chance. The reader had 471 notes and 200 attempts in them, and another person had asked 271 questions there. The topic had 50 messages of three people. Each run is 1,000 requests, one after the other. The sections had one run, and the topic had four. The machine had 6 cores and also did other work, with a load average of 7 to 13, and Postgres ran on the same machine.
+
+| Page | Goal for 95 percent | SQLite: median, 95 percent | Postgres 18: median, 95 percent |
+| --- | --- | --- | --- |
+| A section for a visitor | 10 ms | 2.4 ms, 5.7 ms | 7.7 ms, 16.7 ms |
+| A section with notes and marks | 40 ms | 5.7 ms, 11.3 ms | 19.3 ms, 39.4 ms |
+| A topic with 50 messages | 20 ms | 6.9 to 8.0 ms, 18 to 27 ms | 18 to 20 ms, 38 to 59 ms |
+
+The goals for the sections hold with SQLite. With Postgres, the section for a visitor misses its goal, and the one with notes and marks is just inside it. The topic misses its goal with Postgres, and with SQLite it holds in some runs only. A page needs many small queries, and each of them is a message to Postgres and back, which took about 0.4 ms on this machine.
+
+The first measurement was worse, because many parts of a page asked the database the same question. A topic sent 53 queries. Now all parts of a page read in one transaction that keeps the small answers, and a topic sends 24. We ran the old and the new program in turns. With Postgres the median of the old one was 36 to 62 ms, so the new one needs about half of the time. With SQLite the two are too close to see a difference.
+
+This test does not show how the pages do with many readers at the same time, or with Postgres on another machine.
+
+**The start.** We started the program 10 times with the pack installed and waited for the first page of the library. The median is 0.8 s with SQLite and 0.6 s with Postgres, and the slowest start took 1.1 s. The goal is 2 s.
 
 ## Search
 
@@ -147,3 +165,18 @@ The two numbers are the median and the time that 95 percent of the messages need
 The first run of this test found faults that the other tests did not find. On Postgres, all messages waited for one lock, and some of them got an error. Some pages of groups stopped the whole site when many people opened them at the same moment. All of this is repaired.
 
 This test does not show what a quiet machine can do, or a server with the database on another machine. Run it on your own Linux machine with `LEARN3_MEASURE=30s go test -v -run TestLoad ./cmd/learn3`. The program must be allowed to open more than 10,000 files. For Postgres, set `LEARN3_TEST_POSTGRES` to the address of a server for tests.
+
+## Run them yourself
+
+Each goal for speed has a test in the repository. We run them by hand before each minor version. They do not run on the machines of GitHub, because the speed of those changes from run to run. `LEARN3_TEST_POSTGRES` is the address of a Postgres server for tests. Without it, only SQLite is measured. `math.pack` is a pack of a complete subject, with its full path.
+
+| What | Command |
+| --- | --- |
+| Small writes | `go test ./event -run '^$' -bench Write` |
+| Formulas | `LEARN3_FORMULAS=formulas.jsonl go test ./doc/mathml -run TestCorpus -v` |
+| Sections | `LEARN3_MEASURE=math.pack go test ./full -run TestMeasureSections -v -parallel 1 -timeout 40m` |
+| Topics | `LEARN3_MEASURE=1 go test ./full -run TestMeasureTopics -v -parallel 1` |
+| The start | `LEARN3_MEASURE=math.pack go test ./cmd/learn3 -run TestMeasureStart -v -timeout 40m` |
+| Timelines | `LEARN3_MEASURE=5000000 go test ./post -run TestMeasureTimelines -v -timeout 30m` |
+| Search | `LEARN3_MEASURE=1000000 go test ./search -run TestMeasureSearch -v -timeout 90m` |
+| Messages and open pages | `LEARN3_MEASURE=30s go test ./cmd/learn3 -run TestLoad -v` |
