@@ -214,6 +214,8 @@ The server writes a backup each night at 02:40 UTC. A backup is one zip file, as
 
 The server keeps all backups of the last two days, one for each of the last 7 days, and one for each of the last 4 weeks. So the texts of a person who left stay in the backups for up to 4 weeks.
 
+When a person deletes the account, the server writes the id of the account and the time into the file `erased.txt`. This file is in the data folder and also next to the backups. An old backup still has this person. The server reads the file each time it starts, and deletes these accounts again when they are in the database. When one of the two files has a person that the other one does not have, the server adds the person. So keep the file with the backups, and do not change it. The server does not start when it cannot read the file.
+
 The folder is on the same disk as the data when you do not change `backups`. This helps after a mistake, but not when the disk breaks. Copy the complete folder to another computer each day:
 
 ```sh
@@ -229,7 +231,9 @@ learn3 migrate --data ./restored
 
 Do this one time before you need it. `learn3 backup --verify` does the same check without a second folder.
 
-With Postgres, a backup has the settings and the pictures, but not the database. Use `pg_dump` for the database, and start it before the backup of the pictures.
+`learn3 restore` also copies `erased.txt`, when the file is next to the backup, into the new data folder. Use the newest `erased.txt` that you have, because the old one does not have the people who left later. A person who asked to delete the account after the backup, and whose 14 days are not over, must ask again.
+
+With Postgres, a backup has the settings and the pictures, but not the database. Use `pg_dump` for the database, and start it before the backup of the pictures. After `pg_restore`, the server deletes the people in `erased.txt` again when it starts, as with SQLite.
 
 ## Content
 

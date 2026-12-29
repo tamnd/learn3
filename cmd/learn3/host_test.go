@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/tamnd/learn3/blob"
 	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/id"
 )
 
 // command runs a command and returns its output with its error.
@@ -184,6 +186,120 @@ func TestBackupAndRestore(t *testing.T) {
 
 	put(t, file, "no zip file")
 	has(t, command(t, "", "restore", file, "--data", filepath.Join(t.TempDir(), "x")), "the backup "+file)
+}
+
+// TestRestoreErasesAgain deletes an account after a backup, and brings the backup back. The person must not come back with it.
+func TestRestoreErasesAgain(t *testing.T) {
+	dir, _ := siteWith(t)
+	has(t, command(t, "a long secret of nobody", "user", "add", "lan", "--data", dir), "lan")
+	command(t, "", "backup", "--data", dir)
+	backups := filepath.Join(dir, "backups")
+	list, err := backupsIn(backups)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("got %q, %v", list, err)
+	}
+	in := func(dir string, fn func(s settings, site *site)) {
+		t.Helper()
+		s, err := settingsFrom("serve", []string{"--data", dir}, none, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		site, err := open(t.Context(), s, slog.New(slog.DiscardHandler))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer site.Close()
+		fn(s, site)
+	}
+	var lan id.ID
+	in(dir, func(s settings, site *site) {
+		who, err := accountsIn(t, site)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lan = who["lan"]
+		if err := site.App.Erase(t.Context(), lan); err != nil {
+			t.Fatal(err)
+		}
+		if err := site.App.Bus().Drain(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if len(s.erased()) != 2 {
+			t.Errorf("the file is at %v", s.erased())
+		}
+		for _, name := range s.erased() {
+			if got, err := readErased(name); err != nil || len(got) != 1 || got[0].Person != lan {
+				t.Errorf("%s has %v, %v", name, got, err)
+			}
+		}
+	})
+
+	other := filepath.Join(t.TempDir(), "new")
+	has(t, command(t, "", "restore", filepath.Join(backups, list[0]), "--data", other), "deletes again the accounts")
+	in(other, func(s settings, site *site) {
+		if who, err := accountsIn(t, site); err != nil || len(who) != 2 {
+			t.Fatalf("the backup has %v, %v", who, err)
+		}
+		for range 2 { // the second start has nothing to do
+			if err := eraseAgain(t.Context(), s, site, slog.New(slog.DiscardHandler)); err != nil {
+				t.Fatal(err)
+			}
+			if who, err := accountsIn(t, site); err != nil || len(who) != 1 || who["lan"] == lan {
+				t.Errorf("after the start the site has %v, %v", who, err)
+			}
+		}
+		if got, err := readErased(filepath.Join(other, "backups", erasedFile)); err != nil || len(got) != 1 {
+			t.Errorf("next to the new backups is %v, %v", got, err)
+		}
+	})
+}
+
+// accountsIn returns the accounts of a site.
+func accountsIn(t *testing.T, site *site) (map[string]id.ID, error) {
+	who := map[string]id.ID{}
+	return who, site.db.Read(t.Context(), func(tx *db.Tx) error {
+		list, err := tx.All[struct {
+			ID     id.ID
+			Handle string
+		}]("SELECT id, handle FROM account_user")
+		for _, u := range list {
+			who[u.Handle] = u.ID
+		}
+		return err
+	})
+}
+
+func TestErasedFile(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "backups", erasedFile)
+	if err := addErased(name); err != nil || exists(name) {
+		t.Errorf("a file without a person: %v", err)
+	}
+	at := time.Date(2026, 12, 29, 8, 0, 0, 0, time.UTC)
+	kim, lan := gone{id.At(at), at}, gone{id.At(at.Add(time.Hour)), at.Add(time.Hour)}
+	for _, list := range [][]gone{{kim}, {kim, lan}, {{lan.Person, at.Add(time.Minute)}}} {
+		if err := addErased(name, list...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := readErased(name); err != nil || !slices.Equal(got, []gone{kim, lan}) {
+		t.Errorf("got %v, %v", got, err)
+	}
+	// The server must not start with a file that it cannot read, because a person can come back.
+	for _, bad := range []string{"kim\n", kim.Person.String() + "\n", kim.Person.String() + " today\n"} {
+		put(t, name, erasedHead+bad)
+		if _, err := readErased(name); err == nil || !strings.Contains(err.Error(), "line 2 of ") {
+			t.Errorf("%q: %v", bad, err)
+		}
+		if err := addErased(name, lan); err == nil {
+			t.Errorf("%q: the file with damage was written again", bad)
+		}
+	}
+	dir, _ := siteWith(t)
+	if err := os.MkdirAll(filepath.Join(dir, "backups"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	put(t, filepath.Join(dir, "backups", erasedFile), "kim\n")
+	has(t, command(t, "", "serve", "--data", dir, "--listen", "127.0.0.1:0"), "the accounts that people deleted: line 1 of ")
 }
 
 func TestBackupHasNoSecret(t *testing.T) {

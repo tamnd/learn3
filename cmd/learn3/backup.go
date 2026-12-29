@@ -369,7 +369,7 @@ const restoreUsage = `learn3 restore brings a backup into a data folder without 
 Usage:
   learn3 restore <file> --data <folder>
 
-The pictures come from the folder "files" next to the file.
+The pictures come from the folder "files" next to the file. The people who deleted their accounts come from the file "erased.txt" next to it, and the server deletes them again when it starts.
 `
 
 // restore is the command that brings a backup into an empty data folder.
@@ -392,6 +392,10 @@ func restore(ctx context.Context, args []string, env func(string) string, stdout
 		return err
 	}
 	defer z.Close()
+	left, err := readErased(filepath.Join(filepath.Dir(name), erasedFile))
+	if err != nil {
+		return err
+	}
 	_, database := s.address()
 	if a.Database == "sqlite" {
 		if database == "" {
@@ -405,6 +409,9 @@ func restore(ctx context.Context, args []string, env func(string) string, stdout
 		}
 	}
 	if err := os.MkdirAll(s.data, 0o700); err != nil {
+		return err
+	}
+	if err := s.addErased(left...); err != nil {
 		return err
 	}
 	if a.Database == "sqlite" {
@@ -431,6 +438,9 @@ func restore(ctx context.Context, args []string, env func(string) string, stdout
 	fmt.Fprintf(stdout, "%s has %s and %s from %s, of version %s\n", s.data, a.what(), count(len(a.Pictures), "picture"), a.At.Format("2006-01-02 15:04 UTC"), a.Version)
 	if a.Database != "sqlite" {
 		fmt.Fprintln(stdout, "Use pg_restore for the database")
+	}
+	if len(left) > 0 {
+		fmt.Fprintf(stdout, "The server reads %s when it starts, and deletes again the accounts in it that the backup brings back\n", filepath.Join(s.data, erasedFile))
 	}
 	fmt.Fprintf(stdout, "The old settings are in the file %s of the backup. Run learn3 migrate before you start the server\n", partSettings)
 	return nil
