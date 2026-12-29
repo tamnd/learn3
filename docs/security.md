@@ -60,7 +60,7 @@ A deleted account is hidden for 14 days, and the person can come back in this ti
 - A case of the moderators has the ids, without the texts, for one year.
 - A group with other members goes on. It keeps the names of its channels, meetings and paths, and a topic of a chat keeps its name while others have messages in it.
 - The user name stays closed for one year as a hash, so nobody can take the place of the person.
-- A backup has everything until you delete it.
+- A backup has everything until you delete it. After a restore, the server deletes the people again who are in the file `erased.txt` next to the backups. This file has the id of each deleted account and the time, and it stays.
 
 ## What learn3 does not do
 

@@ -147,6 +147,9 @@ func serve(ctx context.Context, args []string, env func(string) string, stderr i
 			return err
 		}
 	}
+	if err := eraseAgain(ctx, s, site, log); err != nil {
+		return fmt.Errorf("the accounts that people deleted: %w", err)
+	}
 	srv := &http.Server{
 		Handler:           handler(app),
 		ReadHeaderTimeout: 10 * time.Second,
