@@ -243,10 +243,27 @@ func upgrade(t *testing.T, program, version, database string) {
 		}
 	}
 	server.kill()
+	command("", "backup")
 
 	var out bytes.Buffer
-	if err := run(t.Context(), append([]string{"migrate"}, where...), none, nil, &out, &out); err != nil {
-		t.Fatalf("learn3 migrate after %s: %v\n%s", version, err, &out)
+	migrate := func() {
+		t.Helper()
+		if err := run(t.Context(), append([]string{"migrate"}, where...), none, nil, &out, &out); err != nil {
+			t.Fatalf("learn3 migrate after %s: %v\n%s", version, err, &out)
+		}
+	}
+	migrate()
+	// The backup has the database only with SQLite. There the test goes on with the backup of the old program, in a new folder.
+	if strings.HasPrefix(database, "sqlite:") {
+		list, err := filepath.Glob(filepath.Join(where[1], "backups", "*.zip"))
+		if err != nil || len(list) != 1 {
+			t.Fatalf("the backups of %s are %q, %v", version, list, err)
+		}
+		where = []string{"--data", filepath.Join(t.TempDir(), "restored"), "--database", database}
+		if err := run(t.Context(), append([]string{"restore", list[0]}, where...), none, nil, &out, &out); err != nil {
+			t.Fatalf("learn3 restore after %s: %v\n%s", version, err, &out)
+		}
+		migrate()
 	}
 	if older(version, "0.2") {
 		if err := run(t.Context(), append([]string{"pack", "add", pack}, where...), none, nil, &out, &out); err != nil {

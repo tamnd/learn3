@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- The page `docs/versions.md` says which names of the Go packages, of the API and of the program stay the same from version 1.0. Lists of these names are in the repository, and a test compares them with the code.
+- Each operation in the OpenAPI document has a name, as `get_posts_id_talk`. A program that writes a client from the document uses it.
+
+### Changed
+
+- The lists of members, requests, removed people and actions of a group take `before` and not `page`, as all other lists of the API.
+- In the OpenAPI document, the name of a type begins with its package, as `chat_Message`. Before this, a new type could change the name of an old one.
+
+### Fixed
+
+- The OpenAPI document said that each member of a request is required. The server never asked for this. A time that you can leave out now has its format in the document too.
+
 ## 0.6.7 (2026-12-29)
 
 A person can report a message in a chat to the moderators of the site.

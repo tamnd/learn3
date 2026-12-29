@@ -33,6 +33,12 @@ A change must not lose the data of an older version. `TestUpgrade` makes a site 
 LEARN3_OLD=/tmp/learn3-old go test -v -run TestUpgrade ./cmd/learn3
 ```
 
+Other programs use the names of the Go packages and of the API. Two files list them, and a test fails when the code is not the same as the list. When your change is right, write the lists again and look at the lines that changed. [docs/versions.md](docs/versions.md) says which changes we can make.
+
+```sh
+go test ./arch ./full -run TestNames -update
+```
+
 ## Rules for text
 
 Write plain English with short sentences. Use the active voice. Put one paragraph on one line, and do not break a line in the middle of a sentence. Do not use the em dash or the en dash.

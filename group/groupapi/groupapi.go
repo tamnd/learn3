@@ -117,7 +117,7 @@ type joined struct {
 
 type pageReq struct {
 	groupReq
-	Page id.ID `query:"page" json:"-"` // the field next of the page before
+	Before id.ID `query:"before" json:"-"` // the field next of the page before
 }
 
 type personReq struct {
@@ -216,7 +216,7 @@ func (a *API) join(ctx context.Context, r joinReq) (joined, error) {
 }
 
 func (a *API) members(ctx context.Context, r pageReq) (out httpx.List[group.Member], err error) {
-	list, more, err := a.s.Members(ctx, access.From(ctx), r.ID, r.Page)
+	list, more, err := a.s.Members(ctx, access.From(ctx), r.ID, r.Before)
 	return httpx.List[group.Member]{Items: list, Next: next(more)}, err
 }
 
@@ -292,12 +292,12 @@ func (a *API) explain(ctx context.Context, r personReq) (out httpx.List[group.Re
 }
 
 func (a *API) record(ctx context.Context, r pageReq) (httpx.List[group.Act], error) {
-	list, more, err := a.s.Record(ctx, access.From(ctx), r.ID, r.Page)
+	list, more, err := a.s.Record(ctx, access.From(ctx), r.ID, r.Before)
 	return httpx.List[group.Act]{Items: list, Next: next(more)}, err
 }
 
 func (a *API) asks(ctx context.Context, r pageReq) (httpx.List[group.Ask], error) {
-	list, more, err := a.s.Asks(ctx, access.From(ctx), r.ID, r.Page)
+	list, more, err := a.s.Asks(ctx, access.From(ctx), r.ID, r.Before)
 	return httpx.List[group.Ask]{Items: list, Next: next(more)}, err
 }
 
@@ -306,7 +306,7 @@ func (a *API) answer(ctx context.Context, r answerReq) (httpx.None, error) {
 }
 
 func (a *API) outs(ctx context.Context, r pageReq) (httpx.List[group.Out], error) {
-	list, more, err := a.s.Outs(ctx, access.From(ctx), r.ID, r.Page)
+	list, more, err := a.s.Outs(ctx, access.From(ctx), r.ID, r.Before)
 	return httpx.List[group.Out]{Items: list, Next: next(more)}, err
 }
 
