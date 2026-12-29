@@ -4,7 +4,7 @@ learn3 is a platform for people who learn a subject by themselves and with other
 
 Everything that a person writes can point to a concept, a theorem or an exercise. The page of a theorem then shows your notes on it, the questions of others about it, and the articles that explain it.
 
-**State:** early work. The [milestones](https://github.com/tamnd/learn3/issues?q=label%3Amilestone) show what is done and what comes next.
+**State:** all features of version 1.0 are there, and we now test them, measure them and write the guides. Until 1.0 a new version can change names in the Go packages. The [milestones](https://github.com/tamnd/learn3/issues?q=label%3Amilestone) show what is done and what comes next.
 
 ## Design
 
@@ -26,7 +26,9 @@ learn3 init --owner kim --insecure
 learn3 serve
 ```
 
-Then open http://127.0.0.1:4330. People can make an account by invite, write posts, reply, quote and react, follow, mute and block each other, make lists of people, and find posts by tag. They can report a post or a person, and the moderators have a queue. [docs/run.md](docs/run.md) shows how to run it as a service or in a container, and has the settings, the backups and how to check that a file is from us.
+Then open http://127.0.0.1:4330. For a site on a server, with HTTPS and backups, [docs/start.md](docs/start.md) has each command, and you need about 15 minutes.
+
+People can make an account by invite, write posts, reply, quote and react, follow, mute and block each other, make lists of people, and find posts by tag. They can report a post or a person, and the moderators have a queue. [docs/run.md](docs/run.md) shows how to run it as a service or in a container, and has the settings, the backups and how to check that a file is from us.
 
 With a pack of content, people read the books, work on the exercises, keep cards of what they want to remember, and follow a path to a goal. [docs/study.md](docs/study.md) has the rules for what learn3 says about your study.
 
@@ -44,11 +46,13 @@ For one person on one computer, `learn3 serve --single` is enough. It has the li
 
 ## Use as a library
 
+You can put one feature, or some of them, into your own Go program with your own accounts. [docs/library.md](docs/library.md) shows how, and [examples/notes](examples/notes) is a complete program that has only the notes.
+
 ```go
-app, err := learn3.New(learn3.Config{DB: d}, yourFeature)
+app, err := learn3.New(learn3.Config{DB: d}, notes, noteapi.New(notes))
 ```
 
-[full/full.go](full/full.go) shows how the binary joins its features. The app is an `http.Handler`, so it fits into a server that you already have. [examples/questions](examples/questions) is a feature with a table, two routes, an event, export and erase, in about 120 lines.
+The app is an `http.Handler`, so it fits into a server that you already have. [full/full.go](full/full.go) shows how the binary joins all features. [examples/questions](examples/questions) is a feature of your own with a table, two routes, an event, export and erase, in about 120 lines.
 
 ## Test
 

@@ -1,5 +1,7 @@
 # Run the server
 
+This page explains each part. For a new server, [start.md](start.md) has all commands in their order.
+
 ## For one person
 
 ```sh
@@ -35,12 +37,12 @@ sudo install -m 644 deploy/learn3.sysusers /usr/lib/sysusers.d/learn3.conf
 sudo install -m 644 deploy/learn3.service /etc/systemd/system/learn3.service
 sudo systemd-sysusers
 sudo install -d -o learn3 -g learn3 -m 700 /var/lib/learn3
-cd /var/lib/learn3
-sudo -u learn3 learn3 init --owner kim --data /var/lib/learn3 --proxies 127.0.0.1 --url https://learn.example.org
+sudo -u learn3 learn3 init --config /var/lib/learn3/learn3.toml --data /var/lib/learn3 --owner kim --proxies 127.0.0.1 --url https://learn.example.org
+sudo systemctl daemon-reload
 sudo systemctl enable --now learn3
 ```
 
-Run the other commands in the same way, as `sudo -u learn3 learn3 doctor` in the folder `/var/lib/learn3`.
+Run the other commands in the same way, as `sudo -u learn3 learn3 doctor --config /var/lib/learn3/learn3.toml`. Only the user `learn3` can open the folder `/var/lib/learn3`.
 
 ## Run it in a container
 
@@ -201,7 +203,7 @@ A name that learn3 does not know is an error, so a wrong letter does not go unse
 `learn3 doctor` looks at more: the settings, the space on the disk, the tables, the events and the jobs, the age of the last backup, the mail server, and the answer of the server. It changes nothing. It returns an error when there is a problem, so a line for cron is enough to get a message:
 
 ```
-*/15 * * * * learn3 doctor --quiet --config /etc/learn3/learn3.toml
+*/15 * * * * learn3 doctor --quiet --config /var/lib/learn3/learn3.toml
 ```
 
 It says that there is a problem when the disk is 85 percent full, when an event waits for more than 5 minutes, or when the last backup is older than 36 hours.
