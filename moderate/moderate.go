@@ -71,6 +71,9 @@ type Options struct {
 	// Things has the features whose things people can report, by kind.
 	Things map[ref.Kind]Things
 
+	// Closed has the kinds whose things are never public. The filter does not ask for their events, so a busy chat gives it no work.
+	Closed []ref.Kind
+
 	// IDs makes the ids. All features of one app share it.
 	IDs *id.Source
 

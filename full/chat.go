@@ -118,6 +118,33 @@ func hooks(c group.Channel) string {
 	return chatweb.HooksURL(c.ID)
 }
 
+// reported returns the cards for the reports to the moderators. The message of a request has no card, because its page does not open before the person accepts it. They can still report it.
+func reported(cards ref.Lookup, letters *direct.Service) ref.Lookup {
+	if letters == nil {
+		return cards
+	}
+	return func(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
+		out, err := cards(ctx, refs)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range refs {
+			x, ok := r.ID()
+			if _, seen := out[r]; seen || !ok || r.Kind != ref.Message {
+				continue
+			}
+			asks, err := letters.Asks(ctx, access.From(ctx), x)
+			if err != nil {
+				return nil, err
+			}
+			if asks {
+				out[r] = ref.Card{Ref: r, URL: directweb.Page + "/requests"}
+			}
+		}
+		return out, nil
+	}
+}
+
 // words gives the beginnings of messages to the list of the conversations.
 func words(talk *chat.Service) func(context.Context, access.Viewer, int, []id.ID) (map[id.ID]direct.Text, error) {
 	return func(ctx context.Context, v access.Viewer, n int, messages []id.ID) (map[id.ID]direct.Text, error) {

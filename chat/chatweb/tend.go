@@ -14,17 +14,17 @@ import (
 )
 
 // acts says what the viewer can do with a message.
-type acts struct{ Edit, Move, Delete bool }
+type acts struct{ Edit, Move, Delete, Report bool }
 
 // Any reports whether the message has a menu.
-func (a acts) Any() bool { return a.Edit || a.Move || a.Delete }
+func (a acts) Any() bool { return a.Edit || a.Move || a.Delete || a.Report }
 
-func may(v access.Viewer, p chat.Place, m chat.Message) acts {
-	if !v.SignedIn() || m.Hidden || m.Removed {
+func (a *Web) may(v access.Viewer, p chat.Place, m chat.Message) acts {
+	if !v.SignedIn() || !m.There() {
 		return acts{}
 	}
 	own := m.Author.ID == v.User
-	return acts{Edit: own && p.Rights.Write, Move: !p.Direct() && (p.Rights.Move || own && p.Rights.Write), Delete: p.Rights.Delete || own}
+	return acts{Edit: own && p.Rights.Write, Move: !p.Direct() && (p.Rights.Move || own && p.Rights.Write), Delete: p.Rights.Delete || own, Report: a.opt.Report && !own && m.Author.ID != 0}
 }
 
 // turns says what the viewer can do with a topic.
@@ -79,7 +79,7 @@ func (a *Web) one(r *http.Request) (d tend, err error) {
 	if err != nil {
 		return d, err
 	}
-	if m.Hidden || m.Removed {
+	if !m.There() {
 		return d, errs.New(errs.NotFound, "this message does not exist, or you cannot see it")
 	}
 	if d.head, err = a.head(r, m.Channel); err != nil {

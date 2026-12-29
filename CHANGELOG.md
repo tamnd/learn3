@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Reports of messages. A person can report a message in a chat, in a conversation, or in a request from a person whom they do not know. The moderators of the site see this one message and can hide or delete it. Run `learn3 migrate` after the update.
+
 ### Changed
 
 - A busy site is faster. A request needs fewer connections to the database, and on SQLite the site keeps its prepared statements. When a chat has many messages, the site handles several of them together.

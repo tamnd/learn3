@@ -304,6 +304,30 @@ func TestRequest(t *testing.T) {
 	})
 }
 
+// TestAsks asks if a message is a request. The program needs it for a report to the moderators.
+func TestAsks(t *testing.T) {
+	each(t, func(w *world) {
+		space := w.opens(kim, lan)
+		m := w.says(kim, space, "Hello")
+		if c, err := w.Get(w.ctx, as(lan), space); err != nil || c.Message() != m {
+			t.Errorf("the newest message is %v, %v, want %v", c.Message(), err, m)
+		}
+		asks := func(p, message id.ID, want bool) {
+			t.Helper()
+			if got, err := w.Asks(w.ctx, as(p), message); err != nil || got != want {
+				t.Errorf("a request for %d is %t, %v, want %t", p, got, err, want)
+			}
+		}
+		asks(lan, m, true)
+		asks(lan, 0, false)
+		asks(0, m, false)
+		asks(kim, m, false)
+		asks(minh, m, false)
+		w.ok(w.Accept(w.ctx, as(lan), space))
+		asks(lan, m, false)
+	})
+}
+
 // TestRefuse checks that a refusal is silent, and that it stays.
 func TestRefuse(t *testing.T) {
 	each(t, func(w *world) {

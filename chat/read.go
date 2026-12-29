@@ -38,6 +38,7 @@ type Short struct {
 	At      time.Time     `json:"at"`
 	Removed bool          `json:"removed,omitzero"` // somebody deleted the message
 	Hidden  bool          `json:"hidden,omitzero"`  // the viewer does not see this person, or not the messages of that time
+	Held    bool          `json:"held,omitzero"`    // a moderator of the site hid the message. Only its author gets the text
 }
 
 // Message is a message as one viewer sees it.
@@ -54,7 +55,11 @@ type Message struct {
 	Edited  time.Time     `json:"edited,omitzero"`
 	Removed bool          `json:"removed,omitzero"` // only the place is left, because somebody answered it
 	Hidden  bool          `json:"hidden,omitzero"`  // the viewer blocked or muted the author, or the author blocked the viewer. There is no text and no name
+	Held    bool          `json:"held,omitzero"`    // a moderator of the site hid the message. Only its author gets the text
 }
+
+// There reports whether the viewer can read the message, and does not only see its place.
+func (m Message) There() bool { return m.Version > 0 }
 
 // TopicPage is a part of the topics of a space, the one with the newest message first.
 type TopicPage struct {
@@ -85,7 +90,7 @@ type Talk struct {
 const visible = "m.id > ? AND (m.deleted = 0 OR EXISTS (SELECT 1 FROM chat_message a WHERE a.reply = m.id AND a.deleted = 0))"
 
 // unread is the condition for the messages of others that the viewer did not read. The table r is chat_read, and its row can be missing. A message from before the viewer joined is never unread, also when a move put the row further back.
-const unread = "m.id > COALESCE(r.last, ?) AND m.id > ? AND m.deleted = 0 AND m.author <> ? AND NOT (m.author {{in ids}})"
+const unread = "m.id > COALESCE(r.last, ?) AND m.id > ? AND m.deleted = 0 AND m.held = 0 AND m.author <> ? AND NOT (m.author {{in ids}})"
 
 func (s *Service) hidden(ctx context.Context, v access.Viewer) ([]id.ID, error) {
 	if !v.SignedIn() {
@@ -222,7 +227,7 @@ func (s *Service) topics(ctx context.Context, v access.Viewer, p Place, rows []t
 			return nil, err
 		}
 	}
-	shorts, err := s.shorts(ctx, last, fewWords, 0, hidden)
+	shorts, err := s.shorts(ctx, v.User, last, fewWords, 0, hidden)
 	if err != nil {
 		return nil, err
 	}
@@ -245,13 +250,13 @@ func (s *Service) Shorts(ctx context.Context, v access.Viewer, n int, ids ...id.
 	if err != nil {
 		return nil, err
 	}
-	list, err := s.shorts(ctx, ids, n, 0, hidden)
+	list, err := s.shorts(ctx, v.User, ids, n, 0, hidden)
 	if err != nil {
 		return nil, err
 	}
 	out := map[id.ID]Short{}
 	for x, m := range list {
-		if !m.Hidden && !m.Removed {
+		if !m.Hidden && !m.Removed && m.Author.ID != 0 {
 			out[x] = *m
 		}
 	}
@@ -259,7 +264,7 @@ func (s *Service) Shorts(ctx context.Context, v access.Viewer, n int, ids ...id.
 }
 
 // shorts returns the beginnings of messages, with at most n characters. The ones up to floor stay hidden.
-func (s *Service) shorts(ctx context.Context, ids []id.ID, n int, floor id.ID, hidden []id.ID) (map[id.ID]*Short, error) {
+func (s *Service) shorts(ctx context.Context, viewer id.ID, ids []id.ID, n int, floor id.ID, hidden []id.ID) (map[id.ID]*Short, error) {
 	out := map[id.ID]*Short{}
 	if len(ids) == 0 {
 		return out, nil
@@ -267,11 +272,11 @@ func (s *Service) shorts(ctx context.Context, ids []id.ID, n int, floor id.ID, h
 	type few struct {
 		ID, Topic, Author id.ID
 		Body              string
-		Deleted           time.Time
+		Deleted, Held     time.Time
 	}
 	var rows []few
 	if err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		rows, err = tx.All[few]("SELECT id, topic, author, body, deleted FROM chat_message WHERE id {{in ids}} AND id > ?", db.List(ids), floor)
+		rows, err = tx.All[few]("SELECT id, topic, author, body, deleted, held FROM chat_message WHERE id {{in ids}} AND id > ?", db.List(ids), floor)
 		return err
 	}); err != nil {
 		return nil, err
@@ -290,8 +295,12 @@ func (s *Service) shorts(ctx context.Context, ids []id.ID, n int, floor id.ID, h
 	for _, r := range rows {
 		if person, ok := persons[r.Author]; !ok || !r.Deleted.IsZero() {
 			*out[r.ID] = Short{ID: r.ID, At: r.ID.Time(), Removed: true}
-		} else if !slices.Contains(hidden, r.Author) {
-			out[r.ID] = &Short{ID: r.ID, At: r.ID.Time(), Topic: r.Topic, Author: person, Text: s.words(r.Body, n)}
+		} else if slices.Contains(hidden, r.Author) {
+			continue
+		} else if !r.Held.IsZero() && r.Author != viewer {
+			*out[r.ID] = Short{ID: r.ID, At: r.ID.Time(), Held: true}
+		} else {
+			*out[r.ID] = Short{ID: r.ID, At: r.ID.Time(), Topic: r.Topic, Author: person, Text: s.words(r.Body, n), Held: !r.Held.IsZero()}
 		}
 	}
 	return out, nil
@@ -407,19 +416,20 @@ func (s *Service) messages(ctx context.Context, v access.Viewer, p Place, rows [
 	if err != nil {
 		return nil, err
 	}
-	shorts, err := s.shorts(ctx, replies, fewWords, p.floor(), hidden)
+	shorts, err := s.shorts(ctx, v.User, replies, fewWords, p.floor(), hidden)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Message, len(rows))
 	for i, m := range rows {
-		o := Message{ID: m.ID, Channel: m.Space, Topic: m.Topic, At: m.ID.Time()}
+		o := Message{ID: m.ID, Channel: m.Space, Topic: m.Topic, At: m.ID.Time(), Held: !m.Held.IsZero()}
 		person, ok := persons[m.Author]
 		switch {
 		case !ok || !m.Deleted.IsZero():
-			o.Removed = true
+			o.Removed, o.Held = true, false
 		case slices.Contains(hidden, m.Author):
-			o.Hidden = true
+			o.Hidden, o.Held = true, false
+		case o.Held && m.Author != v.User:
 		default:
 			o.Author, o.Text, o.HTML, o.Version, o.Edited, o.Reply = person, m.Body, s.fresh(m.Body, m.HTML, m.HTMLVersion), m.Version, m.Edited, shorts[m.Reply]
 		}

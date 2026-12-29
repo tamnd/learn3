@@ -238,9 +238,10 @@ type messageRow struct {
 	Version     int
 	Edited      time.Time
 	Deleted     time.Time
+	Held        time.Time // a moderator of the site hid it
 }
 
-const messageColumns = "m.id, m.space, m.topic, m.author, m.reply, m.body, m.html, m.html_v, m.version, m.edited, m.deleted"
+const messageColumns = "m.id, m.space, m.topic, m.author, m.reply, m.body, m.html, m.html_v, m.version, m.edited, m.deleted, m.held"
 
 // clean checks a text and makes its HTML.
 func (s *Service) clean(text string) (string, string, *doc.Doc, error) {

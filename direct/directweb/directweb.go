@@ -39,6 +39,9 @@ type Options struct {
 
 	// Settings is the page with the other settings for the messages. Without it there is no link.
 	Settings string
+
+	// Report says that the site has the page /report, as moderateweb does.
+	Report bool
 }
 
 // Web is the feature with the pages.
@@ -134,6 +137,7 @@ func (x row) With() string {
 
 type listData struct {
 	Asked  bool // the list of the requests
+	Report bool // a request has a link to report it
 	List   []row
 	First  bool
 	Next   id.ID
@@ -143,6 +147,7 @@ type listData struct {
 func (a *Web) data(r *http.Request, name string) (d listData, err error) {
 	before, _ := id.Parse(r.URL.Query().Get("before")) // a broken one is as none
 	d.Asked, d.First = name == "requests", before == 0
+	d.Report = a.opt.Report
 	from := a.s.List
 	if d.Asked {
 		from = a.s.Requests

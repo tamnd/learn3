@@ -86,6 +86,8 @@ The button with three dots next to a message has what you can do with it. On a c
 
 A person with the right "Delete the texts of others" can delete each message. Nobody can edit the message of another person.
 
+"Report" sends a message of another person to the moderators of the site. When a moderator hides it, the others see a short line in its place, and only its author can still read it. For a message of a webhook, the person who made the webhook has to answer.
+
 The button with three dots at the top of a topic has "Rename" for a person who can move messages. When the channel has a topic with the new name already, the messages go there. The old address of a topic still works after that, also in the notifications. "Mark as done" is for the person who started the topic and for a person with the right "Mark the topics of others as done". A topic that is done has the mark "Done" in the list, and people can still write in it. The topic of the day is never done, but you can give it a name.
 
 Everybody can read the open channels of an open group, but only members can write. A person whom you blocked or muted can still write in a group. You then see a short line in its place and not the message.
@@ -193,6 +195,8 @@ When the owner deletes their account, the group goes to the co-owner who is in i
 ## Moderators of the site
 
 Each person who can see a group can report it, except its owner. A moderator of the site sees the name, the words about the group and its rules. The moderator can hide the group: then nobody new can find it or join it, also not with an invite, and the members keep it. The moderator can also delete it. A moderator of the site does not see the list of members, because they have no special right inside a group.
+
+A person who can read a message can report it. The moderator of the site then sees this one message, and not the topic around it. The people who run the group do not get these reports.
 
 ## Limits
 

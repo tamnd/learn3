@@ -308,6 +308,8 @@ Everybody with an account can report a post or a person that they can see. All o
 
 `moderate` knows a thing only by its reference. A feature joins with three functions: `Copy` gives the text, `Hide` takes the thing away from other people, and `Remove` deletes it. `full` gives the posts and the accounts to it. A new feature with texts needs only these three functions, and then its things have reports too.
 
+A message of a chat joins in the same way. The feature `chat` hides a message with a time in its row and keeps the text, so its place in the topic stays. A message is never public, so `full` names its kind in `Options.Closed`, and the filter below does not ask for it.
+
 A moderator has no right to read private things. The report opens one thing for the moderators, and the first look of each moderator is a line in the record. A moderator never sees a case about themselves.
 
 The person gets the reason of each action, but not the name of the moderator. The person can ask for another look one time for each action. If there is another moderator, the one who took the action cannot answer.

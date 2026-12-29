@@ -169,7 +169,7 @@ func (n news) message(ctx context.Context, l *lines) error {
 	}
 	in := ref.Of(ref.Topic, d.Topic)
 	if e.Kind == "message.deleted" {
-		if e.Actor != e.Author {
+		if e.Actor != 0 && e.Actor != e.Author { // a moderator of the site gives a reason, and that is another line
 			l.e.Object, l.e.Actor = ref.Ref{}, 0
 			l.add(e.Author, notify.Removed, in, "", fmt.Sprintf("removed:%v", e.Object))
 		}

@@ -35,6 +35,8 @@ A change of the setting is for new conversations. It does not close a conversati
 - **Delete for me.** In a conversation of two people, this takes all messages away for you. The other person keeps them. When one of you writes again, the conversation comes back with the new messages only.
 - **Leave.** You can leave a conversation of three or more people. You cannot come back, and your messages stay for the others. The same people can start a new conversation.
 
+- **Report.** The button with three dots next to a message has "Report", and so has a request. The moderators of the site then see this one message, and nothing else of the conversation. They can hide or delete it. Nobody else in the conversation hears of the report.
+
 The server deletes the messages of a conversation when nobody can see them any more.
 
 ## Who can read the messages
@@ -42,6 +44,8 @@ The server deletes the messages of a conversation when nobody can see them any m
 Only the people in a conversation can read it on the site. The search does not have the messages. No letter and no push notification has the text of a message.
 
 The people in a conversation see when you have it open and when you write a message. The server does not store this. The link "Show when I am here and when I write" in the settings of the messages switches it off for all your chats. You then still see the others.
+
+A moderator of the site has no page that opens a conversation. They see a message only when a person in the conversation reports it.
 
 The messages are not encrypted from end to end. The people who run the site can read them in the database and in the backups. Do not write something there that they must not know.
 
