@@ -111,6 +111,17 @@ for (const box of document.querySelectorAll(".editor")) {
   if (location.hash === "#" + field.id) field.focus();
 }
 
+// A wide formula, table or code scrolls to the side. A person without a mouse can scroll it only when the key Tab stops there.
+const wide = () => {
+  for (const box of document.querySelectorAll(".text :is(pre, .display, .table)")) {
+    if (box.scrollWidth > box.clientWidth) box.tabIndex = 0;
+    else box.removeAttribute("tabindex");
+  }
+};
+wide();
+addEventListener("resize", wide);
+document.addEventListener("keydown", (e) => { if (e.key === "Tab") wide(); }, true);
+
 // While a person writes "[[ran" or "#rank" in a text, the page offers the concepts of the books with this name. A click puts the link to the concept in the place of the words.
 for (const box of document.querySelectorAll(".offers")) {
   const field = box.previousElementSibling;

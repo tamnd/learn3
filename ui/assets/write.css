@@ -18,7 +18,7 @@
 .text.paper :is(h4, h5, h6) { font-size: 1.0625rem; }
 
 .writing .tools { position: sticky; top: 0; z-index: 1; margin: 0 calc(-1 * var(--gutter)) .5rem; padding: .5rem var(--gutter); background: var(--paper); }
-.writing .state.bad { color: var(--bad); }
+.writing .saves.bad { color: var(--bad); }
 .writing input.title:not([type="hidden"]) { margin: 0 0 1rem; padding: 0; background: none; border-radius: 0; font-size: 1.75rem !important; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
 .writing textarea { min-height: 55vh; max-height: none; padding: 0; background: none; border-radius: 0; font-size: 1.0625rem; line-height: 1.6; resize: none; }
 .writing :is(input, textarea):focus-visible { outline: none; }

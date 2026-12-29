@@ -9,10 +9,10 @@
 {{define "editor"}}<div class="editor" data-profile="{{.Profile}}" data-max="{{.Max}}">
 <textarea id="{{.Name}}" name="{{.Name}}" rows="1" aria-label="{{.Label}}" placeholder="{{.Label}}" {{wrong .View .Name}}>
 {{.Text}}</textarea>
-{{template "offers" .}}<section class="preview" aria-label="{{t "preview"}}"{{if not .Preview}} hidden{{end}}><div class="text">{{doc .Preview}}</div></section>
+{{template "offers" .}}<div class="preview" role="group" aria-label="{{t "preview"}}"{{if not .Preview}} hidden{{end}}><div class="text">{{doc .Preview}}</div></div>
 </div>{{end}}
 
-{{define "offers"}}{{with concepts}}<section class="offers" data-from="{{.}}" aria-label="{{t "write_offer"}}" aria-live="polite"><ul></ul></section>
+{{define "offers"}}{{with concepts}}<div class="offers" data-from="{{.}}" role="group" aria-label="{{t "write_offer"}}" aria-live="polite"><ul></ul></div>
 {{end}}{{end}}
 
 {{define "card"}}<a class="card" href="{{.URL}}"><b>{{.Heading}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a>{{end}}
@@ -21,7 +21,7 @@
 
 {{define "write_says"}}data-person="{{.Viewer.User}}"{{if .Problem}} data-unsaved{{end}} data-saving="{{t "write_saving"}}" data-saved="{{t "write_saved"}}" data-lost="{{t "write_lost"}}" data-found="{{t "write_found"}}"{{end}}
 
-{{define "write_help"}}<section class="help"><h2>{{t "write_help"}}</h2>
+{{define "write_help"}}<section class="help" aria-labelledby="help"><h2 id="help">{{t "write_help"}}</h2>
 <dl>
 <dt><code>[[{{t "write_name"}}]]</code></dt><dd>{{.}}</dd>
 <dt><code>$x^2 + 1$</code></dt><dd>{{t "write_math"}}</dd>

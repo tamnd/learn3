@@ -32,7 +32,7 @@ const write = (form) => {
   const { title, text, version } = form.elements;
   const say = form.dataset;
   const base = say.base;
-  const state = form.querySelector(".state");
+  const state = form.querySelector(".saves");
   let id = say.id;
   // What the server has. After a problem it does not have the text of the page.
   let on = id && !("unsaved" in say) ? { title: title.value, text: text.value } : {};

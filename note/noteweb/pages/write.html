@@ -8,7 +8,7 @@
 {{template "write_other" .Text}}{{end}}
 <form class="writing" method="post" action="{{$d.To}}" autocomplete="off" data-base="/notes" data-id="{{if $d.ID}}{{$d.ID}}{{end}}" {{template "write_says" .}} data-both="{{t "both"}}">
 <input type="hidden" name="version" value="{{$d.Version}}">{{if not $d.ID}}{{with $d.Place}}<input type="hidden" name="ref" value="{{.Ref}}">{{end}}{{end}}
-<div class="tools"><span class="quiet state"></span> <button class="main">{{t "save"}}</button></div>
+<div class="tools"><span class="quiet saves"></span> <button class="main">{{t "save"}}</button></div>
 {{if $d.Day.IsZero}}<input class="title" name="title" value="{{$d.Title}}" maxlength="200" placeholder="{{if and $d.Place (not $d.ID)}}{{$d.Place.Title}}{{else}}{{t "title"}}{{end}}" aria-label="{{t "title"}}" {{wrong . "title"}}>
 {{else}}<input type="hidden" name="title" value="{{$d.Title}}">
 <h2 class="paper">{{day $d.Day}}</h2>{{end}}

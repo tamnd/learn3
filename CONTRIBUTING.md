@@ -33,6 +33,13 @@ A change must not lose the data of an older version. `TestUpgrade` makes a site 
 LEARN3_OLD=/tmp/learn3-old go test -v -run TestUpgrade ./cmd/learn3
 ```
 
+The folder `browser` has tests that use Chrome. They do the ten main tasks as a person does them, and they open one page of each kind. On each page they look for accessibility faults with axe-core, in light and dark colours and in the width of a phone, and they look for broken links and for errors in the console. The folder is a module of its own, so run the tests there. The first run gets axe-core from the npm registry.
+
+```sh
+cd browser
+go test ./...
+```
+
 Other programs use the names of the Go packages and of the API. Two files list them, and a test fails when the code is not the same as the list. When your change is right, write the lists again and look at the lines that changed. [docs/versions.md](docs/versions.md) says which changes we can make.
 
 ```sh

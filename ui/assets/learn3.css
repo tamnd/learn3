@@ -55,6 +55,8 @@ main:focus { outline: none; }
 code, pre { font-family: var(--mono); font-size: .875em; }
 img { max-width: 100%; height: auto; }
 .quiet { color: var(--ink-3); }
+/* A link in a grey line is dark and stronger, because a colour alone is hard to see there. */
+p.quiet a { color: var(--ink); font-weight: 500; }
 mark { color: inherit; background: var(--accent-soft); border-radius: 3px; }
 .mark { display: inline-block; color: var(--ink-2); background: var(--fill); font-size: .75rem; font-weight: 500; line-height: 1.6; border-radius: 6px; padding: 0 .4rem; }
 .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -220,7 +222,7 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 .wish select { width: 10.5rem; }
 .wishes > .row:has(.wish) { flex-direction: column; align-items: stretch; gap: .625rem; }
 .facts { display: flex; flex-wrap: wrap; gap: 0 1rem; }
-.facts a { color: inherit; }
+.facts a { display: inline-block; padding: .2rem 0; color: inherit; }
 .thing { display: block; color: var(--ink); line-height: 1.35; }
 .thing b { overflow-wrap: anywhere; }
 .thing:hover { text-decoration: none; }
