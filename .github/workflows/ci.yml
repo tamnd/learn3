@@ -112,6 +112,14 @@ jobs:
             echo "$t"
             GOOS="${t%/*}" GOARCH="${t#*/}" go build -trimpath ./...
           done
+      - name: the program is smaller than 60 MB
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/learn3" ./cmd/learn3
+          size=$(stat -c %s "$RUNNER_TEMP/learn3")
+          echo "$size bytes"
+          test "$size" -lt 60000000
 
   upgrade:
     runs-on: ubuntu-24.04
