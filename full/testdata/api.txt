@@ -1,0 +1,1833 @@
+DELETE /account/invites/{code} gives 204 nothing
+DELETE /account/invites/{code} no token
+DELETE /account/invites/{code} takes path code: string
+DELETE /account/people/blocked/{handle} gives 204 nothing
+DELETE /account/people/blocked/{handle} takes path handle: string
+DELETE /account/people/blocked/{handle} token people:write
+DELETE /account/people/followers/{handle} gives 204 nothing
+DELETE /account/people/followers/{handle} takes path handle: string
+DELETE /account/people/followers/{handle} token people:write
+DELETE /account/people/following/{handle} gives 204 nothing
+DELETE /account/people/following/{handle} takes path handle: string
+DELETE /account/people/following/{handle} token people:write
+DELETE /account/people/muted/{handle} gives 204 nothing
+DELETE /account/people/muted/{handle} takes path handle: string
+DELETE /account/people/muted/{handle} token people:write
+DELETE /account/picture gives 200 accountapi_me
+DELETE /account/picture no token
+DELETE /account/sessions/{id} gives 204 nothing
+DELETE /account/sessions/{id} no token
+DELETE /account/sessions/{id} takes path id: string
+DELETE /account/tokens/{id} gives 204 nothing
+DELETE /account/tokens/{id} no token
+DELETE /account/tokens/{id} takes path id: string
+DELETE /channels/{id} gives 204 nothing
+DELETE /channels/{id} takes path id: string
+DELETE /channels/{id} token groups:write
+DELETE /comments/{id} gives 204 nothing
+DELETE /comments/{id} takes path id: string
+DELETE /comments/{id} token threads:write
+DELETE /drafts/{id} gives 204 nothing
+DELETE /drafts/{id} takes path id: string
+DELETE /drafts/{id} token articles:write
+DELETE /groups/{id} gives 204 nothing
+DELETE /groups/{id} takes path id: string
+DELETE /groups/{id} token groups:write
+DELETE /groups/{id}/co-owners/{handle} gives 204 nothing
+DELETE /groups/{id}/co-owners/{handle} takes path handle: string
+DELETE /groups/{id}/co-owners/{handle} takes path id: string
+DELETE /groups/{id}/co-owners/{handle} token groups:write
+DELETE /groups/{id}/invites/{code} gives 204 nothing
+DELETE /groups/{id}/invites/{code} takes path code: string
+DELETE /groups/{id}/invites/{code} takes path id: string
+DELETE /groups/{id}/invites/{code} token groups:write
+DELETE /groups/{id}/members/{handle} gives 204 nothing
+DELETE /groups/{id}/members/{handle} takes path handle: string
+DELETE /groups/{id}/members/{handle} takes path id: string
+DELETE /groups/{id}/members/{handle} token groups:write
+DELETE /groups/{id}/members/{handle}/roles/{role} gives 204 nothing
+DELETE /groups/{id}/members/{handle}/roles/{role} takes path handle: string
+DELETE /groups/{id}/members/{handle}/roles/{role} takes path id: string
+DELETE /groups/{id}/members/{handle}/roles/{role} takes path role: string
+DELETE /groups/{id}/members/{handle}/roles/{role} token groups:write
+DELETE /groups/{id}/removed/{handle} gives 204 nothing
+DELETE /groups/{id}/removed/{handle} takes path handle: string
+DELETE /groups/{id}/removed/{handle} takes path id: string
+DELETE /groups/{id}/removed/{handle} token groups:write
+DELETE /groups/{id}/roles/{role} gives 204 nothing
+DELETE /groups/{id}/roles/{role} takes path id: string
+DELETE /groups/{id}/roles/{role} takes path role: string
+DELETE /groups/{id}/roles/{role} token groups:write
+DELETE /hooks/{id} gives 204 nothing
+DELETE /hooks/{id} takes path id: string
+DELETE /hooks/{id} token chat:write
+DELETE /lists/{id} gives 204 nothing
+DELETE /lists/{id} takes path id: string
+DELETE /lists/{id} token lists:write
+DELETE /lists/{id}/follow gives 204 nothing
+DELETE /lists/{id}/follow takes path id: string
+DELETE /lists/{id}/follow token lists:write
+DELETE /lists/{id}/people/{handle} gives 204 nothing
+DELETE /lists/{id}/people/{handle} takes path handle: string
+DELETE /lists/{id}/people/{handle} takes path id: string
+DELETE /lists/{id}/people/{handle} token lists:write
+DELETE /meetings/{id} gives 204 nothing
+DELETE /meetings/{id} takes path id: string
+DELETE /meetings/{id} takes query later: boolean
+DELETE /meetings/{id} token meetings:write
+DELETE /messages/{id} gives 204 nothing
+DELETE /messages/{id} takes path id: string
+DELETE /messages/{id} token chat:write
+DELETE /notes/{id} gives 204 nothing
+DELETE /notes/{id} takes path id: string
+DELETE /notes/{id} token notes:write
+DELETE /notes/{id}/shares/{share} gives 204 nothing
+DELETE /notes/{id}/shares/{share} takes path id: string
+DELETE /notes/{id}/shares/{share} takes path share: string
+DELETE /notes/{id}/shares/{share} token notes:write
+DELETE /notifications/devices/{id} gives 204 nothing
+DELETE /notifications/devices/{id} takes path id: string
+DELETE /notifications/devices/{id} token notify:write
+DELETE /paths/{id} gives 204 nothing
+DELETE /paths/{id} takes path id: string
+DELETE /paths/{id} token study:write
+DELETE /paths/{id}/steps/{step}/tick gives 204 nothing
+DELETE /paths/{id}/steps/{step}/tick takes path id: string
+DELETE /paths/{id}/steps/{step}/tick takes path step: integer
+DELETE /paths/{id}/steps/{step}/tick token study:write
+DELETE /posts/{id} gives 204 nothing
+DELETE /posts/{id} takes path id: string
+DELETE /posts/{id} token posts:write
+DELETE /practice/{id} gives 204 nothing
+DELETE /practice/{id} takes path id: string
+DELETE /practice/{id} token study:write
+DELETE /progress/evidence/{id} gives 204 nothing
+DELETE /progress/evidence/{id} takes path id: string
+DELETE /progress/evidence/{id} token study:write
+DELETE /progress/sections gives 204 nothing
+DELETE /progress/sections takes query section: string
+DELETE /progress/sections token study:write
+DELETE /reactions gives 200 List_react_Count
+DELETE /reactions takes query object: string
+DELETE /reactions takes query what: string
+DELETE /reactions token reactions:write
+DELETE /review/cards/{id} gives 204 nothing
+DELETE /review/cards/{id} takes path id: string
+DELETE /review/cards/{id} token study:write
+DELETE /shelved/{id} gives 204 nothing
+DELETE /shelved/{id} takes path id: string
+DELETE /shelved/{id} token shelf:write
+DELETE /tags/following gives 204 nothing
+DELETE /tags/following takes query ref: string
+DELETE /tags/following token tags:write
+DELETE /threads/{id} gives 204 nothing
+DELETE /threads/{id} takes path id: string
+DELETE /threads/{id} token threads:write
+DELETE /threads/{id}/answer gives 204 nothing
+DELETE /threads/{id}/answer takes path id: string
+DELETE /threads/{id}/answer token threads:write
+DELETE /topics/{id}/done gives 200 chat_Topic
+DELETE /topics/{id}/done takes path id: string
+DELETE /topics/{id}/done token chat:write
+GET /account gives 200 accountapi_me
+GET /account token people:read
+GET /account/invites gives 200 List_account_InviteLink
+GET /account/invites no token
+GET /account/people/{list} gives 200 List_access_Person
+GET /account/people/{list} takes path list: string
+GET /account/people/{list} takes query before: string
+GET /account/people/{list} token people:read
+GET /account/sessions gives 200 List_account_Session
+GET /account/sessions no token
+GET /account/tokens gives 200 List_account_Token
+GET /account/tokens no token
+GET /articles gives 200 List_blog_Article
+GET /articles takes query about: string
+GET /articles takes query before: string
+GET /articles takes query by: string
+GET /articles takes query followed: boolean
+GET /articles token articles:read
+GET /articles/{id} gives 200 blog_Article
+GET /articles/{id} takes path id: string
+GET /articles/{id} token articles:read
+GET /channels/{id} gives 200 group_Channel
+GET /channels/{id} takes path id: string
+GET /channels/{id} token groups:read
+GET /channels/{id}/members/{handle}/rights gives 200 List_group_Reason
+GET /channels/{id}/members/{handle}/rights takes path handle: string
+GET /channels/{id}/members/{handle}/rights takes path id: string
+GET /channels/{id}/members/{handle}/rights token groups:read
+GET /channels/{id}/rules gives 200 List_group_Rule
+GET /channels/{id}/rules takes path id: string
+GET /channels/{id}/rules token groups:read
+GET /chat/unread gives 200 List_chatapi_Unread
+GET /chat/unread takes query channel: list of string
+GET /chat/unread token chat:read
+GET /chat/{id}/hooks gives 200 List_chat_Hook
+GET /chat/{id}/hooks takes path id: string
+GET /chat/{id}/hooks token chat:read
+GET /chat/{id}/messages gives 200 chatapi_Page
+GET /chat/{id}/messages takes path id: string
+GET /chat/{id}/messages takes query after: string
+GET /chat/{id}/messages takes query at: string
+GET /chat/{id}/messages takes query before: string
+GET /chat/{id}/messages token chat:read
+GET /chat/{id}/topics gives 200 List_chat_Topic
+GET /chat/{id}/topics takes path id: string
+GET /chat/{id}/topics takes query before: string
+GET /chat/{id}/topics token chat:read
+GET /comments/{id} gives 200 discuss_Comment
+GET /comments/{id} takes path id: string
+GET /comments/{id} token threads:read
+GET /comments/{id}/versions gives 200 List_discuss_Version
+GET /comments/{id}/versions takes path id: string
+GET /comments/{id}/versions token threads:read
+GET /concepts gives 200 List_tag_Concept
+GET /concepts token tags:read
+GET /concepts/find gives 200 List_tagapi_Found
+GET /concepts/find takes query exact: boolean
+GET /concepts/find takes query words: string
+GET /concepts/find token tags:read
+GET /direct gives 200 List_direct_Conversation
+GET /direct takes query before: string
+GET /direct token direct:read
+GET /direct/requests gives 200 List_direct_Conversation
+GET /direct/requests takes query before: string
+GET /direct/requests token direct:read
+GET /direct/settings gives 200 directapi_settings
+GET /direct/settings token direct:read
+GET /direct/unread gives 200 direct_Counts
+GET /direct/unread token direct:read
+GET /direct/{id} gives 200 direct_Conversation
+GET /direct/{id} takes path id: string
+GET /direct/{id} token direct:read
+GET /drafts gives 200 List_blog_Draft
+GET /drafts takes query before: string
+GET /drafts token articles:read
+GET /drafts/{id} gives 200 blog_Draft
+GET /drafts/{id} takes path id: string
+GET /drafts/{id} token articles:read
+GET /groups gives 200 List_group_Group
+GET /groups takes query before: string
+GET /groups takes query which: string
+GET /groups token groups:read
+GET /groups/{id} gives 200 group_Group
+GET /groups/{id} takes path id: string
+GET /groups/{id} token groups:read
+GET /groups/{id}/channels gives 200 List_group_Channel
+GET /groups/{id}/channels takes path id: string
+GET /groups/{id}/channels token groups:read
+GET /groups/{id}/invites gives 200 List_group_Link
+GET /groups/{id}/invites takes path id: string
+GET /groups/{id}/invites token groups:read
+GET /groups/{id}/members gives 200 List_group_Member
+GET /groups/{id}/members takes path id: string
+GET /groups/{id}/members takes query before: string
+GET /groups/{id}/members token groups:read
+GET /groups/{id}/members/{handle} gives 200 group_Member
+GET /groups/{id}/members/{handle} takes path handle: string
+GET /groups/{id}/members/{handle} takes path id: string
+GET /groups/{id}/members/{handle} token groups:read
+GET /groups/{id}/members/{handle}/rights gives 200 List_group_Reason
+GET /groups/{id}/members/{handle}/rights takes path handle: string
+GET /groups/{id}/members/{handle}/rights takes path id: string
+GET /groups/{id}/members/{handle}/rights token groups:read
+GET /groups/{id}/record gives 200 List_group_Act
+GET /groups/{id}/record takes path id: string
+GET /groups/{id}/record takes query before: string
+GET /groups/{id}/record token groups:read
+GET /groups/{id}/removed gives 200 List_group_Out
+GET /groups/{id}/removed takes path id: string
+GET /groups/{id}/removed takes query before: string
+GET /groups/{id}/removed token groups:read
+GET /groups/{id}/requests gives 200 List_group_Ask
+GET /groups/{id}/requests takes path id: string
+GET /groups/{id}/requests takes query before: string
+GET /groups/{id}/requests token groups:read
+GET /groups/{id}/roles gives 200 List_group_Role
+GET /groups/{id}/roles takes path id: string
+GET /groups/{id}/roles token groups:read
+GET /lists gives 200 List_list_List
+GET /lists takes query which: string
+GET /lists token lists:read
+GET /lists/{id} gives 200 list_List
+GET /lists/{id} takes path id: string
+GET /lists/{id} token lists:read
+GET /lists/{id}/people gives 200 List_access_Person
+GET /lists/{id}/people takes path id: string
+GET /lists/{id}/people token lists:read
+GET /lists/{id}/posts gives 200 List_post_Post
+GET /lists/{id}/posts takes path id: string
+GET /lists/{id}/posts takes query before: string
+GET /lists/{id}/posts token posts:read
+GET /meetings gives 200 List_meet_Meeting
+GET /meetings takes query before: string
+GET /meetings takes query channel: string
+GET /meetings takes query past: boolean
+GET /meetings token meetings:read
+GET /meetings/{id} gives 200 meet_Meeting
+GET /meetings/{id} takes path id: string
+GET /meetings/{id} token meetings:read
+GET /messages/{id} gives 200 chat_Message
+GET /messages/{id} takes path id: string
+GET /messages/{id} token chat:read
+GET /messages/{id}/versions gives 200 List_chat_Version
+GET /messages/{id}/versions takes path id: string
+GET /messages/{id}/versions token chat:read
+GET /moderation/actions gives 200 List_moderate_Told
+GET /moderation/actions token reports:read
+GET /moderation/totals gives 200 List_moderate_Quarter
+GET /moderation/totals token reports:read
+GET /notes gives 200 List_note_Note
+GET /notes takes query before: string
+GET /notes takes query bin: boolean
+GET /notes takes query ref: string
+GET /notes token notes:read
+GET /notes/named gives 200 note_Note
+GET /notes/named takes query name: string
+GET /notes/named token notes:read
+GET /notes/{id} gives 200 note_Note
+GET /notes/{id} takes path id: string
+GET /notes/{id} token notes:read
+GET /notes/{id}/links gives 200 List_note_Note
+GET /notes/{id}/links takes path id: string
+GET /notes/{id}/links takes query before: string
+GET /notes/{id}/links token notes:read
+GET /notes/{id}/shares gives 200 List_note_Link
+GET /notes/{id}/shares takes path id: string
+GET /notes/{id}/shares token notes:read
+GET /notes/{id}/versions gives 200 List_note_Version
+GET /notes/{id}/versions takes path id: string
+GET /notes/{id}/versions token notes:read
+GET /notes/{id}/versions/{n} gives 200 note_Version
+GET /notes/{id}/versions/{n} takes path id: string
+GET /notes/{id}/versions/{n} takes path n: integer
+GET /notes/{id}/versions/{n} token notes:read
+GET /notifications gives 200 notifyapi_page
+GET /notifications takes query before: string
+GET /notifications token notify:read
+GET /notifications/devices gives 200 List_notify_Device
+GET /notifications/devices token notify:read
+GET /notifications/settings gives 200 notify_Settings
+GET /notifications/settings token notify:read
+GET /paths gives 200 List_path_Path
+GET /paths token study:read
+GET /paths/public gives 200 List_path_Path
+GET /paths/public takes query before: string
+GET /paths/public takes query by: string
+GET /paths/public token study:read
+GET /paths/way gives 200 path_Way
+GET /paths/way takes query before: boolean
+GET /paths/way takes query goal: list of string
+GET /paths/way token study:read
+GET /paths/{id} gives 200 path_Path
+GET /paths/{id} takes path id: string
+GET /paths/{id} token study:read
+GET /people/{handle} gives 200 account_Profile
+GET /people/{handle} takes path handle: string
+GET /people/{handle} token people:read
+GET /people/{handle}/lists gives 200 List_list_List
+GET /people/{handle}/lists takes path handle: string
+GET /people/{handle}/lists token lists:read
+GET /people/{handle}/posts gives 200 List_post_Post
+GET /people/{handle}/posts takes path handle: string
+GET /people/{handle}/posts takes query before: string
+GET /people/{handle}/posts token posts:read
+GET /plans gives 200 List_path_Path
+GET /plans token study:read
+GET /plans/{channel} gives 200 path_Path
+GET /plans/{channel} takes path channel: string
+GET /plans/{channel} token study:read
+GET /posts gives 200 List_post_Post
+GET /posts takes query about: string
+GET /posts takes query before: string
+GET /posts takes query channel: string
+GET /posts token posts:read
+GET /posts/{id} gives 200 post_Post
+GET /posts/{id} takes path id: string
+GET /posts/{id} token posts:read
+GET /posts/{id}/talk gives 200 postapi_talk
+GET /posts/{id}/talk takes path id: string
+GET /posts/{id}/talk takes query from: string
+GET /posts/{id}/talk token posts:read
+GET /posts/{id}/versions gives 200 List_post_Version
+GET /posts/{id}/versions takes path id: string
+GET /posts/{id}/versions token posts:read
+GET /practice gives 200 List_practice_Attempt
+GET /practice takes query before: string
+GET /practice takes query exercise: string
+GET /practice takes query which: string
+GET /practice token study:read
+GET /practice/{id} gives 200 practice_Attempt
+GET /practice/{id} takes path id: string
+GET /practice/{id} token study:read
+GET /progress/concepts gives 200 List_progress_Concept
+GET /progress/concepts takes query concept: string
+GET /progress/concepts token study:read
+GET /progress/sections gives 200 List_progress_Done
+GET /progress/sections token study:read
+GET /reactions gives 200 List_react_Count
+GET /reactions takes query object: string
+GET /reactions token reactions:read
+GET /reactions/people gives 200 List_react_Who
+GET /reactions/people takes query object: string
+GET /reactions/people token reactions:read
+GET /reports gives 200 List_moderate_Sent
+GET /reports token reports:read
+GET /review gives 200 reviewapi_plan
+GET /review takes query more: string
+GET /review token study:read
+GET /review/cards gives 200 List_reviewapi_card
+GET /review/cards takes query before: string
+GET /review/cards token study:read
+GET /review/settings gives 200 review_Settings
+GET /review/settings token study:read
+GET /search gives 200 search_Found
+GET /search takes query in: string
+GET /search takes query page: integer
+GET /search takes query q: string
+GET /search token search:read
+GET /series gives 200 List_blog_Arrangement
+GET /series token articles:read
+GET /series/{id} gives 200 blog_Series
+GET /series/{id} takes path id: string
+GET /series/{id} token articles:read
+GET /shared/{secret} gives 200 note_Shared
+GET /shared/{secret} no token
+GET /shared/{secret} takes path secret: string
+GET /shelf gives 200 List_shelf_Shelf
+GET /shelf token shelf:read
+GET /shelf/{id} gives 200 List_shelf_Entry
+GET /shelf/{id} takes path id: string
+GET /shelf/{id} takes query before: string
+GET /shelf/{id} token shelf:read
+GET /shelved/{id} gives 200 shelfapi_entry
+GET /shelved/{id} takes path id: string
+GET /shelved/{id} token shelf:read
+GET /tags gives 200 List_tag_Tag
+GET /tags token tags:read
+GET /tags/following gives 200 List_ref_Card
+GET /tags/following token tags:read
+GET /tags/{tag}/posts gives 200 List_post_Post
+GET /tags/{tag}/posts takes path tag: string
+GET /tags/{tag}/posts takes query before: string
+GET /tags/{tag}/posts token posts:read
+GET /talk gives 200 discuss_Talk
+GET /talk takes query about: string
+GET /talk takes query n: integer
+GET /talk takes query page: integer
+GET /talk token threads:read
+GET /threads gives 200 List_discuss_Thread
+GET /threads takes query about: string
+GET /threads takes query before: string
+GET /threads takes query by: string
+GET /threads takes query channel: string
+GET /threads takes query errors: boolean
+GET /threads takes query near: boolean
+GET /threads takes query open: boolean
+GET /threads takes query proofs: boolean
+GET /threads takes query talks: boolean
+GET /threads token threads:read
+GET /threads/{id} gives 200 discuss_Thread
+GET /threads/{id} takes path id: string
+GET /threads/{id} token threads:read
+GET /threads/{id}/comments gives 200 discuss_Talk
+GET /threads/{id}/comments takes path id: string
+GET /threads/{id}/comments takes query page: integer
+GET /threads/{id}/comments token threads:read
+GET /threads/{id}/versions gives 200 List_discuss_Version
+GET /threads/{id}/versions takes path id: string
+GET /threads/{id}/versions token threads:read
+GET /timeline gives 200 List_post_Post
+GET /timeline takes query before: string
+GET /timeline token posts:read
+GET /topics/{id} gives 200 chat_Topic
+GET /topics/{id} takes path id: string
+GET /topics/{id} token chat:read
+GET /topics/{id}/messages gives 200 chatapi_Page
+GET /topics/{id}/messages takes path id: string
+GET /topics/{id}/messages takes query after: string
+GET /topics/{id}/messages takes query at: string
+GET /topics/{id}/messages takes query before: string
+GET /topics/{id}/messages token chat:read
+List_access_Person.items: list of access_Person, always
+List_access_Person.next: string
+List_account_InviteLink.items: list of account_InviteLink, always
+List_account_InviteLink.next: string
+List_account_Session.items: list of account_Session, always
+List_account_Session.next: string
+List_account_Token.items: list of account_Token, always
+List_account_Token.next: string
+List_blog_Arrangement.items: list of blog_Arrangement, always
+List_blog_Arrangement.next: string
+List_blog_Article.items: list of blog_Article, always
+List_blog_Article.next: string
+List_blog_Draft.items: list of blog_Draft, always
+List_blog_Draft.next: string
+List_chat_Hook.items: list of chat_Hook, always
+List_chat_Hook.next: string
+List_chat_Topic.items: list of chat_Topic, always
+List_chat_Topic.next: string
+List_chat_Version.items: list of chat_Version, always
+List_chat_Version.next: string
+List_chatapi_Unread.items: list of chatapi_Unread, always
+List_chatapi_Unread.next: string
+List_direct_Conversation.items: list of direct_Conversation, always
+List_direct_Conversation.next: string
+List_discuss_Thread.items: list of discuss_Thread, always
+List_discuss_Thread.next: string
+List_discuss_Version.items: list of discuss_Version, always
+List_discuss_Version.next: string
+List_group_Act.items: list of group_Act, always
+List_group_Act.next: string
+List_group_Ask.items: list of group_Ask, always
+List_group_Ask.next: string
+List_group_Channel.items: list of group_Channel, always
+List_group_Channel.next: string
+List_group_Group.items: list of group_Group, always
+List_group_Group.next: string
+List_group_Link.items: list of group_Link, always
+List_group_Link.next: string
+List_group_Member.items: list of group_Member, always
+List_group_Member.next: string
+List_group_Out.items: list of group_Out, always
+List_group_Out.next: string
+List_group_Reason.items: list of group_Reason, always
+List_group_Reason.next: string
+List_group_Role.items: list of group_Role, always
+List_group_Role.next: string
+List_group_Rule.items: list of group_Rule, always
+List_group_Rule.next: string
+List_list_List.items: list of list_List, always
+List_list_List.next: string
+List_meet_Meeting.items: list of meet_Meeting, always
+List_meet_Meeting.next: string
+List_moderate_Quarter.items: list of moderate_Quarter, always
+List_moderate_Quarter.next: string
+List_moderate_Sent.items: list of moderate_Sent, always
+List_moderate_Sent.next: string
+List_moderate_Told.items: list of moderate_Told, always
+List_moderate_Told.next: string
+List_note_Link.items: list of note_Link, always
+List_note_Link.next: string
+List_note_Note.items: list of note_Note, always
+List_note_Note.next: string
+List_note_Version.items: list of note_Version, always
+List_note_Version.next: string
+List_notify_Device.items: list of notify_Device, always
+List_notify_Device.next: string
+List_path_Path.items: list of path_Path, always
+List_path_Path.next: string
+List_post_Post.items: list of post_Post, always
+List_post_Post.next: string
+List_post_Version.items: list of post_Version, always
+List_post_Version.next: string
+List_practice_Attempt.items: list of practice_Attempt, always
+List_practice_Attempt.next: string
+List_progress_Concept.items: list of progress_Concept, always
+List_progress_Concept.next: string
+List_progress_Done.items: list of progress_Done, always
+List_progress_Done.next: string
+List_react_Count.items: list of react_Count, always
+List_react_Count.next: string
+List_react_Who.items: list of react_Who, always
+List_react_Who.next: string
+List_ref_Card.items: list of ref_Card, always
+List_ref_Card.next: string
+List_review_Card.items: list of review_Card, always
+List_review_Card.next: string
+List_reviewapi_card.items: list of reviewapi_card, always
+List_reviewapi_card.next: string
+List_shelf_Entry.items: list of shelf_Entry, always
+List_shelf_Entry.next: string
+List_shelf_Shelf.items: list of shelf_Shelf, always
+List_shelf_Shelf.next: string
+List_tag_Concept.items: list of tag_Concept, always
+List_tag_Concept.next: string
+List_tag_Tag.items: list of tag_Tag, always
+List_tag_Tag.next: string
+List_tagapi_Found.items: list of tagapi_Found, always
+List_tagapi_Found.next: string
+PATCH /account gives 200 accountapi_me
+PATCH /account no token
+PATCH /account takes body approves: boolean
+PATCH /account takes body bio: string
+PATCH /account takes body handle: string
+PATCH /account takes body lang: string
+PATCH /account takes body name: string
+PATCH /channels/{id} gives 200 group_Channel
+PATCH /channels/{id} takes body about: string
+PATCH /channels/{id} takes body heading: string
+PATCH /channels/{id} takes body move: string
+PATCH /channels/{id} takes body name: string
+PATCH /channels/{id} takes path id: string
+PATCH /channels/{id} token groups:write
+PATCH /comments/{id} gives 200 discuss_Comment
+PATCH /comments/{id} takes body gives: string
+PATCH /comments/{id} takes body text: string
+PATCH /comments/{id} takes body version: integer
+PATCH /comments/{id} takes path id: string
+PATCH /comments/{id} token threads:write
+PATCH /drafts/{id} gives 200 blog_Draft
+PATCH /drafts/{id} takes body about: list of string
+PATCH /drafts/{id} takes body canonical: string
+PATCH /drafts/{id} takes body lang: string
+PATCH /drafts/{id} takes body licence: string
+PATCH /drafts/{id} takes body series: string
+PATCH /drafts/{id} takes body slug: string
+PATCH /drafts/{id} takes body summary: string
+PATCH /drafts/{id} takes body text: string
+PATCH /drafts/{id} takes body title: string
+PATCH /drafts/{id} takes body translation_of: string
+PATCH /drafts/{id} takes body version: integer
+PATCH /drafts/{id} takes path id: string
+PATCH /drafts/{id} token articles:write
+PATCH /errors/{id} gives 200 discuss_Thread
+PATCH /errors/{id} takes body issue: string
+PATCH /errors/{id} takes body state: string
+PATCH /errors/{id} takes path id: string
+PATCH /errors/{id} token threads:write
+PATCH /groups/{id} gives 200 group_Group
+PATCH /groups/{id} takes body about: string
+PATCH /groups/{id} takes body door: string
+PATCH /groups/{id} takes body name: string
+PATCH /groups/{id} takes body rules: string
+PATCH /groups/{id} takes path id: string
+PATCH /groups/{id} token groups:write
+PATCH /groups/{id}/roles/{role} gives 200 group_Role
+PATCH /groups/{id}/roles/{role} takes body move: string
+PATCH /groups/{id}/roles/{role} takes body name: string
+PATCH /groups/{id}/roles/{role} takes body rights: integer
+PATCH /groups/{id}/roles/{role} takes path id: string
+PATCH /groups/{id}/roles/{role} takes path role: string
+PATCH /groups/{id}/roles/{role} token groups:write
+PATCH /lists/{id} gives 200 list_List
+PATCH /lists/{id} takes body about: string
+PATCH /lists/{id} takes body name: string
+PATCH /lists/{id} takes body public: boolean
+PATCH /lists/{id} takes path id: string
+PATCH /lists/{id} token lists:write
+PATCH /meetings/{id} gives 200 meet_Meeting
+PATCH /meetings/{id} takes body minutes: integer
+PATCH /meetings/{id} takes body note: string
+PATCH /meetings/{id} takes body place: string
+PATCH /meetings/{id} takes body starts: date-time
+PATCH /meetings/{id} takes body title: string
+PATCH /meetings/{id} takes body version: integer
+PATCH /meetings/{id} takes body zone: string
+PATCH /meetings/{id} takes path id: string
+PATCH /meetings/{id} token meetings:write
+PATCH /messages/{id} gives 200 chat_Message
+PATCH /messages/{id} takes body text: string
+PATCH /messages/{id} takes body version: integer
+PATCH /messages/{id} takes path id: string
+PATCH /messages/{id} token chat:write
+PATCH /notes/{id} gives 200 note_Note
+PATCH /notes/{id} takes body front: string
+PATCH /notes/{id} takes body pinned: boolean
+PATCH /notes/{id} takes body text: string
+PATCH /notes/{id} takes body title: string
+PATCH /notes/{id} takes body version: integer
+PATCH /notes/{id} takes path id: string
+PATCH /notes/{id} token notes:write
+PATCH /paths/{id} gives 200 path_Path
+PATCH /paths/{id} takes body away: boolean
+PATCH /paths/{id} takes body channel: string
+PATCH /paths/{id} takes body goals: list of string
+PATCH /paths/{id} takes body public: boolean
+PATCH /paths/{id} takes body steps.done: boolean
+PATCH /paths/{id} takes body steps.due: string
+PATCH /paths/{id} takes body steps.id: integer
+PATCH /paths/{id} takes body steps.note: string
+PATCH /paths/{id} takes body steps.ref: string
+PATCH /paths/{id} takes body steps.rule: string
+PATCH /paths/{id} takes body steps.ticked: boolean
+PATCH /paths/{id} takes body steps: list of object
+PATCH /paths/{id} takes body title: string
+PATCH /paths/{id} takes body version: integer
+PATCH /paths/{id} takes body why: string
+PATCH /paths/{id} takes path id: string
+PATCH /paths/{id} token study:write
+PATCH /posts/{id} gives 200 post_Post
+PATCH /posts/{id} takes body alts: list of string
+PATCH /posts/{id} takes body text: string
+PATCH /posts/{id} takes body version: integer
+PATCH /posts/{id} takes path id: string
+PATCH /posts/{id} token posts:write
+PATCH /series/{id} gives 200 blog_Arrangement
+PATCH /series/{id} takes body articles: list of string
+PATCH /series/{id} takes body summary: string
+PATCH /series/{id} takes body title: string
+PATCH /series/{id} takes path id: string
+PATCH /series/{id} token articles:write
+PATCH /talk gives 200 discuss_Thread
+PATCH /talk takes body about: string
+PATCH /talk takes body closed: boolean
+PATCH /talk token threads:write
+PATCH /threads/{id} gives 200 discuss_Thread
+PATCH /threads/{id} takes body text: string
+PATCH /threads/{id} takes body title: string
+PATCH /threads/{id} takes body tried: string
+PATCH /threads/{id} takes body version: integer
+PATCH /threads/{id} takes path id: string
+PATCH /threads/{id} token threads:write
+POST /account/invites gives 201 account_InviteLink
+POST /account/invites no token
+POST /account/invites takes body uses: integer
+POST /account/leave gives 200 accountapi_left
+POST /account/leave no token
+POST /account/leave takes body password: string
+POST /account/password gives 204 nothing
+POST /account/password no token
+POST /account/password takes body new: string
+POST /account/password takes body old: string
+POST /account/signin gives 201 accountapi_session
+POST /account/signin no token
+POST /account/signin takes body handle: string
+POST /account/signin takes body password: string
+POST /account/signin takes header User-Agent: string
+POST /account/signout gives 204 nothing
+POST /account/signout no token
+POST /account/signup gives 201 accountapi_session
+POST /account/signup no token
+POST /account/signup takes body handle: string
+POST /account/signup takes body invite: string
+POST /account/signup takes body lang: string
+POST /account/signup takes body name: string
+POST /account/signup takes body password: string
+POST /account/signup takes body year: integer
+POST /account/signup takes header User-Agent: string
+POST /account/tokens gives 201 accountapi_newToken
+POST /account/tokens no token
+POST /account/tokens takes body days: integer
+POST /account/tokens takes body name: string
+POST /account/tokens takes body scopes: list of string
+POST /chat/{id}/hooks gives 201 chatapi_Hook
+POST /chat/{id}/hooks takes body name: string
+POST /chat/{id}/hooks takes path id: string
+POST /chat/{id}/hooks token chat:write
+POST /chat/{id}/messages gives 201 chat_Message
+POST /chat/{id}/messages takes body about: string
+POST /chat/{id}/messages takes body name: string
+POST /chat/{id}/messages takes body nonce: string
+POST /chat/{id}/messages takes body reply: string
+POST /chat/{id}/messages takes body text: string
+POST /chat/{id}/messages takes body topic: string
+POST /chat/{id}/messages takes path id: string
+POST /chat/{id}/messages token chat:write
+POST /chat/{id}/read gives 204 nothing
+POST /chat/{id}/read takes path id: string
+POST /chat/{id}/read token chat:write
+POST /direct gives 200 direct_Conversation
+POST /direct takes body to: list of string
+POST /direct token direct:write
+POST /direct/{id}/accept gives 204 nothing
+POST /direct/{id}/accept takes path id: string
+POST /direct/{id}/accept token direct:write
+POST /direct/{id}/leave gives 204 nothing
+POST /direct/{id}/leave takes path id: string
+POST /direct/{id}/leave token direct:write
+POST /direct/{id}/refuse gives 204 nothing
+POST /direct/{id}/refuse takes path id: string
+POST /direct/{id}/refuse token direct:write
+POST /drafts gives 201 blog_Draft
+POST /drafts takes body about: list of string
+POST /drafts takes body canonical: string
+POST /drafts takes body lang: string
+POST /drafts takes body licence: string
+POST /drafts takes body series: string
+POST /drafts takes body slug: string
+POST /drafts takes body summary: string
+POST /drafts takes body text: string
+POST /drafts takes body title: string
+POST /drafts takes body translation_of: string
+POST /drafts takes body version: integer
+POST /drafts takes header Idempotency-Key: string
+POST /drafts token articles:write
+POST /drafts/{id}/publish gives 200 blog_Draft
+POST /drafts/{id}/publish takes body at: date-time
+POST /drafts/{id}/publish takes body correction: string
+POST /drafts/{id}/publish takes body version: integer
+POST /drafts/{id}/publish takes path id: string
+POST /drafts/{id}/publish token articles:write
+POST /drafts/{id}/unpublish gives 200 blog_Draft
+POST /drafts/{id}/unpublish takes path id: string
+POST /drafts/{id}/unpublish token articles:write
+POST /errors gives 201 discuss_Thread
+POST /errors takes body about: string
+POST /errors takes body lang: string
+POST /errors takes body quote: string
+POST /errors takes body text: string
+POST /errors takes header Idempotency-Key: string
+POST /errors token threads:write
+POST /groups gives 201 group_Group
+POST /groups takes body about: string
+POST /groups takes body name: string
+POST /groups takes body template: string
+POST /groups takes header Idempotency-Key: string
+POST /groups token groups:write
+POST /groups/{id}/channels gives 201 group_Channel
+POST /groups/{id}/channels takes body about: string
+POST /groups/{id}/channels takes body heading: string
+POST /groups/{id}/channels takes body kind: string
+POST /groups/{id}/channels takes body name: string
+POST /groups/{id}/channels takes body rules.allow: integer
+POST /groups/{id}/channels takes body rules.deny: integer
+POST /groups/{id}/channels takes body rules.person: string
+POST /groups/{id}/channels takes body rules.role: string
+POST /groups/{id}/channels takes body rules: list of object
+POST /groups/{id}/channels takes header Idempotency-Key: string
+POST /groups/{id}/channels takes path id: string
+POST /groups/{id}/channels token groups:write
+POST /groups/{id}/invites gives 201 group_Link
+POST /groups/{id}/invites takes body days: integer
+POST /groups/{id}/invites takes body role: string
+POST /groups/{id}/invites takes body uses: integer
+POST /groups/{id}/invites takes header Idempotency-Key: string
+POST /groups/{id}/invites takes path id: string
+POST /groups/{id}/invites token groups:write
+POST /groups/{id}/join gives 200 groupapi_joined
+POST /groups/{id}/join takes body agree: boolean
+POST /groups/{id}/join takes body code: string
+POST /groups/{id}/join takes body words: string
+POST /groups/{id}/join takes path id: string
+POST /groups/{id}/join token groups:write
+POST /groups/{id}/requests/{handle} gives 204 nothing
+POST /groups/{id}/requests/{handle} takes body accept: boolean
+POST /groups/{id}/requests/{handle} takes path handle: string
+POST /groups/{id}/requests/{handle} takes path id: string
+POST /groups/{id}/requests/{handle} token groups:write
+POST /groups/{id}/roles gives 201 group_Role
+POST /groups/{id}/roles takes body name: string
+POST /groups/{id}/roles takes body rights: integer
+POST /groups/{id}/roles takes header Idempotency-Key: string
+POST /groups/{id}/roles takes path id: string
+POST /groups/{id}/roles token groups:write
+POST /hooks/{secret} gives 201 chat_Posted
+POST /hooks/{secret} no token
+POST /hooks/{secret} takes body nonce: string
+POST /hooks/{secret} takes body text: string
+POST /hooks/{secret} takes body topic: string
+POST /hooks/{secret} takes path secret: string
+POST /lists gives 201 list_List
+POST /lists takes body about: string
+POST /lists takes body name: string
+POST /lists takes body public: boolean
+POST /lists takes header Idempotency-Key: string
+POST /lists token lists:write
+POST /meetings gives 201 List_meet_Meeting
+POST /meetings takes body channel: string
+POST /meetings takes body minutes: integer
+POST /meetings takes body note: string
+POST /meetings takes body place: string
+POST /meetings takes body starts: date-time
+POST /meetings takes body title: string
+POST /meetings takes body weeks: integer
+POST /meetings takes body zone: string
+POST /meetings takes header Idempotency-Key: string
+POST /meetings token meetings:write
+POST /messages/{id}/move gives 200 chat_Message
+POST /messages/{id}/move takes body about: string
+POST /messages/{id}/move takes body name: string
+POST /messages/{id}/move takes body topic: string
+POST /messages/{id}/move takes body what: string
+POST /messages/{id}/move takes path id: string
+POST /messages/{id}/move token chat:write
+POST /moderation/actions/{id}/appeal gives 204 nothing
+POST /moderation/actions/{id}/appeal takes body text: string
+POST /moderation/actions/{id}/appeal takes path id: string
+POST /moderation/actions/{id}/appeal token reports:write
+POST /notes gives 201 note_Note
+POST /notes takes body place.after: string
+POST /notes takes body place.before: string
+POST /notes takes body place.html: string
+POST /notes takes body place.lang: string
+POST /notes takes body place.quote: string
+POST /notes takes body place.ref: string
+POST /notes takes body place.title: string
+POST /notes takes body place.url: string
+POST /notes takes body place: object
+POST /notes takes body text: string
+POST /notes takes body title: string
+POST /notes takes header Idempotency-Key: string
+POST /notes token notes:write
+POST /notes/import gives 200 note_Imported
+POST /notes/import takes application/zip
+POST /notes/import token notes:write
+POST /notes/{id}/restore gives 200 note_Note
+POST /notes/{id}/restore takes path id: string
+POST /notes/{id}/restore token notes:write
+POST /notes/{id}/shares gives 201 note_Link
+POST /notes/{id}/shares takes body ends: date-time
+POST /notes/{id}/shares takes path id: string
+POST /notes/{id}/shares token notes:write
+POST /notifications/seen gives 204 nothing
+POST /notifications/seen takes body until: string
+POST /notifications/seen token notify:write
+POST /paths gives 201 path_Path
+POST /paths takes body away: boolean
+POST /paths takes body channel: string
+POST /paths takes body goals: list of string
+POST /paths takes body public: boolean
+POST /paths takes body steps.done: boolean
+POST /paths takes body steps.due: string
+POST /paths takes body steps.id: integer
+POST /paths takes body steps.note: string
+POST /paths takes body steps.ref: string
+POST /paths takes body steps.rule: string
+POST /paths takes body steps.ticked: boolean
+POST /paths takes body steps: list of object
+POST /paths takes body title: string
+POST /paths takes body version: integer
+POST /paths takes body why: string
+POST /paths token study:write
+POST /paths/{id}/copy gives 201 path_Path
+POST /paths/{id}/copy takes path id: string
+POST /paths/{id}/copy takes query channel: string
+POST /paths/{id}/copy token study:write
+POST /pictures gives 201 blob_Picture
+POST /pictures takes image/*
+POST /pictures token pictures:write
+POST /posts gives 201 post_Post
+POST /posts takes body about: string
+POST /posts takes body audience: string
+POST /posts takes body channel: string
+POST /posts takes body lang: string
+POST /posts takes body pictures.alt: string
+POST /posts takes body pictures.id: string
+POST /posts takes body pictures: list of object
+POST /posts takes body poll.choices: list of string
+POST /posts takes body poll.days: integer
+POST /posts takes body poll: object
+POST /posts takes body quote: string
+POST /posts takes body reply_to: string
+POST /posts takes body text: string
+POST /posts takes header Idempotency-Key: string
+POST /posts token posts:write
+POST /practice gives 200 practice_Attempt
+POST /practice takes body do: string
+POST /practice takes body exercise: string
+POST /practice takes body text: string
+POST /practice takes body version: integer
+POST /practice token study:write
+POST /preview gives 200 docapi_Preview
+POST /preview no token
+POST /preview takes body profile: string
+POST /preview takes body text: string
+POST /proofs gives 201 discuss_Thread
+POST /proofs takes body attempt: string
+POST /proofs takes body lang: string
+POST /proofs takes body tried: string
+POST /proofs takes header Idempotency-Key: string
+POST /proofs token threads:write
+POST /reports gives 204 nothing
+POST /reports takes body note: string
+POST /reports takes body object: string
+POST /reports takes body reason: string
+POST /reports token reports:write
+POST /review/answers gives 200 List_review_Card
+POST /review/answers takes body answers.at: date-time
+POST /review/answers takes body answers.card: string
+POST /review/answers takes body answers.count: integer
+POST /review/answers takes body answers.grade: integer
+POST /review/answers takes body answers.took: integer
+POST /review/answers takes body answers: list of object
+POST /review/answers token study:write
+POST /review/cards gives 200 reviewapi_added
+POST /review/cards takes body sources: list of string
+POST /review/cards token study:write
+POST /review/undo gives 200 review_Card
+POST /review/undo token study:write
+POST /shelf/{id} gives 200 shelf_Entry
+POST /shelf/{id} takes body thing: string
+POST /shelf/{id} takes path id: string
+POST /shelf/{id} token shelf:write
+POST /tags/following gives 204 nothing
+POST /tags/following takes body ref: string
+POST /tags/following token tags:write
+POST /talk gives 201 discuss_Comment
+POST /talk takes body about: string
+POST /talk takes body gives: string
+POST /talk takes body lang: string
+POST /talk takes body n: integer
+POST /talk takes body reply_to: string
+POST /talk takes body text: string
+POST /talk takes header Idempotency-Key: string
+POST /talk token threads:write
+POST /threads gives 201 discuss_Thread
+POST /threads takes body about: string
+POST /threads takes body channel: string
+POST /threads takes body kind: string
+POST /threads takes body lang: string
+POST /threads takes body text: string
+POST /threads takes body title: string
+POST /threads takes body tried: string
+POST /threads takes header Idempotency-Key: string
+POST /threads token threads:write
+POST /threads/{id}/comments gives 201 discuss_Comment
+POST /threads/{id}/comments takes body gives: string
+POST /threads/{id}/comments takes body lang: string
+POST /threads/{id}/comments takes body reply_to: string
+POST /threads/{id}/comments takes body text: string
+POST /threads/{id}/comments takes header Idempotency-Key: string
+POST /threads/{id}/comments takes path id: string
+POST /threads/{id}/comments token threads:write
+POST /timeline/seen gives 200 postapi_seen
+POST /timeline/seen takes body post: string
+POST /timeline/seen token posts:write
+POST /topics/{id}/read gives 204 nothing
+POST /topics/{id}/read takes body last: string
+POST /topics/{id}/read takes path id: string
+POST /topics/{id}/read token chat:write
+PUT /account/people/blocked/{handle} gives 204 nothing
+PUT /account/people/blocked/{handle} takes path handle: string
+PUT /account/people/blocked/{handle} token people:write
+PUT /account/people/followers/{handle} gives 204 nothing
+PUT /account/people/followers/{handle} takes path handle: string
+PUT /account/people/followers/{handle} token people:write
+PUT /account/people/following/{handle} gives 200 accountapi_following
+PUT /account/people/following/{handle} takes path handle: string
+PUT /account/people/following/{handle} token people:write
+PUT /account/people/muted/{handle} gives 204 nothing
+PUT /account/people/muted/{handle} takes path handle: string
+PUT /account/people/muted/{handle} token people:write
+PUT /account/picture gives 200 accountapi_me
+PUT /account/picture no token
+PUT /account/picture takes image/*
+PUT /channels/{id}/rules gives 204 nothing
+PUT /channels/{id}/rules takes body rules.allow: integer
+PUT /channels/{id}/rules takes body rules.deny: integer
+PUT /channels/{id}/rules takes body rules.person: string
+PUT /channels/{id}/rules takes body rules.role: string
+PUT /channels/{id}/rules takes body rules: list of object
+PUT /channels/{id}/rules takes path id: string
+PUT /channels/{id}/rules token groups:write
+PUT /direct/settings gives 200 directapi_settings
+PUT /direct/settings takes body who: string
+PUT /direct/settings token direct:write
+PUT /errors/{id}/right gives 200 discuss_Thread
+PUT /errors/{id}/right takes body right: boolean
+PUT /errors/{id}/right takes path id: string
+PUT /errors/{id}/right token threads:write
+PUT /groups/{id}/co-owners/{handle} gives 204 nothing
+PUT /groups/{id}/co-owners/{handle} takes path handle: string
+PUT /groups/{id}/co-owners/{handle} takes path id: string
+PUT /groups/{id}/co-owners/{handle} token groups:write
+PUT /groups/{id}/members/{handle}/roles/{role} gives 204 nothing
+PUT /groups/{id}/members/{handle}/roles/{role} takes path handle: string
+PUT /groups/{id}/members/{handle}/roles/{role} takes path id: string
+PUT /groups/{id}/members/{handle}/roles/{role} takes path role: string
+PUT /groups/{id}/members/{handle}/roles/{role} token groups:write
+PUT /groups/{id}/owner gives 204 nothing
+PUT /groups/{id}/owner takes body handle: string
+PUT /groups/{id}/owner takes path id: string
+PUT /groups/{id}/owner token groups:write
+PUT /groups/{id}/rights gives 204 nothing
+PUT /groups/{id}/rights takes body rights: integer
+PUT /groups/{id}/rights takes path id: string
+PUT /groups/{id}/rights token groups:write
+PUT /lists/{id}/follow gives 204 nothing
+PUT /lists/{id}/follow takes path id: string
+PUT /lists/{id}/follow token lists:write
+PUT /lists/{id}/people/{handle} gives 204 nothing
+PUT /lists/{id}/people/{handle} takes path handle: string
+PUT /lists/{id}/people/{handle} takes path id: string
+PUT /lists/{id}/people/{handle} token lists:write
+PUT /notes/days/{day} gives 200 note_Note
+PUT /notes/days/{day} takes path day: string
+PUT /notes/days/{day} token notes:write
+PUT /notifications/settings gives 200 notify_Settings
+PUT /notifications/settings takes body lang: string
+PUT /notifications/settings takes body letters: string
+PUT /notifications/settings takes body quiet_from: integer
+PUT /notifications/settings takes body quiet_to: integer
+PUT /notifications/settings takes body topics: map of object
+PUT /notifications/settings takes body zone: string
+PUT /notifications/settings token notify:write
+PUT /paths/{id}/steps/{step}/tick gives 204 nothing
+PUT /paths/{id}/steps/{step}/tick takes path id: string
+PUT /paths/{id}/steps/{step}/tick takes path step: integer
+PUT /paths/{id}/steps/{step}/tick token study:write
+PUT /posts/{id}/vote gives 200 post_Post
+PUT /posts/{id}/vote takes body choice: integer
+PUT /posts/{id}/vote takes path id: string
+PUT /posts/{id}/vote token posts:write
+PUT /practice/{id}/verdict gives 200 practice_Attempt
+PUT /practice/{id}/verdict takes body verdict: string
+PUT /practice/{id}/verdict takes path id: string
+PUT /practice/{id}/verdict token study:write
+PUT /progress/concepts gives 200 progress_Concept
+PUT /progress/concepts takes body answer: string
+PUT /progress/concepts takes body concept: string
+PUT /progress/concepts token study:write
+PUT /progress/sections gives 204 nothing
+PUT /progress/sections takes body section: string
+PUT /progress/sections token study:write
+PUT /reactions gives 200 List_react_Count
+PUT /reactions takes body object: string
+PUT /reactions takes body what: string
+PUT /reactions token reactions:write
+PUT /review/settings gives 200 review_Settings
+PUT /review/settings takes body minutes: integer
+PUT /review/settings takes body zone: string
+PUT /review/settings token study:write
+PUT /threads/{id}/answer gives 200 discuss_Thread
+PUT /threads/{id}/answer takes body answer: string
+PUT /threads/{id}/answer takes path id: string
+PUT /threads/{id}/answer token threads:write
+PUT /threads/{id}/check gives 200 discuss_Comment
+PUT /threads/{id}/check takes body lang: string
+PUT /threads/{id}/check takes body proof: integer
+PUT /threads/{id}/check takes body remarks.html: string
+PUT /threads/{id}/check takes body remarks.step: integer
+PUT /threads/{id}/check takes body remarks.text: string
+PUT /threads/{id}/check takes body remarks: list of object
+PUT /threads/{id}/check takes body text: string
+PUT /threads/{id}/check takes body verdict: string
+PUT /threads/{id}/check takes body version: integer
+PUT /threads/{id}/check takes path id: string
+PUT /threads/{id}/check token threads:write
+PUT /threads/{id}/closed gives 200 discuss_Thread
+PUT /threads/{id}/closed takes body closed: boolean
+PUT /threads/{id}/closed takes path id: string
+PUT /threads/{id}/closed token threads:write
+PUT /topics/{id}/done gives 200 chat_Topic
+PUT /topics/{id}/done takes path id: string
+PUT /topics/{id}/done token chat:write
+Problem.field: string
+Problem.request: string
+Problem.status: integer, always
+Problem.title: string, always
+Problem.type: string, always
+access_Person.bot: boolean
+access_Person.gone: boolean
+access_Person.handle: string, always
+access_Person.id: string, always
+access_Person.name: string, always
+access_Person.picture: string
+account_Counts.followers: integer, always
+account_Counts.following: integer, always
+account_Counts.waiting: integer, always
+account_InviteLink.code: string, always
+account_InviteLink.ends: date-time, always
+account_InviteLink.made: date-time, always
+account_InviteLink.uses: integer, always
+account_Profile.approves: boolean, always
+account_Profile.asked: boolean
+account_Profile.bio: string, always
+account_Profile.blocked: boolean
+account_Profile.bot: boolean
+account_Profile.follows: boolean
+account_Profile.follows_me: boolean
+account_Profile.gone: boolean
+account_Profile.handle: string, always
+account_Profile.html: string, always
+account_Profile.id: string, always
+account_Profile.me: boolean
+account_Profile.muted: boolean
+account_Profile.name: string, always
+account_Profile.picture: string
+account_Profile.role: string
+account_Profile.since: date-time, always
+account_Session.device: string, always
+account_Session.here: boolean
+account_Session.id: string, always
+account_Session.made: date-time, always
+account_Session.seen: date-time, always
+account_Token.ends: date-time, always
+account_Token.id: string, always
+account_Token.made: date-time, always
+account_Token.name: string, always
+account_Token.scopes: list of string, always
+account_Token.seen: date-time
+accountapi_following.accepted: boolean, always
+accountapi_left.until: date-time, always
+accountapi_me.approves: boolean, always
+accountapi_me.asked: boolean
+accountapi_me.bio: string, always
+accountapi_me.blocked: boolean
+accountapi_me.bot: boolean
+accountapi_me.counts: account_Counts, always
+accountapi_me.follows: boolean
+accountapi_me.follows_me: boolean
+accountapi_me.gone: boolean
+accountapi_me.handle: string, always
+accountapi_me.html: string, always
+accountapi_me.id: string, always
+accountapi_me.me: boolean
+accountapi_me.muted: boolean
+accountapi_me.name: string, always
+accountapi_me.picture: string
+accountapi_me.role: string
+accountapi_me.since: date-time, always
+accountapi_newToken.ends: date-time, always
+accountapi_newToken.id: string, always
+accountapi_newToken.made: date-time, always
+accountapi_newToken.name: string, always
+accountapi_newToken.scopes: list of string, always
+accountapi_newToken.seen: date-time
+accountapi_newToken.token: string, always
+accountapi_session.token: string, always
+blob_Picture.height: integer, always
+blob_Picture.id: string, always
+blob_Picture.large: boolean
+blob_Picture.width: integer, always
+blog_Arrangement.articles: list of blog_Draft, always
+blog_Arrangement.heading: string, always
+blog_Arrangement.id: string, always
+blog_Arrangement.summary: string
+blog_Arrangement.title: string, always
+blog_Arrangement.url: string, always
+blog_Article.about: list of string
+blog_Article.author: access_Person, always
+blog_Article.canonical: string
+blog_Article.corrections: list of blog_Correction
+blog_Article.edited: date-time
+blog_Article.heading: string, always
+blog_Article.hidden: boolean
+blog_Article.html: string
+blog_Article.id: string, always
+blog_Article.lang: string, always
+blog_Article.licence: string
+blog_Article.part: blog_Part
+blog_Article.published: date-time, always
+blog_Article.slug: string, always
+blog_Article.start: string, always
+blog_Article.summary: string
+blog_Article.text: string
+blog_Article.title: string, always
+blog_Article.translations: list of blog_Link
+blog_Article.url: string, always
+blog_Correction.at: date-time, always
+blog_Correction.html: string, always
+blog_Correction.text: string, always
+blog_Draft.about: list of string
+blog_Draft.canonical: string
+blog_Draft.changed: boolean
+blog_Draft.due: date-time
+blog_Draft.heading: string, always
+blog_Draft.hidden: boolean
+blog_Draft.id: string, always
+blog_Draft.lang: string, always
+blog_Draft.licence: string
+blog_Draft.published: date-time
+blog_Draft.saved: date-time, always
+blog_Draft.series: string
+blog_Draft.series_id: string
+blog_Draft.slug: string
+blog_Draft.start: string, always
+blog_Draft.state: string, always
+blog_Draft.summary: string
+blog_Draft.text: string
+blog_Draft.title: string, always
+blog_Draft.translation_of: string
+blog_Draft.url: string
+blog_Draft.version: integer, always
+blog_Link.heading: string, always
+blog_Link.lang: string, always
+blog_Link.title: string, always
+blog_Link.url: string, always
+blog_Part.before: blog_Link
+blog_Part.n: integer, always
+blog_Part.next: blog_Link
+blog_Part.of: integer, always
+blog_Part.series: string, always
+blog_Part.url: string, always
+blog_Series.articles: list of blog_Article, always
+blog_Series.author: access_Person, always
+blog_Series.heading: string, always
+blog_Series.id: string, always
+blog_Series.summary: string
+blog_Series.title: string, always
+blog_Series.url: string, always
+chat_Hook.by: access_Person
+chat_Hook.id: string, always
+chat_Hook.made: date-time, always
+chat_Hook.name: string, always
+chat_Hook.used: date-time
+chat_Message.at: date-time, always
+chat_Message.author: access_Person
+chat_Message.channel: string, always
+chat_Message.edited: date-time
+chat_Message.held: boolean
+chat_Message.hidden: boolean
+chat_Message.html: string, always
+chat_Message.id: string, always
+chat_Message.removed: boolean
+chat_Message.reply: chat_Short
+chat_Message.text: string, always
+chat_Message.topic: string, always
+chat_Message.version: integer
+chat_Posted.message: string, always
+chat_Posted.topic: string, always
+chat_Short.at: date-time, always
+chat_Short.author: access_Person
+chat_Short.held: boolean
+chat_Short.hidden: boolean
+chat_Short.id: string, always
+chat_Short.removed: boolean
+chat_Short.text: string
+chat_Short.topic: string
+chat_Topic.about: string
+chat_Topic.card: ref_Card
+chat_Topic.channel: string, always
+chat_Topic.day: string
+chat_Topic.id: string, always
+chat_Topic.last: chat_Short
+chat_Topic.messages: integer, always
+chat_Topic.mine: boolean
+chat_Topic.name: string
+chat_Topic.resolved: date-time
+chat_Topic.unread: integer, always
+chat_Version.at: date-time, always
+chat_Version.html: string, always
+chat_Version.n: integer, always
+chat_Version.text: string, always
+chatapi_Hook.by: access_Person
+chatapi_Hook.id: string, always
+chatapi_Hook.made: date-time, always
+chatapi_Hook.name: string, always
+chatapi_Hook.path: string, always
+chatapi_Hook.used: date-time
+chatapi_Page.items: list of chat_Message, always
+chatapi_Page.newer: string
+chatapi_Page.older: string
+chatapi_Unread.channel: string, always
+chatapi_Unread.unread: integer, always
+direct_Conversation.id: string, always
+direct_Conversation.last: direct_Text
+direct_Conversation.new: boolean
+direct_Conversation.pair: boolean
+direct_Conversation.people: list of direct_Person, always
+direct_Conversation.request: boolean
+direct_Conversation.waiting: boolean
+direct_Conversation.write: boolean
+direct_Counts.new: integer, always
+direct_Counts.requests: integer, always
+direct_Person.bot: boolean
+direct_Person.gone: boolean
+direct_Person.handle: string, always
+direct_Person.id: string, always
+direct_Person.in: boolean, always
+direct_Person.name: string, always
+direct_Person.picture: string
+direct_Text.at: date-time, always
+direct_Text.author: access_Person, always
+direct_Text.text: string, always
+directapi_settings.who: string, always
+discuss_Answer.at: date-time, always
+discuss_Answer.author: access_Person
+discuss_Answer.check: discuss_Check
+discuss_Answer.edited: date-time
+discuss_Answer.gives: string
+discuss_Answer.hidden: boolean
+discuss_Answer.html: string, always
+discuss_Answer.id: string, always
+discuss_Answer.lang: string
+discuss_Answer.marked: boolean
+discuss_Answer.removed: boolean
+discuss_Answer.replies: list of discuss_Comment, always
+discuss_Answer.reply_to: string
+discuss_Answer.text: string, always
+discuss_Answer.thread: string, always
+discuss_Answer.version: integer, always
+discuss_Check.confirmed: boolean
+discuss_Check.old: boolean
+discuss_Check.remarks: list of discuss_Remark, always
+discuss_Check.verdict: string, always
+discuss_Check.version: integer, always
+discuss_Comment.at: date-time, always
+discuss_Comment.author: access_Person
+discuss_Comment.check: discuss_Check
+discuss_Comment.edited: date-time
+discuss_Comment.gives: string
+discuss_Comment.hidden: boolean
+discuss_Comment.html: string, always
+discuss_Comment.id: string, always
+discuss_Comment.lang: string
+discuss_Comment.marked: boolean
+discuss_Comment.removed: boolean
+discuss_Comment.reply_to: string
+discuss_Comment.text: string, always
+discuss_Comment.thread: string, always
+discuss_Comment.version: integer, always
+discuss_May.answer: boolean, always
+discuss_May.close: boolean, always
+discuss_May.delete: boolean, always
+discuss_May.edit: boolean, always
+discuss_Remark.html: string
+discuss_Remark.step: integer, always
+discuss_Remark.text: string, always
+discuss_Report.changed: string
+discuss_Report.edition: string, always
+discuss_Report.issue: string
+discuss_Report.lang: string, always
+discuss_Report.quote: string
+discuss_Report.quote_html: string
+discuss_Report.state: string, always
+discuss_Standing.hint: boolean
+discuss_Standing.stage: string, always
+discuss_Standing.steps: list of string
+discuss_Standing.verdict: string
+discuss_Standing.version: integer, always
+discuss_Talk.answers: list of discuss_Answer, always
+discuss_Talk.page: integer, always
+discuss_Talk.pages: integer, always
+discuss_Talk.thread: discuss_Thread, always
+discuss_Thread.about: string
+discuss_Thread.active: string, always
+discuss_Thread.answers: integer, always
+discuss_Thread.at: date-time
+discuss_Thread.author: access_Person
+discuss_Thread.card: ref_Card
+discuss_Thread.channel: string
+discuss_Thread.closed: boolean
+discuss_Thread.edited: date-time
+discuss_Thread.error: discuss_Report
+discuss_Thread.hidden: boolean
+discuss_Thread.html: string, always
+discuss_Thread.id: string
+discuss_Thread.kind: string, always
+discuss_Thread.lang: string
+discuss_Thread.marked: string
+discuss_Thread.may: discuss_May
+discuss_Thread.n: integer
+discuss_Thread.owner: string
+discuss_Thread.private: boolean
+discuss_Thread.proof: discuss_Standing
+discuss_Thread.removed: boolean
+discuss_Thread.text: string, always
+discuss_Thread.title: string, always
+discuss_Thread.title_html: string, always
+discuss_Thread.tried: string
+discuss_Thread.tried_html: string
+discuss_Thread.version: integer, always
+discuss_Version.at: date-time, always
+discuss_Version.html: string, always
+discuss_Version.n: integer, always
+discuss_Version.text: string, always
+discuss_Version.title: string
+discuss_Version.title_html: string
+discuss_Version.tried: string
+discuss_Version.tried_html: string
+discuss_Version.verdict: string
+doc_Problem.column: integer, always
+doc_Problem.line: integer, always
+doc_Problem.message: string, always
+docapi_Preview.html: string, always
+docapi_Preview.problems: list of doc_Problem, always
+group_Act.actor: access_Person
+group_Act.at: date-time, always
+group_Act.closed: boolean
+group_Act.id: string, always
+group_Act.name: string
+group_Act.person: access_Person
+group_Act.what: string, always
+group_Ask.at: date-time, always
+group_Ask.bot: boolean
+group_Ask.gone: boolean
+group_Ask.handle: string, always
+group_Ask.id: string, always
+group_Ask.name: string, always
+group_Ask.picture: string
+group_Ask.words: string
+group_Channel.about: string
+group_Channel.closed: boolean
+group_Channel.group: string, always
+group_Channel.heading: string
+group_Channel.id: string, always
+group_Channel.kind: string, always
+group_Channel.name: string, always
+group_Channel.rights: integer, always
+group_Group.about: string
+group_Group.asked: boolean
+group_Group.door: string, always
+group_Group.everybody: integer
+group_Group.id: string, always
+group_Group.made: date-time, always
+group_Group.member: boolean
+group_Group.members: integer, always
+group_Group.mine: boolean
+group_Group.name: string, always
+group_Group.owner: access_Person, always
+group_Group.rights: integer
+group_Group.rules: string
+group_Group.runs: boolean
+group_Group.shut: boolean
+group_Group.template: string, always
+group_Group.waiting: integer
+group_Link.author: string, always
+group_Link.code: string, always
+group_Link.ends: date-time, always
+group_Link.group: string, always
+group_Link.made: date-time, always
+group_Link.role: string
+group_Link.uses: integer, always
+group_Member.bot: boolean
+group_Member.co_owner: boolean
+group_Member.gone: boolean
+group_Member.handle: string, always
+group_Member.id: string, always
+group_Member.joined: date-time, always
+group_Member.name: string, always
+group_Member.owner: boolean
+group_Member.picture: string
+group_Member.roles: list of group_Role, always
+group_Member.under: boolean
+group_Out.at: date-time, always
+group_Out.bot: boolean
+group_Out.gone: boolean
+group_Out.handle: string, always
+group_Out.id: string, always
+group_Out.name: string, always
+group_Out.picture: string
+group_Reason.from: string, always
+group_Reason.has: boolean, always
+group_Reason.right: string, always
+group_Reason.roles: list of string
+group_Role.id: string, always
+group_Role.members: integer
+group_Role.name: string, always
+group_Role.place: integer, always
+group_Role.rights: integer, always
+group_Rule.allow: integer, always
+group_Rule.deny: integer, always
+group_Rule.person: string
+group_Rule.role: string
+groupapi_joined.member: boolean, always
+list_List.about: string
+list_List.follows: boolean
+list_List.id: string, always
+list_List.mine: boolean
+list_List.name: string, always
+list_List.on: boolean
+list_List.owner: access_Person, always
+list_List.people: integer, always
+list_List.public: boolean, always
+meet_Meeting.changed: date-time, always
+meet_Meeting.channel: string, always
+meet_Meeting.edit: boolean, always
+meet_Meeting.ends: date-time, always
+meet_Meeting.group: ref_Card, always
+meet_Meeting.id: string, always
+meet_Meeting.note: string
+meet_Meeting.place: string
+meet_Meeting.series: string
+meet_Meeting.starts: date-time, always
+meet_Meeting.title: string, always
+meet_Meeting.version: integer, always
+meet_Meeting.zone: string, always
+moderate_Quarter.actions: map of integer, always
+moderate_Quarter.agreed: integer, always
+moderate_Quarter.appeals: integer, always
+moderate_Quarter.filter: integer, always
+moderate_Quarter.quarter: string, always
+moderate_Quarter.reports: map of integer, always
+moderate_Sent.acted: boolean, always
+moderate_Sent.at: date-time, always
+moderate_Sent.done: boolean, always
+moderate_Sent.id: string, always
+moderate_Sent.note: string
+moderate_Sent.object: string, always
+moderate_Sent.reason: string, always
+moderate_Sent.title: string, always
+moderate_Told.answered: boolean
+moderate_Told.appeal: string
+moderate_Told.at: date-time, always
+moderate_Told.id: string, always
+moderate_Told.kind: string, always
+moderate_Told.object: string, always
+moderate_Told.open: boolean
+moderate_Told.reason: string, always
+moderate_Told.text: string
+moderate_Told.title: string, always
+moderate_Told.until: date-time
+note_Arrived.id: string, always
+note_Arrived.path: string, always
+note_Arrived.version: integer, always
+note_Imported.added: integer, always
+note_Imported.notes: list of note_Arrived, always
+note_Imported.other: integer, always
+note_Imported.skipped: list of note_Skipped, always
+note_Imported.there: integer, always
+note_Link.ends: date-time
+note_Link.id: string, always
+note_Link.made: date-time, always
+note_Link.secret: string
+note_Note.at: date-time, always
+note_Note.closed: boolean
+note_Note.deleted: date-time
+note_Note.front: string
+note_Note.html: string
+note_Note.id: string, always
+note_Note.kind: string, always
+note_Note.merged: boolean
+note_Note.name: string, always
+note_Note.pinned: boolean
+note_Note.place: note_Place
+note_Note.saved: date-time, always
+note_Note.start: string, always
+note_Note.text: string
+note_Note.title: string, always
+note_Note.version: integer, always
+note_Place.after: string
+note_Place.before: string
+note_Place.html: string
+note_Place.lang: string
+note_Place.quote: string
+note_Place.ref: string, always
+note_Place.title: string
+note_Place.url: string
+note_Shared.author: access_Person, always
+note_Shared.day: date-time
+note_Shared.html: string, always
+note_Shared.saved: date-time, always
+note_Shared.title: string, always
+note_Skipped.path: string, always
+note_Skipped.problem: string, always
+note_Version.at: date-time, always
+note_Version.n: integer, always
+note_Version.text: string
+note_Version.title: string, always
+notify_Channel.mail: string, always
+notify_Channel.page: boolean, always
+notify_Channel.push: boolean, always
+notify_Device.at: date-time, always
+notify_Device.here: boolean
+notify_Device.id: string, always
+notify_Device.name: string, always
+notify_Item.about: ref_Card
+notify_Item.at: date-time, always
+notify_Item.count: integer, always
+notify_Item.id: string, always
+notify_Item.more: string
+notify_Item.new: boolean, always
+notify_Item.object: ref_Card
+notify_Item.others: integer
+notify_Item.people: list of access_Person, always
+notify_Item.what: string, always
+notify_Settings.letters: string, always
+notify_Settings.quiet_from: integer, always
+notify_Settings.quiet_to: integer, always
+notify_Settings.topics: map of notify_Channel, always
+notify_Settings.zone: string
+notifyapi_page.items: list of notify_Item, always
+notifyapi_page.new: integer, always
+notifyapi_page.next: string
+notifyapi_page.until: string
+path_May.edit: boolean, always
+path_May.tick: boolean, always
+path_Path.author: access_Person
+path_Path.away: date-time
+path_Path.changed: date-time, always
+path_Path.channel: string
+path_Path.done: integer, always
+path_Path.goals: list of string, always
+path_Path.hidden: boolean
+path_Path.id: string, always
+path_Path.may: path_May, always
+path_Path.next: path_Step
+path_Path.public: boolean, always
+path_Path.size: integer, always
+path_Path.source: string
+path_Path.steps: list of path_Step
+path_Path.title: string, always
+path_Path.version: integer, always
+path_Path.why: string
+path_Step.done: boolean
+path_Step.due: string
+path_Step.id: integer, always
+path_Step.note: string
+path_Step.ref: string
+path_Step.rule: string
+path_Step.ticked: boolean
+path_Way.books: integer, always
+path_Way.concepts: integer, always
+path_Way.goals: list of string, always
+path_Way.known: integer, always
+path_Way.steps: list of path_Step, always
+post_Choice.html: string, always
+post_Choice.n: integer, always
+post_Choice.text: string, always
+post_Choice.votes: integer
+post_May.answer: boolean, always
+post_May.delete: boolean, always
+post_May.edit: boolean, always
+post_Picture.alt: string
+post_Picture.height: integer, always
+post_Picture.large: boolean
+post_Picture.n: integer, always
+post_Picture.width: integer, always
+post_Poll.choices: list of post_Choice, always
+post_Poll.ended: boolean
+post_Poll.ends: date-time, always
+post_Poll.results: boolean
+post_Poll.voted: integer
+post_Poll.voters: integer, always
+post_Post.about: string
+post_Post.answers: access_Person
+post_Post.at: date-time, always
+post_Post.audience: string, always
+post_Post.author: access_Person
+post_Post.card: ref_Card
+post_Post.channel: string
+post_Post.edited: date-time
+post_Post.hidden: boolean
+post_Post.html: string, always
+post_Post.id: string, always
+post_Post.lang: string
+post_Post.may: post_May
+post_Post.pictures: list of post_Picture
+post_Post.poll: post_Poll
+post_Post.quote: post_Quote
+post_Post.removed: boolean
+post_Post.replies: integer, always
+post_Post.reply_to: string
+post_Post.root: string
+post_Post.text: string, always
+post_Post.version: integer, always
+post_Quote.at: date-time
+post_Quote.author: access_Person
+post_Quote.changed: boolean
+post_Quote.hidden: boolean
+post_Quote.html: string
+post_Quote.id: string
+post_Quote.pictures: list of post_Picture
+post_Quote.poll: boolean
+post_Quote.text: string
+post_Version.at: date-time, always
+post_Version.html: string, always
+post_Version.n: integer, always
+post_Version.text: string, always
+postapi_seen.before: string
+postapi_talk.earlier: boolean
+postapi_talk.next: string
+postapi_talk.post: post_Post, always
+postapi_talk.replies: list of post_Post, always
+practice_Attempt.at: date-time, always
+practice_Attempt.ended: date-time
+practice_Attempt.exercise: string, always
+practice_Attempt.finished: date-time
+practice_Attempt.hint: boolean
+practice_Attempt.id: string, always
+practice_Attempt.looked: boolean
+practice_Attempt.paper: boolean
+practice_Attempt.text: string
+practice_Attempt.verdict: string
+practice_Attempt.version: integer, always
+progress_Concept.evidence: list of progress_Evidence
+progress_Concept.ref: string, always
+progress_Concept.since: date-time
+progress_Concept.state: integer, always
+progress_Done.at: date-time, always
+progress_Done.section: string, always
+progress_Evidence.about: string
+progress_Evidence.at: date-time, always
+progress_Evidence.id: string, always
+progress_Evidence.kind: string, always
+progress_Evidence.score: number, always
+progress_Evidence.source: string
+progress_Evidence.weight: number, always
+react_Count.count: integer, always
+react_Count.mine: boolean
+react_Count.what: string, always
+react_Who.person: access_Person, always
+react_Who.what: list of string, always
+ref_Card.ref: string, always
+ref_Card.subtitle: string
+ref_Card.title: string, always
+ref_Card.url: string, always
+review_Card.days: integer
+review_Card.difficulty: number
+review_Card.due: date-time
+review_Card.id: string, always
+review_Card.lapses: integer
+review_Card.last: date-time
+review_Card.note: boolean
+review_Card.reps: integer, always
+review_Card.source: string, always
+review_Card.stability: number
+review_Card.state: integer, always
+review_Card.steps: integer
+review_Face.back: string, always
+review_Face.front: string, always
+review_Face.lang: string
+review_Face.source: string, always
+review_Face.title: string
+review_Face.url: string
+review_Settings.minutes: integer, always
+review_Settings.zone: string
+reviewapi_added.added: integer, always
+reviewapi_card.days: integer
+reviewapi_card.difficulty: number
+reviewapi_card.due: date-time
+reviewapi_card.face: review_Face, always
+reviewapi_card.id: string, always
+reviewapi_card.lapses: integer
+reviewapi_card.last: date-time
+reviewapi_card.note: boolean
+reviewapi_card.reps: integer, always
+reviewapi_card.source: string, always
+reviewapi_card.stability: number
+reviewapi_card.state: integer, always
+reviewapi_card.steps: integer
+reviewapi_plan.items: list of reviewapi_card, always
+reviewapi_plan.minutes: integer, always
+reviewapi_plan.next: date-time
+reviewapi_plan.rest: integer, always
+reviewapi_plan.undo: boolean, always
+search_Found.filling: boolean
+search_Found.match: string
+search_Found.parts: list of search_Part, always
+search_Hit.at: date-time
+search_Hit.author: access_Person
+search_Hit.html: string
+search_Hit.lang: string
+search_Hit.ref: string, always
+search_Hit.subtitle: string
+search_Hit.title: string, always
+search_Hit.url: string, always
+search_Part.in: string, always
+search_Part.items: list of search_Hit, always
+search_Part.more: boolean
+shelf_Entry.at: date-time, always
+shelf_Entry.by: access_Person, always
+shelf_Entry.id: string, always
+shelf_Entry.shelf: string, always
+shelf_Entry.take: boolean, always
+shelf_Entry.thing: string, always
+shelf_Entry.title: string, always
+shelf_Entry.url: string, always
+shelf_Rights.delete: boolean, always
+shelf_Rights.read: boolean, always
+shelf_Rights.write: boolean, always
+shelf_Shelf.about: string
+shelf_Shelf.group: ref_Card, always
+shelf_Shelf.id: string, always
+shelf_Shelf.name: string, always
+shelf_Shelf.rights: shelf_Rights, always
+shelf_Text.author: access_Person, always
+shelf_Text.html: string, always
+shelf_Text.saved: date-time, always
+shelfapi_entry.at: date-time, always
+shelfapi_entry.by: access_Person, always
+shelfapi_entry.id: string, always
+shelfapi_entry.shelf: string, always
+shelfapi_entry.take: boolean, always
+shelfapi_entry.text: shelf_Text
+shelfapi_entry.thing: string, always
+shelfapi_entry.title: string, always
+shelfapi_entry.url: string, always
+tag_Concept.last: date-time, always
+tag_Concept.people: integer, always
+tag_Concept.ref: string, always
+tag_Concept.title: string, always
+tag_Concept.url: string, always
+tag_Tag.last: date-time, always
+tag_Tag.people: integer, always
+tag_Tag.tag: string, always
+tagapi_Found.place: string, always
+tagapi_Found.ref: string, always
+tagapi_Found.title: string, always
+tagapi_Found.url: string, always
+tagapi_Found.write: string, always

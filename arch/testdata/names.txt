@@ -1,0 +1,4102 @@
+access: const Private Level
+access: const Public
+access: const Space
+access: func (v Viewer) Allows(scope string) bool
+access: func (v Viewer) CanRead(author id.ID, a Audience) bool
+access: func (v Viewer) Member(space id.ID) bool
+access: func (v Viewer) SignedIn() bool
+access: func (v Viewer) Where(table string) (sql string, args []any)
+access: func DeleteLink(tx *db.Tx, author id.ID, hash string) error
+access: func DeleteLinksOf(tx *db.Tx, object ref.Ref) error
+access: func EraseLinks(tx *db.Tx, author id.ID) error
+access: func From(ctx context.Context) Viewer
+access: func In(space id.ID) Audience
+access: func Links(tx *db.Tx, object ref.Ref) ([]Link, error)
+access: func NewLink(tx *db.Tx, author id.ID, object ref.Ref, ends time.Time) (l Link, token string, err error)
+access: func OpenLink(tx *db.Tx, token string) (ref.Ref, error)
+access: func With(ctx context.Context, v Viewer) context.Context
+access: type Action string
+access: type Audience struct
+access: type Audience.Level Level
+access: type Audience.Space id.ID
+access: type Level uint8
+access: type Link struct
+access: type Link.Author id.ID
+access: type Link.Ends time.Time
+access: type Link.Hash string
+access: type Link.Made time.Time
+access: type Link.Object ref.Ref
+access: type People interface
+access: type People.Blocks (ctx context.Context, a, b id.ID) (bool, error)
+access: type People.Handles (ctx context.Context, handles []string) (map[string]id.ID, error)
+access: type People.Hidden (ctx context.Context, viewer id.ID) ([]id.ID, error)
+access: type People.People (ctx context.Context, ids []id.ID) (map[id.ID]Person, error)
+access: type Person struct
+access: type Person.Bot bool
+access: type Person.Gone bool
+access: type Person.Handle string
+access: type Person.ID id.ID
+access: type Person.Name string
+access: type Person.Picture string
+access: type Rules interface
+access: type Rules.Can (ctx context.Context, v Viewer, a Action, space id.ID) (bool, error)
+access: type Text has Audience
+access: type Text struct
+access: type Text.At id.ID
+access: type Text.Author id.ID
+access: type Text.Body string
+access: type Text.Lang string
+access: type Text.Ref ref.Ref
+access: type Text.Title string
+access: type Viewer struct
+access: type Viewer.Editor bool
+access: type Viewer.Lang string
+access: type Viewer.Scopes []string
+access: type Viewer.Session id.ID
+access: type Viewer.Spaces []id.ID
+access: type Viewer.Staff bool
+access: type Viewer.Token bool
+access: type Viewer.User id.ID
+access: var Everybody
+access: var Migrations
+account/accountapi: const Read
+account/accountapi: const Write
+account/accountapi: func (a *API) Authenticate(r *http.Request) (access.Viewer, error)
+account/accountapi: func (a *API) Name() string
+account/accountapi: func (a *API) Routes(m *httpx.Mux)
+account/accountapi: func (a *API) Session(r *http.Request) string
+account/accountapi: func (a *API) SignedIn(w http.ResponseWriter, token string)
+account/accountapi: func (a *API) SignedOut(w http.ResponseWriter)
+account/accountapi: func Device(ctx context.Context, userAgent string) account.Device
+account/accountapi: func New(s *account.Service, opt Options) *API
+account/accountapi: type API struct
+account/accountapi: type Options struct
+account/accountapi: type Options.Cards ref.Lookup
+account/accountapi: type Options.Export (ctx context.Context, person id.ID, w io.Writer) error
+account/accountapi: type Options.Insecure bool
+account/accountapi: type Options.Single bool
+account/accountweb: func (a *Web) Name() string
+account/accountweb: func (a *Web) Routes(m *httpx.Mux)
+account/accountweb: func New(s *account.Service, api *accountapi.API, u *ui.UI, opt Options) (*Web, error)
+account/accountweb: type Options struct
+account/accountweb: type Options.Cards ref.Lookup
+account/accountweb: type Options.Export bool
+account/accountweb: type Options.Feed bool
+account/accountweb: type Options.Home string
+account/accountweb: type Options.Lists bool
+account/accountweb: type Options.Message string
+account/accountweb: type Options.More (r *http.Request, person id.ID) (template.HTML, error)
+account/accountweb: type Options.Report bool
+account/accountweb: type Options.Scopes () []string
+account/accountweb: type Options.Single bool
+account/accountweb: type Web struct
+account: const Asked Side
+account: const Blocked Side
+account: const Closed SignUpMode
+account: const Editor
+account: const Followers Side
+account: const Follows Side
+account: const Invite SignUpMode
+account: const LinkPath
+account: const Member Role
+account: const Moderator
+account: const Muted Side
+account: const Open SignUpMode
+account: const Owner
+account: const PicturePath
+account: const TokenPrefix
+account: const Waiting Side
+account: func (r *Role) UnmarshalText(b []byte) error
+account: func (r Role) MarshalText() ([]byte, error)
+account: func (r Role) String() string
+account: func (s *Service) Accept(ctx context.Context, me, follower id.ID) error
+account: func (s *Service) Add(ctx context.Context, handle, name, password string, role Role) (access.Person, error)
+account: func (s *Service) AddKey(ctx context.Context, person id.ID, name string, answer []byte, dev Device) (k Key, err error)
+account: func (s *Service) Address(ctx context.Context, person id.ID) (address string, err error)
+account: func (s *Service) Anybody(ctx context.Context, ids []id.ID) (map[id.ID]access.Person, error)
+account: func (s *Service) AskKey(ctx context.Context) (options []byte, err error)
+account: func (s *Service) AskLink(ctx context.Context, address, lang string) error
+account: func (s *Service) AskNewKey(ctx context.Context, person id.ID, password string, dev Device) (options []byte, err error)
+account: func (s *Service) Block(ctx context.Context, me, other id.ID) error
+account: func (s *Service) Blocks(ctx context.Context, a, b id.ID) (yes bool, err error)
+account: func (s *Service) Close(ctx context.Context, person id.ID, reason string) error
+account: func (s *Service) Closed(ctx context.Context, handle, password string, dev Device) (id.ID, error)
+account: func (s *Service) Confirm(ctx context.Context, code, lang string) error
+account: func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
+account: func (s *Service) Counts(ctx context.Context, me id.ID) (c Counts, err error)
+account: func (s *Service) Edit(ctx context.Context, person id.ID, e Edit) error
+account: func (s *Service) EndInvite(ctx context.Context, person id.ID, code string) error
+account: func (s *Service) EndKey(ctx context.Context, person, key id.ID) error
+account: func (s *Service) EndSession(ctx context.Context, person, session id.ID) error
+account: func (s *Service) EndToken(ctx context.Context, person, token id.ID) error
+account: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+account: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+account: func (s *Service) Find(ctx context.Context, handle string) (id.ID, error)
+account: func (s *Service) FindAny(ctx context.Context, handle string) (id.ID, error)
+account: func (s *Service) Follow(ctx context.Context, me, other id.ID) (now bool, err error)
+account: func (s *Service) Following(ctx context.Context, person id.ID) (list []id.ID, err error)
+account: func (s *Service) Handles(ctx context.Context, handles []string) (map[string]id.ID, error)
+account: func (s *Service) HasKeys() bool
+account: func (s *Service) HasMail() bool
+account: func (s *Service) Hidden(ctx context.Context, viewer id.ID) (list []id.ID, err error)
+account: func (s *Service) Invites(ctx context.Context, person id.ID) (list []InviteLink, err error)
+account: func (s *Service) Jobs() []job.Job
+account: func (s *Service) Keys(ctx context.Context, person id.ID) (list []Key, err error)
+account: func (s *Service) Kinds() []ref.Kind
+account: func (s *Service) Leave(ctx context.Context, person id.ID, password string, dev Device) (until time.Time, err error)
+account: func (s *Service) Link(ctx context.Context, code string) (l Link, err error)
+account: func (s *Service) List(ctx context.Context, me id.ID, side Side, before id.ID) (list []access.Person, next id.ID, err error)
+account: func (s *Service) Migrations() fs.FS
+account: func (s *Service) Mode() SignUpMode
+account: func (s *Service) Mute(ctx context.Context, me, other id.ID) error
+account: func (s *Service) Name() string
+account: func (s *Service) NewInvite(ctx context.Context, person id.ID, uses int) (l InviteLink, err error)
+account: func (s *Service) NewToken(ctx context.Context, person id.ID, name string, scopes []string, days int) (t Token, secret string, err error)
+account: func (s *Service) NoPicture(tx *db.Tx, person id.ID) error
+account: func (s *Service) Open(ctx context.Context, token string) (v access.Viewer, err error)
+account: func (s *Service) OpenToken(ctx context.Context, secret string) (v access.Viewer, err error)
+account: func (s *Service) People(ctx context.Context, ids []id.ID) (map[id.ID]access.Person, error)
+account: func (s *Service) Picture(ctx context.Context, v access.Viewer, x id.ID) (*blob.Content, error)
+account: func (s *Service) Pictures() bool
+account: func (s *Service) Profile(ctx context.Context, viewer id.ID, handle string) (p Profile, err error)
+account: func (s *Service) ProfileOf(ctx context.Context, viewer, person id.ID) (p Profile, err error)
+account: func (s *Service) RemoveAddress(ctx context.Context, person id.ID, password, lang string, dev Device) error
+account: func (s *Service) RemoveFollower(ctx context.Context, me, follower id.ID) error
+account: func (s *Service) RemovePicture(ctx context.Context, person id.ID) error
+account: func (s *Service) ResetPassword(ctx context.Context, handle, password string) error
+account: func (s *Service) Resolve(ctx context.Context, _ access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+account: func (s *Service) Sessions(ctx context.Context, person, here id.ID) (list []Session, err error)
+account: func (s *Service) SetAddress(ctx context.Context, person id.ID, address, password, lang string, dev Device) error
+account: func (s *Service) SetPassword(ctx context.Context, person, session id.ID, old, password string, dev Device) error
+account: func (s *Service) SetPicture(ctx context.Context, v access.Viewer, r io.Reader) error
+account: func (s *Service) SetRole(ctx context.Context, person id.ID, role Role) error
+account: func (s *Service) Shut(tx *db.Tx, person id.ID, reason string) error
+account: func (s *Service) SignIn(ctx context.Context, handle, password string, dev Device) (token string, err error)
+account: func (s *Service) SignInKey(ctx context.Context, answer []byte, dev Device) (token string, err error)
+account: func (s *Service) SignInLink(ctx context.Context, code, password string, dev Device) (token string, err error)
+account: func (s *Service) SignOut(ctx context.Context, token string) error
+account: func (s *Service) SignUp(ctx context.Context, r SignUpReq, dev Device) (p access.Person, token string, err error)
+account: func (s *Service) Sole(ctx context.Context) (v access.Viewer, err error)
+account: func (s *Service) Staff(ctx context.Context) (list []id.ID, err error)
+account: func (s *Service) Tokens(ctx context.Context, person id.ID) (list []Token, err error)
+account: func (s *Service) URL() string
+account: func (s *Service) Unblock(ctx context.Context, me, other id.ID) error
+account: func (s *Service) Unfollow(ctx context.Context, me, other id.ID) error
+account: func (s *Service) Unmute(ctx context.Context, me, other id.ID) error
+account: func (s *Service) ViewerOf(ctx context.Context, person id.ID) (v access.Viewer, err error)
+account: func CheckURL(address string) (string, error)
+account: func New(d *db.DB, opt Options) (*Service, error)
+account: type Counts struct
+account: type Counts.Followers int
+account: type Counts.Following int
+account: type Counts.Waiting int
+account: type Device struct
+account: type Device.Address string
+account: type Device.Name string
+account: type Edit struct
+account: type Edit.Approves *bool
+account: type Edit.Bio *string
+account: type Edit.Handle *string
+account: type Edit.Lang *string
+account: type Edit.Name *string
+account: type InviteLink struct
+account: type InviteLink.Code string
+account: type InviteLink.Ends time.Time
+account: type InviteLink.Made time.Time
+account: type InviteLink.Uses int
+account: type Key struct
+account: type Key.ID id.ID
+account: type Key.Made time.Time
+account: type Key.Name string
+account: type Key.Seen time.Time
+account: type Link struct
+account: type Link.Address string
+account: type Link.Handle string
+account: type Options struct
+account: type Options.Erase (ctx context.Context, person id.ID) error
+account: type Options.IDs *id.Source
+account: type Options.Invites int
+account: type Options.Mail mail.Sender
+account: type Options.Math doc.Math
+account: type Options.Now () time.Time
+account: type Options.Pace *pace.Limiter
+account: type Options.Pictures *blob.Pictures
+account: type Options.SignUp SignUpMode
+account: type Options.Site string
+account: type Options.Spaces (ctx context.Context, person id.ID) ([]id.ID, error)
+account: type Options.URL string
+account: type Profile has access.Person
+account: type Profile struct
+account: type Profile.Approves bool
+account: type Profile.Asked bool
+account: type Profile.Bio string
+account: type Profile.Blocked bool
+account: type Profile.Follows bool
+account: type Profile.FollowsMe bool
+account: type Profile.HTML string
+account: type Profile.Me bool
+account: type Profile.Muted bool
+account: type Profile.Role Role
+account: type Profile.Since time.Time
+account: type Role uint8
+account: type Service struct
+account: type Session struct
+account: type Session.Device string
+account: type Session.Here bool
+account: type Session.ID id.ID
+account: type Session.Made time.Time
+account: type Session.Seen time.Time
+account: type Side string
+account: type SignUpMode string
+account: type SignUpReq struct
+account: type SignUpReq.Handle string
+account: type SignUpReq.Invite string
+account: type SignUpReq.Lang string
+account: type SignUpReq.Name string
+account: type SignUpReq.Password string
+account: type SignUpReq.Year int
+account: type Token struct
+account: type Token.Ends time.Time
+account: type Token.ID id.ID
+account: type Token.Made time.Time
+account: type Token.Name string
+account: type Token.Scopes []string
+account: type Token.Seen time.Time
+archive: func (a *Archive) Close(site string) error
+archive: func (a *Archive) Folder(name string) *Folder
+archive: func (f *Folder) Create(name string) (io.Writer, error)
+archive: func (f *Folder) JSON(name string, v any) error
+archive: func (f *Folder) Text(name, text string) error
+archive: func New(w io.Writer) *Archive
+archive: type Archive struct
+archive: type Folder struct
+blob/blobapi: const Write
+blob/blobapi: func (a *API) Name() string
+blob/blobapi: func (a *API) Routes(m *httpx.Mux)
+blob/blobapi: func New(p *blob.Pictures) *API
+blob/blobapi: type API struct
+blob: const MaxPicture
+blob: func (f *Folder) Clean(ctx context.Context, before time.Time, used func(names []string) (map[string]bool, error)) (n int, err error)
+blob: func (f *Folder) Close() error
+blob: func (f *Folder) Names(ctx context.Context) (list []string, err error)
+blob: func (f *Folder) Open(_ context.Context, name string) (File, error)
+blob: func (f *Folder) Put(ctx context.Context, r io.Reader) (info Info, err error)
+blob: func (p *Pictures) Add(ctx context.Context, v access.Viewer, r io.Reader) (Picture, error)
+blob: func (p *Pictures) AddSquare(ctx context.Context, v access.Viewer, r io.Reader) (Picture, error)
+blob: func (p *Pictures) Clean(ctx context.Context) (int, error)
+blob: func (p *Pictures) Drop(tx *db.Tx, ids []id.ID) error
+blob: func (p *Pictures) Erase(tx *db.Tx, person id.ID) error
+blob: func (p *Pictures) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+blob: func (p *Pictures) Get(ctx context.Context, ids []id.ID) (map[id.ID]Picture, error)
+blob: func (p *Pictures) Jobs() []job.Job
+blob: func (p *Pictures) Migrations() fs.FS
+blob: func (p *Pictures) Name() string
+blob: func (p *Pictures) Open(ctx context.Context, x id.ID, large bool) (*Content, error)
+blob: func (p *Pictures) Take(tx *db.Tx, owner id.ID, ids []id.ID) error
+blob: func (p *Pictures) Waiting(ctx context.Context, v access.Viewer, x id.ID) (Picture, error)
+blob: func NewFolder(dir string) (*Folder, error)
+blob: func NewPictures(d *db.DB, opt Options) (*Pictures, error)
+blob: type Content has File
+blob: type Content struct
+blob: type Content.Kind string
+blob: type Content.Tag string
+blob: type File has io.ReadSeekCloser
+blob: type File interface
+blob: type Folder struct
+blob: type Info struct
+blob: type Info.Name string
+blob: type Info.Size int64
+blob: type Options struct
+blob: type Options.IDs *id.Source
+blob: type Options.Now () time.Time
+blob: type Options.Store Store
+blob: type Picture struct
+blob: type Picture.Height int
+blob: type Picture.ID id.ID
+blob: type Picture.Large bool
+blob: type Picture.Width int
+blob: type Pictures struct
+blob: type Store interface
+blob: type Store.Clean (ctx context.Context, before time.Time, used func(names []string) (map[string]bool, error)) (int, error)
+blob: type Store.Open (ctx context.Context, name string) (File, error)
+blob: type Store.Put (ctx context.Context, r io.Reader) (Info, error)
+blog/blogapi: const Read
+blog/blogapi: const Write
+blog/blogapi: func (a *API) Name() string
+blog/blogapi: func (a *API) Routes(m *httpx.Mux)
+blog/blogapi: func New(s *blog.Service) *API
+blog/blogapi: type API struct
+blog/blogweb: func (a *Web) About(r *http.Request, thing ref.Ref) (template.HTML, error)
+blog/blogweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
+blog/blogweb: func (a *Web) Name() string
+blog/blogweb: func (a *Web) Of(r *http.Request, person id.ID) (template.HTML, error)
+blog/blogweb: func (a *Web) Routes(m *httpx.Mux)
+blog/blogweb: func (a *Web) Some(r *http.Request, articles []id.ID) (map[id.ID]template.HTML, error)
+blog/blogweb: func (a *Web) Tagged(r *http.Request, tag ref.Ref) (template.HTML, error)
+blog/blogweb: func New(s *blog.Service, u *ui.UI, opt Options) (*Web, error)
+blog/blogweb: type Options struct
+blog/blogweb: type Options.Begin (r *http.Request, from string) (title, text string, err error)
+blog/blogweb: type Options.Comments (r *http.Request, article ref.Ref) (template.HTML, error)
+blog/blogweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+blog/blogweb: type Options.React ui.Reactor
+blog/blogweb: type Options.Report bool
+blog/blogweb: type Options.Shelve (article ref.Ref) string
+blog/blogweb: type Options.URL string
+blog/blogweb: type Options.Write string
+blog/blogweb: type Web struct
+blog: const BY Licence
+blog: const BYSA Licence
+blog: const MaxAbout
+blog: const MaxParts
+blog: const MaxSummary
+blog: const MaxText
+blog: const MaxTitle
+blog: const PageSize
+blog: const Private State
+blog: const Published State
+blog: const Reserved Licence
+blog: const Scheduled State
+blog: func (a Arrangement) Last() int
+blog: func (a Arrangement) Public() bool
+blog: func (l Licence) URL() string
+blog: func (s *Service) About(ctx context.Context, v access.Viewer, thing ref.Ref, before id.ID) (List, error)
+blog: func (s *Service) All(ctx context.Context, v access.Viewer, before id.ID) (List, error)
+blog: func (s *Service) Arrange(ctx context.Context, v access.Viewer, set id.ID, c SeriesChange) (Arrangement, error)
+blog: func (s *Service) Arrangement(ctx context.Context, v access.Viewer, set id.ID) (Arrangement, error)
+blog: func (s *Service) By(ctx context.Context, v access.Viewer, person, before id.ID) (List, error)
+blog: func (s *Service) Concepts(ctx context.Context, v access.Viewer, refs []ref.Ref) ([]ref.Card, error)
+blog: func (s *Service) Copy(ctx context.Context, object ref.Ref) (ref.Card, string, error)
+blog: func (s *Service) Create(ctx context.Context, v access.Viewer, c Change) (Draft, error)
+blog: func (s *Service) Delete(ctx context.Context, v access.Viewer, article id.ID) error
+blog: func (s *Service) Due(ctx context.Context) error
+blog: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+blog: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+blog: func (s *Service) Finish(ctx context.Context, v access.Viewer, view doc.View, articles ...*Article) error
+blog: func (s *Service) FinishDrafts(ctx context.Context, v access.Viewer, view doc.View, drafts ...*Draft) error
+blog: func (s *Service) Followed(ctx context.Context, v access.Viewer, before id.ID) (List, error)
+blog: func (s *Service) Get(ctx context.Context, v access.Viewer, article id.ID) (Draft, error)
+blog: func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error
+blog: func (s *Service) Inspect(ctx context.Context, lang string, article id.ID) (Article, error)
+blog: func (s *Service) Jobs() []job.Job
+blog: func (s *Service) Kinds() []ref.Kind
+blog: func (s *Service) Migrations() fs.FS
+blog: func (s *Service) Mine(ctx context.Context, v access.Viewer, before id.ID) (Drafts, error)
+blog: func (s *Service) MySeries(ctx context.Context, v access.Viewer) ([]Arrangement, error)
+blog: func (s *Service) Name() string
+blog: func (s *Service) Named(ctx context.Context, v access.Viewer, handle, name string) (Article, error)
+blog: func (s *Service) NamedSeries(ctx context.Context, v access.Viewer, handle, name string) (Series, error)
+blog: func (s *Service) Offer(ctx context.Context, v access.Viewer, a Draft) ([]ref.Card, error)
+blog: func (s *Service) Originals(ctx context.Context, v access.Viewer, article id.ID) ([]Draft, error)
+blog: func (s *Service) Preview(ctx context.Context, v access.Viewer, view doc.View, text string) (string, error)
+blog: func (s *Service) Publish(ctx context.Context, v access.Viewer, article id.ID, version int, correction string) (Draft, error)
+blog: func (s *Service) Read(ctx context.Context, v access.Viewer, article id.ID) (Article, error)
+blog: func (s *Service) Remove(tx *db.Tx, object ref.Ref) error
+blog: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+blog: func (s *Service) Save(ctx context.Context, v access.Viewer, article id.ID, c Change) (Draft, error)
+blog: func (s *Service) Schedule(ctx context.Context, v access.Viewer, article id.ID, version int, at time.Time) (Draft, error)
+blog: func (s *Service) Series(ctx context.Context, v access.Viewer, set id.ID) (Series, error)
+blog: func (s *Service) Some(ctx context.Context, v access.Viewer, articles []id.ID) ([]Article, error)
+blog: func (s *Service) Texts(ctx context.Context, from, to id.ID, limit int) ([]access.Text, error)
+blog: func (s *Service) Unpublish(ctx context.Context, v access.Viewer, article id.ID) (Draft, error)
+blog: func (s *Service) Whole(ctx context.Context, articles []Article) error
+blog: func (s *Service) Writer(ctx context.Context, handle string) (access.Person, error)
+blog: func New(d *db.DB, opt Options) (*Service, error)
+blog: type Arrangement struct
+blog: type Arrangement.Articles []Draft
+blog: type Arrangement.Heading string
+blog: type Arrangement.ID id.ID
+blog: type Arrangement.Summary string
+blog: type Arrangement.Title string
+blog: type Arrangement.URL string
+blog: type Article struct
+blog: type Article.About []ref.Ref
+blog: type Article.Author access.Person
+blog: type Article.Canonical string
+blog: type Article.Corrections []Correction
+blog: type Article.Edited time.Time
+blog: type Article.HTML string
+blog: type Article.Heading string
+blog: type Article.Hidden bool
+blog: type Article.ID id.ID
+blog: type Article.Lang string
+blog: type Article.Licence Licence
+blog: type Article.Part *Part
+blog: type Article.Published time.Time
+blog: type Article.Slug string
+blog: type Article.Start string
+blog: type Article.Summary string
+blog: type Article.Text string
+blog: type Article.Title string
+blog: type Article.Translations []Link
+blog: type Article.URL string
+blog: type Change struct
+blog: type Change.About *[]ref.Ref
+blog: type Change.Canonical *string
+blog: type Change.Lang *string
+blog: type Change.Licence *Licence
+blog: type Change.Origin *id.ID
+blog: type Change.Series *string
+blog: type Change.Slug *string
+blog: type Change.Summary *string
+blog: type Change.Text *string
+blog: type Change.Title *string
+blog: type Change.Version int
+blog: type Correction struct
+blog: type Correction.At time.Time
+blog: type Correction.HTML string
+blog: type Correction.Text string
+blog: type Details struct
+blog: type Details.Published id.ID
+blog: type Draft struct
+blog: type Draft.About []ref.Ref
+blog: type Draft.Canonical string
+blog: type Draft.Changed bool
+blog: type Draft.Due time.Time
+blog: type Draft.Heading string
+blog: type Draft.Hidden bool
+blog: type Draft.ID id.ID
+blog: type Draft.Lang string
+blog: type Draft.Licence Licence
+blog: type Draft.Origin id.ID
+blog: type Draft.Published time.Time
+blog: type Draft.Saved time.Time
+blog: type Draft.Series string
+blog: type Draft.SeriesID id.ID
+blog: type Draft.Slug string
+blog: type Draft.Start string
+blog: type Draft.State State
+blog: type Draft.Summary string
+blog: type Draft.Text string
+blog: type Draft.Title string
+blog: type Draft.URL string
+blog: type Draft.Version int
+blog: type Drafts struct
+blog: type Drafts.Drafts []Draft
+blog: type Drafts.Next id.ID
+blog: type Licence string
+blog: type Link struct
+blog: type Link.Heading string
+blog: type Link.Lang string
+blog: type Link.Title string
+blog: type Link.URL string
+blog: type List struct
+blog: type List.Articles []Article
+blog: type List.Next id.ID
+blog: type Newcomers struct
+blog: type Newcomers.Articles int
+blog: type Newcomers.Days int
+blog: type Options struct
+blog: type Options.Cards ref.Lookup
+blog: type Options.Follows (ctx context.Context, person id.ID) ([]id.ID, error)
+blog: type Options.IDs *id.Source
+blog: type Options.Math doc.Math
+blog: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+blog: type Options.Names (ctx context.Context, thing ref.Ref) ([]ref.Ref, error)
+blog: type Options.Newcomers *Newcomers
+blog: type Options.Now () time.Time
+blog: type Options.Pace *pace.Limiter
+blog: type Options.People access.People
+blog: type Options.Subject string
+blog: type Part struct
+blog: type Part.Before *Link
+blog: type Part.N int
+blog: type Part.Next *Link
+blog: type Part.Of int
+blog: type Part.Series string
+blog: type Part.URL string
+blog: type Series struct
+blog: type Series.Articles []Article
+blog: type Series.Author access.Person
+blog: type Series.Heading string
+blog: type Series.ID id.ID
+blog: type Series.Summary string
+blog: type Series.Title string
+blog: type Series.URL string
+blog: type SeriesChange struct
+blog: type SeriesChange.Articles *[]id.ID
+blog: type SeriesChange.Summary *string
+blog: type SeriesChange.Title *string
+blog: type Service struct
+blog: type State string
+blog: var Licences
+blog: var Limits
+chat/chatapi: const HookPath
+chat/chatapi: const Read
+chat/chatapi: const Write
+chat/chatapi: func (a *API) Name() string
+chat/chatapi: func (a *API) Routes(m *httpx.Mux)
+chat/chatapi: func New(s *chat.Service) *API
+chat/chatapi: type API struct
+chat/chatapi: type Hook has chat.Hook
+chat/chatapi: type Hook struct
+chat/chatapi: type Hook.Path string
+chat/chatapi: type Page struct
+chat/chatapi: type Page.Items []chat.Message
+chat/chatapi: type Page.Newer id.ID
+chat/chatapi: type Page.Older id.ID
+chat/chatapi: type Unread struct
+chat/chatapi: type Unread.Channel id.ID
+chat/chatapi: type Unread.Unread int
+chat/chatweb: const SettingsPage
+chat/chatweb: func (a *Web) Name() string
+chat/chatweb: func (a *Web) Routes(m *httpx.Mux)
+chat/chatweb: func HooksURL(channel id.ID) string
+chat/chatweb: func New(s *chat.Service, u *ui.UI, opt Options) (*Web, error)
+chat/chatweb: func URL(channel id.ID) string
+chat/chatweb: type Options struct
+chat/chatweb: type Options.About (p chat.Place) string
+chat/chatweb: type Options.Above (ctx context.Context, v access.Viewer, p chat.Place) (ref.Card, error)
+chat/chatweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+chat/chatweb: type Options.Report bool
+chat/chatweb: type Options.URL string
+chat/chatweb: type Web struct
+chat: const ChangeKind
+chat: const Later Span
+chat: const MaxHere
+chat: const MaxHook
+chat: const MaxHooks
+chat: const MaxMoved
+chat: const MaxName
+chat: const MaxNonce
+chat: const MaxText
+chat: const MaxUnread
+chat: const One Span
+chat: const ReadKind
+chat: const SignalKind
+chat: const Whole Span
+chat: const WritesKind
+chat: func (m Message) There() bool
+chat: func (p Place) Direct() bool
+chat: func (s *Service) All(ctx context.Context, v access.Viewer, space id.ID, r Range) (Talk, error)
+chat: func (s *Service) ByHook(ctx context.Context, secret string, d Post) (Posted, error)
+chat: func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
+chat: func (s *Service) Delete(ctx context.Context, v access.Viewer, x id.ID) error
+chat: func (s *Service) DeleteHook(ctx context.Context, v access.Viewer, x id.ID) error
+chat: func (s *Service) Edit(ctx context.Context, v access.Viewer, x id.ID, e Edit) (Message, error)
+chat: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+chat: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+chat: func (s *Service) Finish(ctx context.Context, view doc.View, list ...*Message) error
+chat: func (s *Service) FinishVersions(ctx context.Context, view doc.View, list []Version) error
+chat: func (s *Service) FirstUnread(ctx context.Context, v access.Viewer, topic id.ID) (first id.ID, err error)
+chat: func (s *Service) Get(ctx context.Context, v access.Viewer, x id.ID) (Message, error)
+chat: func (s *Service) HasRead(ctx context.Context, person, topic, message id.ID) (yes bool, err error)
+chat: func (s *Service) Here(ctx context.Context, v access.Viewer, space, topic id.ID) ([]access.Person, error)
+chat: func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error
+chat: func (s *Service) Hooks(ctx context.Context, v access.Viewer, channel id.ID) ([]Hook, error)
+chat: func (s *Service) Kinds() []ref.Kind
+chat: func (s *Service) Messages(ctx context.Context, v access.Viewer, topic id.ID, r Range) (Talk, error)
+chat: func (s *Service) Migrations() fs.FS
+chat: func (s *Service) Move(ctx context.Context, v access.Viewer, x id.ID, mv Move) (Message, error)
+chat: func (s *Service) Name() string
+chat: func (s *Service) NewHook(ctx context.Context, v access.Viewer, channel id.ID, name string) (h Hook, secret string, err error)
+chat: func (s *Service) Of(ctx context.Context, v access.Viewer, space id.ID, messages []Message) (map[id.ID]Topic, error)
+chat: func (s *Service) Place(ctx context.Context, v access.Viewer, space id.ID) (Place, error)
+chat: func (s *Service) Preview(ctx context.Context, view doc.View, text string) (string, error)
+chat: func (s *Service) Read(ctx context.Context, v access.Viewer, topic, last id.ID) error
+chat: func (s *Service) ReadAll(ctx context.Context, v access.Viewer, space id.ID) error
+chat: func (s *Service) Remove(tx *db.Tx, object ref.Ref) error
+chat: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+chat: func (s *Service) Send(ctx context.Context, v access.Viewer, space id.ID, d Draft) (Message, error)
+chat: func (s *Service) Settle(ctx context.Context, v access.Viewer, topic id.ID, done bool) (Topic, error)
+chat: func (s *Service) Shift(tx *db.Tx, space id.ID, to access.Audience) error
+chat: func (s *Service) Shorts(ctx context.Context, v access.Viewer, n int, ids ...id.ID) (map[id.ID]Short, error)
+chat: func (s *Service) Show(ctx context.Context, v access.Viewer, yes bool) error
+chat: func (s *Service) Shown(ctx context.Context, v access.Viewer) (yes bool, err error)
+chat: func (s *Service) ShowsHere() bool
+chat: func (s *Service) Subscribe(b *event.Bus)
+chat: func (s *Service) Topic(ctx context.Context, v access.Viewer, topic id.ID) (Topic, error)
+chat: func (s *Service) Topics(ctx context.Context, v access.Viewer, space, before id.ID) (out TopicPage, err error)
+chat: func (s *Service) Unread(ctx context.Context, v access.Viewer, spaces ...id.ID) (map[id.ID]int, error)
+chat: func (s *Service) Versions(ctx context.Context, v access.Viewer, x id.ID) (list []Version, err error)
+chat: func MessageURL(x id.ID) string
+chat: func New(d *db.DB, opt Options) (*Service, error)
+chat: func TopicURL(x id.ID) string
+chat: type Details struct
+chat: type Details.Mentions []id.ID
+chat: type Details.Reply id.ID
+chat: type Details.ReplyAuthor id.ID
+chat: type Details.Space id.ID
+chat: type Details.Topic id.ID
+chat: type Draft struct
+chat: type Draft.About ref.Ref
+chat: type Draft.Name string
+chat: type Draft.Nonce string
+chat: type Draft.Reply id.ID
+chat: type Draft.Text string
+chat: type Draft.Topic id.ID
+chat: type Edit struct
+chat: type Edit.Text string
+chat: type Edit.Version int
+chat: type Hook struct
+chat: type Hook.By access.Person
+chat: type Hook.ID id.ID
+chat: type Hook.Made time.Time
+chat: type Hook.Name string
+chat: type Hook.Used time.Time
+chat: type Mark struct
+chat: type Mark.Message id.ID
+chat: type Mark.Space id.ID
+chat: type Mark.Topic id.ID
+chat: type Message struct
+chat: type Message.At time.Time
+chat: type Message.Author access.Person
+chat: type Message.Channel id.ID
+chat: type Message.Edited time.Time
+chat: type Message.HTML string
+chat: type Message.Held bool
+chat: type Message.Hidden bool
+chat: type Message.ID id.ID
+chat: type Message.Removed bool
+chat: type Message.Reply *Short
+chat: type Message.Text string
+chat: type Message.Topic id.ID
+chat: type Message.Version int
+chat: type Move struct
+chat: type Move.About ref.Ref
+chat: type Move.Name string
+chat: type Move.Topic id.ID
+chat: type Move.What Span
+chat: type Moved struct
+chat: type Moved.Count int
+chat: type Moved.From id.ID
+chat: type Moved.Space id.ID
+chat: type Moved.To id.ID
+chat: type Options struct
+chat: type Options.Cards ref.Lookup
+chat: type Options.Deleted (tx *db.Tx, space, last id.ID) error
+chat: type Options.IDs *id.Source
+chat: type Options.Live () *live.Hub
+chat: type Options.Math doc.Math
+chat: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+chat: type Options.Now () time.Time
+chat: type Options.Pace *pace.Limiter
+chat: type Options.People access.People
+chat: type Options.Place (ctx context.Context, v access.Viewer, space id.ID) (Place, error)
+chat: type Options.Read (tx *db.Tx, person id.ID, marks []Mark) error
+chat: type Options.Sent (tx *db.Tx, space, author, message id.ID) error
+chat: type Options.Subject string
+chat: type Place struct
+chat: type Place.About string
+chat: type Place.Audience access.Audience
+chat: type Place.Crowd int
+chat: type Place.ID id.ID
+chat: type Place.Name string
+chat: type Place.People []access.Person
+chat: type Place.Rights Rights
+chat: type Place.Since id.ID
+chat: type Place.Waiting bool
+chat: type Post struct
+chat: type Post.Nonce string
+chat: type Post.Text string
+chat: type Post.Topic string
+chat: type Posted struct
+chat: type Posted.Message id.ID
+chat: type Posted.Topic id.ID
+chat: type Range struct
+chat: type Range.After id.ID
+chat: type Range.At id.ID
+chat: type Range.Before id.ID
+chat: type Range.Only id.ID
+chat: type Range.Seen bool
+chat: type Rights struct
+chat: type Rights.Delete bool
+chat: type Rights.History bool
+chat: type Rights.Hooks bool
+chat: type Rights.Move bool
+chat: type Rights.Read bool
+chat: type Rights.Resolve bool
+chat: type Rights.Start bool
+chat: type Rights.Write bool
+chat: type Service struct
+chat: type Short struct
+chat: type Short.At time.Time
+chat: type Short.Author access.Person
+chat: type Short.Held bool
+chat: type Short.Hidden bool
+chat: type Short.ID id.ID
+chat: type Short.Removed bool
+chat: type Short.Text string
+chat: type Short.Topic id.ID
+chat: type Signal struct
+chat: type Signal.Channel id.ID
+chat: type Signal.Message id.ID
+chat: type Signal.Topic id.ID
+chat: type Span string
+chat: type Talk struct
+chat: type Talk.Messages []Message
+chat: type Talk.Newer id.ID
+chat: type Talk.Older id.ID
+chat: type Talk.Place Place
+chat: type Topic struct
+chat: type Topic.About ref.Ref
+chat: type Topic.Card *ref.Card
+chat: type Topic.Channel id.ID
+chat: type Topic.Day string
+chat: type Topic.ID id.ID
+chat: type Topic.Last *Short
+chat: type Topic.Messages int
+chat: type Topic.Mine bool
+chat: type Topic.Name string
+chat: type Topic.Resolved time.Time
+chat: type Topic.Unread int
+chat: type TopicPage struct
+chat: type TopicPage.Next id.ID
+chat: type TopicPage.Topics []Topic
+chat: type Version struct
+chat: type Version.At time.Time
+chat: type Version.HTML string
+chat: type Version.N int
+chat: type Version.Text string
+chat: type Writes struct
+chat: type Writes.Person id.ID
+chat: type Writes.Topic id.ID
+client: func (c *Client) Do[Out any](ctx context.Context, route string, in any) (out Out, err error)
+client: func (c *Client) Site() string
+client: func New(site, token string) (*Client, error)
+client: type Bytes struct
+client: type Bytes.Data []byte
+client: type Bytes.Kind string
+client: type Client struct
+client: type Client.HTTP *http.Client
+db/sqlite: func Backup(ctx context.Context, addr, to string) error
+db/sqlite: func Check(ctx context.Context, file string) error
+db: const MaxTell
+db: func (d *DB) Changed(name string) <-chan struct{}
+db: func (d *DB) Close() error
+db: func (d *DB) Dialect() Dialect
+db: func (d *DB) Exec(ctx context.Context, query string, args ...any) (int64, error)
+db: func (d *DB) Hear(ctx context.Context, name string, ready func(), fn func(text string)) error
+db: func (d *DB) Migrate(ctx context.Context, sets ...Set) ([]Applied, error)
+db: func (d *DB) Notify(name string)
+db: func (d *DB) Pending(ctx context.Context, sets ...Set) ([]Applied, error)
+db: func (d *DB) Ping(ctx context.Context) error
+db: func (d *DB) Read(ctx context.Context, fn func(*Tx) error) error
+db: func (d *DB) Snapshot(ctx context.Context, fn func(context.Context) error) error
+db: func (d *DB) Strict()
+db: func (d *DB) Tell(name, text string) error
+db: func (d *DB) Write(ctx context.Context, fn func(*Tx) error) error
+db: func (d *DB) WriteLocked(ctx context.Context, fn func(*Tx) error) error
+db: func (t *Tx) After(fn func())
+db: func (t *Tx) All[T any](query string, args ...any) ([]T, error)
+db: func (t *Tx) Context() context.Context
+db: func (t *Tx) DB() *DB
+db: func (t *Tx) Exec(query string, args ...any) (int64, error)
+db: func (t *Tx) One[T any](query string, args ...any) (T, error)
+db: func (t *Tx) Raw() *sql.Tx
+db: func (t *Tx) Rows[T any](query string, args ...any) iter.Seq2[T, error]
+db: func (t *Tx) Tell(name, text string) error
+db: func (t *Tx) Writes() bool
+db: func List[S ~[]E, E ~int64 | ~string](s S) any
+db: func Millis(t time.Time) int64
+db: func Open(ctx context.Context, url string) (*DB, error)
+db: func Register(scheme string, d Driver)
+db: func Replace(query string, param func() string, token func(name string) string) string
+db: type Applied struct
+db: type Applied.Feature string
+db: type Applied.Name string
+db: type Applied.Version int
+db: type DB struct
+db: type Dialect interface
+db: type Dialect.List (v any) (any, error)
+db: type Dialect.LockMigrations (ctx context.Context, tx *sql.Tx) error
+db: type Dialect.Name () string
+db: type Dialect.Retry (err error) bool
+db: type Dialect.Rewrite (query string) string
+db: type Dialect.Schema (ddl string) string
+db: type Dialect.Translate (err error) error
+db: type Driver interface
+db: type Driver.Dialect () Dialect
+db: type Driver.Open (ctx context.Context, url string) (read, write *sql.DB, err error)
+db: type Herald interface
+db: type Herald.Hear (ctx context.Context, d *sql.DB, name string, ready func(), fn func(text string)) error
+db: type Herald.Tell (ctx context.Context, d *sql.DB, list []Told) error
+db: type Set struct
+db: type Set.FS fs.FS
+db: type Set.Feature string
+db: type Told struct
+db: type Told.Name string
+db: type Told.Text string
+db: type Tx struct
+direct/directapi: const Read
+direct/directapi: const Write
+direct/directapi: func (a *API) Name() string
+direct/directapi: func (a *API) Routes(m *httpx.Mux)
+direct/directapi: func New(s *direct.Service, find Find) *API
+direct/directapi: type API struct
+direct/directapi: type Find func(ctx context.Context, handle string) (id.ID, error)
+direct/directweb: const Page
+direct/directweb: func (a *Web) Name() string
+direct/directweb: func (a *Web) Routes(m *httpx.Mux)
+direct/directweb: func New(s *direct.Service, u *ui.UI, opt Options) (*Web, error)
+direct/directweb: type Options struct
+direct/directweb: type Options.Find (ctx context.Context, handle string) (id.ID, error)
+direct/directweb: type Options.Max int
+direct/directweb: type Options.Open (space id.ID) string
+direct/directweb: type Options.Report bool
+direct/directweb: type Options.Send (ctx context.Context, v access.Viewer, space id.ID, text, nonce string) error
+direct/directweb: type Options.Settings string
+direct/directweb: type Web struct
+direct: const Anybody Who
+direct: const Asked State
+direct: const Followed Who
+direct: const In State
+direct: const Kind
+direct: const MaxPeople
+direct: const Refused State
+direct: const Together Who
+direct: func (c Conversation) Empty() bool
+direct: func (c Conversation) Message() id.ID
+direct: func (c Conversation) Name() string
+direct: func (s *Service) Accept(ctx context.Context, v access.Viewer, space id.ID) error
+direct: func (s *Service) Asks(ctx context.Context, v access.Viewer, message id.ID) (yes bool, err error)
+direct: func (s *Service) Choices() []Who
+direct: func (s *Service) Count(ctx context.Context, v access.Viewer) (c Counts, err error)
+direct: func (s *Service) Deleted(tx *db.Tx, space, last id.ID) error
+direct: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+direct: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+direct: func (s *Service) Find(ctx context.Context, v access.Viewer, people []id.ID) (Conversation, error)
+direct: func (s *Service) Get(ctx context.Context, v access.Viewer, space id.ID) (c Conversation, err error)
+direct: func (s *Service) Kinds() []ref.Kind
+direct: func (s *Service) Leave(ctx context.Context, v access.Viewer, space id.ID) error
+direct: func (s *Service) List(ctx context.Context, v access.Viewer, before id.ID) (Page, error)
+direct: func (s *Service) Members(ctx context.Context, space id.ID) (out []Member, err error)
+direct: func (s *Service) Migrations() fs.FS
+direct: func (s *Service) Name() string
+direct: func (s *Service) Read(tx *db.Tx, person, space, message id.ID) error
+direct: func (s *Service) Refuse(ctx context.Context, v access.Viewer, space id.ID) error
+direct: func (s *Service) Requests(ctx context.Context, v access.Viewer, before id.ID) (Page, error)
+direct: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+direct: func (s *Service) Rule(ctx context.Context, v access.Viewer) (Who, error)
+direct: func (s *Service) Sent(tx *db.Tx, space, author, message id.ID) error
+direct: func (s *Service) SetRule(ctx context.Context, v access.Viewer, who Who) error
+direct: func (s *Service) Start(ctx context.Context, v access.Viewer, people []id.ID) (Conversation, error)
+direct: func New(d *db.DB, opt Options) (*Service, error)
+direct: func URL(space id.ID) string
+direct: type Conversation struct
+direct: type Conversation.ID id.ID
+direct: type Conversation.Last *Text
+direct: type Conversation.New bool
+direct: type Conversation.Pair bool
+direct: type Conversation.People []Person
+direct: type Conversation.Request bool
+direct: type Conversation.Since id.ID
+direct: type Conversation.Waiting bool
+direct: type Conversation.Write bool
+direct: type Counts struct
+direct: type Counts.New int
+direct: type Counts.Requests int
+direct: type Member struct
+direct: type Member.Person id.ID
+direct: type Member.State State
+direct: type Options struct
+direct: type Options.Answered (tx *db.Tx, person, space id.ID) error
+direct: type Options.Follows (ctx context.Context, person id.ID) ([]id.ID, error)
+direct: type Options.Gone (tx *db.Tx, space id.ID) error
+direct: type Options.IDs *id.Source
+direct: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+direct: type Options.Now () time.Time
+direct: type Options.Pace *pace.Limiter
+direct: type Options.People access.People
+direct: type Options.Requests int
+direct: type Options.Texts (ctx context.Context, v access.Viewer, n int, messages []id.ID) (map[id.ID]Text, error)
+direct: type Options.Together (ctx context.Context, a, b id.ID) (bool, error)
+direct: type Page struct
+direct: type Page.Conversations []Conversation
+direct: type Page.Next id.ID
+direct: type Person has access.Person
+direct: type Person struct
+direct: type Person.In bool
+direct: type Service struct
+direct: type Signal struct
+direct: type Signal.Space id.ID
+direct: type State string
+direct: type Text struct
+direct: type Text.At time.Time
+direct: type Text.Author access.Person
+direct: type Text.Text string
+direct: type Who string
+discuss/discussapi: const Read
+discuss/discussapi: const Write
+discuss/discussapi: func (a *API) Name() string
+discuss/discussapi: func (a *API) Routes(m *httpx.Mux)
+discuss/discussapi: func New(s *discuss.Service, opt Options) *API
+discuss/discussapi: type API struct
+discuss/discussapi: type Options struct
+discuss/discussapi: type Options.Find (ctx context.Context, handle string) (id.ID, error)
+discuss/discussapi: type Options.Names (ctx context.Context, thing ref.Ref) ([]ref.Ref, error)
+discuss/discussweb: func (a *Web) Box(r *http.Request, about ref.Ref) (template.HTML, error)
+discuss/discussweb: func (a *Web) Comments(r *http.Request, about ref.Ref, secret string) (template.HTML, error)
+discuss/discussweb: func (a *Web) Errors(r *http.Request, about ref.Ref, lang string) (template.HTML, error)
+discuss/discussweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
+discuss/discussweb: func (a *Web) Name() string
+discuss/discussweb: func (a *Web) Prompts(r *http.Request, page ref.Ref) (func(n int) (template.HTML, error), error)
+discuss/discussweb: func (a *Web) Proofs(r *http.Request, exercise ref.Ref, attempt id.ID) (template.HTML, error)
+discuss/discussweb: func (a *Web) Routes(m *httpx.Mux)
+discuss/discussweb: func (a *Web) Tagged(r *http.Request, find func(ctx context.Context, v access.Viewer, before id.ID) (list []id.ID, next id.ID, err error)) (template.HTML, error)
+discuss/discussweb: func ForumURL(channel id.ID) string
+discuss/discussweb: func New(s *discuss.Service, u *ui.UI, opt Options) (*Web, error)
+discuss/discussweb: type Options struct
+discuss/discussweb: type Options.Above (ctx context.Context, v access.Viewer, f discuss.Forum) (ref.Card, error)
+discuss/discussweb: type Options.Aside (f discuss.Forum) string
+discuss/discussweb: type Options.Names (ctx context.Context, thing ref.Ref) ([]ref.Ref, error)
+discuss/discussweb: type Options.Near bool
+discuss/discussweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+discuss/discussweb: type Options.Proofs bool
+discuss/discussweb: type Options.React ui.Reactor
+discuss/discussweb: type Options.Report bool
+discuss/discussweb: type Options.Source (ctx context.Context, thing ref.Ref) (Source, error)
+discuss/discussweb: type Options.Talks bool
+discuss/discussweb: type Options.URL string
+discuss/discussweb: type Options.Wishes string
+discuss/discussweb: type Options.Work (r *http.Request, exercise ref.Ref) (string, error)
+discuss/discussweb: type Source struct
+discuss/discussweb: type Source.Label string
+discuss/discussweb: type Source.Section string
+discuss/discussweb: type Source.URL string
+discuss/discussweb: type Web struct
+discuss: const Accepted State
+discuss: const Checked Stage
+discuss: const Correct Verdict
+discuss: const Declined State
+discuss: const Discussion Kind
+discuss: const Disputed Stage
+discuss: const Erratum Kind
+discuss: const Fixed State
+discuss: const Gap Verdict
+discuss: const Hint Gives
+discuss: const MaxAnswers
+discuss: const MaxChecks
+discuss: const MaxComments
+discuss: const MaxProof
+discuss: const MaxQuote
+discuss: const MaxRemarks
+discuss: const MaxReplies
+discuss: const MaxReply
+discuss: const MaxText
+discuss: const MaxTitle
+discuss: const Open State
+discuss: const Prompt Kind
+discuss: const Proof Kind
+discuss: const Question Kind
+discuss: const Solution Gives
+discuss: const Under Kind
+discuss: const Unsure Verdict
+discuss: const Waiting Stage
+discuss: const Wrong Verdict
+discuss: func (k Kind) Room() bool
+discuss: func (s *Service) About(ctx context.Context, v access.Viewer, about ref.Ref) (*ref.Card, error)
+discuss: func (s *Service) Ask(ctx context.Context, v access.Viewer, n Draft) (Thread, error)
+discuss: func (s *Service) Attempt(ctx context.Context, v access.Viewer, x id.ID) (Attempt, error)
+discuss: func (s *Service) Change(ctx context.Context, v access.Viewer, thread id.ID, n Change) (Thread, error)
+discuss: func (s *Service) Check(ctx context.Context, v access.Viewer, x id.ID, n Checking) (Comment, error)
+discuss: func (s *Service) Close(ctx context.Context, v access.Viewer, spot Spot, closed bool) error
+discuss: func (s *Service) CloseThread(ctx context.Context, v access.Viewer, thread id.ID, closed bool) error
+discuss: func (s *Service) Comment(ctx context.Context, v access.Viewer, x id.ID) (Comment, error)
+discuss: func (s *Service) CommentVersions(ctx context.Context, v access.Viewer, x id.ID) ([]Version, error)
+discuss: func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
+discuss: func (s *Service) Counts(ctx context.Context, names []ref.Ref) (map[int]int, error)
+discuss: func (s *Service) Delete(ctx context.Context, v access.Viewer, thread id.ID) error
+discuss: func (s *Service) DeleteComment(ctx context.Context, v access.Viewer, x id.ID) error
+discuss: func (s *Service) Edit(ctx context.Context, v access.Viewer, x id.ID, n Edit) (Comment, error)
+discuss: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+discuss: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+discuss: func (s *Service) Finish(ctx context.Context, view doc.View, list []*Thread, more ...*Comment) error
+discuss: func (s *Service) FinishVersions(ctx context.Context, view doc.View, list []Version) error
+discuss: func (s *Service) Forum(ctx context.Context, v access.Viewer, channel id.ID) (Forum, error)
+discuss: func (s *Service) Get(ctx context.Context, v access.Viewer, x id.ID) (Thread, error)
+discuss: func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error
+discuss: func (s *Service) Inspect(ctx context.Context, lang string, object ref.Ref) (Thread, *Comment, error)
+discuss: func (s *Service) Jobs() []job.Job
+discuss: func (s *Service) Kinds() []ref.Kind
+discuss: func (s *Service) List(ctx context.Context, v access.Viewer, q Query) (List, error)
+discuss: func (s *Service) Locate(ctx context.Context, v access.Viewer, x id.ID) (address string, page int, err error)
+discuss: func (s *Service) Mark(ctx context.Context, v access.Viewer, thread, answer id.ID) error
+discuss: func (s *Service) Migrations() fs.FS
+discuss: func (s *Service) MyCheck(ctx context.Context, v access.Viewer, x id.ID) (*Comment, error)
+discuss: func (s *Service) Name() string
+discuss: func (s *Service) Named(ctx context.Context, v access.Viewer, things []ref.Ref, limit int) ([]Thread, error)
+discuss: func (s *Service) Offer(ctx context.Context, v access.Viewer, had []id.ID) (*Thread, error)
+discuss: func (s *Service) Preview(ctx context.Context, view doc.View, body string) (string, error)
+discuss: func (s *Service) Quote(words string) string
+discuss: func (s *Service) Remove(tx *db.Tx, object ref.Ref) error
+discuss: func (s *Service) Report(ctx context.Context, v access.Viewer, n Fault) (Thread, error)
+discuss: func (s *Service) Reports(ctx context.Context, v access.Viewer, things []ref.Ref, limit int) ([]Thread, error)
+discuss: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+discuss: func (s *Service) Revise(ctx context.Context) error
+discuss: func (s *Service) Right(ctx context.Context, v access.Viewer, x id.ID, right bool) (Thread, error)
+discuss: func (s *Service) Room(ctx context.Context, v access.Viewer, spot Spot, page int) (Talk, error)
+discuss: func (s *Service) Say(ctx context.Context, v access.Viewer, thread id.ID, n Say) (Comment, error)
+discuss: func (s *Service) SayIn(ctx context.Context, v access.Viewer, spot Spot, n Say) (Comment, error)
+discuss: func (s *Service) Shift(tx *db.Tx, channel id.ID, to access.Audience) error
+discuss: func (s *Service) Some(ctx context.Context, v access.Viewer, ids []id.ID) ([]Thread, error)
+discuss: func (s *Service) Sort(ctx context.Context, v access.Viewer, x id.ID, n Sorting) (Thread, error)
+discuss: func (s *Service) Steps(ctx context.Context, view doc.View, body string) ([]string, error)
+discuss: func (s *Service) Submit(ctx context.Context, v access.Viewer, n Submission) (Thread, error)
+discuss: func (s *Service) Submitted(ctx context.Context, v access.Viewer, attempt id.ID) (x id.ID, err error)
+discuss: func (s *Service) Subscribe(b *event.Bus)
+discuss: func (s *Service) Talk(ctx context.Context, v access.Viewer, x id.ID, page int) (Talk, error)
+discuss: func (s *Service) Tally(ctx context.Context, x id.ID) (out Tally, err error)
+discuss: func (s *Service) Texts(ctx context.Context, kind ref.Kind, from, to id.ID, limit int) ([]access.Text, error)
+discuss: func (s *Service) Unchecked(ctx context.Context, v access.Viewer, things []ref.Ref, limit int) ([]Thread, error)
+discuss: func (s *Service) Versions(ctx context.Context, v access.Viewer, x id.ID) ([]Version, error)
+discuss: func (s Spot) URL() string
+discuss: func (s State) Done() bool
+discuss: func (t *Talk) Comments() (list []*Comment)
+discuss: func (t Tally) Sides() (with, against []Vote)
+discuss: func (t Thread) Spot() Spot
+discuss: func (t Thread) URL() string
+discuss: func Key(ctx context.Context) string
+discuss: func New(d *db.DB, opt Options) (*Service, error)
+discuss: func WithKey(ctx context.Context, key string) context.Context
+discuss: type Answer has Comment
+discuss: type Answer struct
+discuss: type Answer.Replies []Comment
+discuss: type Attempt struct
+discuss: type Attempt.Exercise ref.Ref
+discuss: type Attempt.Hint bool
+discuss: type Attempt.Text string
+discuss: type Change struct
+discuss: type Change.Text *string
+discuss: type Change.Title *string
+discuss: type Change.Tried *string
+discuss: type Change.Version int
+discuss: type Check struct
+discuss: type Check.Confirmed bool
+discuss: type Check.Old bool
+discuss: type Check.Remarks []Remark
+discuss: type Check.Verdict Verdict
+discuss: type Check.Version int
+discuss: type Checking struct
+discuss: type Checking.Lang string
+discuss: type Checking.Proof int
+discuss: type Checking.Remarks []Remark
+discuss: type Checking.Text string
+discuss: type Checking.Verdict Verdict
+discuss: type Checking.Version int
+discuss: type Comment struct
+discuss: type Comment.At time.Time
+discuss: type Comment.Author access.Person
+discuss: type Comment.Check *Check
+discuss: type Comment.Edited time.Time
+discuss: type Comment.Gives Gives
+discuss: type Comment.HTML string
+discuss: type Comment.Hidden bool
+discuss: type Comment.ID id.ID
+discuss: type Comment.Lang string
+discuss: type Comment.Marked bool
+discuss: type Comment.Removed bool
+discuss: type Comment.ReplyTo id.ID
+discuss: type Comment.Text string
+discuss: type Comment.Thread id.ID
+discuss: type Comment.Version int
+discuss: type Details struct
+discuss: type Details.Answer id.ID
+discuss: type Details.AnswerAuthor id.ID
+discuss: type Details.Asker id.ID
+discuss: type Details.Confirmed bool
+discuss: type Details.Edition string
+discuss: type Details.Hint bool
+discuss: type Details.Kind Kind
+discuss: type Details.Mentions []id.ID
+discuss: type Details.Stage Stage
+discuss: type Details.State State
+discuss: type Details.Thread id.ID
+discuss: type Details.Under ref.Ref
+discuss: type Details.Verdict Verdict
+discuss: type Details.Version int
+discuss: type Draft struct
+discuss: type Draft.About ref.Ref
+discuss: type Draft.Channel id.ID
+discuss: type Draft.Kind Kind
+discuss: type Draft.Lang string
+discuss: type Draft.Text string
+discuss: type Draft.Title string
+discuss: type Draft.Tried string
+discuss: type Edit struct
+discuss: type Edit.Gives *Gives
+discuss: type Edit.Text string
+discuss: type Edit.Version int
+discuss: type Fault struct
+discuss: type Fault.About ref.Ref
+discuss: type Fault.Lang string
+discuss: type Fault.Quote string
+discuss: type Fault.Text string
+discuss: type Forum struct
+discuss: type Forum.About string
+discuss: type Forum.Audience access.Audience
+discuss: type Forum.ID id.ID
+discuss: type Forum.Name string
+discuss: type Forum.Rights ForumRights
+discuss: type Forum.Since id.ID
+discuss: type ForumRights struct
+discuss: type ForumRights.Close bool
+discuss: type ForumRights.Delete bool
+discuss: type ForumRights.History bool
+discuss: type ForumRights.Read bool
+discuss: type ForumRights.Start bool
+discuss: type ForumRights.Write bool
+discuss: type Gives string
+discuss: type Kind string
+discuss: type List struct
+discuss: type List.Next id.ID
+discuss: type List.Threads []Thread
+discuss: type May struct
+discuss: type May.Answer bool
+discuss: type May.Close bool
+discuss: type May.Delete bool
+discuss: type May.Edit bool
+discuss: type Newcomers struct
+discuss: type Newcomers.Answers int
+discuss: type Newcomers.Days int
+discuss: type Newcomers.Questions int
+discuss: type Newcomers.Stayed int
+discuss: type Options struct
+discuss: type Options.Attempt (ctx context.Context, attempt id.ID) (Attempt, error)
+discuss: type Options.Cards ref.Lookup
+discuss: type Options.Concepts (ctx context.Context, things []ref.Ref) ([]ref.Ref, error)
+discuss: type Options.Forums (ctx context.Context, v access.Viewer, channel id.ID) (Forum, error)
+discuss: type Options.Helped (ctx context.Context, answers []ref.Ref) (map[ref.Ref]int, error)
+discuss: type Options.IDs *id.Source
+discuss: type Options.Known (ctx context.Context, v access.Viewer) ([]ref.Ref, error)
+discuss: type Options.Math doc.Math
+discuss: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+discuss: type Options.Mentions (ctx context.Context, v access.Viewer, things []ref.Ref) ([]id.ID, error)
+discuss: type Options.Newcomers *Newcomers
+discuss: type Options.Now () time.Time
+discuss: type Options.Pace *pace.Limiter
+discuss: type Options.Passage (ctx context.Context, thing ref.Ref, lang string) (Passage, error)
+discuss: type Options.People access.People
+discuss: type Options.Places (ctx context.Context, spots []Spot) (map[Spot]Place, error)
+discuss: type Options.Subject string
+discuss: type Passage struct
+discuss: type Passage.Edition string
+discuss: type Passage.Lang string
+discuss: type Passage.Sum string
+discuss: type Passage.Text string
+discuss: type Place struct
+discuss: type Place.Audience access.Audience
+discuss: type Place.Card ref.Card
+discuss: type Place.HTML string
+discuss: type Place.Names []ref.Ref
+discuss: type Place.Quiet bool
+discuss: type Place.Title string
+discuss: type Query struct
+discuss: type Query.About []ref.Ref
+discuss: type Query.All bool
+discuss: type Query.Before id.ID
+discuss: type Query.By id.ID
+discuss: type Query.Channel id.ID
+discuss: type Query.Errors bool
+discuss: type Query.Near bool
+discuss: type Query.Open bool
+discuss: type Query.Proofs bool
+discuss: type Query.Talks bool
+discuss: type Remark struct
+discuss: type Remark.HTML string
+discuss: type Remark.Step int
+discuss: type Remark.Text string
+discuss: type Report struct
+discuss: type Report.Changed string
+discuss: type Report.Edition string
+discuss: type Report.Issue string
+discuss: type Report.Lang string
+discuss: type Report.Quote string
+discuss: type Report.QuoteHTML string
+discuss: type Report.State State
+discuss: type Say struct
+discuss: type Say.Gives Gives
+discuss: type Say.Lang string
+discuss: type Say.ReplyTo id.ID
+discuss: type Say.Text string
+discuss: type Service struct
+discuss: type Sorting struct
+discuss: type Sorting.Issue *string
+discuss: type Sorting.State *State
+discuss: type Spot struct
+discuss: type Spot.About ref.Ref
+discuss: type Spot.N int
+discuss: type Stage string
+discuss: type Standing struct
+discuss: type Standing.Hint bool
+discuss: type Standing.Stage Stage
+discuss: type Standing.Steps []string
+discuss: type Standing.Verdict Verdict
+discuss: type Standing.Version int
+discuss: type State string
+discuss: type Submission struct
+discuss: type Submission.Attempt id.ID
+discuss: type Submission.Lang string
+discuss: type Submission.Tried string
+discuss: type Talk struct
+discuss: type Talk.Answers []Answer
+discuss: type Talk.Page int
+discuss: type Talk.Pages int
+discuss: type Talk.Thread Thread
+discuss: type Tally struct
+discuss: type Tally.Agreed bool
+discuss: type Tally.Stage Stage
+discuss: type Tally.Verdict Verdict
+discuss: type Tally.Version int
+discuss: type Tally.Votes []Vote
+discuss: type Thread struct
+discuss: type Thread.About ref.Ref
+discuss: type Thread.Active id.ID
+discuss: type Thread.Answers int
+discuss: type Thread.At time.Time
+discuss: type Thread.Author access.Person
+discuss: type Thread.Card *ref.Card
+discuss: type Thread.Channel id.ID
+discuss: type Thread.Closed bool
+discuss: type Thread.Edited time.Time
+discuss: type Thread.Error *Report
+discuss: type Thread.HTML string
+discuss: type Thread.Heading string
+discuss: type Thread.Hidden bool
+discuss: type Thread.ID id.ID
+discuss: type Thread.Kind Kind
+discuss: type Thread.Lang string
+discuss: type Thread.Marked id.ID
+discuss: type Thread.May *May
+discuss: type Thread.N int
+discuss: type Thread.Owner id.ID
+discuss: type Thread.Private bool
+discuss: type Thread.Proof *Standing
+discuss: type Thread.Removed bool
+discuss: type Thread.Text string
+discuss: type Thread.Title string
+discuss: type Thread.Tried string
+discuss: type Thread.TriedHTML string
+discuss: type Thread.Version int
+discuss: type Verdict string
+discuss: type Version struct
+discuss: type Version.At time.Time
+discuss: type Version.HTML string
+discuss: type Version.Heading string
+discuss: type Version.N int
+discuss: type Version.Text string
+discuss: type Version.Title string
+discuss: type Version.Tried string
+discuss: type Version.TriedHTML string
+discuss: type Version.Verdict Verdict
+discuss: type Vote struct
+discuss: type Vote.Comment id.ID
+discuss: type Vote.Person id.ID
+discuss: type Vote.Verdict Verdict
+discuss: var Limits
+doc/docapi: func (a *API) Name() string
+doc/docapi: func (a *API) Routes(m *httpx.Mux)
+doc/docapi: func New(opt Options) *API
+doc/docapi: type API struct
+doc/docapi: type Options struct
+doc/docapi: type Options.Cards ref.Lookup
+doc/docapi: type Options.Math doc.Math
+doc/docapi: type Options.Subject string
+doc/docapi: type Options.Word (ctx context.Context) func(kind string) string
+doc/docapi: type Preview struct
+doc/docapi: type Preview.HTML string
+doc/docapi: type Preview.Problems []doc.Problem
+doc/docapi: type PreviewReq struct
+doc/docapi: type PreviewReq.Profile string
+doc/docapi: type PreviewReq.Text string
+doc/mathml/mathfont: const Name
+doc/mathml/mathfont: func CSS(url string) string
+doc/mathml/mathfont: var License string
+doc/mathml/mathfont: var WOFF2 []byte
+doc/mathml: func (m *Math) MathML(tex string, display bool) (string, error)
+doc/mathml: func New(macros map[string]string) (*Math, error)
+doc/mathml: type Math struct
+doc/plain: func Clean(s string) string
+doc/plain: func Text(fragment string, width int) string
+doc: const MaxFormula
+doc: const Version
+doc: func (b Block) Sides() (front, back string)
+doc: func (d *Doc) Blocks(kind string) iter.Seq[Block]
+doc: func (d *Doc) Copy(without string, plain func(ref.Ref) bool) string
+doc: func (d *Doc) Headings() []Heading
+doc: func (d *Doc) Links() []string
+doc: func (d *Doc) MaySpoil() []ref.Ref
+doc: func (d *Doc) Mixed() string
+doc: func (d *Doc) Pictures() []string
+doc: func (d *Doc) Refs() []ref.Ref
+doc: func (d *Doc) Tags() []string
+doc: func (d *Doc) Text() string
+doc: func (e *MathError) Error() string
+doc: func (m *Mixed) Formula(tex string)
+doc: func (m *Mixed) String() string
+doc: func (m *Mixed) Text(s string)
+doc: func (p Profile) In(subject string) Profile
+doc: func (r *Renderer) Quote(q string) string
+doc: func (r *Renderer) Render(d *Doc) (string, []Problem)
+doc: func (r *Renderer) RenderSteps(d *Doc) (string, []Problem)
+doc: func (r *Renderer) Start(d *Doc, most int) string
+doc: func Concept(target, subject string) (ref.Ref, bool)
+doc: func Fill(stored string, v View) string
+doc: func Finish(ctx context.Context, look ref.Lookup, v View, texts ...*string) error
+doc: func Label(s, subject string) (ref.Ref, bool)
+doc: func Marks(stored string) []ref.Ref
+doc: func Parse(src string, p Profile) (*Doc, []Problem)
+doc: func Parts(mixed string) iter.Seq2[string, bool]
+doc: func Person(name string) ref.Ref
+doc: func Shown(stored string) []ref.Ref
+doc: func Slug(s string) string
+doc: func Steps(html string) []string
+doc: func Tag(s string) (ref.Ref, bool)
+doc: func Unquote(q string) string
+doc: type Block struct
+doc: type Block.Kind string
+doc: type Block.Line int
+doc: type Block.Ref ref.Ref
+doc: type Block.Source string
+doc: type Block.Title string
+doc: type Doc struct
+doc: type Heading struct
+doc: type Heading.ID string
+doc: type Heading.Level int
+doc: type Heading.Text string
+doc: type Math interface
+doc: type Math.MathML (tex string, display bool) (string, error)
+doc: type MathError struct
+doc: type MathError.Column int
+doc: type MathError.Line int
+doc: type MathError.Message string
+doc: type Mixed struct
+doc: type Problem struct
+doc: type Problem.Column int
+doc: type Problem.Line int
+doc: type Problem.Message string
+doc: type Profile struct
+doc: type Profile.Blocks []string
+doc: type Profile.Breaks bool
+doc: type Profile.Formulas int
+doc: type Profile.Line bool
+doc: type Profile.Structure bool
+doc: type Profile.Subject string
+doc: type Renderer struct
+doc: type Renderer.Math Math
+doc: type Renderer.Picture (id string) string
+doc: type View struct
+doc: type View.Cards map[ref.Ref]ref.Card
+doc: type View.Open (ref.Ref) bool
+doc: type View.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+doc: type View.Word (kind string) string
+doc: var Answer
+doc: var Line
+doc: var Message
+doc: var Note
+doc: var Page
+doc: var Post
+errs: const Conflict
+errs: const Denied
+errs: const Internal Kind
+errs: const Invalid
+errs: const NotFound
+errs: const Off
+errs: const SignIn
+errs: const TooLarge
+errs: const TooMany
+errs: func (e *Error) Error() string
+errs: func (e *Error) In(translate func(format string) string) string
+errs: func (e *Error) Is(target error) bool
+errs: func (e *Error) Unwrap() error
+errs: func (k Kind) String() string
+errs: func Field(field, format string, args ...any) error
+errs: func KindOf(err error) Kind
+errs: func Later(wait time.Duration, format string, args ...any) error
+errs: func New(k Kind, format string, args ...any) error
+errs: func Wrap(k Kind, err error, format string, args ...any) error
+errs: type Error struct
+errs: type Error.Args []any
+errs: type Error.Err error
+errs: type Error.Field string
+errs: type Error.Format string
+errs: type Error.Kind Kind
+errs: type Error.Msg string
+errs: type Error.Wait time.Duration
+errs: type Kind uint8
+errs: var ErrConflict
+errs: var ErrDenied
+errs: var ErrInvalid
+errs: var ErrNotFound
+errs: var ErrOff
+errs: var ErrSignIn
+errs: var ErrTooLarge
+errs: var ErrTooMany
+event: func (b *Bus) Clean(ctx context.Context, before time.Time) (n int64, err error)
+event: func (b *Bus) Drain(ctx context.Context) error
+event: func (b *Bus) On(name string, kinds []string, fn func(context.Context, Event) error)
+event: func (b *Bus) Retry(ctx context.Context) (done int, err error)
+event: func (b *Bus) Run(ctx context.Context) error
+event: func (b *Bus) Status(ctx context.Context) ([]Status, error)
+event: func (e Event) Decode[T any]() (T, error)
+event: func Append(tx *db.Tx, e Event, details any) error
+event: func NewBus(d *db.DB, log *slog.Logger) *Bus
+event: type Bus struct
+event: type Event has access.Audience
+event: type Event struct
+event: type Event.About []ref.Ref
+event: type Event.Actor id.ID
+event: type Event.At time.Time
+event: type Event.Author id.ID
+event: type Event.Data jsontext.Value
+event: type Event.Kind string
+event: type Event.Object ref.Ref
+event: type Event.Seq int64
+event: type Status struct
+event: type Status.Behind int
+event: type Status.Failed int
+event: type Status.Reader string
+event: type Status.Since time.Time
+event: var Migrations
+full: func CheckParts(names []string) error
+full: func New(opt Options) (*Site, error)
+full: func Parts() []string
+full: type Options struct
+full: type Options.DB *db.DB
+full: type Options.Features []string
+full: type Options.Files blob.Store
+full: type Options.Insecure bool
+full: type Options.Limit *httpx.Limiter
+full: type Options.Log *slog.Logger
+full: type Options.Mail mail.Sender
+full: type Options.More []learn3.Feature
+full: type Options.Name string
+full: type Options.NoLimits bool
+full: type Options.Proxies []netip.Prefix
+full: type Options.Push webpush.Sender
+full: type Options.SignUp account.SignUpMode
+full: type Options.Single bool
+full: type Options.URL string
+full: type Options.Version string
+full: type Site struct
+full: type Site.Accounts *account.Service
+full: type Site.App *learn3.App
+full: type Site.Library *library.Service
+full: type Site.Questions *discuss.Service
+full: type Site.Search *search.Service
+group/groupapi: const Read
+group/groupapi: const Write
+group/groupapi: func (a *API) Name() string
+group/groupapi: func (a *API) Routes(m *httpx.Mux)
+group/groupapi: func New(s *group.Service, find Find) *API
+group/groupapi: type API struct
+group/groupapi: type Find func(ctx context.Context, handle string) (id.ID, error)
+group/groupweb: func (a *Web) Name() string
+group/groupweb: func (a *Web) Routes(m *httpx.Mux)
+group/groupweb: func AboutChannel(channel id.ID) string
+group/groupweb: func New(s *group.Service, u *ui.UI, opt Options) (*Web, error)
+group/groupweb: type Options struct
+group/groupweb: type Options.Find (ctx context.Context, handle string) (id.ID, error)
+group/groupweb: type Options.Hooks (c group.Channel) string
+group/groupweb: type Options.Places (ctx context.Context, v access.Viewer, channels []group.Channel) (map[id.ID]Place, error)
+group/groupweb: type Options.Report bool
+group/groupweb: type Options.Settings map[string]string
+group/groupweb: type Options.URL string
+group/groupweb: type Place struct
+group/groupweb: type Place.News int
+group/groupweb: type Place.URL string
+group/groupweb: type Web struct
+group: const Accept
+group: const AddFiles
+group: const All
+group: const ChannelAll Source
+group: const ChannelPerson Source
+group: const ChannelRoles Source
+group: const Circle Template
+group: const Class Template
+group: const CloseThreads
+group: const Community Template
+group: const DeleteOthers
+group: const Down Move
+group: const EditPlan
+group: const FromAll Source
+group: const FromCo Source
+group: const FromOwner Source
+group: const FromRoles Source
+group: const Hidden Door
+group: const History
+group: const Invite
+group: const Listed Door
+group: const ManageChannels
+group: const ManageRoles
+group: const MaxAbout
+group: const MaxAsks
+group: const MaxChannels
+group: const MaxDays
+group: const MaxInvites
+group: const MaxJoined
+group: const MaxMembers
+group: const MaxName
+group: const MaxOwned
+group: const MaxPeople
+group: const MaxRoleName
+group: const MaxRoles
+group: const MaxRules
+group: const MaxUses
+group: const MaxWords
+group: const MentionAll
+group: const MoveTopics
+group: const Mute
+group: const Nothing Source
+group: const Open Door
+group: const Pin
+group: const React
+group: const Remove
+group: const Resolve
+group: const SeeProgress
+group: const StartTopic
+group: const Unseen Source
+group: const Up Move
+group: const View Rights
+group: const Write
+group: func (c Channel) Audience() access.Audience
+group: func (g Group) Reads() bool
+group: func (m Moderated) Remove(tx *db.Tx, o ref.Ref) error
+group: func (r *Rights) UnmarshalJSON(b []byte) error
+group: func (r Rights) Each() []Rights
+group: func (r Rights) Has(some Rights) bool
+group: func (r Rights) MarshalJSON() ([]byte, error)
+group: func (r Rights) Names() []string
+group: func (s *Service) Able(ctx context.Context, group id.ID, r Rights) (out []id.ID, err error)
+group: func (s *Service) Answer(ctx context.Context, v access.Viewer, group, person id.ID, yes bool) error
+group: func (s *Service) Asks(ctx context.Context, v access.Viewer, group, after id.ID) (out []Ask, next id.ID, err error)
+group: func (s *Service) Can(ctx context.Context, v access.Viewer, a access.Action, space id.ID) (yes bool, err error)
+group: func (s *Service) Change(ctx context.Context, v access.Viewer, group id.ID, c Change) (Group, error)
+group: func (s *Service) ChangeChannel(ctx context.Context, v access.Viewer, ch id.ID, d ChannelChange) (Channel, error)
+group: func (s *Service) ChangeRole(ctx context.Context, v access.Viewer, group, role id.ID, c RoleChange) (r Role, err error)
+group: func (s *Service) Channel(ctx context.Context, v access.Viewer, ch id.ID) (c Channel, err error)
+group: func (s *Service) Channels(ctx context.Context, v access.Viewer, group id.ID) (out []Channel, err error)
+group: func (s *Service) Co(ctx context.Context, v access.Viewer, group, person id.ID, co bool) error
+group: func (s *Service) Copy(ctx context.Context, o ref.Ref) (ref.Card, string, error)
+group: func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (Group, error)
+group: func (s *Service) Delete(ctx context.Context, v access.Viewer, group id.ID) error
+group: func (s *Service) DeleteChannel(ctx context.Context, v access.Viewer, ch id.ID) error
+group: func (s *Service) DeleteRole(ctx context.Context, v access.Viewer, group, role id.ID) error
+group: func (s *Service) EndInvite(ctx context.Context, v access.Viewer, group id.ID, code string) error
+group: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+group: func (s *Service) Explain(ctx context.Context, v access.Viewer, group, person id.ID) (out []Reason, err error)
+group: func (s *Service) ExplainIn(ctx context.Context, v access.Viewer, ch, person id.ID) (out []Reason, err error)
+group: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+group: func (s *Service) Get(ctx context.Context, v access.Viewer, group id.ID) (g Group, err error)
+group: func (s *Service) Give(ctx context.Context, v access.Viewer, group, person, role id.ID, has bool) error
+group: func (s *Service) Hand(ctx context.Context, v access.Viewer, group, person id.ID) error
+group: func (s *Service) HasChannels() bool
+group: func (s *Service) Hide(tx *db.Tx, o ref.Ref, hide bool) error
+group: func (s *Service) Invite(ctx context.Context, v access.Viewer, group id.ID, p Pass) (l Link, err error)
+group: func (s *Service) Invites(ctx context.Context, v access.Viewer, group id.ID) (out []Link, err error)
+group: func (s *Service) Jobs() []job.Job
+group: func (s *Service) Join(ctx context.Context, v access.Viewer, group id.ID, e Entry) (in bool, err error)
+group: func (s *Service) Kinds() []ref.Kind
+group: func (s *Service) Leave(ctx context.Context, v access.Viewer, group id.ID) error
+group: func (s *Service) Look(ctx context.Context, v access.Viewer, code string) (g Group, by access.Person, err error)
+group: func (s *Service) MakeChannel(ctx context.Context, v access.Viewer, group id.ID, d NewChannel) (Channel, error)
+group: func (s *Service) MakeRole(ctx context.Context, v access.Viewer, group id.ID, d NewRole) (r Role, err error)
+group: func (s *Service) Member(ctx context.Context, v access.Viewer, group, person id.ID) (Member, error)
+group: func (s *Service) Members(ctx context.Context, v access.Viewer, group, after id.ID) (out []Member, next id.ID, err error)
+group: func (s *Service) Migrations() fs.FS
+group: func (s *Service) Mine(ctx context.Context, v access.Viewer) (in, asked []Group, err error)
+group: func (s *Service) Name() string
+group: func (s *Service) Offers() []Kind
+group: func (s *Service) Outs(ctx context.Context, v access.Viewer, group, before id.ID) (out []Out, next id.ID, err error)
+group: func (s *Service) Public(ctx context.Context, v access.Viewer, before id.ID) (p Page, err error)
+group: func (s *Service) Record(ctx context.Context, v access.Viewer, group, before id.ID) (out []Act, next id.ID, err error)
+group: func (s *Service) Remove(ctx context.Context, v access.Viewer, group, person id.ID) error
+group: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+group: func (s *Service) Return(ctx context.Context, v access.Viewer, group, person id.ID) error
+group: func (s *Service) Roles(ctx context.Context, v access.Viewer, group id.ID) (out []Role, err error)
+group: func (s *Service) Ruled(ctx context.Context, v access.Viewer, ch id.ID) (out []Ruled, err error)
+group: func (s *Service) Rules(ctx context.Context, v access.Viewer, ch id.ID) (out []Rule, err error)
+group: func (s *Service) SetRights(ctx context.Context, v access.Viewer, group id.ID, r Rights) error
+group: func (s *Service) SetRules(ctx context.Context, v access.Viewer, ch id.ID, rules []Rule) error
+group: func (s *Service) Spaces(ctx context.Context, person id.ID) (out []id.ID, err error)
+group: func (s *Service) Together(ctx context.Context, a, b id.ID) (yes bool, err error)
+group: func (s *Service) Used() Rights
+group: func Acts() []string
+group: func Doors() []Door
+group: func Effective(all Rights, roles []Role, person id.ID, rules []Rule) Rights
+group: func New(d *db.DB, opt Options) (*Service, error)
+group: func ParseRights(names []string) (r Rights, err error)
+group: func Templates() []Template
+group: func URL(group id.ID) string
+group: type Act struct
+group: type Act.Actor *access.Person
+group: type Act.At time.Time
+group: type Act.Closed bool
+group: type Act.ID id.ID
+group: type Act.Name string
+group: type Act.Person *access.Person
+group: type Act.What string
+group: type Ask has access.Person
+group: type Ask struct
+group: type Ask.At time.Time
+group: type Ask.Words string
+group: type Change struct
+group: type Change.About *string
+group: type Change.Door *Door
+group: type Change.Name *string
+group: type Change.Rules *string
+group: type Channel struct
+group: type Channel.About string
+group: type Channel.Closed bool
+group: type Channel.Group id.ID
+group: type Channel.Heading string
+group: type Channel.ID id.ID
+group: type Channel.Kind string
+group: type Channel.Members int
+group: type Channel.Name string
+group: type Channel.Rights Rights
+group: type Channel.Since id.ID
+group: type ChannelChange struct
+group: type ChannelChange.About *string
+group: type ChannelChange.Heading *string
+group: type ChannelChange.Move Move
+group: type ChannelChange.Name *string
+group: type Door string
+group: type Draft struct
+group: type Draft.About string
+group: type Draft.Name string
+group: type Draft.Names map[string]string
+group: type Draft.Template Template
+group: type Entry struct
+group: type Entry.Agree bool
+group: type Entry.Code string
+group: type Entry.Words string
+group: type Group struct
+group: type Group.About string
+group: type Group.Asked bool
+group: type Group.Door Door
+group: type Group.Everybody Rights
+group: type Group.ID id.ID
+group: type Group.Made time.Time
+group: type Group.Member bool
+group: type Group.Members int
+group: type Group.Mine bool
+group: type Group.Name string
+group: type Group.Owner access.Person
+group: type Group.Rights Rights
+group: type Group.Rules string
+group: type Group.Runs bool
+group: type Group.Shut bool
+group: type Group.Template Template
+group: type Group.Waiting int
+group: type Kind struct
+group: type Kind.Name string
+group: type Kind.Rights Rights
+group: type Link struct
+group: type Link.Author id.ID
+group: type Link.Code string
+group: type Link.Ends time.Time
+group: type Link.Group id.ID
+group: type Link.Made time.Time
+group: type Link.Role id.ID
+group: type Link.Uses int
+group: type Member has access.Person
+group: type Member struct
+group: type Member.Co bool
+group: type Member.Joined time.Time
+group: type Member.Owner bool
+group: type Member.Roles []Role
+group: type Member.Under bool
+group: type Moderated has *Service
+group: type Moderated struct
+group: type Move string
+group: type NewChannel struct
+group: type NewChannel.About string
+group: type NewChannel.Heading string
+group: type NewChannel.Kind string
+group: type NewChannel.Name string
+group: type NewChannel.Rules []Rule
+group: type NewRole struct
+group: type NewRole.Name string
+group: type NewRole.Rights Rights
+group: type Options struct
+group: type Options.IDs *id.Source
+group: type Options.Kinds []Kind
+group: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+group: type Options.Now () time.Time
+group: type Options.Pace *pace.Limiter
+group: type Options.People access.People
+group: type Options.Shift (tx *db.Tx, channel id.ID, to access.Audience) error
+group: type Out has access.Person
+group: type Out struct
+group: type Out.At time.Time
+group: type Page struct
+group: type Page.Groups []Group
+group: type Page.Next id.ID
+group: type Pass struct
+group: type Pass.Days int
+group: type Pass.Role id.ID
+group: type Pass.Uses int
+group: type Reason struct
+group: type Reason.From Source
+group: type Reason.Has bool
+group: type Reason.Right string
+group: type Reason.Roles []string
+group: type Rights uint32
+group: type Role struct
+group: type Role.ID id.ID
+group: type Role.Members int
+group: type Role.Name string
+group: type Role.Place int
+group: type Role.Rights Rights
+group: type RoleChange struct
+group: type RoleChange.Move Move
+group: type RoleChange.Name *string
+group: type RoleChange.Rights *Rights
+group: type Rule struct
+group: type Rule.Allow Rights
+group: type Rule.Deny Rights
+group: type Rule.Person id.ID
+group: type Rule.Role id.ID
+group: type Ruled has access.Person
+group: type Ruled struct
+group: type Ruled.Member bool
+group: type Ruled.Rule Rule
+group: type Service struct
+group: type Source string
+group: type Template string
+httpx: func (m *Mux) Handle(pattern string, h http.Handler, opts ...Option)
+httpx: func (m *Mux) Handler() http.Handler
+httpx: func (m *Mux) JSON[Req, Resp any](pattern string, h func(context.Context, Req) (Resp, error), opts ...Option)
+httpx: func (m *Mux) OpenAPI(title, version string) ([]byte, error)
+httpx: func (m *Mux) Page(pattern string, h func(http.ResponseWriter, *http.Request) error, opts ...Option)
+httpx: func (m *Mux) Scopes() []string
+httpx: func Body(r *http.Request) io.Reader
+httpx: func Client(ctx context.Context) netip.Addr
+httpx: func Cost(n int) Option
+httpx: func File(w http.ResponseWriter, r *http.Request, f io.ReadSeeker, kind, tag string) error
+httpx: func Form(r *http.Request) (url.Values, error)
+httpx: func MaxBody(n int64) Option
+httpx: func Member() Option
+httpx: func New(opt Options) *Mux
+httpx: func Once() Option
+httpx: func Open() Option
+httpx: func RequestID(ctx context.Context) string
+httpx: func Scope(s string) Option
+httpx: func Site(r *http.Request, known string) string
+httpx: func Status(code int) Option
+httpx: func StatusOf(err error) int
+httpx: func Summary(s string) Option
+httpx: func Wait(w http.ResponseWriter, err error)
+httpx: func Zip(w http.ResponseWriter, name string, data []byte) error
+httpx: type Answers interface
+httpx: type Answers.Finish (ctx context.Context, person id.ID, name string, answer []byte) error
+httpx: type Answers.Forget (ctx context.Context, person id.ID, name string) error
+httpx: type Answers.Start (ctx context.Context, person id.ID, name string, print []byte) (answer []byte, done bool, err error)
+httpx: type Limiter = pace.Limiter
+httpx: type List.Items []T
+httpx: type List.Next string
+httpx: type List[T any] struct
+httpx: type Mux struct
+httpx: type None struct
+httpx: type Option func(*route)
+httpx: type Options struct
+httpx: type Options.Answers Answers
+httpx: type Options.Authenticate (*http.Request) (access.Viewer, error)
+httpx: type Options.ErrorPage (http.ResponseWriter, *http.Request, Problem)
+httpx: type Options.ErrorURL string
+httpx: type Options.Limit *Limiter
+httpx: type Options.Log *slog.Logger
+httpx: type Options.MaxBody int64
+httpx: type Options.Proxies []netip.Prefix
+httpx: type Problem struct
+httpx: type Problem.Err error
+httpx: type Problem.Field string
+httpx: type Problem.Request string
+httpx: type Problem.Status int
+httpx: type Problem.Title string
+httpx: type Problem.Type string
+id: const MaxNode
+id: func (i *ID) UnmarshalText(b []byte) error
+id: func (i ID) IsZero() bool
+id: func (i ID) MarshalText() ([]byte, error)
+id: func (i ID) String() string
+id: func (i ID) Time() time.Time
+id: func (s *Source) Next() ID
+id: func At(t time.Time) ID
+id: func NewSource(node int, now func() time.Time) (*Source, error)
+id: func Parse(s string) (ID, error)
+id: type ID int64
+id: type Source struct
+id: var ErrText
+job: func (r *Runner) Add(jobs ...Job) error
+job: func (r *Runner) Run(ctx context.Context) error
+job: func (r *Runner) Status(ctx context.Context) (list []Status, err error)
+job: func Daily(hour, minute int) Schedule
+job: func Every(d time.Duration) Schedule
+job: func NewRunner(d *db.DB, log *slog.Logger) *Runner
+job: type Job struct
+job: type Job.Limit time.Duration
+job: type Job.Name string
+job: type Job.Run (context.Context) error
+job: type Job.When Schedule
+job: type Runner struct
+job: type Schedule func(after time.Time) time.Time
+job: type Status struct
+job: type Status.Error string
+job: type Status.Last time.Time
+job: type Status.Name string
+job: type Status.Next time.Time
+job: type Status.Tries int
+job: var Migrations
+learn3: const Stream
+learn3: func (a *App) Bus() *event.Bus
+learn3: func (a *App) Cards(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+learn3: func (a *App) Erase(ctx context.Context, person id.ID) error
+learn3: func (a *App) Export(ctx context.Context, person id.ID, w io.Writer) error
+learn3: func (a *App) Handler() http.Handler
+learn3: func (a *App) Jobs() *job.Runner
+learn3: func (a *App) Live() *live.Hub
+learn3: func (a *App) Migrate(ctx context.Context) ([]db.Applied, error)
+learn3: func (a *App) OpenAPI() ([]byte, error)
+learn3: func (a *App) Ready(ctx context.Context, features ...string) error
+learn3: func (a *App) Run(ctx context.Context) error
+learn3: func (a *App) Scopes() []string
+learn3: func New(cfg Config, features ...Feature) (*App, error)
+learn3: type App struct
+learn3: type Config struct
+learn3: type Config.DB *db.DB
+learn3: type Config.HTTP httpx.Options
+learn3: type Config.KeepEvents time.Duration
+learn3: type Config.Log *slog.Logger
+learn3: type Config.Name string
+learn3: type Config.Version string
+learn3: type Feature interface
+learn3: type Feature.Name () string
+learn3: type Keeper interface
+learn3: type Keeper.Erase (tx *db.Tx, person id.ID) error
+learn3: type Keeper.Export (ctx context.Context, person id.ID, f *archive.Folder) error
+learn3: type Migrator interface
+learn3: type Migrator.Migrations () fs.FS
+learn3: type Resolver interface
+learn3: type Resolver.Kinds () []ref.Kind
+learn3: type Resolver.Resolve (ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+learn3: type Router interface
+learn3: type Router.Routes (m *httpx.Mux)
+learn3: type Subscriber interface
+learn3: type Subscriber.Subscribe (b *event.Bus)
+learn3: type Worker interface
+learn3: type Worker.Jobs () []job.Job
+library/graph: func (c Circle) Error() string
+library/graph: func (g *Graph) AllNeeds(ids ...string) []string
+library/graph: func (g *Graph) AllOpens(ids ...string) []string
+library/graph: func (g *Graph) Has(id string) bool
+library/graph: func (g *Graph) Len() int
+library/graph: func (g *Graph) Level(id string) int
+library/graph: func (g *Graph) Needs(id string) []string
+library/graph: func (g *Graph) Opens(id string) []string
+library/graph: func (g *Graph) Ready(known func(id string) bool) (list []string)
+library/graph: func (g *Graph) Sort(ids []string)
+library/graph: func (g *Graph) Way(known func(id string) bool, goals ...string) []string
+library/graph: func Direct(lines [][2]int) [][2]int
+library/graph: func Lay(s Space, boxes []Box, lines [][2]int) (height float64)
+library/graph: func New(nodes []Node) (*Graph, error)
+library/graph: func Ways(s Space, boxes []Box, lines [][2]int) [][][2]float64
+library/graph: type Box struct
+library/graph: type Box.Early bool
+library/graph: type Box.Width float64
+library/graph: type Box.X float64
+library/graph: type Box.Y float64
+library/graph: type Circle []string
+library/graph: type Graph struct
+library/graph: type Node struct
+library/graph: type Node.ID string
+library/graph: type Node.Needs []string
+library/graph: type Space struct
+library/graph: type Space.Below float64
+library/graph: type Space.Beside float64
+library/graph: type Space.Line float64
+library/graph: type Space.Row float64
+library/graph: type Space.Width float64
+library/libraryweb: func (a *Web) Name() string
+library/libraryweb: func (a *Web) Routes(m *httpx.Mux)
+library/libraryweb: func Item(item ref.Ref) string
+library/libraryweb: func New(s *library.Service, u *ui.UI, opt Options) (*Web, error)
+library/libraryweb: type Link struct
+library/libraryweb: type Link.Done bool
+library/libraryweb: type Link.Here bool
+library/libraryweb: type Link.Name Name
+library/libraryweb: type Link.Number string
+library/libraryweb: type Link.URL string
+library/libraryweb: type Name struct
+library/libraryweb: type Name.HTML template.HTML
+library/libraryweb: type Name.Plain string
+library/libraryweb: type Options struct
+library/libraryweb: type Options.Articles (r *http.Request, concept ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.Card (r *http.Request, thing ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.Close (r *http.Request, concept ref.Ref, near []ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.Errors (r *http.Request, about ref.Ref, lang string) (template.HTML, error)
+library/libraryweb: type Options.Finish (r *http.Request, section ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.Finished (r *http.Request, sections ...ref.Ref) (map[ref.Ref]bool, error)
+library/libraryweb: type Options.Follow (r *http.Request, concept ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.Note string
+library/libraryweb: type Options.Notes (r *http.Request, page ref.Ref, others ...ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.Path string
+library/libraryweb: type Options.Posts (r *http.Request, about ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.Practice (r *http.Request, exercise ref.Ref, hint, solution template.HTML) (template.HTML, error)
+library/libraryweb: type Options.Questions (r *http.Request, about ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.State (r *http.Request, concept ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.Talks (r *http.Request, page ref.Ref) (func(n int) (template.HTML, error), error)
+library/libraryweb: type Options.Tries (r *http.Request, exercises ...ref.Ref) (map[ref.Ref]string, error)
+library/libraryweb: type Options.Write string
+library/libraryweb: type Rights has pack.License
+library/libraryweb: type Rights struct
+library/libraryweb: type Rights.Edition string
+library/libraryweb: type Web struct
+library/pack: const Answer
+library/pack: const Box
+library/pack: const Chars
+library/pack: const Complete
+library/pack: const Draft
+library/pack: const End
+library/pack: const Equation
+library/pack: const Exercise
+library/pack: const Figure
+library/pack: const Format
+library/pack: const Formula
+library/pack: const Gap
+library/pack: const Hint
+library/pack: const MaxFile
+library/pack: const Reviewed
+library/pack: const Solution
+library/pack: const Start TokenType
+library/pack: const Stated
+library/pack: const Statement
+library/pack: const ToConcept
+library/pack: const ToLabel LinkType
+library/pack: const ToPlace
+library/pack: const ToSection
+library/pack: const ToSite
+library/pack: func (c *Concept) Names() []string
+library/pack: func (p *Pack) Answer(lang, label, kind string) (string, error)
+library/pack: func (p *Pack) Check(ctx context.Context) ([]Problem, error)
+library/pack: func (p *Pack) CheckTexts(ctx context.Context) ([]Problem, error)
+library/pack: func (p *Pack) Close() error
+library/pack: func (p *Pack) Figures() ([]string, error)
+library/pack: func (p *Pack) File(name string) ([]byte, error)
+library/pack: func (p *Pack) Picture(name string) ([]byte, error)
+library/pack: func (p *Pack) Section(lang, path string) (string, error)
+library/pack: func (p *Pack) Sections(yield func(*Volume, *Section) bool)
+library/pack: func (p *Pack) Source() string
+library/pack: func (p Problem) String() string
+library/pack: func (t Text) In(lang, source string) string
+library/pack: func (t Token) Get(name string) (string, bool)
+library/pack: func AnswerFile(lang, label, kind string) string
+library/pack: func Link(href string) (t LinkType, target string, ok bool)
+library/pack: func Open(name string) (*Pack, error)
+library/pack: func Read(files fs.FS) (*Pack, error)
+library/pack: func Scan(src string, fn func(Token)) []Fault
+library/pack: func SectionFile(lang, path string) string
+library/pack: type Attr struct
+library/pack: type Attr.Name string
+library/pack: type Attr.Value string
+library/pack: type Chapter struct
+library/pack: type Chapter.Number string
+library/pack: type Chapter.Sections []Section
+library/pack: type Chapter.Title Text
+library/pack: type Commit struct
+library/pack: type Commit.Commit string
+library/pack: type Commit.URL string
+library/pack: type Concept struct
+library/pack: type Concept.FirstMet string
+library/pack: type Concept.Forms map[string][]string
+library/pack: type Concept.Home string
+library/pack: type Concept.ID string
+library/pack: type Concept.Needs []string
+library/pack: type Concept.Term Text
+library/pack: type Counts struct
+library/pack: type Counts.Concepts int
+library/pack: type Counts.Figures int
+library/pack: type Counts.Items int
+library/pack: type Counts.Sections int
+library/pack: type Counts.Volumes int
+library/pack: type Fault struct
+library/pack: type Fault.Line int
+library/pack: type Fault.Text string
+library/pack: type Info struct
+library/pack: type Info.Counts Counts
+library/pack: type Info.Edition string
+library/pack: type Info.Format int
+library/pack: type Info.Kinds map[string]Kind
+library/pack: type Info.Languages []string
+library/pack: type Info.Lean Commit
+library/pack: type Info.License License
+library/pack: type Info.MadeBy string
+library/pack: type Info.Source Commit
+library/pack: type Info.Subject string
+library/pack: type Info.Title Text
+library/pack: type Item struct
+library/pack: type Item.Answers []string
+library/pack: type Item.Compute bool
+library/pack: type Item.Concepts []string
+library/pack: type Item.Kind string
+library/pack: type Item.Label string
+library/pack: type Item.Lean bool
+library/pack: type Item.Level int
+library/pack: type Item.Number string
+library/pack: type Item.Section string
+library/pack: type Item.Title Text
+library/pack: type Item.Uses []string
+library/pack: type Kind struct
+library/pack: type Kind.Is string
+library/pack: type Kind.Name Text
+library/pack: type Lean struct
+library/pack: type Lean.File string
+library/pack: type Lean.Kind string
+library/pack: type Lean.Label string
+library/pack: type Lean.Line int
+library/pack: type Lean.Name string
+library/pack: type Lean.State string
+library/pack: type Lean.Statement string
+library/pack: type License struct
+library/pack: type License.Holder string
+library/pack: type License.Name string
+library/pack: type License.URL string
+library/pack: type LinkType int
+library/pack: type Moved struct
+library/pack: type Moved.Concepts map[string]string
+library/pack: type Moved.Labels map[string]string
+library/pack: type Moved.Sections map[string]string
+library/pack: type Pack struct
+library/pack: type Pack.Concepts []Concept
+library/pack: type Pack.Info Info
+library/pack: type Pack.Items []Item
+library/pack: type Pack.Lean []Lean
+library/pack: type Pack.Moved Moved
+library/pack: type Pack.Shelves []Shelf
+library/pack: type Pack.Symbols []Symbol
+library/pack: type Pack.Volumes []Volume
+library/pack: type Problem struct
+library/pack: type Problem.File string
+library/pack: type Problem.Line int
+library/pack: type Problem.Text string
+library/pack: type Problem.Warning bool
+library/pack: type Section struct
+library/pack: type Section.Kind string
+library/pack: type Section.Label string
+library/pack: type Section.Number string
+library/pack: type Section.Path string
+library/pack: type Section.State map[string]string
+library/pack: type Section.Title Text
+library/pack: type Shelf struct
+library/pack: type Shelf.Code string
+library/pack: type Shelf.Title Text
+library/pack: type Shelf.Volumes []string
+library/pack: type Symbol struct
+library/pack: type Symbol.Concept string
+library/pack: type Symbol.Latex string
+library/pack: type Symbol.Meaning Text
+library/pack: type Symbol.Volume string
+library/pack: type Text map[string]string
+library/pack: type Token struct
+library/pack: type Token.Attr []Attr
+library/pack: type Token.Line int
+library/pack: type Token.Tag string
+library/pack: type Token.Text string
+library/pack: type Token.Type TokenType
+library/pack: type TokenType int
+library/pack: type Volume struct
+library/pack: type Volume.Chapters []Chapter
+library/pack: type Volume.Code string
+library/pack: type Volume.Level string
+library/pack: type Volume.Needs []string
+library/pack: type Volume.Title Text
+library/pack: type Volume.Year int
+library: const ConceptName NameKind
+library: const LabelName NameKind
+library: const SectionName NameKind
+library: const VolumeName NameKind
+library: func (e *BadPack) Error() string
+library: func (e *Edition) Around(p Place) (prev, next Place)
+library: func (e *Edition) Ask(all []string, can, cannot func(id string) bool) (concept string, open int)
+library: func (e *Edition) Called(name string) []ref.Ref
+library: func (e *Edition) Concept(id string) *pack.Concept
+library: func (e *Edition) Defines(path string) []string
+library: func (e *Edition) Search(words string, most int, only ...ref.Kind) []ref.Ref
+library: func (e *Edition) Section(name string) (Place, bool)
+library: func (e *Edition) Text(t pack.Text, lang string) string
+library: func (e *Edition) Volume(code string) *pack.Volume
+library: func (e *Edition) Way(concepts []string) (sections, alone []string)
+library: func (s *Service) Add(ctx context.Context, p *pack.Pack, opt AddOptions) (Added, error)
+library: func (s *Service) Answer(ctx context.Context, e *Edition, label, kind, lang string) (html, in string, err error)
+library: func (s *Service) Back(ctx context.Context, subject string, accept func(Change) bool) (Change, error)
+library: func (s *Service) Current(ctx context.Context, subject string) (e *Edition, err error)
+library: func (s *Service) Editions(ctx context.Context) (list []Summary, err error)
+library: func (s *Service) Erase(*db.Tx, id.ID) error
+library: func (s *Service) Export(context.Context, id.ID, *archive.Folder) error
+library: func (s *Service) Faces(ctx context.Context, lang string, refs ...ref.Ref) (map[ref.Ref]Face, error)
+library: func (s *Service) Figure(ctx context.Context, name string) (content []byte, kind string, err error)
+library: func (s *Service) Find(ctx context.Context, refs []ref.Ref, lang string) (out map[ref.Ref]Found, err error)
+library: func (s *Service) Item(ctx context.Context, e *Edition, label string) (i Item, err error)
+library: func (s *Service) Items(ctx context.Context, e *Edition, section string) (list []Item, err error)
+library: func (s *Service) Kinds() []ref.Kind
+library: func (s *Service) Migrations() fs.FS
+library: func (s *Service) Name() string
+library: func (s *Service) Names(ctx context.Context, r ref.Ref) ([]ref.Ref, error)
+library: func (s *Service) Olds(ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error)
+library: func (s *Service) Plain(text string) string
+library: func (s *Service) Questions(ctx context.Context, e *Edition, path string) ([]ref.Ref, error)
+library: func (s *Service) Reading(ctx context.Context, sections []ref.Ref) ([]Reading, error)
+library: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+library: func (s *Service) Section(ctx context.Context, e *Edition, path, lang string) (html, in string, err error)
+library: func (s *Service) Starts(ctx context.Context, refs []ref.Ref, lang string) (map[ref.Ref]string, error)
+library: func (s *Service) Subjects() []string
+library: func (s *Service) Texts(ctx context.Context, e *Edition, from int) (list []access.Text, next int, err error)
+library: func (s *Service) Ties(ctx context.Context, e *Edition, label string) (list []Tie, err error)
+library: func (s *Service) Title(text string) string
+library: func (s *Service) Uses(ctx context.Context, e *Edition, concept string, limit int) (train, name []string, err error)
+library: func Block(text, label string) string
+library: func Definition(text string, names ...string) (part, label string)
+library: func Marks(text string, fn func(label string) string) string
+library: func New(d *db.DB, opt Options) (*Service, error)
+library: func PromptAt(text string, n int) (prompt, words string)
+library: func Prompts(text string, fn func(n int, prompt string) string) string
+library: func Sections(v *pack.Volume) (list []*pack.Section)
+library: func Start(part string, most int) string
+library: func Sum(texts ...string) string
+library: func Words(text string) string
+library: type AddOptions struct
+library: type AddOptions.Accept (Change) bool
+library: type AddOptions.Progress (done, all int)
+library: type Added has Change
+library: type Added struct
+library: type Added.Files int
+library: type Added.Same int
+library: type Added.Warnings []pack.Problem
+library: type BadPack struct
+library: type BadPack.Problems []pack.Problem
+library: type Change struct
+library: type Change.From string
+library: type Change.Gone []OldName
+library: type Change.Moved []NewName
+library: type Change.New int
+library: type Change.Subject string
+library: type Change.To string
+library: type Edition struct
+library: type Edition.Added time.Time
+library: type Edition.Graph *graph.Graph
+library: type Edition.ID id.ID
+library: type Edition.Info pack.Info
+library: type Edition.Shelves []pack.Shelf
+library: type Edition.Volumes []pack.Volume
+library: type Face struct
+library: type Face.Back string
+library: type Face.Front string
+library: type Face.Lang string
+library: type Face.Ref ref.Ref
+library: type Face.Title string
+library: type Face.URL string
+library: type Found has ref.Card
+library: type Found struct
+library: type Found.Gone string
+library: type Found.Kind NameKind
+library: type Found.Name string
+library: type Item has pack.Item
+library: type Item struct
+library: type Item.Formal []pack.Lean
+library: type NameKind string
+library: type NewName has OldName
+library: type NewName struct
+library: type NewName.To string
+library: type OldName struct
+library: type OldName.Kind NameKind
+library: type OldName.Name string
+library: type OldName.Title string
+library: type Options struct
+library: type Options.IDs *id.Source
+library: type Options.Math doc.Math
+library: type Options.Now () time.Time
+library: type Options.Subjects []string
+library: type Place struct
+library: type Place.Chapter *pack.Chapter
+library: type Place.Section *pack.Section
+library: type Place.Volume *pack.Volume
+library: type Reading struct
+library: type Reading.All int
+library: type Reading.Next ref.Ref
+library: type Reading.Read int
+library: type Reading.Volume ref.Ref
+library: type Service struct
+library: type Summary struct
+library: type Summary.Added time.Time
+library: type Summary.Counts pack.Counts
+library: type Summary.Current bool
+library: type Summary.Edition string
+library: type Summary.Subject string
+library: type Tie struct
+library: type Tie.Concept string
+library: type Tie.Direct bool
+library: var ErrStopped
+list/listapi: const Read
+list/listapi: const Write
+list/listapi: func (a *API) Name() string
+list/listapi: func (a *API) Routes(m *httpx.Mux)
+list/listapi: func New(s *list.Service, find Find) *API
+list/listapi: type API struct
+list/listapi: type Find func(ctx context.Context, handle string) (id.ID, error)
+list/listweb: func (a *Web) Name() string
+list/listweb: func (a *Web) Routes(m *httpx.Mux)
+list/listweb: func New(s *list.Service, people access.People, u *ui.UI, opt Options) (*Web, error)
+list/listweb: type Options struct
+list/listweb: type Options.Find (ctx context.Context, handle string) (id.ID, error)
+list/listweb: type Options.Posts (r *http.Request, people []id.ID) (template.HTML, error)
+list/listweb: type Web struct
+list: const MaxAbout
+list: const MaxLists
+list: const MaxName
+list: const MaxPeople
+list: func (s *Service) Add(ctx context.Context, v access.Viewer, list, person id.ID) error
+list: func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (List, error)
+list: func (s *Service) Delete(ctx context.Context, v access.Viewer, list id.ID) error
+list: func (s *Service) Edit(ctx context.Context, v access.Viewer, list id.ID, e Edit) (List, error)
+list: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+list: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+list: func (s *Service) Follow(ctx context.Context, v access.Viewer, list id.ID) error
+list: func (s *Service) Followed(ctx context.Context, v access.Viewer) ([]List, error)
+list: func (s *Service) Get(ctx context.Context, v access.Viewer, list id.ID) (List, error)
+list: func (s *Service) Kinds() []ref.Kind
+list: func (s *Service) Members(ctx context.Context, v access.Viewer, list id.ID) (people []id.ID, err error)
+list: func (s *Service) Migrations() fs.FS
+list: func (s *Service) Name() string
+list: func (s *Service) Of(ctx context.Context, v access.Viewer, person id.ID) ([]List, error)
+list: func (s *Service) People(ctx context.Context, v access.Viewer, list id.ID) ([]access.Person, error)
+list: func (s *Service) Places(ctx context.Context, v access.Viewer, person id.ID) ([]Place, error)
+list: func (s *Service) Remove(ctx context.Context, v access.Viewer, list, person id.ID) error
+list: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+list: func (s *Service) Subscribe(b *event.Bus)
+list: func (s *Service) Unfollow(ctx context.Context, v access.Viewer, list id.ID) error
+list: func (s *Service) With(ctx context.Context, v access.Viewer) ([]List, error)
+list: func New(d *db.DB, opt Options) (*Service, error)
+list: type Draft struct
+list: type Draft.About string
+list: type Draft.Name string
+list: type Draft.Public bool
+list: type Edit struct
+list: type Edit.About *string
+list: type Edit.Name *string
+list: type Edit.Public *bool
+list: type List struct
+list: type List.About string
+list: type List.Follows bool
+list: type List.ID id.ID
+list: type List.Mine bool
+list: type List.Name string
+list: type List.On bool
+list: type List.Owner access.Person
+list: type List.People int
+list: type List.Public bool
+list: type Options struct
+list: type Options.IDs *id.Source
+list: type Options.Now () time.Time
+list: type Options.People access.People
+list: type Place has List
+list: type Place struct
+list: type Place.Has bool
+list: type Service struct
+live: const Stay
+live: func (h *Hub) Come(space, person id.ID) error
+live: func (h *Hub) Count() int
+live: func (h *Hub) Here(space id.ID) []id.ID
+live: func (h *Hub) Leave(person id.ID) error
+live: func (h *Hub) Run(ctx context.Context) error
+live: func (h *Hub) Running() bool
+live: func (h *Hub) Say(s Signal) error
+live: func (h *Hub) Serve(w http.ResponseWriter, r *http.Request) error
+live: func End(tx *db.Tx, person id.ID) error
+live: func EndSession(tx *db.Tx, session id.ID) error
+live: func EndSpace(tx *db.Tx, space id.ID) error
+live: func NewHub(d *db.DB, opt Options) *Hub
+live: func Send(tx *db.Tx, s Signal) error
+live: type Hub struct
+live: type Options struct
+live: type Options.Log *slog.Logger
+live: type Options.Now () time.Time
+live: type Options.PerPerson int
+live: type Options.Viewer (*http.Request) (access.Viewer, error)
+live: type Signal struct
+live: type Signal.Data any
+live: type Signal.Kind string
+live: type Signal.Person id.ID
+live: type Signal.Space id.ID
+mail: func (q *Queue) Close(ctx context.Context) error
+mail: func (q *Queue) Send(_ context.Context, m Message) error
+mail: func (s *SMTP) Check(ctx context.Context) error
+mail: func (s *SMTP) From() string
+mail: func (s *SMTP) Send(ctx context.Context, m Message) error
+mail: func (s *SMTP) Server() string
+mail: func Clean(address string) (string, bool)
+mail: func NewQueue(to Sender, log *slog.Logger) *Queue
+mail: func NewSMTP(server, from string) (*SMTP, error)
+mail: type Message struct
+mail: type Message.Stop string
+mail: type Message.Subject string
+mail: type Message.Text string
+mail: type Message.To string
+mail: type Queue struct
+mail: type SMTP struct
+mail: type Sender interface
+mail: type Sender.Send (ctx context.Context, m Message) error
+meet/meetapi: const Read
+meet/meetapi: const Write
+meet/meetapi: func (a *API) Name() string
+meet/meetapi: func (a *API) Routes(m *httpx.Mux)
+meet/meetapi: func New(s *meet.Service) *API
+meet/meetapi: type API struct
+meet/meetweb: const Page
+meet/meetweb: func (a *Web) Name() string
+meet/meetweb: func (a *Web) Next(r *http.Request, channel id.ID) (template.HTML, error)
+meet/meetweb: func (a *Web) Routes(m *httpx.Mux)
+meet/meetweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
+meet/meetweb: func New(s *meet.Service, u *ui.UI, opt Options) (*Web, error)
+meet/meetweb: func URL(channel id.ID) string
+meet/meetweb: type Options struct
+meet/meetweb: type Options.Home (channel id.ID) string
+meet/meetweb: type Options.Now () time.Time
+meet/meetweb: type Options.URL string
+meet/meetweb: type Web struct
+meet: const Clock
+meet: const MaxMinutes
+meet: const MaxNote
+meet: const MaxPlace
+meet: const MaxTitle
+meet: const MaxUpcoming
+meet: const MaxWeeks
+meet: const MaxYears
+meet: func (*Service) Erase(*db.Tx, id.ID) error
+meet: func (*Service) Export(context.Context, id.ID, *archive.Folder) error
+meet: func (m Meeting) Link() string
+meet: func (m Meeting) Local() time.Time
+meet: func (m Meeting) Minutes() int
+meet: func (m Meeting) URL() string
+meet: func (m Meeting) Until() time.Time
+meet: func (s *Service) ByCalendar(ctx context.Context, secret string) ([]Meeting, error)
+meet: func (s *Service) CalendarMade(ctx context.Context, v access.Viewer) (made time.Time, err error)
+meet: func (s *Service) Change(ctx context.Context, v access.Viewer, meeting id.ID, x Change) (Meeting, error)
+meet: func (s *Service) Channel(ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
+meet: func (s *Service) Delete(ctx context.Context, v access.Viewer, meeting id.ID, later bool) error
+meet: func (s *Service) Get(ctx context.Context, v access.Viewer, meeting id.ID) (Meeting, Channel, error)
+meet: func (s *Service) Make(ctx context.Context, v access.Viewer, d Draft) ([]Meeting, error)
+meet: func (s *Service) Migrations() fs.FS
+meet: func (s *Service) Mine(ctx context.Context, v access.Viewer) ([]Meeting, error)
+meet: func (s *Service) Name() string
+meet: func (s *Service) NewCalendar(ctx context.Context, v access.Viewer) (secret string, err error)
+meet: func (s *Service) Next(ctx context.Context, v access.Viewer, channel id.ID) (Channel, []Meeting, error)
+meet: func (s *Service) Past(ctx context.Context, v access.Viewer, channel, before id.ID) (c Channel, out []Meeting, more bool, err error)
+meet: func (s *Service) Shift(tx *db.Tx, channel id.ID, to access.Audience) error
+meet: func (s *Service) StopCalendar(ctx context.Context, v access.Viewer) error
+meet: func At(clock, name string) (time.Time, error)
+meet: func New(d *db.DB, opt Options) (*Service, error)
+meet: func URL(meeting id.ID) string
+meet: func Write(site, name string, list []Meeting) []byte
+meet: type Change struct
+meet: type Change.Minutes *int
+meet: type Change.Note *string
+meet: type Change.Place *string
+meet: type Change.Starts *time.Time
+meet: type Change.Title *string
+meet: type Change.Version int
+meet: type Change.Zone *string
+meet: type Channel struct
+meet: type Channel.Audience access.Audience
+meet: type Channel.Group ref.Card
+meet: type Channel.ID id.ID
+meet: type Channel.Name string
+meet: type Channel.Rights Rights
+meet: type Draft struct
+meet: type Draft.Channel id.ID
+meet: type Draft.Minutes int
+meet: type Draft.Note string
+meet: type Draft.Place string
+meet: type Draft.Starts time.Time
+meet: type Draft.Title string
+meet: type Draft.Weeks int
+meet: type Draft.Zone string
+meet: type Meeting struct
+meet: type Meeting.Changed time.Time
+meet: type Meeting.Channel id.ID
+meet: type Meeting.Edit bool
+meet: type Meeting.Ends time.Time
+meet: type Meeting.Group ref.Card
+meet: type Meeting.ID id.ID
+meet: type Meeting.Note string
+meet: type Meeting.Place string
+meet: type Meeting.Series id.ID
+meet: type Meeting.Starts time.Time
+meet: type Meeting.Title string
+meet: type Meeting.Version int
+meet: type Meeting.Zone string
+meet: type Options struct
+meet: type Options.Channels (ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
+meet: type Options.IDs *id.Source
+meet: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+meet: type Options.Now () time.Time
+meet: type Options.Pace *pace.Limiter
+meet: type Options.Viewer (ctx context.Context, person id.ID) (access.Viewer, error)
+meet: type Rights struct
+meet: type Rights.Edit bool
+meet: type Rights.Read bool
+meet: type Service struct
+moderate/moderateapi: const Read
+moderate/moderateapi: const Write
+moderate/moderateapi: func (a *API) Name() string
+moderate/moderateapi: func (a *API) Routes(m *httpx.Mux)
+moderate/moderateapi: func New(s *moderate.Service) *API
+moderate/moderateapi: type API struct
+moderate/moderateweb: func (a *Web) Name() string
+moderate/moderateweb: func (a *Web) Notice(r *http.Request) (template.HTML, error)
+moderate/moderateweb: func (a *Web) Routes(m *httpx.Mux)
+moderate/moderateweb: func New(s *moderate.Service, u *ui.UI, opt Options) (*Web, error)
+moderate/moderateweb: type Options struct
+moderate/moderateweb: type Options.Cards ref.Lookup
+moderate/moderateweb: type Options.Closed (r *http.Request, handle, password string) (id.ID, error)
+moderate/moderateweb: type Options.People (ctx context.Context, ids []id.ID) (map[id.ID]access.Person, error)
+moderate/moderateweb: type Options.Show map[ref.Kind]func(r *http.Request, object ref.Ref) (template.HTML, error)
+moderate/moderateweb: type Web struct
+moderate: const Adult Reason
+moderate: const Answers Reason
+moderate: const Attack Reason
+moderate: const Close Kind
+moderate: const Hide Kind
+moderate: const Keep Kind
+moderate: const Linked Rule
+moderate: const Look Kind
+moderate: const Mute Kind
+moderate: const Note Kind
+moderate: const Open Kind
+moderate: const Other Reason
+moderate: const Picture Kind
+moderate: const Remove Kind
+moderate: const Repeated Rule
+moderate: const Show Kind
+moderate: const Spam Reason
+moderate: const Stand Kind
+moderate: const Unmute Kind
+moderate: const Warn Kind
+moderate: const Withdraw Kind
+moderate: func (f *File) Can() (list []Kind)
+moderate: func (s *Service) Act(ctx context.Context, v access.Viewer, x id.ID, o Order) error
+moderate: func (s *Service) AddSite(ctx context.Context, v access.Viewer, address string) error
+moderate: func (s *Service) Answer(ctx context.Context, v access.Viewer, action id.ID, agree bool, why string) error
+moderate: func (s *Service) Appeal(ctx context.Context, v access.Viewer, action id.ID, text string) error
+moderate: func (s *Service) AppealClosed(ctx context.Context, person id.ID, text string) error
+moderate: func (s *Service) Done(ctx context.Context, v access.Viewer, before id.ID) (cases []Case, next id.ID, err error)
+moderate: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+moderate: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+moderate: func (s *Service) File(ctx context.Context, v access.Viewer, x id.ID) (*File, error)
+moderate: func (s *Service) Jobs() []job.Job
+moderate: func (s *Service) Kinds() []ref.Kind
+moderate: func (s *Service) Look(ctx context.Context, v access.Viewer, object ref.Ref) (ref.Card, error)
+moderate: func (s *Service) Looks(ctx context.Context, v access.Viewer, object ref.Ref) (yes bool, err error)
+moderate: func (s *Service) MayWrite(ctx context.Context, v access.Viewer) error
+moderate: func (s *Service) Migrations() fs.FS
+moderate: func (s *Service) Name() string
+moderate: func (s *Service) Queue(ctx context.Context, v access.Viewer) (cases []Case, asked []Asked, err error)
+moderate: func (s *Service) RemoveSite(ctx context.Context, v access.Viewer, name string) error
+moderate: func (s *Service) Report(ctx context.Context, v access.Viewer, r Report) error
+moderate: func (s *Service) See(ctx context.Context, v access.Viewer) error
+moderate: func (s *Service) Sent(ctx context.Context, v access.Viewer) ([]Sent, error)
+moderate: func (s *Service) Sites(ctx context.Context, v access.Viewer) (list []Site, err error)
+moderate: func (s *Service) Subscribe(b *event.Bus)
+moderate: func (s *Service) Told(ctx context.Context, v access.Viewer) ([]Told, error)
+moderate: func (s *Service) Totals(ctx context.Context) ([]Quarter, error)
+moderate: func (s *Service) Unseen(ctx context.Context, v access.Viewer) (int, error)
+moderate: func New(d *db.DB, opt Options) (*Service, error)
+moderate: type Action struct
+moderate: type Action.Answers id.ID
+moderate: type Action.CaseID id.ID
+moderate: type Action.ID id.ID
+moderate: type Action.Kind Kind
+moderate: type Action.Moderator id.ID
+moderate: type Action.Person id.ID
+moderate: type Action.Reason string
+moderate: type Action.Until time.Time
+moderate: type Asked struct
+moderate: type Asked.Action Action
+moderate: type Asked.At time.Time
+moderate: type Asked.Case Case
+moderate: type Asked.Second bool
+moderate: type Asked.Text string
+moderate: type Case struct
+moderate: type Case.Author id.ID
+moderate: type Case.Body string
+moderate: type Case.Closed time.Time
+moderate: type Case.ID id.ID
+moderate: type Case.Object ref.Ref
+moderate: type Case.Reports int
+moderate: type Case.Title string
+moderate: type Details struct
+moderate: type Details.Action id.ID
+moderate: type Details.Kind Kind
+moderate: type File has Case
+moderate: type File struct
+moderate: type File.Actions []Action
+moderate: type File.Asked []Asked
+moderate: type File.Card ref.Card
+moderate: type File.Earlier []Case
+moderate: type File.Gone bool
+moderate: type File.Hidden bool
+moderate: type File.Muted time.Time
+moderate: type File.Now string
+moderate: type File.People map[id.ID]access.Person
+moderate: type File.Said []Said
+moderate: type File.Shut bool
+moderate: type File.Staff bool
+moderate: type Hider has Things
+moderate: type Hider interface
+moderate: type Hider.Hide (tx *db.Tx, object ref.Ref, hide bool) error
+moderate: type Hider.Remove (tx *db.Tx, object ref.Ref) error
+moderate: type Kind string
+moderate: type Options struct
+moderate: type Options.Cards ref.Lookup
+moderate: type Options.Closed []ref.Kind
+moderate: type Options.IDs *id.Source
+moderate: type Options.Now () time.Time
+moderate: type Options.People People
+moderate: type Options.Things map[ref.Kind]Things
+moderate: type Order struct
+moderate: type Order.Days int
+moderate: type Order.Kind Kind
+moderate: type Order.Reason string
+moderate: type People interface
+moderate: type People.Anybody (ctx context.Context, ids []id.ID) (map[id.ID]access.Person, error)
+moderate: type People.NoPicture (tx *db.Tx, person id.ID) error
+moderate: type People.Shut (tx *db.Tx, person id.ID, reason string) error
+moderate: type People.Staff (ctx context.Context) ([]id.ID, error)
+moderate: type Quarter struct
+moderate: type Quarter.Actions map[Kind]int
+moderate: type Quarter.Agreed int
+moderate: type Quarter.Appeals int
+moderate: type Quarter.Filter int
+moderate: type Quarter.Quarter string
+moderate: type Quarter.Reports map[Reason]int
+moderate: type Reason string
+moderate: type Report struct
+moderate: type Report.Note string
+moderate: type Report.Object ref.Ref
+moderate: type Report.Reason Reason
+moderate: type Rule string
+moderate: type Said struct
+moderate: type Said.ID id.ID
+moderate: type Said.Note string
+moderate: type Said.Person id.ID
+moderate: type Said.Reason Reason
+moderate: type Said.Rule Rule
+moderate: type Sent struct
+moderate: type Sent.Acted bool
+moderate: type Sent.At time.Time
+moderate: type Sent.Done bool
+moderate: type Sent.ID id.ID
+moderate: type Sent.Note string
+moderate: type Sent.Object ref.Ref
+moderate: type Sent.Reason Reason
+moderate: type Sent.Title string
+moderate: type Service struct
+moderate: type Site struct
+moderate: type Site.At time.Time
+moderate: type Site.Host string
+moderate: type Site.Moderator id.ID
+moderate: type Things interface
+moderate: type Things.Copy (ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
+moderate: type Told struct
+moderate: type Told.Answered bool
+moderate: type Told.Appeal string
+moderate: type Told.At time.Time
+moderate: type Told.ID id.ID
+moderate: type Told.Kind Kind
+moderate: type Told.Object ref.Ref
+moderate: type Told.Open bool
+moderate: type Told.Reason string
+moderate: type Told.Text string
+moderate: type Told.Title string
+moderate: type Told.Until time.Time
+moderate: var Days
+moderate: var Reasons
+note/noteapi: const Read
+note/noteapi: const Write
+note/noteapi: func (a *API) Name() string
+note/noteapi: func (a *API) Routes(m *httpx.Mux)
+note/noteapi: func New(s *note.Service) *API
+note/noteapi: type API struct
+note/notesync: const Added Action
+note/notesync: const Binned Action
+note/notesync: const Conflict Action
+note/notesync: const Got Action
+note/notesync: const Removed Action
+note/notesync: const Sent Action
+note/notesync: const Skipped Action
+note/notesync: const Waiting Action
+note/notesync: func FileName(title, other string) string
+note/notesync: func Site(folder *os.Root) (string, error)
+note/notesync: func Sync(ctx context.Context, c *client.Client, folder *os.Root, opt Options) (err error)
+note/notesync: type Action string
+note/notesync: type Options struct
+note/notesync: type Options.Report (Step)
+note/notesync: type Options.Yes bool
+note/notesync: type Step struct
+note/notesync: type Step.Do Action
+note/notesync: type Step.Path string
+note/notesync: type Step.Why string
+note/notesync: var ErrMany
+note/noteweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
+note/noteweb: func (a *Web) Margin(r *http.Request, page ref.Ref, others ...ref.Ref) (template.HTML, error)
+note/noteweb: func (a *Web) Name() string
+note/noteweb: func (a *Web) Routes(m *httpx.Mux)
+note/noteweb: func New(s *note.Service, u *ui.UI, opt Options) (*Web, error)
+note/noteweb: type Options struct
+note/noteweb: type Options.Article string
+note/noteweb: type Options.Comments (r *http.Request, note ref.Ref, secret string) (template.HTML, error)
+note/noteweb: type Options.Error string
+note/noteweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+note/noteweb: type Options.Post string
+note/noteweb: type Options.Report bool
+note/noteweb: type Options.Shelves (r *http.Request, note ref.Ref) (template.HTML, error)
+note/noteweb: type Options.URL string
+note/noteweb: type Web struct
+note: const Log Kind
+note: const Margin Kind
+note: const MaxFiles
+note: const MaxQuote
+note: const MaxText
+note: const MaxTitle
+note: const MaxUpload
+note: const Page Kind
+note: const PageSize
+note: const SharedKind ref.Kind
+note: func (f File) Body() string
+note: func (f File) Name() string
+note: func (f File) String() string
+note: func (n Note) Day() time.Time
+note: func (s *Service) About(ctx context.Context, v access.Viewer, thing ref.Ref, before id.ID) (List, error)
+note: func (s *Service) At(ctx context.Context, v access.Viewer, thing ref.Ref) (*Place, error)
+note: func (s *Service) Back(ctx context.Context, v access.Viewer, note, before id.ID) (List, error)
+note: func (s *Service) Bin(ctx context.Context, v access.Viewer, before id.ID) (List, error)
+note: func (s *Service) Cards(ctx context.Context, person, note id.ID) ([]doc.Block, error)
+note: func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
+note: func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (Note, error)
+note: func (s *Service) Day(ctx context.Context, v access.Viewer, date string) (Note, error)
+note: func (s *Service) Delete(ctx context.Context, v access.Viewer, note id.ID) error
+note: func (s *Service) Empty(ctx context.Context, v access.Viewer) error
+note: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+note: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+note: func (s *Service) Extract(ctx context.Context, v access.Viewer, note id.ID) (Extract, error)
+note: func (s *Service) Finish(ctx context.Context, v access.Viewer, view doc.View, notes ...*Note) error
+note: func (s *Service) Get(ctx context.Context, v access.Viewer, note id.ID) (Note, error)
+note: func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error
+note: func (s *Service) Import(ctx context.Context, v access.Viewer, u *Upload) (Imported, error)
+note: func (s *Service) Inspect(ctx context.Context, v access.Viewer, view doc.View, object ref.Ref) (string, error)
+note: func (s *Service) Jobs() []job.Job
+note: func (s *Service) Kinds() []ref.Kind
+note: func (s *Service) Lent(ctx context.Context, notes ...id.ID) (map[id.ID]Shared, error)
+note: func (s *Service) Linked(ctx context.Context, secret string) (Shared, error)
+note: func (s *Service) Links(ctx context.Context, v access.Viewer, note id.ID) ([]Link, error)
+note: func (s *Service) Migrations() fs.FS
+note: func (s *Service) Name() string
+note: func (s *Service) Named(ctx context.Context, v access.Viewer, name string) (Note, error)
+note: func (s *Service) Notes(ctx context.Context, v access.Viewer, before id.ID) (List, error)
+note: func (s *Service) On(ctx context.Context, v access.Viewer, things []ref.Ref) ([]Note, error)
+note: func (s *Service) Pinned(ctx context.Context, v access.Viewer) ([]Note, error)
+note: func (s *Service) Preview(ctx context.Context, v access.Viewer, view doc.View, text string) (string, error)
+note: func (s *Service) Read(ctx context.Context, v access.Viewer, view doc.View, secret string) (Shared, error)
+note: func (s *Service) ReadLent(ctx context.Context, v access.Viewer, view doc.View, note id.ID) (Shared, error)
+note: func (s *Service) Remove(tx *db.Tx, object ref.Ref) error
+note: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+note: func (s *Service) Restore(ctx context.Context, v access.Viewer, note id.ID) (Note, error)
+note: func (s *Service) Save(ctx context.Context, v access.Viewer, note id.ID, e Save) (Note, error)
+note: func (s *Service) Share(ctx context.Context, v access.Viewer, note id.ID, ends time.Time) (l Link, err error)
+note: func (s *Service) Texts(ctx context.Context, from, to id.ID, limit int) ([]access.Text, error)
+note: func (s *Service) Unshare(ctx context.Context, v access.Viewer, note id.ID, link string) error
+note: func (s *Service) Version(ctx context.Context, v access.Viewer, note id.ID, n int) (Version, error)
+note: func (s *Service) Versions(ctx context.Context, v access.Viewer, note id.ID) ([]Version, error)
+note: func (s *Service) Zip(ctx context.Context, v access.Viewer, w io.Writer) error
+note: func (u *Upload) Add(name string, r io.ReaderAt, size int64) error
+note: func Markdown(name string) bool
+note: func Merge(base, a, b string) (string, bool)
+note: func New(d *db.DB, opt Options) (*Service, error)
+note: func ReadFile(name, text string) File
+note: type Arrived struct
+note: type Arrived.ID id.ID
+note: type Arrived.Path string
+note: type Arrived.Version int
+note: type Draft struct
+note: type Draft.Place *Place
+note: type Draft.Text string
+note: type Draft.Title string
+note: type Extract struct
+note: type Extract.About ref.Ref
+note: type Extract.Text string
+note: type Extract.Title string
+note: type File struct
+note: type File.Aliases []string
+note: type File.Created time.Time
+note: type File.Deleted time.Time
+note: type File.Front string
+note: type File.ID id.ID
+note: type File.Margin bool
+note: type File.Path string
+note: type File.Pinned bool
+note: type File.Place *Place
+note: type File.Saved time.Time
+note: type File.Tags []string
+note: type File.Text string
+note: type File.Title string
+note: type Imported struct
+note: type Imported.Added int
+note: type Imported.Notes []Arrived
+note: type Imported.Other int
+note: type Imported.Skipped []Skipped
+note: type Imported.There int
+note: type Kind string
+note: type Link struct
+note: type Link.Ends time.Time
+note: type Link.ID string
+note: type Link.Made time.Time
+note: type Link.Secret string
+note: type List struct
+note: type List.Next id.ID
+note: type List.Notes []Note
+note: type Note struct
+note: type Note.At time.Time
+note: type Note.Closed bool
+note: type Note.Deleted time.Time
+note: type Note.Front string
+note: type Note.HTML string
+note: type Note.ID id.ID
+note: type Note.Kind Kind
+note: type Note.Merged bool
+note: type Note.Name string
+note: type Note.Pinned bool
+note: type Note.Place *Place
+note: type Note.Saved time.Time
+note: type Note.Start string
+note: type Note.Text string
+note: type Note.Title string
+note: type Note.Version int
+note: type Options struct
+note: type Options.Cards ref.Lookup
+note: type Options.IDs *id.Source
+note: type Options.Lent (ctx context.Context, note ref.Ref) (bool, error)
+note: type Options.Math doc.Math
+note: type Options.Names (ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error)
+note: type Options.Now () time.Time
+note: type Options.Pace *pace.Limiter
+note: type Options.People access.People
+note: type Options.Subject string
+note: type Options.Withdraw (tx *db.Tx, note ref.Ref) error
+note: type Place struct
+note: type Place.After string
+note: type Place.Before string
+note: type Place.HTML string
+note: type Place.Lang string
+note: type Place.Quote string
+note: type Place.Ref ref.Ref
+note: type Place.Title string
+note: type Place.URL string
+note: type Save struct
+note: type Save.Front *string
+note: type Save.Pinned *bool
+note: type Save.Text *string
+note: type Save.Title *string
+note: type Save.Version int
+note: type Service struct
+note: type Shared struct
+note: type Shared.Author access.Person
+note: type Shared.Day time.Time
+note: type Shared.HTML string
+note: type Shared.ID id.ID
+note: type Shared.Saved time.Time
+note: type Shared.Title string
+note: type Skipped struct
+note: type Skipped.Err error
+note: type Skipped.Path string
+note: type Skipped.Problem string
+note: type Upload struct
+note: type Version struct
+note: type Version.At time.Time
+note: type Version.N int
+note: type Version.Text string
+note: type Version.Title string
+notify/notifyapi: const Read
+notify/notifyapi: const Write
+notify/notifyapi: func (a *API) Name() string
+notify/notifyapi: func (a *API) Routes(m *httpx.Mux)
+notify/notifyapi: func New(s *notify.Service) *API
+notify/notifyapi: type API struct
+notify/notifyweb: func (a *Web) Name() string
+notify/notifyweb: func (a *Web) Routes(m *httpx.Mux)
+notify/notifyweb: func New(s *notify.Service, u *ui.UI, opt Options) (*Web, error)
+notify/notifyweb: type Options struct
+notify/notifyweb: type Options.AddMail string
+notify/notifyweb: type Options.Address (ctx context.Context, person id.ID) (string, error)
+notify/notifyweb: type Options.Decisions string
+notify/notifyweb: type Options.Followers string
+notify/notifyweb: type Options.Waiting string
+notify/notifyweb: type Web struct
+notify: const Accepted What
+notify: const Acted What
+notify: const Admitted What
+notify: const Agreed What
+notify: const Answered What
+notify: const Applied What
+notify: const Asked What
+notify: const Checks Topic
+notify: const Commented What
+notify: const Confirmed What
+notify: const Decided What
+notify: const Differs What
+notify: const Digest Mail
+notify: const EachDay Letters
+notify: const Followed What
+notify: const Followers Topic
+notify: const Groups Topic
+notify: const Helped What
+notify: const Messages Topic
+notify: const Moderation Topic
+notify: const Named What
+notify: const Never Letters
+notify: const NoMail Mail
+notify: const Offered What
+notify: const Owns What
+notify: const Questions Topic
+notify: const Quoted What
+notify: const Ranked What
+notify: const Removed What
+notify: const Replied What
+notify: const Replies Topic
+notify: const Requested What
+notify: const Reviewed What
+notify: const Revised What
+notify: const SettingsPath
+notify: const Signal
+notify: const Solved What
+notify: const Soon Mail
+notify: const Sorted What
+notify: const StopPath
+notify: const Tagged What
+notify: const Tags Topic
+notify: const Thanks Topic
+notify: const URL
+notify: const Weekly Letters
+notify: const Wrote What
+notify: func (i Item) Thing() ref.Card
+notify: func (s *Service) AddDevice(ctx context.Context, v access.Viewer, sub webpush.Subscription) error
+notify: func (s *Service) Count(ctx context.Context, v access.Viewer) (n int, err error)
+notify: func (s *Service) Devices(ctx context.Context, v access.Viewer) ([]Device, error)
+notify: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+notify: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+notify: func (s *Service) HasMail() bool
+notify: func (s *Service) HasPush() bool
+notify: func (s *Service) Jobs() []job.Job
+notify: func (s *Service) KeepDevice(ctx context.Context, v access.Viewer, endpoint string) error
+notify: func (s *Service) List(ctx context.Context, v access.Viewer, before id.ID) (p Page, err error)
+notify: func (s *Service) Migrations() fs.FS
+notify: func (s *Service) Name() string
+notify: func (s *Service) Passed(tx *db.Tx, person id.ID, upto map[ref.Ref]id.ID) error
+notify: func (s *Service) PushKey(ctx context.Context) (string, error)
+notify: func (s *Service) RemoveDevice(ctx context.Context, v access.Viewer, device id.ID) error
+notify: func (s *Service) Seen(ctx context.Context, v access.Viewer, until id.ID) error
+notify: func (s *Service) Set(ctx context.Context, v access.Viewer, c Change) (x Settings, err error)
+notify: func (s *Service) Settings(ctx context.Context, v access.Viewer) (x Settings, err error)
+notify: func (s *Service) Stop(ctx context.Context, code string) error
+notify: func (s *Service) Subscribe(b *event.Bus)
+notify: func (s *Service) Topics() []Topic
+notify: func (s *Service) Visit(ctx context.Context, v access.Viewer, keys ...string) (n int, err error)
+notify: func New(d *db.DB, opt Options) (*Service, error)
+notify: func Topics() []Topic
+notify: type Change struct
+notify: type Change.Lang *string
+notify: type Change.Letters *Letters
+notify: type Change.QuietFrom *int
+notify: type Change.QuietTo *int
+notify: type Change.Topics map[Topic]Channel
+notify: type Change.Zone *string
+notify: type Channel struct
+notify: type Channel.Mail Mail
+notify: type Channel.Page bool
+notify: type Channel.Push bool
+notify: type Device struct
+notify: type Device.At time.Time
+notify: type Device.Here bool
+notify: type Device.ID id.ID
+notify: type Device.Name string
+notify: type Item struct
+notify: type Item.About ref.Card
+notify: type Item.At time.Time
+notify: type Item.Count int
+notify: type Item.ID id.ID
+notify: type Item.More string
+notify: type Item.New bool
+notify: type Item.Object ref.Card
+notify: type Item.Others int
+notify: type Item.People []access.Person
+notify: type Item.What What
+notify: type Letters string
+notify: type Mail string
+notify: type News struct
+notify: type News.About ref.Ref
+notify: type News.Actor id.ID
+notify: type News.More string
+notify: type News.Object ref.Ref
+notify: type News.Once string
+notify: type News.Person id.ID
+notify: type News.Seen bool
+notify: type News.Wait bool
+notify: type News.What What
+notify: type Options struct
+notify: type Options.Address (ctx context.Context, person id.ID) (string, error)
+notify: type Options.Cards ref.Lookup
+notify: type Options.Gone []string
+notify: type Options.IDs *id.Source
+notify: type Options.Kinds []string
+notify: type Options.Mail mail.Sender
+notify: type Options.News (ctx context.Context, e event.Event) ([]News, error)
+notify: type Options.Now () time.Time
+notify: type Options.Offer (ctx context.Context, v access.Viewer, had []ref.Ref) (News, error)
+notify: type Options.People access.People
+notify: type Options.Push webpush.Sender
+notify: type Options.Sessions (ctx context.Context, person id.ID) (map[id.ID]string, error)
+notify: type Options.Site string
+notify: type Options.URL string
+notify: type Options.Viewer (ctx context.Context, person id.ID) (access.Viewer, error)
+notify: type Options.Without []Topic
+notify: type Page struct
+notify: type Page.Items []Item
+notify: type Page.Next id.ID
+notify: type Page.Until id.ID
+notify: type Service struct
+notify: type Settings struct
+notify: type Settings.Letters Letters
+notify: type Settings.QuietFrom int
+notify: type Settings.QuietTo int
+notify: type Settings.Topics map[Topic]Channel
+notify: type Settings.Zone string
+notify: type Topic string
+notify: type What string
+once: const Keep
+once: func (a Answers) Clean() job.Job
+once: func (a Answers) Finish(ctx context.Context, person id.ID, name string, answer []byte) error
+once: func (a Answers) Forget(ctx context.Context, person id.ID, name string) error
+once: func (a Answers) Start(ctx context.Context, person id.ID, name string, print []byte) (answer []byte, done bool, err error)
+once: func Erase(tx *db.Tx, person id.ID) error
+once: type Answers struct
+once: type Answers.DB *db.DB
+once: var Migrations
+pace: func (l *Limiter) Person(person id.ID, n int) error
+pace: func (l *Limiter) Take(key string, n int) time.Duration
+pace: type Limiter struct
+pace: type Limiter.Burst int
+pace: type Limiter.PerMinute int
+path/pathapi: const Read
+path/pathapi: const Write
+path/pathapi: func (a *API) Name() string
+path/pathapi: func (a *API) Routes(m *httpx.Mux)
+path/pathapi: func New(s *path.Service) *API
+path/pathapi: type API struct
+path/pathweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
+path/pathweb: func (a *Web) Name() string
+path/pathweb: func (a *Web) Routes(m *httpx.Mux)
+path/pathweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
+path/pathweb: func New(s *path.Service, u *ui.UI, opt Options) (*Web, error)
+path/pathweb: type Options struct
+path/pathweb: type Options.Aside (channel id.ID) string
+path/pathweb: type Options.Ask (ctx context.Context, v access.Viewer, goals, no []ref.Ref) (Question, error)
+path/pathweb: type Options.Cards ref.Lookup
+path/pathweb: type Options.Meetings (channel id.ID) string
+path/pathweb: type Options.Next (r *http.Request, channel id.ID) (template.HTML, error)
+path/pathweb: type Options.Page (exercise ref.Ref) string
+path/pathweb: type Options.Places (ctx context.Context, things []ref.Ref) (map[ref.Ref]Place, error)
+path/pathweb: type Options.Report bool
+path/pathweb: type Options.Say (ctx context.Context, v access.Viewer, concept ref.Ref, can bool) error
+path/pathweb: type Options.Search (ctx context.Context, words string, most int) ([]ref.Card, error)
+path/pathweb: type Options.Starts (ctx context.Context, things []ref.Ref, lang string) (map[ref.Ref]string, error)
+path/pathweb: type Place struct
+path/pathweb: type Place.Book ref.Card
+path/pathweb: type Place.Number string
+path/pathweb: type Question struct
+path/pathweb: type Question.Concept ref.Ref
+path/pathweb: type Question.Exercise ref.Ref
+path/pathweb: type Question.Open int
+path/pathweb: type Web struct
+path: const ByHand Rule
+path: const Known Rule
+path: const MaxGoals
+path: const MaxNote
+path: const MaxPaths
+path: const MaxSteps
+path: const MaxTitle
+path: const MaxWhy
+path: const PageSize
+path: const Practised Rule
+path: const Read Rule
+path: func (d Date) Time() time.Time
+path: func (p Path) Finished() bool
+path: func (p Path) Mine(v access.Viewer) bool
+path: func (s *Service) Active(ctx context.Context, v access.Viewer) ([]Path, error)
+path: func (s *Service) Change(ctx context.Context, v access.Viewer, path id.ID, c Change) (Path, error)
+path: func (s *Service) Channel(ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
+path: func (s *Service) Copy(ctx context.Context, object ref.Ref) (ref.Card, string, error)
+path: func (s *Service) Delete(ctx context.Context, v access.Viewer, path id.ID) error
+path: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+path: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+path: func (s *Service) Get(ctx context.Context, v access.Viewer, path id.ID) (Path, error)
+path: func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error
+path: func (s *Service) Kinds() []ref.Kind
+path: func (s *Service) Make(ctx context.Context, v access.Viewer, c Change) (Path, error)
+path: func (s *Service) Migrations() fs.FS
+path: func (s *Service) Mine(ctx context.Context, v access.Viewer) ([]Path, error)
+path: func (s *Service) Monday() Date
+path: func (s *Service) Name() string
+path: func (s *Service) Plan(ctx context.Context, v access.Viewer, channel id.ID) (Channel, *Path, error)
+path: func (s *Service) Plans(ctx context.Context, v access.Viewer) ([]Path, error)
+path: func (s *Service) Public(ctx context.Context, v access.Viewer, by, before id.ID) (List, error)
+path: func (s *Service) Remove(tx *db.Tx, object ref.Ref) error
+path: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+path: func (s *Service) Shift(tx *db.Tx, channel id.ID, to access.Audience) error
+path: func (s *Service) Subscribe(b *event.Bus)
+path: func (s *Service) Take(ctx context.Context, v access.Viewer, path, channel id.ID) (Path, error)
+path: func (s *Service) Tick(ctx context.Context, v access.Viewer, path id.ID, step int, done bool) error
+path: func (s *Service) Way(ctx context.Context, v access.Viewer, before bool, goals ...ref.Ref) (Way, error)
+path: func (s *Service) Week(p Path) (out []Step)
+path: func (s Step) Task() Task
+path: func New(d *db.DB, opt Options) (*Service, error)
+path: func PlanURL(channel id.ID) string
+path: func Rules(thing ref.Ref) []Rule
+path: func Spread(steps []Step, from, few int, first Date) []Step
+path: func URL(path id.ID) string
+path: type Change struct
+path: type Change.Away *bool
+path: type Change.Channel id.ID
+path: type Change.Goals *[]ref.Ref
+path: type Change.Public *bool
+path: type Change.Steps *[]Step
+path: type Change.Title *string
+path: type Change.Version int
+path: type Change.Why *string
+path: type Channel struct
+path: type Channel.About string
+path: type Channel.Above ref.Card
+path: type Channel.Audience access.Audience
+path: type Channel.ID id.ID
+path: type Channel.Name string
+path: type Channel.Rights ChannelRights
+path: type ChannelRights struct
+path: type ChannelRights.Edit bool
+path: type ChannelRights.Read bool
+path: type Date string
+path: type List struct
+path: type List.Next id.ID
+path: type List.Paths []Path
+path: type May struct
+path: type May.Edit bool
+path: type May.Tick bool
+path: type Options struct
+path: type Options.Channels (ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
+path: type Options.Current (ctx context.Context, things ...ref.Ref) (map[ref.Ref]ref.Ref, error)
+path: type Options.Done (ctx context.Context, v access.Viewer, steps []Step) (map[Task]bool, error)
+path: type Options.IDs *id.Source
+path: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+path: type Options.Now () time.Time
+path: type Options.Pace *pace.Limiter
+path: type Options.People access.People
+path: type Options.Way (ctx context.Context, v access.Viewer, before bool, goals ...ref.Ref) (Way, error)
+path: type Path struct
+path: type Path.Author access.Person
+path: type Path.Away time.Time
+path: type Path.Changed time.Time
+path: type Path.Channel id.ID
+path: type Path.Done int
+path: type Path.Goals []ref.Ref
+path: type Path.Hidden bool
+path: type Path.ID id.ID
+path: type Path.May May
+path: type Path.Next *Step
+path: type Path.Place *Channel
+path: type Path.Public bool
+path: type Path.Size int
+path: type Path.Source id.ID
+path: type Path.Steps []Step
+path: type Path.Title string
+path: type Path.Version int
+path: type Path.Why string
+path: type Rule string
+path: type Service struct
+path: type Step struct
+path: type Step.Done bool
+path: type Step.Due Date
+path: type Step.ID int
+path: type Step.Note string
+path: type Step.Ref ref.Ref
+path: type Step.Rule Rule
+path: type Step.Ticked bool
+path: type Task struct
+path: type Task.Ref ref.Ref
+path: type Task.Rule Rule
+path: type Way struct
+path: type Way.Books int
+path: type Way.Concepts int
+path: type Way.Goals []ref.Ref
+path: type Way.Known int
+path: type Way.Steps []Step
+post/postapi: const Read
+post/postapi: const Write
+post/postapi: func (a *API) Name() string
+post/postapi: func (a *API) Routes(m *httpx.Mux)
+post/postapi: func New(s *post.Service, opt Options) *API
+post/postapi: func Picture(s *post.Service) func(w http.ResponseWriter, r *http.Request) error
+post/postapi: type API struct
+post/postapi: type Options struct
+post/postapi: type Options.About (thing ref.Ref) post.Find
+post/postapi: type Options.Find (ctx context.Context, handle string) (id.ID, error)
+post/postapi: type Options.List (ctx context.Context, v access.Viewer, list id.ID) ([]id.ID, error)
+post/postapi: type Options.Tagged (tag string) (post.Find, error)
+post/postweb: func (a *Web) About(r *http.Request, thing ref.Ref, find post.Find) (template.HTML, error)
+post/postweb: func (a *Web) By(r *http.Request, people []id.ID) (template.HTML, error)
+post/postweb: func (a *Web) Found(r *http.Request, find post.Find) (template.HTML, error)
+post/postweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
+post/postweb: func (a *Web) Name() string
+post/postweb: func (a *Web) Of(r *http.Request, person id.ID) (template.HTML, error)
+post/postweb: func (a *Web) Routes(m *httpx.Mux)
+post/postweb: func New(s *post.Service, u *ui.UI, opt Options) (*Web, error)
+post/postweb: func NewsURL(channel id.ID) string
+post/postweb: type Near struct
+post/postweb: type Near.Next id.ID
+post/postweb: type Near.Things []Thing
+post/postweb: type Options struct
+post/postweb: type Options.Aside (channel id.ID) string
+post/postweb: type Options.Begin (r *http.Request, from string) (title, text string, err error)
+post/postweb: type Options.Near (r *http.Request, before id.ID) (Near, error)
+post/postweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+post/postweb: type Options.React ui.Reactor
+post/postweb: type Options.Report bool
+post/postweb: type Options.Starts (ctx context.Context, things []ref.Ref, lang string) (map[ref.Ref]string, error)
+post/postweb: type Thing struct
+post/postweb: type Thing.Other template.HTML
+post/postweb: type Thing.Post id.ID
+post/postweb: type Thing.Why template.HTML
+post/postweb: type Web struct
+post: const Everybody Audience
+post: const Followers Audience
+post: const Group Audience
+post: const MaxAlt
+post: const MaxChoice
+post: const MaxChoices
+post: const MaxDays
+post: const MaxPictures
+post: const MaxText
+post: const MinChoices
+post: func (s *Service) About(ctx context.Context, v access.Viewer, about ref.Ref) (*ref.Card, error)
+post: func (s *Service) By(ctx context.Context, v access.Viewer, people []id.ID, before id.ID) (Page, error)
+post: func (s *Service) Channel(ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
+post: func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
+post: func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, error)
+post: func (s *Service) Delete(ctx context.Context, v access.Viewer, post id.ID) error
+post: func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit) (Post, error)
+post: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+post: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+post: func (s *Service) Finish(ctx context.Context, view doc.View, posts ...*Post) error
+post: func (s *Service) FinishVersions(ctx context.Context, view doc.View, list []Version) error
+post: func (s *Service) Following(ctx context.Context, v access.Viewer, before id.ID) (Page, error)
+post: func (s *Service) Found(ctx context.Context, v access.Viewer, find Find, before id.ID) (page Page, err error)
+post: func (s *Service) Get(ctx context.Context, v access.Viewer, post id.ID) (Post, error)
+post: func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error
+post: func (s *Service) Inspect(ctx context.Context, lang string, post id.ID) (Post, error)
+post: func (s *Service) Kinds() []ref.Kind
+post: func (s *Service) Migrations() fs.FS
+post: func (s *Service) Name() string
+post: func (s *Service) News(ctx context.Context, v access.Viewer, channel, before id.ID) (Channel, Page, error)
+post: func (s *Service) Of(ctx context.Context, v access.Viewer, person, before id.ID) (Page, error)
+post: func (s *Service) Picture(ctx context.Context, v access.Viewer, post id.ID, n int, large bool) (*blob.Content, error)
+post: func (s *Service) Pictures() *blob.Pictures
+post: func (s *Service) Preview(ctx context.Context, view doc.View, text string) (string, error)
+post: func (s *Service) Public(ctx context.Context, v access.Viewer, before id.ID) (Page, error)
+post: func (s *Service) Remove(tx *db.Tx, object ref.Ref) error
+post: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+post: func (s *Service) Shift(tx *db.Tx, channel id.ID, to access.Audience) error
+post: func (s *Service) Subscribe(b *event.Bus)
+post: func (s *Service) Talk(ctx context.Context, v access.Viewer, post, from id.ID) (t Talk, err error)
+post: func (s *Service) Texts(ctx context.Context, from, to id.ID, limit int) ([]access.Text, error)
+post: func (s *Service) Versions(ctx context.Context, v access.Viewer, post id.ID) (list []Version, err error)
+post: func (s *Service) Visit(ctx context.Context, person, newest id.ID) (id.ID, error)
+post: func (s *Service) Vote(ctx context.Context, v access.Viewer, post id.ID, n int) (Post, error)
+post: func New(d *db.DB, opt Options) (*Service, error)
+post: type Ask struct
+post: type Ask.Choices []string
+post: type Ask.Days int
+post: type Attach struct
+post: type Attach.Alt string
+post: type Attach.ID id.ID
+post: type Audience string
+post: type Channel struct
+post: type Channel.About string
+post: type Channel.Above ref.Card
+post: type Channel.Audience access.Audience
+post: type Channel.ID id.ID
+post: type Channel.Name string
+post: type Channel.Rights ChannelRights
+post: type ChannelRights struct
+post: type ChannelRights.Delete bool
+post: type ChannelRights.Read bool
+post: type ChannelRights.Start bool
+post: type ChannelRights.Write bool
+post: type Choice struct
+post: type Choice.HTML string
+post: type Choice.N int
+post: type Choice.Text string
+post: type Choice.Votes int
+post: type Details struct
+post: type Details.Mentions []id.ID
+post: type Details.Quote id.ID
+post: type Details.QuoteAuthor id.ID
+post: type Details.ReplyAuthor id.ID
+post: type Details.ReplyTo id.ID
+post: type Details.Root id.ID
+post: type Draft struct
+post: type Draft.About ref.Ref
+post: type Draft.Audience Audience
+post: type Draft.Channel id.ID
+post: type Draft.Lang string
+post: type Draft.Pictures []Attach
+post: type Draft.Poll *Ask
+post: type Draft.Quote id.ID
+post: type Draft.ReplyTo id.ID
+post: type Draft.Text string
+post: type Edit struct
+post: type Edit.Alts []string
+post: type Edit.Text string
+post: type Edit.Version int
+post: type Find func(ctx context.Context, v access.Viewer, before id.ID) (posts []id.ID, next id.ID, err error)
+post: type May struct
+post: type May.Answer bool
+post: type May.Delete bool
+post: type May.Edit bool
+post: type Newcomers struct
+post: type Newcomers.Days int
+post: type Newcomers.Posts int
+post: type Newcomers.Replies int
+post: type Newcomers.Stayed int
+post: type Options struct
+post: type Options.Cards ref.Lookup
+post: type Options.Channels (ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
+post: type Options.Follows (ctx context.Context, person id.ID) ([]id.ID, error)
+post: type Options.IDs *id.Source
+post: type Options.Looks (ctx context.Context, v access.Viewer, object ref.Ref) (bool, error)
+post: type Options.Math doc.Math
+post: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+post: type Options.Newcomers *Newcomers
+post: type Options.Now () time.Time
+post: type Options.Pace *pace.Limiter
+post: type Options.People access.People
+post: type Options.Pictures *blob.Pictures
+post: type Options.Subject string
+post: type Page struct
+post: type Page.Next id.ID
+post: type Page.Posts []Post
+post: type Picture struct
+post: type Picture.Alt string
+post: type Picture.Height int
+post: type Picture.Large bool
+post: type Picture.N int
+post: type Picture.Width int
+post: type Poll struct
+post: type Poll.Choices []Choice
+post: type Poll.Ended bool
+post: type Poll.Ends time.Time
+post: type Poll.Results bool
+post: type Poll.Voted int
+post: type Poll.Voters int
+post: type Post struct
+post: type Post.About ref.Ref
+post: type Post.Answers *access.Person
+post: type Post.At time.Time
+post: type Post.Audience Audience
+post: type Post.Author access.Person
+post: type Post.Card *ref.Card
+post: type Post.Channel id.ID
+post: type Post.Edited time.Time
+post: type Post.HTML string
+post: type Post.Hidden bool
+post: type Post.ID id.ID
+post: type Post.Lang string
+post: type Post.May *May
+post: type Post.Pictures []Picture
+post: type Post.Place *Channel
+post: type Post.Poll *Poll
+post: type Post.Quote *Quote
+post: type Post.Removed bool
+post: type Post.Replies int
+post: type Post.ReplyTo id.ID
+post: type Post.Root id.ID
+post: type Post.Text string
+post: type Post.Version int
+post: type Quote struct
+post: type Quote.At time.Time
+post: type Quote.Author access.Person
+post: type Quote.Changed bool
+post: type Quote.HTML string
+post: type Quote.Hidden bool
+post: type Quote.ID id.ID
+post: type Quote.Pictures []Picture
+post: type Quote.Poll bool
+post: type Quote.Text string
+post: type Service struct
+post: type Talk struct
+post: type Talk.Earlier bool
+post: type Talk.Next id.ID
+post: type Talk.Post Post
+post: type Talk.Replies []Post
+post: type Version struct
+post: type Version.At time.Time
+post: type Version.HTML string
+post: type Version.N int
+post: type Version.Text string
+post: var Limits
+practice/practiceapi: const Read
+practice/practiceapi: const Write
+practice/practiceapi: func (a *API) Name() string
+practice/practiceapi: func (a *API) Routes(m *httpx.Mux)
+practice/practiceapi: func New(s *practice.Service) *API
+practice/practiceapi: type API struct
+practice/practiceweb: func (a *Web) Name() string
+practice/practiceweb: func (a *Web) Routes(m *httpx.Mux)
+practice/practiceweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
+practice/practiceweb: func (a *Web) Tries(r *http.Request, exercises ...ref.Ref) (map[ref.Ref]string, error)
+practice/practiceweb: func (a *Web) Work(r *http.Request, exercise ref.Ref, hint, solution template.HTML) (template.HTML, error)
+practice/practiceweb: func New(s *practice.Service, u *ui.UI, opt Options) (*Web, error)
+practice/practiceweb: type Options struct
+practice/practiceweb: type Options.After (r *http.Request, exercise ref.Ref, attempt id.ID) (template.HTML, error)
+practice/practiceweb: type Options.Cards ref.Lookup
+practice/practiceweb: type Options.Page (exercise ref.Ref) string
+practice/practiceweb: type Web struct
+practice: const Compare Action
+practice: const Hint Action
+practice: const InPart State
+practice: const Look Action
+practice: const MaxText
+practice: const NotRight State
+practice: const Paper Action
+practice: const Part Verdict
+practice: const Right Verdict
+practice: const Save Action
+practice: const Seen State
+practice: const Solved State
+practice: const Started State
+practice: const Wrong Verdict
+practice: func (a Attempt) State() State
+practice: func (s *Service) Again(ctx context.Context, v access.Viewer) ([]Attempt, error)
+practice: func (s *Service) Delete(ctx context.Context, v access.Viewer, attempt id.ID) error
+practice: func (s *Service) Do(ctx context.Context, v access.Viewer, exercise ref.Ref, step Step) (Attempt, error)
+practice: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+practice: func (s *Service) Exercise(ctx context.Context, exercise ref.Ref) (Exercise, error)
+practice: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+practice: func (s *Service) Get(ctx context.Context, v access.Viewer, attempt id.ID) (Attempt, error)
+practice: func (s *Service) HTML(ctx context.Context, v access.Viewer, look doc.View, text string) (string, error)
+practice: func (s *Service) History(ctx context.Context, v access.Viewer, exercise ref.Ref) (list []Attempt, err error)
+practice: func (s *Service) Judge(ctx context.Context, v access.Viewer, attempt id.ID, verdict Verdict) (Attempt, error)
+practice: func (s *Service) Migrations() fs.FS
+practice: func (s *Service) Name() string
+practice: func (s *Service) Open(ctx context.Context, v access.Viewer) ([]Attempt, error)
+practice: func (s *Service) Opened(ctx context.Context, v access.Viewer, exercises ...ref.Ref) (map[ref.Ref]bool, error)
+practice: func (s *Service) Recent(ctx context.Context, v access.Viewer, before id.ID) (List, error)
+practice: func (s *Service) States(ctx context.Context, v access.Viewer, exercises ...ref.Ref) (map[ref.Ref]State, error)
+practice: func New(d *db.DB, opt Options) (*Service, error)
+practice: type Action string
+practice: type Attempt struct
+practice: type Attempt.At time.Time
+practice: type Attempt.Ended time.Time
+practice: type Attempt.Exercise ref.Ref
+practice: type Attempt.Finished time.Time
+practice: type Attempt.Hint bool
+practice: type Attempt.ID id.ID
+practice: type Attempt.Looked bool
+practice: type Attempt.Paper bool
+practice: type Attempt.Text string
+practice: type Attempt.Verdict Verdict
+practice: type Attempt.Version int
+practice: type Details struct
+practice: type Details.Hint bool
+practice: type Details.Looked bool
+practice: type Details.Verdict Verdict
+practice: type Exercise struct
+practice: type Exercise.Hint bool
+practice: type Exercise.Ref ref.Ref
+practice: type Exercise.Solution bool
+practice: type List struct
+practice: type List.Attempts []Attempt
+practice: type List.Next id.ID
+practice: type Options struct
+practice: type Options.Cards ref.Lookup
+practice: type Options.Find (ctx context.Context, exercise ref.Ref) (Exercise, error)
+practice: type Options.IDs *id.Source
+practice: type Options.Math doc.Math
+practice: type Options.Names (ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error)
+practice: type Options.Now () time.Time
+practice: type Options.Pace *pace.Limiter
+practice: type Options.Subject string
+practice: type Service struct
+practice: type State string
+practice: type Step struct
+practice: type Step.Do Action
+practice: type Step.Text *string
+practice: type Step.Version int
+practice: type Verdict string
+progress/progressapi: const Read
+progress/progressapi: const Write
+progress/progressapi: func (a *API) Name() string
+progress/progressapi: func (a *API) Routes(m *httpx.Mux)
+progress/progressapi: func New(s *progress.Service) *API
+progress/progressapi: type API struct
+progress/progressweb: func (a *Web) Finish(r *http.Request, section ref.Ref) (template.HTML, error)
+progress/progressweb: func (a *Web) Finished(r *http.Request, sections ...ref.Ref) (map[ref.Ref]bool, error)
+progress/progressweb: func (a *Web) Name() string
+progress/progressweb: func (a *Web) Routes(m *httpx.Mux)
+progress/progressweb: func (a *Web) State(r *http.Request, concept ref.Ref) (template.HTML, error)
+progress/progressweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
+progress/progressweb: func New(s *progress.Service, u *ui.UI, opt Options) (*Web, error)
+progress/progressweb: type Options struct
+progress/progressweb: type Options.Cards ref.Lookup
+progress/progressweb: type Options.Volumes (ctx context.Context, sections []ref.Ref) ([]Volume, error)
+progress/progressweb: type Volume struct
+progress/progressweb: type Volume.All int
+progress/progressweb: type Volume.Next ref.Ref
+progress/progressweb: type Volume.Read int
+progress/progressweb: type Volume.Ref ref.Ref
+progress/progressweb: type Web struct
+progress: const Can Answer
+progress: const Card Kind
+progress: const Direct
+progress: const Exercise Kind
+progress: const Fresh State
+progress: const InPart
+progress: const Known
+progress: const Met
+progress: const Near
+progress: const Nothing Answer
+progress: const Peer Kind
+progress: const Practised
+progress: const Read Kind
+progress: const Right
+progress: const Said Kind
+progress: const Seen Answer
+progress: const Solid
+progress: const WithGap
+progress: const WithHint
+progress: const Wrong
+progress: func (s *Service) All(ctx context.Context, v access.Viewer) ([]Concept, error)
+progress: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+progress: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+progress: func (s *Service) Finish(ctx context.Context, v access.Viewer, section ref.Ref) error
+progress: func (s *Service) Get(ctx context.Context, v access.Viewer, concept ref.Ref) (Concept, error)
+progress: func (s *Service) Migrations() fs.FS
+progress: func (s *Service) Name() string
+progress: func (s *Service) Remove(ctx context.Context, v access.Viewer, evidence id.ID) error
+progress: func (s *Service) Say(ctx context.Context, v access.Viewer, concept ref.Ref, answer Answer) error
+progress: func (s *Service) Sections(ctx context.Context, v access.Viewer) ([]Done, error)
+progress: func (s *Service) States(ctx context.Context, v access.Viewer, concepts ...ref.Ref) (map[ref.Ref]State, error)
+progress: func (s *Service) Subscribe(b *event.Bus)
+progress: func (s *Service) Undo(ctx context.Context, v access.Viewer, section ref.Ref) error
+progress: func (s *Service) WhenRead(ctx context.Context, v access.Viewer, sections ...ref.Ref) (map[ref.Ref]time.Time, error)
+progress: func (s *Service) Wrong(ctx context.Context, v access.Viewer, since time.Time) ([]ref.Ref, error)
+progress: func (s *State) UnmarshalJSON(b []byte) error
+progress: func (s State) MarshalJSON() ([]byte, error)
+progress: func (s State) String() string
+progress: func Judge(facts []Fact) (state State, since time.Time)
+progress: func New(d *db.DB, opt Options) (*Service, error)
+progress: type Answer string
+progress: type Concept struct
+progress: type Concept.Evidence []Evidence
+progress: type Concept.Ref ref.Ref
+progress: type Concept.Since time.Time
+progress: type Concept.State State
+progress: type Done struct
+progress: type Done.At time.Time
+progress: type Done.Section ref.Ref
+progress: type Evidence has Fact
+progress: type Evidence struct
+progress: type Evidence.ID id.ID
+progress: type Fact struct
+progress: type Fact.About ref.Ref
+progress: type Fact.At time.Time
+progress: type Fact.Kind Kind
+progress: type Fact.Score float64
+progress: type Fact.Source ref.Ref
+progress: type Fact.Weight float64
+progress: type Kind string
+progress: type Names func(ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error)
+progress: type Options struct
+progress: type Options.Current (ctx context.Context, concepts ...ref.Ref) (map[ref.Ref]ref.Ref, error)
+progress: type Options.IDs *id.Source
+progress: type Options.Names Names
+progress: type Options.Now () time.Time
+progress: type Options.Pace *pace.Limiter
+progress: type Options.Section (ctx context.Context, section ref.Ref) (Section, error)
+progress: type Options.Ties (ctx context.Context, exercise ref.Ref) ([]Tie, error)
+progress: type Section struct
+progress: type Section.Concepts []ref.Ref
+progress: type Section.Ref ref.Ref
+progress: type Service struct
+progress: type State int
+progress: type Tie struct
+progress: type Tie.Concept ref.Ref
+progress: type Tie.Weight float64
+react/reactapi: const Read
+react/reactapi: const Write
+react/reactapi: func (a *API) Name() string
+react/reactapi: func (a *API) Routes(m *httpx.Mux)
+react/reactapi: func New(s *react.Service) *API
+react/reactapi: type API struct
+react/reactweb: func (a *Web) Name() string
+react/reactweb: func (a *Web) React(r *http.Request, things []ui.Thing) (map[ref.Ref]template.HTML, error)
+react/reactweb: func (a *Web) Routes(m *httpx.Mux)
+react/reactweb: func New(s *react.Service, u *ui.UI) (*Web, error)
+react/reactweb: type Web struct
+react: const Helped
+react: func (s *Service) Add(ctx context.Context, v access.Viewer, object ref.Ref, what string) error
+react: func (s *Service) Counts(ctx context.Context, v access.Viewer, objects ...ref.Ref) (map[ref.Ref][]Count, error)
+react: func (s *Service) Emoji() []string
+react: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+react: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+react: func (s *Service) Migrations() fs.FS
+react: func (s *Service) Name() string
+react: func (s *Service) Remove(ctx context.Context, v access.Viewer, object ref.Ref, what string) error
+react: func (s *Service) Subscribe(b *event.Bus)
+react: func (s *Service) Thing(ctx context.Context, v access.Viewer, object ref.Ref) (ref.Card, error)
+react: func (s *Service) Who(ctx context.Context, v access.Viewer, object ref.Ref) ([]Who, error)
+react: func New(d *db.DB, opt Options) (*Service, error)
+react: type Count struct
+react: type Count.Mine bool
+react: type Count.N int
+react: type Count.What string
+react: type Details struct
+react: type Details.What string
+react: type Options struct
+react: type Options.Cards ref.Lookup
+react: type Options.Emoji []string
+react: type Options.IDs *id.Source
+react: type Options.Pace *pace.Limiter
+react: type Options.People access.People
+react: type Service struct
+react: type Who struct
+react: type Who.Person access.Person
+react: type Who.What []string
+react: var Emoji
+ref: const Article Kind
+ref: const Attempt Kind
+ref: const Channel Kind
+ref: const Comment Kind
+ref: const Concept Kind
+ref: const Conversation Kind
+ref: const Entry Kind
+ref: const Exercise Kind
+ref: const Flashcard Kind
+ref: const Group Kind
+ref: const List Kind
+ref: const Meeting Kind
+ref: const Message Kind
+ref: const Note Kind
+ref: const Path Kind
+ref: const Post Kind
+ref: const Section Kind
+ref: const Statement Kind
+ref: const Tag Kind
+ref: const Thread Kind
+ref: const Topic Kind
+ref: const User Kind
+ref: const Volume Kind
+ref: func (c Card) Heading() string
+ref: func (r *Ref) Scan(v any) error
+ref: func (r *Ref) UnmarshalText(b []byte) error
+ref: func (r Ref) ID() (id.ID, bool)
+ref: func (r Ref) IsZero() bool
+ref: func (r Ref) MarshalText() ([]byte, error)
+ref: func (r Ref) String() string
+ref: func (r Ref) Subject() string
+ref: func (r Ref) Value() (driver.Value, error)
+ref: func Capital(s string) string
+ref: func Of(k Kind, i id.ID) Ref
+ref: func Parse(s string) (Ref, error)
+ref: type Card struct
+ref: type Card.Author id.ID
+ref: type Card.Helps bool
+ref: type Card.Ref Ref
+ref: type Card.Subtitle string
+ref: type Card.Title string
+ref: type Card.URL string
+ref: type Kind string
+ref: type Lookup func(ctx context.Context, refs []Ref) (map[Ref]Card, error)
+ref: type Ref struct
+ref: type Ref.Key string
+ref: type Ref.Kind Kind
+ref: var ErrText
+review/reviewapi: const Read
+review/reviewapi: const Write
+review/reviewapi: func (a *API) Name() string
+review/reviewapi: func (a *API) Routes(m *httpx.Mux)
+review/reviewapi: func New(s *review.Service) *API
+review/reviewapi: type API struct
+review/reviewterm: func Run(ctx context.Context, c *client.Client, in io.Reader, out io.Writer, opt Options) error
+review/reviewterm: type Options struct
+review/reviewterm: type Options.More bool
+review/reviewterm: type Options.Now () time.Time
+review/reviewterm: type Options.Width int
+review/reviewweb: func (a *Web) Button(r *http.Request, source ref.Ref) (template.HTML, error)
+review/reviewweb: func (a *Web) Name() string
+review/reviewweb: func (a *Web) Offer(r *http.Request, section ref.Ref) (template.HTML, error)
+review/reviewweb: func (a *Web) Routes(m *httpx.Mux)
+review/reviewweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
+review/reviewweb: func New(s *review.Service, u *ui.UI, opt Options) (*Web, error)
+review/reviewweb: type Options struct
+review/reviewweb: type Options.Questions (r *http.Request, section ref.Ref) ([]ref.Ref, error)
+review/reviewweb: type Options.Reader string
+review/reviewweb: type Web struct
+review: const Again Grade
+review: const Easy
+review: const Fresh State
+review: const Good
+review: const Hard
+review: const Learning
+review: const Relearn
+review: const Review
+review: func (g *Grade) UnmarshalJSON(b []byte) error
+review: func (g Grade) MarshalJSON() ([]byte, error)
+review: func (g Grade) String() string
+review: func (s *Service) Add(ctx context.Context, v access.Viewer, sources ...ref.Ref) (int, error)
+review: func (s *Service) Answer(ctx context.Context, v access.Viewer, answers ...Answer) ([]Card, error)
+review: func (s *Service) Can(ctx context.Context, v access.Viewer, sources ...ref.Ref) ([]Face, error)
+review: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+review: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+review: func (s *Service) Faces(ctx context.Context, v access.Viewer, look doc.View, cards ...Card) (map[id.ID]Face, error)
+review: func (s *Service) Get(ctx context.Context, v access.Viewer, card id.ID) (Card, error)
+review: func (s *Service) Has(ctx context.Context, v access.Viewer, sources ...ref.Ref) (map[ref.Ref]id.ID, error)
+review: func (s *Service) Jobs() []job.Job
+review: func (s *Service) List(ctx context.Context, v access.Viewer, before id.ID) (List, error)
+review: func (s *Service) Migrations() fs.FS
+review: func (s *Service) Name() string
+review: func (s *Service) Plan(ctx context.Context, v access.Viewer, more bool) (Plan, error)
+review: func (s *Service) Remove(ctx context.Context, v access.Viewer, card id.ID) error
+review: func (s *Service) Set(ctx context.Context, v access.Viewer, c Change) (x Settings, err error)
+review: func (s *Service) Settings(ctx context.Context, v access.Viewer) (x Settings, err error)
+review: func (s *Service) Subscribe(b *event.Bus)
+review: func (s *Service) Undo(ctx context.Context, v access.Viewer) (Card, error)
+review: func (s *State) UnmarshalJSON(b []byte) error
+review: func (s State) MarshalJSON() ([]byte, error)
+review: func (s State) String() string
+review: func FSRS() Scheduler
+review: func New(d *db.DB, opt Options) (*Service, error)
+review: func ReadGrade(name string) (Grade, error)
+review: type Answer struct
+review: type Answer.At time.Time
+review: type Answer.Card id.ID
+review: type Answer.Count int
+review: type Answer.Grade Grade
+review: type Answer.Took int
+review: type Card has Memory
+review: type Card struct
+review: type Card.ID id.ID
+review: type Card.Note bool
+review: type Card.Source ref.Ref
+review: type Change struct
+review: type Change.Minutes *int
+review: type Change.Zone *string
+review: type Details struct
+review: type Details.Grade Grade
+review: type Face struct
+review: type Face.Back string
+review: type Face.Front string
+review: type Face.Lang string
+review: type Face.Source ref.Ref
+review: type Face.Title string
+review: type Face.URL string
+review: type Grade int
+review: type List struct
+review: type List.Cards []Card
+review: type List.Next id.ID
+review: type Memory struct
+review: type Memory.Days int
+review: type Memory.Difficulty float64
+review: type Memory.Due time.Time
+review: type Memory.Lapses int
+review: type Memory.Last time.Time
+review: type Memory.Reps int
+review: type Memory.Stability float64
+review: type Memory.State State
+review: type Memory.Steps int
+review: type Options struct
+review: type Options.Cards ref.Lookup
+review: type Options.Current (ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error)
+review: type Options.Faces (ctx context.Context, lang string, sources ...ref.Ref) (map[ref.Ref]Face, error)
+review: type Options.IDs *id.Source
+review: type Options.Math doc.Math
+review: type Options.Names (ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error)
+review: type Options.Note (ctx context.Context, person, note id.ID) ([]Sides, error)
+review: type Options.Now () time.Time
+review: type Options.Pace *pace.Limiter
+review: type Options.Scheduler Scheduler
+review: type Options.Subject string
+review: type Plan struct
+review: type Plan.Cards []Card
+review: type Plan.Minutes int
+review: type Plan.Next time.Time
+review: type Plan.Rest int
+review: type Plan.Undo bool
+review: type Scheduler interface
+review: type Scheduler.Next (m Memory, at time.Time, g Grade) (Memory, error)
+review: type Scheduler.Recall (m Memory, at time.Time) float64
+review: type Service struct
+review: type Settings struct
+review: type Settings.Minutes int
+review: type Settings.Zone string
+review: type Sides struct
+review: type Sides.Back string
+review: type Sides.Front string
+review: type State int
+search/searchapi: const Read
+search/searchapi: func (a *API) Name() string
+search/searchapi: func (a *API) Routes(m *httpx.Mux)
+search/searchapi: func New(s *search.Service) *API
+search/searchapi: type API struct
+search/searchweb: func (a *Web) Name() string
+search/searchweb: func (a *Web) Routes(m *httpx.Mux)
+search/searchweb: func New(s *search.Service, u *ui.UI) (*Web, error)
+search/searchweb: type Web struct
+search: const All Match
+search: const InBook Group
+search: const Most Match
+search: const Names Group
+search: const Others Group
+search: const Some Match
+search: const Yours Group
+search: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+search: func (s *Service) Export(context.Context, id.ID, *archive.Folder) error
+search: func (s *Service) Fill(ctx context.Context) error
+search: func (s *Service) HasBooks() bool
+search: func (s *Service) Jobs() []job.Job
+search: func (s *Service) Migrations() fs.FS
+search: func (s *Service) Name() string
+search: func (s *Service) Reset(ctx context.Context) error
+search: func (s *Service) Search(ctx context.Context, v access.Viewer, q Query) (Found, error)
+search: func (s *Service) Subscribe(b *event.Bus)
+search: func New(d *db.DB, opt Options) (*Service, error)
+search: type Books struct
+search: type Books.Editions (ctx context.Context) (map[string]string, error)
+search: type Books.Texts (ctx context.Context, subject, edition string, from int) ([]access.Text, int, error)
+search: type Found struct
+search: type Found.Filling bool
+search: type Found.Match Match
+search: type Found.Parts []Part
+search: type Group string
+search: type Hit has ref.Card
+search: type Hit struct
+search: type Hit.At time.Time
+search: type Hit.Author *access.Person
+search: type Hit.HTML string
+search: type Hit.Lang string
+search: type Match string
+search: type Options struct
+search: type Options.Books *Books
+search: type Options.Cards ref.Lookup
+search: type Options.Math doc.Math
+search: type Options.Names (ctx context.Context, words string) ([]ref.Card, error)
+search: type Options.People access.People
+search: type Options.Sources map[ref.Kind]Source
+search: type Part struct
+search: type Part.Group Group
+search: type Part.Hits []Hit
+search: type Part.More bool
+search: type Query struct
+search: type Query.In Group
+search: type Query.Page int
+search: type Query.Words string
+search: type Service struct
+search: type Source func(ctx context.Context, from, to id.ID, limit int) ([]access.Text, error)
+shelf/shelfapi: const Read
+shelf/shelfapi: const Write
+shelf/shelfapi: func (a *API) Name() string
+shelf/shelfapi: func (a *API) Routes(m *httpx.Mux)
+shelf/shelfapi: func New(s *shelf.Service, opt Options) *API
+shelf/shelfapi: type API struct
+shelf/shelfapi: type Options struct
+shelf/shelfapi: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+shelf/shelfapi: type Options.Word (lang string) func(kind string) string
+shelf/shelfweb: func (a *Web) Name() string
+shelf/shelfweb: func (a *Web) Of(r *http.Request, thing ref.Ref) (template.HTML, error)
+shelf/shelfweb: func (a *Web) Routes(m *httpx.Mux)
+shelf/shelfweb: func New(s *shelf.Service, u *ui.UI, opt Options) (*Web, error)
+shelf/shelfweb: func PutURL(thing ref.Ref) string
+shelf/shelfweb: func URL(channel id.ID) string
+shelf/shelfweb: type Options struct
+shelf/shelfweb: type Options.Aside (channel id.ID) string
+shelf/shelfweb: type Options.Card (ctx context.Context, v access.Viewer, thing ref.Ref) (ref.Card, error)
+shelf/shelfweb: type Options.Comments (r *http.Request, entry ref.Ref) (template.HTML, error)
+shelf/shelfweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+shelf/shelfweb: type Options.Own (ctx context.Context, v access.Viewer) ([]ref.Card, error)
+shelf/shelfweb: type Options.Report bool
+shelf/shelfweb: type Web struct
+shelf: const MaxEntries
+shelf: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+shelf: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+shelf: func (s *Service) Get(ctx context.Context, v access.Viewer, entry id.ID) (Entry, Shelf, error)
+shelf: func (s *Service) Has(ctx context.Context, thing ref.Ref) (yes bool, err error)
+shelf: func (s *Service) Kinds() []ref.Kind
+shelf: func (s *Service) List(ctx context.Context, v access.Viewer, shelf, before id.ID) (Page, error)
+shelf: func (s *Service) Migrations() fs.FS
+shelf: func (s *Service) Name() string
+shelf: func (s *Service) Of(ctx context.Context, v access.Viewer, thing ref.Ref) ([]Placed, error)
+shelf: func (s *Service) Open(ctx context.Context, v access.Viewer) ([]Shelf, error)
+shelf: func (s *Service) Put(ctx context.Context, v access.Viewer, shelf id.ID, thing ref.Ref) (Entry, error)
+shelf: func (s *Service) Read(ctx context.Context, v access.Viewer, view doc.View, entry id.ID) (Entry, Shelf, Text, error)
+shelf: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+shelf: func (s *Service) Shelf(ctx context.Context, v access.Viewer, shelf id.ID) (Shelf, error)
+shelf: func (s *Service) Shift(tx *db.Tx, shelf id.ID, to access.Audience) error
+shelf: func (s *Service) Subscribe(b *event.Bus)
+shelf: func (s *Service) Take(ctx context.Context, v access.Viewer, entry id.ID) error
+shelf: func (s *Service) Thing(ctx context.Context, entry ref.Ref) (ref.Ref, error)
+shelf: func (s *Service) Withdraw(tx *db.Tx, thing ref.Ref) error
+shelf: func New(d *db.DB, opt Options) (*Service, error)
+shelf: func URL(entry id.ID) string
+shelf: type Entry struct
+shelf: type Entry.At time.Time
+shelf: type Entry.By access.Person
+shelf: type Entry.ID id.ID
+shelf: type Entry.Shelf id.ID
+shelf: type Entry.Take bool
+shelf: type Entry.Thing ref.Ref
+shelf: type Entry.Title string
+shelf: type Entry.URL string
+shelf: type Options struct
+shelf: type Options.Cards (ctx context.Context, v access.Viewer, things []ref.Ref) (map[ref.Ref]ref.Card, error)
+shelf: type Options.IDs *id.Source
+shelf: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+shelf: type Options.Member (ctx context.Context, person, group id.ID) (bool, error)
+shelf: type Options.Mine (ctx context.Context, v access.Viewer, thing ref.Ref) (bool, error)
+shelf: type Options.Open (ctx context.Context, v access.Viewer) ([]Shelf, error)
+shelf: type Options.Pace *pace.Limiter
+shelf: type Options.People access.People
+shelf: type Options.Shelves (ctx context.Context, v access.Viewer, shelf id.ID) (Shelf, error)
+shelf: type Options.Text (ctx context.Context, v access.Viewer, view doc.View, note ref.Ref) (Text, error)
+shelf: type Page struct
+shelf: type Page.Entries []Entry
+shelf: type Page.Next id.ID
+shelf: type Page.Shelf Shelf
+shelf: type Placed has Entry
+shelf: type Placed struct
+shelf: type Placed.On Shelf
+shelf: type Rights struct
+shelf: type Rights.Delete bool
+shelf: type Rights.Read bool
+shelf: type Rights.Write bool
+shelf: type Service struct
+shelf: type Shelf struct
+shelf: type Shelf.About string
+shelf: type Shelf.Group ref.Card
+shelf: type Shelf.ID id.ID
+shelf: type Shelf.Joined bool
+shelf: type Shelf.Name string
+shelf: type Shelf.Rights Rights
+shelf: type Text struct
+shelf: type Text.Author access.Person
+shelf: type Text.HTML string
+shelf: type Text.Saved time.Time
+tag/tagapi: const Read
+tag/tagapi: const Write
+tag/tagapi: func (a *API) Name() string
+tag/tagapi: func (a *API) Routes(m *httpx.Mux)
+tag/tagapi: func New(s *tag.Service, opt Options) *API
+tag/tagapi: type API struct
+tag/tagapi: type Found struct
+tag/tagapi: type Found.Place string
+tag/tagapi: type Found.Ref ref.Ref
+tag/tagapi: type Found.Title string
+tag/tagapi: type Found.URL string
+tag/tagapi: type Found.Write string
+tag/tagapi: type Options struct
+tag/tagapi: type Options.Find (ctx context.Context, words string, exact bool) ([]ref.Card, error)
+tag/tagapi: type Options.Follow bool
+tag/tagapi: type Options.Subject string
+tag/tagweb: func (a *Web) Button(r *http.Request, x ref.Ref) (template.HTML, error)
+tag/tagweb: func (a *Web) Name() string
+tag/tagweb: func (a *Web) Routes(m *httpx.Mux)
+tag/tagweb: func New(s *tag.Service, u *ui.UI, opt Options) (*Web, error)
+tag/tagweb: type Options struct
+tag/tagweb: type Options.Concepts (ctx context.Context, name string) ([]ref.Card, error)
+tag/tagweb: type Options.Follow bool
+tag/tagweb: type Options.Texts (r *http.Request, tag ref.Ref) (template.HTML, error)
+tag/tagweb: type Options.Write string
+tag/tagweb: type Web struct
+tag: const MaxFollows
+tag: const PageSize
+tag: func (c Concept) Heading() string
+tag: func (s *Service) Concepts(ctx context.Context, v access.Viewer) ([]Concept, error)
+tag: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+tag: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+tag: func (s *Service) Follow(ctx context.Context, v access.Viewer, x ref.Ref) error
+tag: func (s *Service) Followers(ctx context.Context, names ...ref.Ref) (list []id.ID, err error)
+tag: func (s *Service) Following(ctx context.Context, v access.Viewer) ([]ref.Card, error)
+tag: func (s *Service) Follows(ctx context.Context, v access.Viewer, x ref.Ref) (bool, error)
+tag: func (s *Service) Kinds() []ref.Kind
+tag: func (s *Service) Migrations() fs.FS
+tag: func (s *Service) Name() string
+tag: func (s *Service) Objects(ctx context.Context, v access.Viewer, about []ref.Ref, thing ref.Kind, before id.ID) (list []id.ID, next id.ID, err error)
+tag: func (s *Service) Public(ctx context.Context, v access.Viewer, about []ref.Ref, things []ref.Kind, before id.ID) (list []Use, next id.ID, err error)
+tag: func (s *Service) Recent(ctx context.Context, v access.Viewer) ([]Tag, error)
+tag: func (s *Service) Resolve(_ context.Context, _ access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+tag: func (s *Service) Subscribe(b *event.Bus)
+tag: func (s *Service) Unfollow(ctx context.Context, v access.Viewer, x ref.Ref) error
+tag: func New(d *db.DB, opt Options) (*Service, error)
+tag: func Read(name string) (ref.Ref, error)
+tag: type Concept struct
+tag: type Concept.Last time.Time
+tag: type Concept.People int
+tag: type Concept.Ref ref.Ref
+tag: type Concept.Title string
+tag: type Concept.URL string
+tag: type Options struct
+tag: type Options.Cards ref.Lookup
+tag: type Options.Linked []ref.Kind
+tag: type Options.Now () time.Time
+tag: type Options.People access.People
+tag: type Options.Things []ref.Kind
+tag: type Service struct
+tag: type Tag struct
+tag: type Tag.Last time.Time
+tag: type Tag.Name string
+tag: type Tag.People int
+tag: type Use struct
+tag: type Use.About []ref.Ref
+tag: type Use.At time.Time
+tag: type Use.Author id.ID
+tag: type Use.Thing ref.Ref
+ui: func (u *UI) Asked(r *http.Request) string
+ui: func (u *UI) Asset(name string) string
+ui: func (u *UI) ErrorPage(w http.ResponseWriter, r *http.Request, p httpx.Problem)
+ui: func (u *UI) Lang(r *http.Request) string
+ui: func (u *UI) Langs() []string
+ui: func (u *UI) Name() string
+ui: func (u *UI) Routes(m *httpx.Mux)
+ui: func (u *UI) Site() string
+ui: func (u *UI) Web(name string, files fs.FS, links ...Link) (*Web, error)
+ui: func (u *UI) Word(r *http.Request) func(kind string) string
+ui: func (u *UI) WordIn(lang string) func(kind string) string
+ui: func (web *Web) Fail(w http.ResponseWriter, r *http.Request, page string, data any, err error) error
+ui: func (web *Web) Form(r *http.Request, name string, data any) (template.HTML, error)
+ui: func (web *Web) Message(r *http.Request, err error) (text string, ok bool)
+ui: func (web *Web) Need(words ...string) error
+ui: func (web *Web) Part(r *http.Request, name string, data any) (template.HTML, error)
+ui: func (web *Web) Show(w http.ResponseWriter, r *http.Request, page string, data any) error
+ui: func (web *Web) ShowAs(w http.ResponseWriter, r *http.Request, status int, page string, data any) error
+ui: func (web *Web) Word(r *http.Request, word string) string
+ui: func IsLocalURL(to string) bool
+ui: func Local(to, other string) string
+ui: func New(opt Options) (*UI, error)
+ui: type Choice struct
+ui: type Choice.Text string
+ui: type Choice.Value string
+ui: type Editor struct
+ui: type Editor.Max int
+ui: type Editor.Name string
+ui: type Editor.Preview string
+ui: type Editor.Profile string
+ui: type Editor.Text string
+ui: type Link struct
+ui: type Link.Also []string
+ui: type Link.Count (r *http.Request) (int, error)
+ui: type Link.Foot bool
+ui: type Link.Group string
+ui: type Link.Icon string
+ui: type Link.Live string
+ui: type Link.Member bool
+ui: type Link.Menu bool
+ui: type Link.Order int
+ui: type Link.Staff bool
+ui: type Link.Top bool
+ui: type Link.URL string
+ui: type Link.Word string
+ui: type NavItem struct
+ui: type NavItem.Count int
+ui: type NavItem.Here bool
+ui: type NavItem.Icon string
+ui: type NavItem.Live string
+ui: type NavItem.Rest bool
+ui: type NavItem.Text string
+ui: type NavItem.Top bool
+ui: type NavItem.URL string
+ui: type Options struct
+ui: type Options.Concepts string
+ui: type Options.Insecure bool
+ui: type Options.Live string
+ui: type Options.Log *slog.Logger
+ui: type Options.Name string
+ui: type Options.Notice (r *http.Request) (template.HTML, error)
+ui: type Options.Now () time.Time
+ui: type Options.People (ctx context.Context, ids []id.ID) (map[id.ID]access.Person, error)
+ui: type Options.SaveLang (ctx context.Context, person id.ID, lang string) error
+ui: type Options.Shell string
+ui: type Options.SignIn string
+ui: type Options.SignOut string
+ui: type Options.Single bool
+ui: type Part interface
+ui: type Part.PartOf () string
+ui: type Problem struct
+ui: type Problem.Field string
+ui: type Problem.Text string
+ui: type Reactor func(r *http.Request, things []Thing) (map[ref.Ref]template.HTML, error)
+ui: type Thing struct
+ui: type Thing.Author id.ID
+ui: type Thing.Back string
+ui: type Thing.Helps bool
+ui: type Thing.Ref ref.Ref
+ui: type UI struct
+ui: type View struct
+ui: type View.Data any
+ui: type View.Done string
+ui: type View.Foot []NavItem
+ui: type View.Lang string
+ui: type View.Langs []Choice
+ui: type View.Live string
+ui: type View.Me access.Person
+ui: type View.Menu []NavItem
+ui: type View.Nav []NavItem
+ui: type View.Notice template.HTML
+ui: type View.Path string
+ui: type View.Problem *Problem
+ui: type View.SignIn string
+ui: type View.SignOut string
+ui: type View.Single bool
+ui: type View.Site string
+ui: type View.Tabs []NavItem
+ui: type View.Theme string
+ui: type View.Viewer access.Viewer
+ui: type Web struct
+webpush: const MaxBody
+webpush: func (c *Client) Send(ctx context.Context, m Message) error
+webpush: func (e *StatusError) Error() string
+webpush: func (k Key) Public() string
+webpush: func (k Key) Secret() string
+webpush: func (k Key) String() string
+webpush: func (q *Queue) Close(ctx context.Context) error
+webpush: func (q *Queue) Send(_ context.Context, m Message) error
+webpush: func (s Subscription) Check() error
+webpush: func New(subject string) *Client
+webpush: func NewKey() (Key, error)
+webpush: func NewQueue(to Sender, log *slog.Logger) *Queue
+webpush: func ParseKey(secret string) (Key, error)
+webpush: type Client struct
+webpush: type Client.HTTP *http.Client
+webpush: type Key struct
+webpush: type Message struct
+webpush: type Message.Body []byte
+webpush: type Message.Gone ()
+webpush: type Message.Key Key
+webpush: type Message.TTL time.Duration
+webpush: type Message.To Subscription
+webpush: type Message.Topic string
+webpush: type Queue struct
+webpush: type Sender interface
+webpush: type Sender.Send (ctx context.Context, m Message) error
+webpush: type StatusError struct
+webpush: type StatusError.After time.Duration
+webpush: type StatusError.Code int
+webpush: type Subscription struct
+webpush: type Subscription.Auth string
+webpush: type Subscription.Endpoint string
+webpush: type Subscription.P256dh string
+webpush: var ErrFull
+webpush: var ErrGone
+webpush: var ErrService

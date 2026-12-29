@@ -20,11 +20,16 @@ type object = map[string]any
 // OpenAPI returns the OpenAPI 3.1 document of the JSON routes. It comes from the Go types, so it cannot differ from the code.
 func (m *Mux) OpenAPI(title, version string) ([]byte, error) {
 	s := &schemas{done: map[string]object{}, types: map[string]reflect.Type{}}
-	paths := object{}
+	paths, ids := object{}, map[string]bool{}
 	for _, r := range m.routes {
 		if !r.json {
 			continue
 		}
+		id := operationID(r)
+		if ids[id] {
+			return nil, fmt.Errorf("httpx: two routes have the name %s", id)
+		}
+		ids[id] = true
 		path := strings.ReplaceAll(strings.ReplaceAll(r.path, "...}", "}"), "{$}", "")
 		p, ok := paths[path].(object)
 		if !ok {
@@ -47,8 +52,16 @@ func (m *Mux) OpenAPI(title, version string) ([]byte, error) {
 	return json.Marshal(doc, json.Deterministic(true), jsontext.WithIndent("  "))
 }
 
+var root = regexp.MustCompile(`^/api/v\d+/`)
+
+// operationID returns "get_posts_id_talk" for GET /api/v1/posts/{id}/talk. Programs that write a client from the document name their functions so.
+func operationID(r *route) string {
+	path := notName.ReplaceAllString(root.ReplaceAllString(r.path, "/"), "_")
+	return strings.ToLower(r.method) + "_" + strings.Trim(path, "_")
+}
+
 func (s *schemas) operation(r *route) object {
-	op := object{}
+	op := object{"operationId": operationID(r)}
 	if r.summary != "" {
 		op["summary"] = r.summary
 	}
@@ -67,7 +80,7 @@ func (s *schemas) operation(r *route) object {
 		op["parameters"] = params
 	}
 	if r.bind.body {
-		op["requestBody"] = object{"required": true, "content": object{"application/json": object{"schema": s.of(r.req)}}}
+		op["requestBody"] = object{"required": true, "content": object{"application/json": object{"schema": (&schemas{request: true}).of(r.req)}}}
 	}
 	if raw := r.bind.raw; raw != nil {
 		op["requestBody"] = object{"required": true, "content": object{raw.name: object{"schema": object{"type": "string", "format": "binary"}}}}
@@ -83,6 +96,9 @@ func (s *schemas) operation(r *route) object {
 type schemas struct {
 	done  map[string]object
 	types map[string]reflect.Type
+	// request is for the body of a request. The caller can leave out each member, so none is required, and the types stand in the place where they are used, because the same type in an answer has all its members.
+	request bool
+	open    []reflect.Type
 }
 
 var (
@@ -96,6 +112,9 @@ func isText(t reflect.Type) bool {
 }
 
 func (s *schemas) of(t reflect.Type) object {
+	if t.Kind() == reflect.Pointer {
+		return s.of(t.Elem())
+	}
 	switch {
 	case t == timeType:
 		return object{"type": "string", "format": "date-time"}
@@ -105,8 +124,6 @@ func (s *schemas) of(t reflect.Type) object {
 		return object{"type": "string"}
 	}
 	switch t.Kind() {
-	case reflect.Pointer:
-		return s.of(t.Elem())
 	case reflect.String:
 		return object{"type": "string"}
 	case reflect.Bool:
@@ -123,7 +140,14 @@ func (s *schemas) of(t reflect.Type) object {
 	case reflect.Map:
 		return object{"type": "object", "additionalProperties": s.of(t.Elem())}
 	case reflect.Struct:
-		if t.Name() == "" {
+		if s.request {
+			if slices.Contains(s.open, t) {
+				return object{"type": "object"}
+			}
+			s.open = append(s.open, t)
+			defer func() { s.open = s.open[:len(s.open)-1] }()
+		}
+		if s.request || t.Name() == "" {
 			return s.fields(t)
 		}
 		name := s.name(t)
@@ -137,26 +161,29 @@ func (s *schemas) of(t reflect.Type) object {
 }
 
 var notName = regexp.MustCompile(`[^A-Za-z0-9]+`)
-var pathOf = regexp.MustCompile(`[\w./-]*\.`)
+var folders = regexp.MustCompile(`[\w.-]+/`)
 
-// name returns "Note" for note.Note, and "note.Note" for a second type with the same name.
+// name returns "note_Note" for note.Note, and only "Problem" for a type of this package. The name has the package always, so a new type cannot change the name of an old one.
 func (s *schemas) name(t reflect.Type) string {
-	short := strings.Trim(notName.ReplaceAllString(pathOf.ReplaceAllString(t.Name(), ""), "_"), "_")
-	for _, n := range []string{short, notName.ReplaceAllString(t.String(), "_")} {
-		if old, ok := s.types[n]; !ok || old == t {
-			s.types[n] = t
-			return n
-		}
+	n := strings.TrimPrefix(folders.ReplaceAllString(t.String(), ""), "httpx.")
+	n = strings.Trim(notName.ReplaceAllString(n, "_"), "_")
+	if old, ok := s.types[n]; ok && old != t {
+		panic(fmt.Sprintf("httpx: two types have the name %s", n))
 	}
-	panic(fmt.Sprintf("httpx: two types have the name %s", t))
+	s.types[n] = t
+	return n
 }
 
 func (s *schemas) fields(t reflect.Type) object {
 	props, need := object{}, []string{}
 	for _, f := range jsonFields(t) {
 		props[f.name] = s.of(f.t)
-		if !f.optional {
-			need = append(need, f.name)
+		if s.request || f.optional {
+			continue
+		}
+		need = append(need, f.name)
+		if f.t.Kind() == reflect.Pointer {
+			props[f.name] = object{"anyOf": []object{s.of(f.t), {"type": "null"}}}
 		}
 	}
 	o := object{"type": "object", "properties": props}

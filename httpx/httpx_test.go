@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -246,6 +247,7 @@ type tree struct {
 	Name string            `json:"name"`
 	Kids []tree            `json:"kids,omitzero"`
 	More map[string]*saved `json:"more"`
+	Last *saved            `json:"last"`
 }
 
 func TestOpenAPI(t *testing.T) {
@@ -272,10 +274,23 @@ func TestOpenAPI(t *testing.T) {
 	if n := len(d.Paths["/api/v1/notes/{id}"]["patch"]["parameters"].([]any)); n != 3 {
 		t.Errorf("%d parameters, want 3", n)
 	}
-	for _, name := range []string{"Problem", "saveReq", "saved", "tree", "List_tree"} {
+	if name := d.Paths["/api/v1/notes/{id}"]["patch"]["operationId"]; name != "patch_notes_id" {
+		t.Errorf("the name of the operation is %v", name)
+	}
+	for _, name := range []string{"Problem", "httpx_test_saved", "httpx_test_tree", "List_httpx_test_tree"} {
 		if d.Components.Schemas[name] == nil {
 			t.Errorf("no schema for %s: %s", name, b)
 		}
+	}
+	if last := fmt.Sprint(d.Components.Schemas["httpx_test_tree"]["properties"].(map[string]any)["last"]); !strings.Contains(last, "null") {
+		t.Errorf("last can be null, and the document says %s", last)
+	}
+	// The caller can leave out each member of a request, so the document does not call one of them required.
+	if d.Components.Schemas["httpx_test_saveReq"] != nil || strings.Contains(fmt.Sprint(d.Paths["/api/v1/notes/{id}"]["patch"]["requestBody"]), "required:[") {
+		t.Errorf("the body of the request is wrong: %s", b)
+	}
+	if _, found := d.Components.Schemas["httpx_test_saved"]["required"]; !found {
+		t.Errorf("the answer has no required member: %s", b)
 	}
 }
 
