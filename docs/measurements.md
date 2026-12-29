@@ -166,6 +166,25 @@ The first run of this test found faults that the other tests did not find. On Po
 
 This test does not show what a quiet machine can do, or a server with the database on another machine. Run it on your own Linux machine with `LEARN3_MEASURE=30s go test -v -run TestLoad ./cmd/learn3`. The program must be allowed to open more than 10,000 files. For Postgres, set `LEARN3_TEST_POSTGRES` to the address of a server for tests.
 
+## The crash test
+
+A server can stop at any moment, for example when the memory is full. After that, each text that it accepted must be there one time, and each part of learn3 must have heard of it.
+
+The test starts the real program and lets four people write posts and messages through the API, one after the other without a long pause. 0.05 to 2 seconds after each start it kills the server and starts it again. A person who got no answer sends the same request again, with a key that says it is the same. After 5 minutes the test looks at the database. Each accepted text must be there one time, and no text two times. Each text must have its event, and each post must be in the search. Each reply must be counted, and its person must have a line in the notifications. Then the next round begins with a new database.
+
+We ran it for 8 hours with each database, both at the same time on a machine with 4 cores that also did other work. The program was version 0.6.7.
+
+| Database | Rounds | Kills | Posts | Messages |
+| --- | --- | --- | --- | --- |
+| SQLite | 96 | 9,334 | 329,255 | 329,422 |
+| Postgres 18 | 96 | 9,700 | 89,978 | 90,149 |
+
+No text was lost, no text was there two times, and no event was left out. The file of SQLite passed its own check after each round. The same test then ran for 30 minutes with each database and the code of version 0.7.0, with 1,084 kills and the same result.
+
+The first long run was not so good. Postgres sends the rows of an answer one after the other, and an error can come after the first rows. learn3 did not look for such a late error in one place, so a busy chat could refuse a message with an error of the server. Version 0.6.7 has the repair.
+
+This test kills the program and not the machine. It does not show what happens when the power goes off, because then the disk and the file system also have a part in it. Run it with `LEARN3_CRASH=8h go test -v -timeout 24h -run TestCrash ./cmd/learn3`. The normal tests run a short form of it.
+
 ## Run them yourself
 
 Each goal for speed has a test in the repository. We run them by hand before each minor version. They do not run on the machines of GitHub, because the speed of those changes from run to run. `LEARN3_TEST_POSTGRES` is the address of a Postgres server for tests. Without it, only SQLite is measured. `math.pack` is a pack of a complete subject, with its full path.
