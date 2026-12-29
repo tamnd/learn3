@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.6.7 (2026-12-29)
+
+A person can report a message in a chat to the moderators of the site.
+
+This version also repairs a fault on Postgres. A chat with many writers could refuse a message with an error of the server. An update is a good idea when your site uses Postgres and has groups. On SQLite, a site with many people is faster than before.
+
+Run `learn3 migrate` after the update, because the table of the messages has a new column.
+
 ### Added
 
 - Reports of messages. A person can report a message in a chat, in a conversation, or in a request from a person whom they do not know. The moderators of the site see this one message and can hide or delete it. Run `learn3 migrate` after the update.
