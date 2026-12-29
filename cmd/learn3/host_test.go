@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -69,6 +70,18 @@ func TestSettingsFile(t *testing.T) {
 		_, got := read(in, nil)
 		has(t, got, want)
 	}
+}
+
+func TestSettingsWithoutRights(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("this user can read each file")
+	}
+	t.Chdir(t.TempDir())
+	put(t, settingsFile, "")
+	if err := os.Chmod(settingsFile, 0); err != nil {
+		t.Fatal(err)
+	}
+	has(t, command(t, "", "doctor"), "permission denied", "name the file with --config")
 }
 
 func TestInit(t *testing.T) {

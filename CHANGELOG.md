@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Added
 
+- The guide `docs/start.md` installs a site on a server in 15 minutes, with HTTPS, a backup and an update.
+- The guide `docs/library.md` puts one feature into your own Go program with your own accounts. The program `examples/notes` shows it with the notes.
 - The page `docs/versions.md` says which names of the Go packages, of the API and of the program stay the same from version 1.0. Lists of these names are in the repository, and a test compares them with the code.
 - Each operation in the OpenAPI document has a name, as `get_posts_id_talk`. A program that writes a client from the document uses it.
 
@@ -21,6 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - A screen reader now says the name of the person at the button that opens the menu. The list of concepts and the help beside a text have a place among the parts of the page.
 - A link in a line of small grey text is now dark and stronger, because the colour alone was hard to see. Small links beside each other are larger, so a finger finds them.
 - The page to write a note showed an empty grey box beside the button Done.
+- A command that you start in a folder without the right to read it, as with `sudo -u learn3`, now says how to name the settings file.
+- The commands in `docs/run.md` to install the service did not work for a user who is not root.
 
 ## 0.6.7 (2026-12-29)
 

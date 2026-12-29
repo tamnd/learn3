@@ -110,6 +110,9 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 	switch {
 	case err == nil:
 		s.found = true
+	case !must && errors.Is(err, fs.ErrPermission):
+		// The person did not name a file, so it is the folder of the terminal that is wrong, as after "sudo -u learn3".
+		return s, fmt.Errorf("%w. Run the command in a folder that this user can read, or name the file with --config", err)
 	case must || !errors.Is(err, fs.ErrNotExist):
 		return s, err
 	}
