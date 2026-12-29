@@ -68,6 +68,9 @@ type Range struct {
 	After  id.ID // newer than this one
 	At     id.ID // some before this one, this one and some after it
 	Only   id.ID // only this one, or nothing when it is not there any more
+
+	// Seen says that the viewer sees the messages now, as with Read. It has no effect when there are none.
+	Seen bool
 }
 
 // Talk is a part of the messages, the oldest one first.
@@ -296,11 +299,21 @@ func (s *Service) shorts(ctx context.Context, ids []id.ID, n int, floor id.ID, h
 
 // Messages returns messages of one topic.
 func (s *Service) Messages(ctx context.Context, v access.Viewer, topic id.ID, r Range) (Talk, error) {
-	p, t, err := s.find(ctx, v, topic)
-	if err != nil {
-		return Talk{}, err
+	var out Talk
+	var t topicRow
+	err := s.db.Snapshot(ctx, func(ctx context.Context) error {
+		p, row, err := s.find(ctx, v, topic)
+		if err != nil {
+			return err
+		}
+		t = row
+		out, err = s.talk(ctx, v, p, "m.topic = ?", t.ID, r)
+		return err
+	})
+	if n := len(out.Messages); err == nil && r.Seen && n > 0 {
+		err = s.saw(ctx, v, out.Place, t, out.Messages[n-1].ID)
 	}
-	return s.talk(ctx, v, p, "m.topic = ?", t.ID, r)
+	return out, err
 }
 
 // All returns messages of a space, from all its topics.
@@ -460,8 +473,15 @@ func (s *Service) FirstUnread(ctx context.Context, v access.Viewer, topic id.ID)
 // Read says that the viewer read a topic up to a message. It never goes back.
 func (s *Service) Read(ctx context.Context, v access.Viewer, topic, last id.ID) error {
 	p, t, err := s.find(ctx, v, topic)
-	if err != nil || p.Since == 0 {
+	if err != nil {
 		return err
+	}
+	return s.saw(ctx, v, p, t, last)
+}
+
+func (s *Service) saw(ctx context.Context, v access.Viewer, p Place, t topicRow, last id.ID) error {
+	if p.Since == 0 {
+		return nil // a person who only looks
 	}
 	last = min(last, t.Last)
 	var seen []id.ID

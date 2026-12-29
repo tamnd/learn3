@@ -249,6 +249,43 @@ func TestErrors(t *testing.T) {
 	})
 }
 
+// TestBusy writes many events in a short time. The reader gets the first one at once and the others together, and none of them waits long.
+func TestBusy(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := dbtest.SQLite(t, event.Migrations)
+		b := event.NewBus(d, quiet)
+		var late []time.Duration
+		var at []time.Time
+		b.On("all", nil, func(_ context.Context, e event.Event) error {
+			late, at = append(late, time.Since(e.At)), append(at, time.Now())
+			return nil
+		})
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() { _ = b.Run(ctx); close(done) }()
+		time.Sleep(time.Second)
+		for range 100 {
+			add(t, d, "a")
+			time.Sleep(10 * time.Millisecond)
+		}
+		time.Sleep(time.Second)
+		cancel()
+		<-done
+		if len(late) != 100 {
+			t.Fatalf("the reader got %d events, want 100", len(late))
+		}
+		if late[0] > 5*time.Millisecond {
+			t.Errorf("the first event waited %v", late[0])
+		}
+		if most := slices.Max(late); most > 110*time.Millisecond {
+			t.Errorf("an event waited %v", most)
+		}
+		if looks := len(slices.Compact(at)); looks > 15 {
+			t.Errorf("the reader looked %d times for the events of one second", looks)
+		}
+	})
+}
+
 func TestDrainSaysError(t *testing.T) {
 	d := dbtest.SQLite(t, event.Migrations)
 	b := event.NewBus(d, quiet)

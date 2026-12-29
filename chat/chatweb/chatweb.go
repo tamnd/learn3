@@ -481,14 +481,10 @@ func (a *Web) since(w http.ResponseWriter, r *http.Request) error {
 	if only := asked(r, "only"); only != 0 {
 		part = chat.Range{Only: only}
 	}
+	part.Seen = r.URL.Query().Has("seen")
 	talk, err := a.s.Messages(r.Context(), viewer(r), x, part)
 	if err != nil {
 		return err
-	}
-	if n := len(talk.Messages); n > 0 && r.URL.Query().Has("seen") {
-		if err := a.s.Read(r.Context(), viewer(r), x, talk.Messages[n-1].ID); err != nil {
-			return err
-		}
 	}
 	list, err := a.items(r, talk.Place, talk.Messages, 0, r.URL.Query().Has("answer"))
 	if err != nil {

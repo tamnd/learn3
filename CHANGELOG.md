@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Changed
+
+- A busy site is faster. A request needs fewer connections to the database, and on SQLite the site keeps its prepared statements. When a chat has many messages, the site handles several of them together.
+- In the Go package `chat`, the size of a channel is now in `Place.Crowd`, and `Options.Crowd` is gone.
+
+### Fixed
+
+- On Postgres, a busy chat could refuse a message with an error of the server, and all messages waited for each other. Now the signals to the open pages go out after the message is saved, and a write that the database stopped three times runs alone.
+- In a very busy chat, an open page could miss a message until the next time it opened, because the message had an older id than one that was already there.
+
 ## 0.6.6 (2026-12-29)
 
 A chat shows who else has it open and who writes a message, and a program can write messages to a channel of a group. The page about groups in the folder `docs` tells you how to switch the first off for yourself, and how to make a webhook.

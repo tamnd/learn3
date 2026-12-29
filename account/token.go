@@ -103,7 +103,7 @@ func (s *Service) OpenToken(ctx context.Context, secret string) (v access.Viewer
 		Seen          time.Time
 	}
 	var r row
-	err = s.db.Read(ctx, func(tx *db.Tx) error {
+	err = s.view(ctx, &v, func(tx *db.Tx) error {
 		list, err := tx.All[row]("SELECT t.id AS token, u.id AS person, u.lang, t.scopes, t.seen FROM account_token t JOIN account_user u ON u.id = t.person WHERE t.hash = ? AND t.ends > ? AND "+visible, tokenHash(secret), s.now())
 		if err != nil {
 			return err
@@ -124,5 +124,5 @@ func (s *Service) OpenToken(ctx context.Context, secret string) (v access.Viewer
 			return access.Viewer{}, err
 		}
 	}
-	return s.spaces(ctx, v)
+	return v, nil
 }
