@@ -76,6 +76,8 @@ A function in `Read` or `Write` never starts another transaction, also not throu
 
 A page often asks several services for one answer. `Snapshot` gives them a context with one read transaction. Each `Read` with this context uses it, so all of them see the same state and need one connection. A `Write` in it is an error, because the reads would not see its change.
 
+The handler of the app does something similar for each `GET` request, with `Share`. All services that make one page read in one transaction, and it ends when the first bytes of the answer go out, so a slow client or an open stream does not keep a connection. A `Write` is allowed here: it ends the transaction, and the next `Read` starts a new one and sees the change. The transaction also keeps small answers, because several services ask the same question for one page, as "is this person in this group". The state in a transaction does not change, so the answer cannot be old.
+
 `Exec` runs one statement that writes, without a transaction around it. It is for a statement that has its whole condition in itself. The readers of events save their places with it, so on Postgres they never stop the transactions of people.
 
 On Postgres two transactions of `Write` can stop each other when they touch the same page of an index, also when they have nothing in common. The database then stops one of them, and `Write` runs it again. After three such tries the transaction runs alone in its process and the others wait for it.

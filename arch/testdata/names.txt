@@ -771,6 +771,7 @@ db: func (d *DB) Notify(name string)
 db: func (d *DB) Pending(ctx context.Context, sets ...Set) ([]Applied, error)
 db: func (d *DB) Ping(ctx context.Context) error
 db: func (d *DB) Read(ctx context.Context, fn func(*Tx) error) error
+db: func (d *DB) Share(ctx context.Context) (shared context.Context, done func())
 db: func (d *DB) Snapshot(ctx context.Context, fn func(context.Context) error) error
 db: func (d *DB) Strict()
 db: func (d *DB) Tell(name, text string) error
@@ -1798,6 +1799,7 @@ httpx: type Options.Limit *Limiter
 httpx: type Options.Log *slog.Logger
 httpx: type Options.MaxBody int64
 httpx: type Options.Proxies []netip.Prefix
+httpx: type Options.Share (ctx context.Context) (shared context.Context, done func())
 httpx: type Problem struct
 httpx: type Problem.Err error
 httpx: type Problem.Field string

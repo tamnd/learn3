@@ -121,6 +121,9 @@ func New(cfg Config, features ...Feature) (*App, error) {
 	if cfg.Version == "" {
 		cfg.Version = "dev"
 	}
+	if cfg.HTTP.Share == nil {
+		cfg.HTTP.Share = cfg.DB.Share
+	}
 	a := &App{
 		cfg:      cfg,
 		features: features,
