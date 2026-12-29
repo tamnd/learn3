@@ -704,8 +704,8 @@ func TestErase(t *testing.T) {
 		w.topics(lan, "Trace 1 0 lan: Hello", "Rank 1 0 lan: Answer")
 		_, err := w.Get(w.ctx, as(lan), a.ID)
 		w.kind(errs.NotFound, err)
-		if m := w.say(lan, "Mine", "Again"); m.Topic != own.Topic {
-			t.Error("the name of an empty topic starts a second one")
+		if m := w.say(lan, "Mine", "Again"); m.Topic == own.Topic {
+			t.Error("a topic with no message of others is still there")
 		}
 		w.ok(w.d.Read(w.ctx, func(tx *db.Tx) error {
 			n, err := tx.One[int]("SELECT (SELECT COUNT(*) FROM chat_message WHERE author = ?) + (SELECT COUNT(*) FROM chat_topic WHERE author = ?) + (SELECT COUNT(*) FROM chat_read WHERE person = ?)", kim, kim, kim)
@@ -834,5 +834,37 @@ func TestRead(t *testing.T) {
 		has(c, true)
 		w.ok(w.ReadAll(w.ctx, as(lan), talk))
 		hears()
+	})
+}
+
+// TestEraseTopics looks at the names of topics, which are texts of the person who started them.
+func TestEraseTopics(t *testing.T) {
+	each(t, func(w *world) {
+		w.may(kim, staff)
+		alone := w.say(kim, "Alone", "Hello")
+		w.ok(w.ReadAll(w.ctx, as(lan), talk))
+		answered := w.say(kim, "Answered", "Hello")
+		other := w.send(lan, Draft{Topic: answered.Topic, Text: "Hi", Reply: answered.ID})
+		shared := w.say(kim, "Shared", "Hello")
+		w.send(lan, Draft{Topic: shared.Topic, Text: "Hi"})
+		moved := w.say(kim, "Moved", "Hello")
+		w.send(lan, Draft{Topic: moved.Topic, Text: "Hi"})
+		w.move(kim, moved, Move{Topic: shared.Topic, What: Later})
+		w.ok(w.Delete(w.ctx, as(lan), other.ID))
+
+		w.gone[kim] = true
+		w.ok(w.d.Write(w.ctx, func(tx *db.Tx) error { return w.Erase(tx, kim) }))
+		w.reads(lan, moved.Topic, "lan: Hi, lan: Hi")
+		for _, m := range []Message{alone, answered} {
+			_, err := w.Topic(w.ctx, as(lan), m.Topic)
+			w.kind(errs.NotFound, err)
+		}
+		w.ok(w.d.Read(w.ctx, func(tx *db.Tx) error {
+			names, err := tx.All[string]("SELECT name || ' ' || mark FROM chat_topic WHERE name <> '' UNION ALL SELECT 'read' FROM chat_read WHERE topic NOT IN (SELECT id FROM chat_topic)")
+			if len(names) != 1 || names[0] != "Shared name:shared" {
+				t.Errorf("%q is left", names)
+			}
+			return err
+		}))
 	})
 }

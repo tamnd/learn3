@@ -52,6 +52,16 @@ There are more fuzz tests for the notes that a person imports, for references, f
 
 The address of a push service comes from the browser of a person. `webpush/client.go` accepts only known services, does not connect to a private address, and does not follow a redirect. A webhook only receives messages, and learn3 does not call other sites for a link in a text.
 
+## When a person leaves
+
+A deleted account is hidden for 14 days, and the person can come back in this time. Then each feature deletes the data of the person, all in one transaction. The tests `TestEraseMember` and `TestEraseOwner` in `full` make something of each kind, delete the account, and search all columns of all tables for the id, the name and the texts of the person. This is what stays:
+
+- The log of events has the id of the person until it deletes the events, which is after 90 days. The names of concepts in these events can be words from a private note, and the work of the night takes them out when an event is older than one day.
+- A case of the moderators has the ids, without the texts, for one year.
+- A group with other members goes on. It keeps the names of its channels, meetings and paths, and a topic of a chat keeps its name while others have messages in it.
+- The user name stays closed for one year as a hash, so nobody can take the place of the person.
+- A backup has everything until you delete it.
+
 ## What learn3 does not do
 
 - It does not set `Strict-Transport-Security`. Set it in the proxy that has the certificate.

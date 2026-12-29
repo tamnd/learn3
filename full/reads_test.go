@@ -50,7 +50,7 @@ func TestReadsChangeNothing(t *testing.T) {
 	e := new(ears)
 	withDB(t, full.Options{NoLimits: true, URL: "https://learn.example", Mail: box, Push: new(pushtest.Box), More: []learn3.Feature{e}}, func(t *testing.T, d *db.DB, site *full.Site, _ string) {
 		install(t, site)
-		s := &things{pageTimes: enterAll(t, site)}
+		s := &things{pageTimes: enterAll(t, site), wrote: map[string][]string{}}
 		s.fill(box, path.Base(t.Name())+"@example.org")
 		hears(t, site)
 		for _, m := range regexp.MustCompile(`/moderation/cases/(\w+)`).FindAllStringSubmatch(s.request("kim", "GET", "/moderation/queue", "").Body.String(), -1) {
@@ -68,7 +68,7 @@ func TestReadsChangeNothing(t *testing.T) {
 				routes = append(routes, address)
 			}
 		}
-		state := tables(t, d)
+		state := tables(t, d, marks)
 		before := state()
 		for some := range slices.Chunk(routes, step) {
 			for _, address := range some {
@@ -98,6 +98,7 @@ type things struct {
 	ids   []string
 	known map[string][]string // what fits in a part of a pattern that has no id
 	asked map[string]string   // the parameters of the routes that need one
+	wrote map[string][]string // the texts that each person sent
 }
 
 // people has the ones who open each page. The last one is a visitor.
@@ -184,6 +185,11 @@ func (s *things) do(who, route string, in any) map[string]any {
 			s.t.Fatal(err)
 		}
 		body = string(b)
+		for name, v := range in.(fields) {
+			if text, ok := v.(string); ok && slices.Contains([]string{"text", "title", "name"}, name) {
+				s.wrote[who] = append(s.wrote[who], text)
+			}
+		}
 	}
 	return s.answer(route, s.request(who, method, "/api/v1"+address, body))
 }
@@ -259,7 +265,7 @@ func (s *things) fill(box *mailtest.Box, me string) {
 	step := fmt.Sprint(way["steps"].([]any)[0].(fields)["id"])
 	attempt := map[string]string{}
 	for _, who := range []string{"kim", "lan"} {
-		attempt[who] = id(s.do(who, "POST /practice", fields{"exercise": exercise, "text": "Let $x = 1$.\n\nThen $y = 2$.", "do": "compare"}))
+		attempt[who] = id(s.do(who, "POST /practice", fields{"exercise": exercise, "text": "Let $x = 1$, says " + who + ".\n\nThen $y = 2$.", "do": "compare"}))
 		s.do(who, "PUT /practice/"+attempt[who]+"/verdict", fields{"verdict": "right"})
 	}
 	s.do("kim", "POST /review/cards", fields{"sources": []string{theorem}})
@@ -319,8 +325,8 @@ func (s *things) send(who, route, kind string, data []byte) map[string]any {
 	return s.answer(route, w)
 }
 
-// tables returns a function that reads all rows of all tables, without the marks.
-func tables(t *testing.T, d *db.DB) func() map[string][]string {
+// tables returns a function that reads all rows of all tables. Each row is one text with the names of its columns. The columns in without are left out, and a star is the whole table.
+func tables(t *testing.T, d *db.DB, without map[string]string) func() map[string][]string {
 	t.Helper()
 	find := "SELECT table_name || ' ' || column_name FROM information_schema.columns WHERE table_schema = current_schema() ORDER BY table_name, ordinal_position"
 	if d.Dialect().Name() == "sqlite" {
@@ -339,13 +345,13 @@ func tables(t *testing.T, d *db.DB) func() map[string][]string {
 	columns := map[string][]string{}
 	for _, line := range all(find) {
 		name, column, _ := strings.Cut(line, " ")
-		if free := marks[name]; free != "*" && !slices.Contains(strings.Fields(free), column) {
-			columns[name] = append(columns[name], fmt.Sprintf(`COALESCE(CAST("%s" AS TEXT), 'NULL')`, column))
+		if free := without[name]; free != "*" && !slices.Contains(strings.Fields(free), column) {
+			columns[name] = append(columns[name], fmt.Sprintf(`'%s=' || COALESCE(CAST("%s" AS TEXT), 'NULL')`, column, column))
 		}
 	}
 	var parts []string
 	for _, name := range slices.Sorted(maps.Keys(columns)) {
-		parts = append(parts, fmt.Sprintf(`SELECT '%s ' || %s FROM "%s"`, name, strings.Join(columns[name], " || ', ' || "), name))
+		parts = append(parts, fmt.Sprintf(`SELECT '%s ' || %s FROM "%s"`, name, strings.Join(columns[name], ` || ' | ' || `), name))
 	}
 	query := strings.Join(parts, " UNION ALL ")
 	return func() map[string][]string {

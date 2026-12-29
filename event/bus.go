@@ -363,3 +363,8 @@ func (b *Bus) Clean(ctx context.Context, before time.Time) (n int64, err error) 
 	})
 	return n, err
 }
+
+// Forget takes the concepts out of the events before a time whose author deleted the account, because the name of a concept can be words from a private note. The readers need the concepts, so the time must be some hours ago. A failed event keeps them until it is done.
+func (b *Bus) Forget(ctx context.Context, before time.Time) (int64, error) {
+	return b.db.Exec(ctx, "UPDATE event SET about = '' WHERE about <> '' AND at < ? AND author IN (SELECT author FROM event WHERE kind = 'account.erased') AND seq NOT IN (SELECT seq FROM event_failed)", before)
+}
