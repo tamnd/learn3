@@ -34,6 +34,9 @@ var raced bool
 //
 // The rules of one row are the same on both databases, which access.TestWhereIsCanRead checks. This test looks for a page that forgets to ask them, so SQLite is enough.
 func TestNobodyReadsMore(t *testing.T) {
+	if raced {
+		t.Skip("the race detector needs some minutes for all these pages, and this test is not about work at the same time")
+	}
 	box := new(mailtest.Box)
 	e := new(ears)
 	withDB(t, full.Options{NoLimits: true, URL: "https://learn.example", Mail: box, Push: new(pushtest.Box), More: []learn3.Feature{e}}, func(t *testing.T, d *db.DB, site *full.Site, _ string) {
@@ -63,14 +66,6 @@ func TestNobodyReadsMore(t *testing.T) {
 			for _, q := range s.queries() {
 				pages = append(pages, address+"?"+q)
 			}
-		}
-
-		if raced { // the race detector needs some minutes for all of them, and it is here for the work at the same time
-			some := pages[:0]
-			for i := 0; i < len(pages); i += 10 {
-				some = append(some, pages[i])
-			}
-			pages = some
 		}
 
 		type hit struct{ word, who string }
@@ -113,7 +108,7 @@ func TestNobodyReadsMore(t *testing.T) {
 				if page != "" && !may {
 					t.Errorf("%q finds %s on %s", who, word, page)
 				}
-				if page == "" && may && !raced {
+				if page == "" && may {
 					t.Errorf("%q does not find %s on any page", who, word)
 				}
 			}

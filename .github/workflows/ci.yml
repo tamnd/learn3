@@ -53,8 +53,13 @@ jobs:
         run: go test -shuffle=on ./...
 
   race:
+    name: race (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [full, others]
     permissions:
       contents: read
     services:
@@ -77,7 +82,13 @@ jobs:
       - name: test on SQLite and Postgres with the race detector
         env:
           LEARN3_TEST_POSTGRES: postgres://postgres:learn3@127.0.0.1:5432/postgres?sslmode=disable
-        run: go test -race -shuffle=on -covermode=atomic -coverprofile=cover.out ./...
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in
+          full) go list ./full ;;
+          others) go list ./... | grep -v '/full$' ;;
+          esac > packages.txt
+          xargs go test -race -shuffle=on -timeout 15m -covermode=atomic -coverprofile=cover.out < packages.txt
       - name: coverage
         run: go tool cover -func=cover.out | tail -n 1 | tee -a "$GITHUB_STEP_SUMMARY"
 
