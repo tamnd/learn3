@@ -47,7 +47,7 @@ func TestNobodyReadsMore(t *testing.T) {
 		s := &secrets{things: &things{pageTimes: enterAll(t, site), wrote: map[string][]string{}}, readers: map[string]string{}}
 		s.hide(box)
 		hears(t, site)
-		for _, m := range regexp.MustCompile(`/moderation/cases/(\w+)`).FindAllStringSubmatch(s.read("kim", "/moderation/queue"), -1) {
+		for _, m := range regexp.MustCompile(`/moderation/cases/(\w+)`).FindAllStringSubmatch(s.request("kim", "GET", "/moderation/queue", "").Body.String(), -1) {
 			s.ids = append(s.ids, m[1])
 		}
 
@@ -76,10 +76,15 @@ func TestNobodyReadsMore(t *testing.T) {
 		for range 8 {
 			wg.Go(func() {
 				for page := range work {
+					_, visitor := s.read("", page)
 					for _, who := range people {
-						text := s.read(who, page)
+						h, text := s.read(who, page)
+						if c := h.Get("Cache-Control"); text != visitor && !strings.Contains(c, "private") && !strings.Contains(c, "no-store") {
+							t.Errorf("%q gets another answer than a visitor on %s, and a cache may keep it: %q", who, page, c)
+						}
+						where := fmt.Sprint(h)
 						for word := range s.readers {
-							if strings.Contains(text, word) {
+							if strings.Contains(text, word) || strings.Contains(where, word) {
 								lock.Lock()
 								if h := (hit{word, who}); found[h] == "" || len(page) < len(found[h]) {
 									found[h] = page
@@ -280,8 +285,11 @@ func (s *secrets) queries() (list []string) {
 	return append(list, "q=knot", "q=knot&page=2", "bin=1", "which=public", "which=mine", "past=true", "name=knot", "words=knot")
 }
 
-// read returns the text of a page, also when the page is an error, and the texts of the files in a zip file.
-func (s *secrets) read(who, page string) string {
+// requestName is the name of one request, which is in each error of the API.
+var requestName = regexp.MustCompile(`"request":"\w+"`)
+
+// read returns the headers and the text of a page, also when the page is an error. The text has the headers too, and the texts of the files in a zip file.
+func (s *secrets) read(who, page string) (http.Header, string) {
 	r := httptest.NewRequestWithContext(s.t.Context(), http.MethodGet, page, nil)
 	if who != "" {
 		r.Header.Set("Authorization", "Bearer "+s.tokens[who])
@@ -292,22 +300,21 @@ func (s *secrets) read(who, page string) string {
 		s.t.Errorf("%s gives %d", page, w.Code)
 	}
 	body := w.Body.Bytes()
-	text := fmt.Sprint(w.Header(), " ", string(body))
-	if !bytes.HasPrefix(body, []byte("PK")) {
-		return text
-	}
-	z, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
-	if err != nil {
-		s.t.Errorf("%s: %v", page, err)
-		return text
-	}
-	for _, f := range z.File {
-		text += " " + f.Name
-		if in, err := f.Open(); err == nil {
-			b, _ := io.ReadAll(in)
-			text += " " + string(b)
-			in.Close()
+	text := fmt.Sprint(w.Code, " ", requestName.ReplaceAllString(string(body), ""))
+	if bytes.HasPrefix(body, []byte("PK")) {
+		z, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+		if err != nil {
+			s.t.Errorf("%s: %v", page, err)
+			return w.Header(), text
+		}
+		for _, f := range z.File {
+			text += " " + f.Name
+			if in, err := f.Open(); err == nil {
+				b, _ := io.ReadAll(in)
+				text += " " + string(b)
+				in.Close()
+			}
 		}
 	}
-	return text
+	return w.Header(), text
 }
