@@ -17,6 +17,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Fixed
 
 - The OpenAPI document said that each member of a request is required. The server never asked for this. A time that you can leave out now has its format in the document too.
+- A person who uses the keyboard can now scroll a wide formula, a wide table and a long line of code to the side.
+- A screen reader now says the name of the person at the button that opens the menu. The list of concepts and the help beside a text have a place among the parts of the page.
+- A link in a line of small grey text is now dark and stronger, because the colour alone was hard to see. Small links beside each other are larger, so a finger finds them.
+- The page to write a note showed an empty grey box beside the button Done.
 
 ## 0.6.7 (2026-12-29)
 

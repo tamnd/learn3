@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/client"
@@ -39,6 +40,13 @@ var (
 	basis = ref.Ref{Kind: ref.Statement, Key: "math/thm:basis"}
 )
 
+// now is the clock of the site and of the terminal. It starts at noon, because a new day begins at 4 o'clock, and a card that comes back after that time is not in the session.
+var now = func() func() time.Time {
+	start := time.Now()
+	shift := start.UTC().Truncate(24 * time.Hour).Add(12 * time.Hour).Sub(start)
+	return func() time.Time { return time.Now().Add(shift) }
+}()
+
 func each(t *testing.T, fn func(w *world)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		faces := map[ref.Ref]review.Face{
@@ -50,6 +58,7 @@ func each(t *testing.T, fn func(w *world)) {
 				return map[ref.Ref]ref.Ref{rank: rank, basis: basis}, nil
 			},
 			Faces: func(context.Context, string, ...ref.Ref) (map[ref.Ref]review.Face, error) { return faces, nil },
+			Now:   now,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -99,7 +108,7 @@ func (w *world) run(keys string, want ...string) error {
 	w.Helper()
 	var out strings.Builder
 	in := strings.ReplaceAll(strings.ReplaceAll(keys, ".", ""), " ", "\n") + "\n"
-	err := reviewterm.Run(w.Context(), w.client, strings.NewReader(in), &out, reviewterm.Options{Width: 60})
+	err := reviewterm.Run(w.Context(), w.client, strings.NewReader(in), &out, reviewterm.Options{Width: 60, Now: now})
 	rest := out.String()
 	for _, s := range want {
 		_, after, ok := strings.Cut(rest, s)

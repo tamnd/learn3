@@ -21,7 +21,7 @@
 {{end}}</ul></nav>{{end}}
 {{range .Nav}}{{if .Top}}<a class="up" href="{{.URL}}"{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}<span class="hide">{{.Text}}</span>{{template "badge" .Count}}</a>
 {{end}}{{end}}{{if .Viewer.SignedIn}}<details class="menu me">
-<summary aria-label="{{t "menu"}}">{{template "avatar" .Me}}<span class="names"><b>{{.Me.Name}}</b><span class="quiet">@{{.Me.Handle}}</span></span></summary>
+<summary>{{template "avatar" .Me}}<span class="names"><b>{{.Me.Name}}</b> <span class="quiet">@{{.Me.Handle}}</span></span> <span class="hide">{{t "menu"}}</span></summary>
 <ul>
 {{with .Me.Handle}}<li><a href="/@{{.}}">{{icon "person"}}{{t "profile"}}</a></li>{{end}}
 {{range .Nav}}{{if .Rest}}<li class="spare"><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>

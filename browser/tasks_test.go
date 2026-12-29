@@ -1,0 +1,135 @@
+package browser
+
+import (
+	"path"
+	"testing"
+
+	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
+
+	"github.com/tamnd/learn3/account"
+)
+
+// These are the ten main tasks of learn3. Each one is done here as a person does it, and each page on the way is checked.
+
+func TestRead(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	p := s.visitor(t)
+	p.open("/library").check()
+	p.open("/math").check()
+	p.open("/math/L1").check()
+	p.open("/math/L1/01-lines/01-equations").sees("Line").check()
+	p.open("/math/L1/01-lines/02-two-lines").sees("Two lines meet in one point").check()
+	p.open("/math/concepts/line").check()
+	p.open("/math/item/thm:one-point").check()
+	p.open("/math/L1/01-lines/01-equations").choose("Language", "vi").sees("Đường thẳng").check()
+	p.open("/search?q=line").sees("Đường thẳng").check()
+}
+
+func TestNote(t *testing.T) {
+	t.Parallel()
+	p := newSite(t).enter(t, "kim", "Kim", account.Owner)
+	p.open("/notes").check()
+	p.open("/notes/new").check().fill("Title", "My lines").fill("Write...", "A [[line]] with $x^2$").press("Done").sees("My lines").check()
+	p.open("/notes").sees("My lines").check()
+}
+
+func TestAsk(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	kim, lan := s.enter(t, "kim", "Kim", account.Owner), s.enter(t, "lan", "Lan", account.Member)
+	kim.open("/questions").check()
+	kim.open("/threads/new?about=stmt:math/thm:one-point").check().fill("The question in one line", "Why only one?").fill("What do you not understand?", "I see two lines.").press("Ask").sees("Why only one?")
+	at := kim.address()
+	lan.open(at).fill("Write an answer...", "Because they are not parallel.").press("Answer").sees("not parallel").check()
+	kim.open(at).sees("not parallel").press("This is the answer").sees("not parallel").check()
+	kim.open("/questions").sees("Why only one?").check()
+	kim.open("/notifications").check()
+}
+
+func TestPractise(t *testing.T) {
+	t.Parallel()
+	p := newSite(t).enter(t, "kim", "Kim", account.Owner)
+	p.open("/practice").check()
+	p.open("/math/L1/01-lines/exercises").check().follow("Try it").sees("Find the point").check()
+	p.fill("Your solution", "It is $(1, 1)$.").press("Compare with the solution").sees("How did it go?").check()
+	p.press("Right").sees("Right").check()
+	p.open("/practice").sees("Find the point").check()
+}
+
+func TestReview(t *testing.T) {
+	t.Parallel()
+	p := newSite(t).enter(t, "kim", "Kim", account.Owner)
+	p.open("/review").check()
+	p.open("/math/concepts/line").press("Make a card").sees("You have a card of this")
+	p.open("/review").check().touch("Show the answer").sees("Yes").check().press("Yes").sees("no more cards").check()
+	p.open("/review/cards").sees("comes back").check()
+}
+
+func TestJoin(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	kim, lan := s.enter(t, "kim", "Kim", account.Owner), s.enter(t, "lan", "Lan", account.Member)
+	kim.open("/groups").check()
+	kim.open("/groups/new").check().fill("Name", "Topology").press("Make the group").sees("Topology").check()
+	group := kim.address()
+	kim.open(group + "/invites").check().press("Make an invite").check()
+	code := path.Base(kim.link("/join/"))
+	lan.open("/join/" + code).sees("Topology").check().press("Join").sees("2 members").check()
+	lan.open(group+"/members").sees("Kim", "Lan").check()
+}
+
+func TestChat(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	kim, lan := s.enter(t, "kim", "Kim", account.Owner), s.enter(t, "lan", "Lan", account.Member)
+	kim.open("/direct").check()
+	kim.open("/direct/new?to=lan").check()
+	kim.fill("Write a message", "Do you read chapter 1?").press("Send").sees("Do you read chapter 1?")
+	at := kim.address()
+	lan.open("/direct/requests").sees("Do you read chapter 1?").check().press("Accept").check()
+
+	// Both have the page open, and a message comes with no new page.
+	kim.open(at)
+	lan.fill("Write a message", "Yes, since Monday.").touch("Send")
+	kim.sees("Yes, since Monday.").fill("Write a message", "Then we talk tomorrow.").touch("Send")
+	lan.sees("Then we talk tomorrow.").check()
+	kim.check()
+}
+
+// A person writes a post with the keyboard only.
+func TestPost(t *testing.T) {
+	t.Parallel()
+	p := newSite(t).enter(t, "kim", "Kim", account.Owner)
+	p.open("/feed").check()
+	p.tab("field", "Write a post...").do(chromedp.KeyEvent("What is $x^2$ for a #line?"))
+	p.tab("button", "Post")
+	if _, err := chromedp.RunResponse(p.ctx, chromedp.KeyEvent(kb.Enter)); err != nil {
+		t.Fatal(err)
+	}
+	p.sees("Your post is here.").check()
+	p.open("/@kim").sees("What is").check()
+	p.open("/tags/line").sees("What is").check()
+}
+
+func TestPublish(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	p := s.enter(t, "kim", "Kim", account.Owner)
+	p.open("/articles/mine").check()
+	p.open("/articles/new").check().fill("Title", "What is a line?").fill("Write...", "A [[line]] is straight.").press("Done").sees("A draft").check()
+	p.follow("Publish").check().press("Publish now").sees("What is a line?").check()
+	at := p.address()
+	s.visitor(t).open(at).sees("is straight").check().open("/articles").sees("What is a line?").check()
+}
+
+func TestErase(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.enter(t, "kim", "Kim", account.Owner)
+	lan := s.enter(t, "lan", "Lan", account.Member)
+	lan.open("/settings").check()
+	lan.open("/settings/leave").check().fill("Password", secret).press("Leave").check()
+	s.visitor(t).open("/signin").check()
+}

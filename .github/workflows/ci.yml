@@ -25,10 +25,13 @@ jobs:
         with:
           go-version-file: go.mod
       - name: go.mod and go.sum are tidy
-        run: go mod tidy -diff
+        run: go mod tidy -diff && go -C browser mod tidy -diff
       - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: v2.16.0
+      - name: lint the browser tests
+        run: golangci-lint run ./...
+        working-directory: browser
 
   test:
     strategy:
@@ -131,6 +134,23 @@ jobs:
           LEARN3_TEST_POSTGRES: postgres://postgres:learn3@127.0.0.1:5432/postgres?sslmode=disable
         run: go test -v -run '^TestUpgrade$' ./cmd/learn3
 
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: the main tasks in Chrome
+        run: go test -v ./...
+        working-directory: browser
+
   vuln:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -144,11 +164,13 @@ jobs:
         with:
           go-version-file: go.mod
       - name: govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -C browser -test ./...
 
   ci-ok:
     if: always()
-    needs: [lint, test, race, upgrade, build, vuln]
+    needs: [lint, test, race, upgrade, browser, build, vuln]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
