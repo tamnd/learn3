@@ -289,7 +289,11 @@ func (d *DB) writeOnce(ctx context.Context, level sql.IsolationLevel, fn func(*T
 	}
 	defer t.Rollback()
 	tx := &Tx{ctx: ctx, tx: t, db: d, writes: true}
-	if err := fn(tx); err != nil {
+	err = fn(tx)
+	if tx.lost != nil {
+		err = tx.lost // each later statement has only the error that the transaction is broken
+	}
+	if err != nil {
 		return nil, err
 	}
 	if err := d.commit(ctx, t); err != nil {
@@ -370,6 +374,7 @@ type Tx struct {
 	db     *DB
 	writes bool
 	after  []func()
+	lost   error // of a query whose caller did not read all rows
 }
 
 // Context returns the context of the transaction.

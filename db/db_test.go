@@ -152,6 +152,51 @@ func TestAfter(t *testing.T) {
 }
 
 // Many writers read a number, add one, and write it. No step may be lost.
+// Postgres sends the rows of a query while it still works. A caller who takes the first row only must get an error that comes later.
+func TestErrorAfterTheFirstRow(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		if d.Dialect().Name() != "postgres" {
+			t.Skip("SQLite works on the next row only when the caller asks for it")
+		}
+		ctx := t.Context()
+		const query = "SELECT 6 / (3 - n) FROM generate_series(1, 3) AS n"
+		const division = "22012"
+		is := func(what string, err error) {
+			if e, ok := errors.AsType[interface {
+				error
+				SQLState() string
+			}](err); !ok || e.SQLState() != division {
+				t.Errorf("%s: %v, want a division by zero", what, err)
+			}
+		}
+		is("One in Read", d.Read(ctx, func(tx *db.Tx) error {
+			_, err := tx.One[int](query)
+			return err
+		}))
+		is("One in Write", d.Write(ctx, func(tx *db.Tx) error {
+			_, err := tx.One[int](query)
+			return err
+		}))
+		is("Rows with a break", d.Write(ctx, func(tx *db.Tx) error {
+			for v, err := range tx.Rows[int](query) {
+				if err != nil || v != 3 {
+					t.Errorf("the first row is %d, %v", v, err)
+				}
+				break
+			}
+			// This statement fails too, and its error says only that the transaction is broken.
+			_, err := tx.One[int]("SELECT 1")
+			return err
+		}))
+		is("Rows with a break at the end", d.Write(ctx, func(tx *db.Tx) error {
+			for _, err := range tx.Rows[int](query) {
+				return err // of the first row, so it is nil
+			}
+			return nil
+		}))
+	})
+}
+
 func TestWritesAreSerial(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		if err := d.Write(t.Context(), func(tx *db.Tx) error { return insert(tx, thing{base: base{1, "n"}, Raw: []byte{}}) }); err != nil {
