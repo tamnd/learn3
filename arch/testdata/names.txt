@@ -3,6 +3,7 @@ access: const Public
 access: const Space
 access: func (v Viewer) Allows(scope string) bool
 access: func (v Viewer) CanRead(author id.ID, a Audience) bool
+access: func (v Viewer) Location() *time.Location
 access: func (v Viewer) Member(space id.ID) bool
 access: func (v Viewer) SignedIn() bool
 access: func (v Viewer) Where(table string) (sql string, args []any)
@@ -15,6 +16,7 @@ access: func Links(tx *db.Tx, object ref.Ref) ([]Link, error)
 access: func NewLink(tx *db.Tx, author id.ID, object ref.Ref, ends time.Time) (l Link, token string, err error)
 access: func OpenLink(tx *db.Tx, token string) (ref.Ref, error)
 access: func With(ctx context.Context, v Viewer) context.Context
+access: func Zone(name string) bool
 access: type Action string
 access: type Audience struct
 access: type Audience.Level Level
@@ -57,6 +59,7 @@ access: type Viewer.Spaces []id.ID
 access: type Viewer.Staff bool
 access: type Viewer.Token bool
 access: type Viewer.User id.ID
+access: type Viewer.Zone string
 access: var Everybody
 access: var Migrations
 account/accountapi: const Read
@@ -199,6 +202,7 @@ account: type Edit.Bio *string
 account: type Edit.Handle *string
 account: type Edit.Lang *string
 account: type Edit.Name *string
+account: type Edit.Zone *string
 account: type InviteLink struct
 account: type InviteLink.Code string
 account: type InviteLink.Ends time.Time
@@ -769,6 +773,16 @@ cover: type Look.Figure string
 cover: type Look.Seed int
 cover: type Look.Subject string
 cover: var Colours
+day: const Morning
+day: func (d *Day) UnmarshalText(b []byte) (err error)
+day: func (d Day) MarshalText() ([]byte, error)
+day: func (d Day) Monday() Day
+day: func (d Day) Start(zone *time.Location) time.Time
+day: func (d Day) String() string
+day: func (d Day) Time() time.Time
+day: func Of(t time.Time) Day
+day: func Parse(text string) (Day, error)
+day: type Day int
 db/sqlite: func Backup(ctx context.Context, addr, to string) error
 db/sqlite: func Check(ctx context.Context, file string) error
 db: const MaxTell
@@ -1923,6 +1937,7 @@ library/graph: type Space.Line float64
 library/graph: type Space.Row float64
 library/graph: type Space.Width float64
 library/libraryweb: func (a *Web) Name() string
+library/libraryweb: func (a *Web) Reading(r *http.Request) (template.HTML, error)
 library/libraryweb: func (a *Web) Routes(m *httpx.Mux)
 library/libraryweb: func Item(item ref.Ref) string
 library/libraryweb: func New(s *library.Service, u *ui.UI, opt Options) (*Web, error)
@@ -2694,6 +2709,7 @@ note: func (n Note) Day() time.Time
 note: func (s *Service) About(ctx context.Context, v access.Viewer, thing ref.Ref, before id.ID) (List, error)
 note: func (s *Service) At(ctx context.Context, v access.Viewer, thing ref.Ref) (*Place, error)
 note: func (s *Service) Back(ctx context.Context, v access.Viewer, note, before id.ID) (List, error)
+note: func (s *Service) Between(ctx context.Context, v access.Viewer, from, to time.Time) (list []Written, err error)
 note: func (s *Service) Bin(ctx context.Context, v access.Viewer, before id.ID) (List, error)
 note: func (s *Service) Cards(ctx context.Context, person, note id.ID) ([]doc.Block, error)
 note: func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
@@ -2734,6 +2750,7 @@ note: func (s *Service) Version(ctx context.Context, v access.Viewer, note id.ID
 note: func (s *Service) Versions(ctx context.Context, v access.Viewer, note id.ID) ([]Version, error)
 note: func (s *Service) Zip(ctx context.Context, v access.Viewer, w io.Writer) error
 note: func (u *Upload) Add(name string, r io.ReaderAt, size int64) error
+note: func (w Written) At() time.Time
 note: func Markdown(name string) bool
 note: func Merge(base, a, b string) (string, bool)
 note: func New(d *db.DB, opt Options) (*Service, error)
@@ -2840,6 +2857,13 @@ note: type Version.At time.Time
 note: type Version.N int
 note: type Version.Text string
 note: type Version.Title string
+note: type Written struct
+note: type Written.ID id.ID
+note: type Written.Kind Kind
+note: type Written.Letters int
+note: type Written.Saved id.ID
+note: type Written.Start string
+note: type Written.Title string
 notify/notifyapi: const Read
 notify/notifyapi: const Write
 notify/notifyapi: func (a *API) Name() string
@@ -3407,6 +3431,7 @@ practice: const Started State
 practice: const Wrong Verdict
 practice: func (a Attempt) State() State
 practice: func (s *Service) Again(ctx context.Context, v access.Viewer) ([]Attempt, error)
+practice: func (s *Service) Between(ctx context.Context, v access.Viewer, from, to time.Time) ([]Attempt, error)
 practice: func (s *Service) Delete(ctx context.Context, v access.Viewer, attempt id.ID) error
 practice: func (s *Service) Do(ctx context.Context, v access.Viewer, exercise ref.Ref, step Step) (Attempt, error)
 practice: func (s *Service) Erase(tx *db.Tx, person id.ID) error
@@ -3422,6 +3447,7 @@ practice: func (s *Service) Open(ctx context.Context, v access.Viewer) ([]Attemp
 practice: func (s *Service) Opened(ctx context.Context, v access.Viewer, exercises ...ref.Ref) (map[ref.Ref]bool, error)
 practice: func (s *Service) Recent(ctx context.Context, v access.Viewer, before id.ID) (List, error)
 practice: func (s *Service) States(ctx context.Context, v access.Viewer, exercises ...ref.Ref) (map[ref.Ref]State, error)
+practice: func (s *Service) Tried(ctx context.Context, v access.Viewer, since time.Time) (all, fresh int, err error)
 practice: func New(d *db.DB, opt Options) (*Service, error)
 practice: type Action string
 practice: type Attempt struct
@@ -3469,6 +3495,9 @@ progress/progressapi: func (a *API) Name() string
 progress/progressapi: func (a *API) Routes(m *httpx.Mux)
 progress/progressapi: func New(s *progress.Service) *API
 progress/progressapi: type API struct
+progress/progressweb: const Card
+progress/progressweb: const Exercise Kind
+progress/progressweb: const Note
 progress/progressweb: func (a *Web) Finish(r *http.Request, section ref.Ref) (template.HTML, error)
 progress/progressweb: func (a *Web) Finished(r *http.Request, sections ...ref.Ref) (map[ref.Ref]bool, error)
 progress/progressweb: func (a *Web) Name() string
@@ -3476,15 +3505,27 @@ progress/progressweb: func (a *Web) Routes(m *httpx.Mux)
 progress/progressweb: func (a *Web) State(r *http.Request, concept ref.Ref) (template.HTML, error)
 progress/progressweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
 progress/progressweb: func New(s *progress.Service, u *ui.UI, opt Options) (*Web, error)
+progress/progressweb: type Kind int
 progress/progressweb: type Options struct
+progress/progressweb: type Options.Books (r *http.Request) (template.HTML, error)
 progress/progressweb: type Options.Cards ref.Lookup
+progress/progressweb: type Options.Days (r *http.Request) (template.HTML, error)
+progress/progressweb: type Options.Tried (ctx context.Context, v access.Viewer, since time.Time) (all, fresh int, err error)
 progress/progressweb: type Options.Volumes (ctx context.Context, sections []ref.Ref) ([]Volume, error)
+progress/progressweb: type Options.Work (ctx context.Context, v access.Viewer, from, to time.Time) ([]Work, error)
 progress/progressweb: type Volume struct
 progress/progressweb: type Volume.All int
 progress/progressweb: type Volume.Next ref.Ref
 progress/progressweb: type Volume.Read int
 progress/progressweb: type Volume.Ref ref.Ref
 progress/progressweb: type Web struct
+progress/progressweb: type Work struct
+progress/progressweb: type Work.At time.Time
+progress/progressweb: type Work.Kind Kind
+progress/progressweb: type Work.Right bool
+progress/progressweb: type Work.Start string
+progress/progressweb: type Work.Title string
+progress/progressweb: type Work.URL string
 progress: const Can Answer
 progress: const Card Kind
 progress: const Direct
@@ -3516,6 +3557,7 @@ progress: func (s *Service) Finish(ctx context.Context, v access.Viewer, section
 progress: func (s *Service) Get(ctx context.Context, v access.Viewer, concept ref.Ref) (Concept, error)
 progress: func (s *Service) Migrations() fs.FS
 progress: func (s *Service) Name() string
+progress: func (s *Service) Now() time.Time
 progress: func (s *Service) Remove(ctx context.Context, v access.Viewer, evidence id.ID) error
 progress: func (s *Service) Say(ctx context.Context, v access.Viewer, concept ref.Ref, answer Answer) error
 progress: func (s *Service) Sections(ctx context.Context, v access.Viewer) ([]Done, error)
@@ -3533,6 +3575,7 @@ progress: func New(d *db.DB, opt Options) (*Service, error)
 progress: type Answer string
 progress: type Concept struct
 progress: type Concept.Evidence []Evidence
+progress: type Concept.First time.Time
 progress: type Concept.Ref ref.Ref
 progress: type Concept.Since time.Time
 progress: type Concept.State State
@@ -3696,6 +3739,7 @@ review: func (s *Service) Erase(tx *db.Tx, person id.ID) error
 review: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
 review: func (s *Service) Faces(ctx context.Context, v access.Viewer, look doc.View, cards ...Card) (map[id.ID]Face, error)
 review: func (s *Service) Get(ctx context.Context, v access.Viewer, card id.ID) (Card, error)
+review: func (s *Service) Given(ctx context.Context, v access.Viewer, from, to time.Time) (list []Given, err error)
 review: func (s *Service) Has(ctx context.Context, v access.Viewer, sources ...ref.Ref) (map[ref.Ref]id.ID, error)
 review: func (s *Service) Jobs() []job.Job
 review: func (s *Service) List(ctx context.Context, v access.Viewer, before id.ID) (List, error)
@@ -3736,6 +3780,10 @@ review: type Face.Lang string
 review: type Face.Source ref.Ref
 review: type Face.Title string
 review: type Face.URL string
+review: type Given struct
+review: type Given.At time.Time
+review: type Given.Card id.ID
+review: type Given.Grade Grade
 review: type Grade int
 review: type List struct
 review: type List.Cards []Card
@@ -3779,6 +3827,58 @@ review: type Sides struct
 review: type Sides.Back string
 review: type Sides.Front string
 review: type State int
+rhythm/rhythmapi: const Read
+rhythm/rhythmapi: const Write
+rhythm/rhythmapi: func (a *API) Name() string
+rhythm/rhythmapi: func (a *API) Routes(m *httpx.Mux)
+rhythm/rhythmapi: func New(s *rhythm.Service) *API
+rhythm/rhythmapi: type API struct
+rhythm/rhythmweb: func (a *Web) Name() string
+rhythm/rhythmweb: func (a *Web) Part(r *http.Request) (template.HTML, error)
+rhythm/rhythmweb: func (a *Web) Routes(m *httpx.Mux)
+rhythm/rhythmweb: func New(s *rhythm.Service, u *ui.UI) (*Web, error)
+rhythm/rhythmweb: type Web struct
+rhythm: const Cards
+rhythm: const LeastGoal
+rhythm: const Letters
+rhythm: const MostGoal
+rhythm: const MostPause
+rhythm: const Weeks
+rhythm: func (p Pause) Until() day.Day
+rhythm: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+rhythm: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+rhythm: func (s *Service) Get(ctx context.Context, v access.Viewer) (State, error)
+rhythm: func (s *Service) Migrations() fs.FS
+rhythm: func (s *Service) Name() string
+rhythm: func (s *Service) Pause(ctx context.Context, v access.Viewer, from day.Day, weeks int) (State, error)
+rhythm: func (s *Service) Resume(ctx context.Context, v access.Viewer, in day.Day) (State, error)
+rhythm: func (s *Service) SetGoal(ctx context.Context, v access.Viewer, days int) (State, error)
+rhythm: func (s *Service) Subscribe(b *event.Bus)
+rhythm: func New(d *db.DB, opt Options) (*Service, error)
+rhythm: type Act struct
+rhythm: type Act.At time.Time
+rhythm: type Act.Card bool
+rhythm: type Options struct
+rhythm: type Options.Acts (ctx context.Context, v access.Viewer, from, to time.Time) ([]Act, error)
+rhythm: type Options.Kinds []string
+rhythm: type Options.Now () time.Time
+rhythm: type Options.Pace *pace.Limiter
+rhythm: type Options.Viewer (ctx context.Context, person id.ID) (access.Viewer, error)
+rhythm: type Pause struct
+rhythm: type Pause.From day.Day
+rhythm: type Pause.Weeks int
+rhythm: type Service struct
+rhythm: type State struct
+rhythm: type State.All int
+rhythm: type State.Days []day.Day
+rhythm: type State.Done int
+rhythm: type State.Goal int
+rhythm: type State.Paused bool
+rhythm: type State.Pauses []Pause
+rhythm: type State.Row int
+rhythm: type State.Since day.Day
+rhythm: type State.Today day.Day
+rhythm: type State.Weeks int
 search/searchapi: const Read
 search/searchapi: func (a *API) Name() string
 search/searchapi: func (a *API) Routes(m *httpx.Mux)
@@ -4068,6 +4168,7 @@ ui: type Options.Notice (r *http.Request) (template.HTML, error)
 ui: type Options.Now () time.Time
 ui: type Options.People (ctx context.Context, ids []id.ID) (map[id.ID]access.Person, error)
 ui: type Options.SaveLang (ctx context.Context, person id.ID, lang string) error
+ui: type Options.SaveZone (ctx context.Context, person id.ID, zone string) error
 ui: type Options.Shell string
 ui: type Options.SignIn string
 ui: type Options.SignOut string

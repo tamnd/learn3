@@ -1,0 +1,20 @@
+/* The days with work: a column for each of the last 26 weeks, and Monday is on top. */
+.days { scroll-margin-top: 1rem; }
+.months, .weeks { display: grid; grid-template-columns: repeat(26, minmax(0, 1fr)); gap: 3px; max-width: 34rem; }
+.months { margin-bottom: .25rem; }
+.months span { overflow: hidden; color: var(--ink-2); font-size: .75rem; line-height: 1.3; white-space: nowrap; }
+.weeks { grid-template-rows: repeat(7, auto); grid-auto-flow: column; margin-bottom: 1rem; }
+.weeks i { aspect-ratio: 1; border-radius: 22%; background: var(--none); }
+.weeks .on { background: var(--does); }
+.weeks .rest { background: var(--fill); }
+.weeks .off { visibility: hidden; }
+.months .w1, .months .w2 { visibility: hidden; }
+.months .w2 { grid-column: span 2; }
+.months .w3 { grid-column: span 3; }
+.months .w4 { grid-column: span 4; }
+.months .w5 { grid-column: span 5; }
+.days .title h2 { flex: none; }
+.days .title .quiet { text-align: right; }
+.days > p { margin: 0 0 .5rem; }
+.days input[type="date"] { width: auto; }
+.days input[type="number"] { width: 4.5rem; }

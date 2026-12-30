@@ -137,6 +137,7 @@ func (s *things) more(box *mailtest.Box, host string) {
 	ask := s.do("kim", "POST /posts", fields{"text": "Which day of Kim?", "poll": fields{"choices": []string{"Tuesday of Kim", "Sunday of Kim"}, "days": 3}})
 	s.do("lan", "PUT /posts/"+id(ask)+"/vote", fields{"choice": 1})
 	for _, who := range []string{"kim", "lan"} {
+		s.form(who, "/look", "zone", "Asia/Tokyo")
 		post := s.do(who, "POST /posts", fields{"text": "The first words of " + who})
 		s.do(who, "PATCH /posts/"+id(post), fields{"text": "The next words of " + who, "version": post["version"]})
 		thread := s.do(who, "POST /threads", fields{"title": "A question of " + who, "text": "The first question of " + who, "about": line, "lang": "en"})
@@ -148,6 +149,8 @@ func (s *things) more(box *mailtest.Box, host string) {
 		s.do(who, "POST /review/answers", fields{"answers": []fields{{"card": card["id"], "grade": "good", "count": 0}}})
 		s.do(who, "PUT /progress/sections", fields{"section": section})
 		s.do(who, "PUT /progress/concepts", fields{"concept": line, "answer": "can"})
+		s.do(who, "PUT /rhythm", fields{"goal": 4})
+		s.do(who, "POST /rhythm/pauses", fields{"from": "2027-03-01", "weeks": 1})
 		s.do(who, "PUT /notifications/settings", fields{"topics": fields{"replies": fields{"page": true, "mail": "soon", "push": true}}, "quiet_from": 20, "zone": "Asia/Tokyo"})
 		s.do(who, "PUT /direct/settings", fields{"who": "followed"})
 		s.do(who, "POST /notes", fields{"title": "Links of " + who, "text": "See [[Strokes of " + who + "]]."})

@@ -28,3 +28,31 @@
 {{end}}{{if .Posts}}<section class="area talk"><h2 id="posts">{{t "posts"}}</h2>
 {{.Posts}}</section>
 {{end}}{{end}}
+
+{{define "chapters"}}{{range .}}{{if .Steps}}<details{{if .Open}} open{{end}}>
+<summary><h2>{{with .Number}}<span class="number">{{.}}</span> {{end}}{{.Name.HTML}}</h2>{{tiles .Tiles}}</summary>
+<ul class="toc">
+{{range .Steps}}<li><a class="entry-of" href="{{.URL}}"><span class="number">{{.Number}}</span> <span>{{.Name.HTML}}</span> <span class="state-of">{{with .Min}}<span>{{t "min" .}}</span>{{end}}{{if .Next}} <b>{{t "is_next"}}</b> <i class="tn"></i>{{else if .Tile}} <span class="word">{{if eq .Tile 3}}{{t "is_known"}}{{else if eq .Tile 2}}{{t "is_practised"}}{{else}}{{t "is_read"}}{{end}}</span> <i class="t{{.Tile}}"></i>{{else}} <i class="t0"></i>{{end}}</span></a></li>
+{{end}}</ul>
+{{template "others" .Others}}
+</details>
+{{else}}<h2>{{with .Number}}<span class="number">{{.}}</span> {{end}}{{.Name.HTML}}</h2>
+{{template "others" .Others}}
+{{end}}{{end}}{{end}}
+
+{{define "others"}}{{with .}}<p class="ways">{{range .}}<a href="{{.URL}}">{{if .Opening}}{{t "introduction"}}{{else}}{{with .Number}}{{.}} {{end}}{{.Name.HTML}}{{end}}</a> {{end}}</p>{{end}}{{end}}
+
+{{define "reading"}}<link rel="stylesheet" href="{{asset "books.css"}}">
+<section class="area now">
+<div class="row title"><h2><a href="{{.URL}}">{{.Name.HTML}}</a></h2><span class="quiet">{{t "read_short" .Read .All}}</span></div>
+<div class="chapters">
+{{template "chapters" .Chapters}}
+</div>
+{{with .Go}}<p class="actions"><a class="button main" href="{{.URL}}">{{t "go_on" .Number}}</a></p>{{end}}
+</section>
+{{with .Others}}<section class="area">
+<h2>{{t "other_books"}}</h2>
+<ul class="covers">
+{{range .}}<li>{{template "book" .}}</li>
+{{end}}</ul>
+</section>{{end}}{{end}}

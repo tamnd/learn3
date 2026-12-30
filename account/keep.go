@@ -154,6 +154,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Bio      string    `json:"bio"`
 		Picture  string    `json:"picture,omitzero"` // the name of the file in the folder of the pictures
 		Lang     string    `json:"lang"`
+		Zone     string    `json:"zone,omitzero"`
 		Approves bool      `json:"approves"`
 		Made     time.Time `json:"made"`
 	}
@@ -169,7 +170,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Invites   []InviteLink `json:"invites"`
 	}
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		if out.Profile, err = tx.One[profile]("SELECT id, handle, name, bio, picture, lang, approves, made FROM account_user WHERE id = ?", person); err != nil {
+		if out.Profile, err = tx.One[profile]("SELECT id, handle, name, bio, picture, lang, zone, approves, made FROM account_user WHERE id = ?", person); err != nil {
 			return err
 		}
 		if out.Profile.Mail, err = addressOf(tx, person); err != nil {

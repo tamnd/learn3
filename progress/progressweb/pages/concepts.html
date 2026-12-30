@@ -1,0 +1,14 @@
+{{define "title"}}{{t "your_concepts"}}{{end}}
+{{define "main"}}
+<h1>{{t "your_concepts"}}</h1>
+<p class="quiet">{{t "how"}}</p>
+{{range .Data}}<section class="area">
+<div class="row title"><h2>{{template "many" .State}}</h2><span class="tiles"><i class="t{{.Tile}}"></i></span> <span class="quiet">{{number .Count}}</span></div>
+{{template "pills" .First}}
+{{with .Rest}}<details class="told"><summary>{{t "the_rest" (len .)}}</summary>
+{{template "pills" .}}</details>{{end}}
+</section>
+{{else}}<div class="area"><p>{{t "nothing"}}</p>
+<p class="actions"><a class="button main" href="/library">{{t "to_books"}}</a></p></div>
+{{end}}
+{{end}}

@@ -1,0 +1,19 @@
+{{define "days"}}{{$d := .}}<link rel="stylesheet" href="{{asset "rhythm.css"}}">
+<section class="area days" id="days">
+<div class="row title"><h2>{{t "days_of_work"}}</h2>{{if .All}}<span class="quiet">{{t "days_since" .All (day .Since.Time)}}</span>{{end}}</div>
+<div class="months" aria-hidden="true">{{range .Months}}<span class="{{.Wide}}">{{template "month" .Number}}</span>{{end}}</div>
+<div class="weeks" role="img" aria-label="{{t "days_in" .Worked}}">{{range .Squares}}<i{{with .}} class="{{.}}"{{end}}></i>{{end}}</div>
+<p>{{if gt .Row 1}}<b>{{t "in_row" .Row}}</b> {{else if gt .Weeks 1}}<b>{{t "with_work" .Weeks}}</b> {{end}}<span class="quiet">{{if .Paused}}{{t "this_paused"}}{{else}}{{t "this_week" .Done .Goal}}{{end}}</span></p>
+<details class="told"><summary>{{t "change"}}</summary>
+<p class="hint">{{t "what_counts"}}</p>
+<form class="actions" method="post" action="/rhythm/goal"><label>{{t "goal"}} <select name="days">{{range .Goals}}<option value="{{.}}"{{if eq . $d.Goal}} selected{{end}}>{{.}}</option>{{end}}</select></label> <button>{{t "save_goal"}}</button></form>
+<form class="actions" method="post" action="/rhythm/pause"><label>{{t "pause_from"}} <input type="date" name="from" value="{{.Begins.Format "2006-01-02"}}" required></label> <label>{{t "pause_weeks"}} <input type="number" name="weeks" value="1" min="1" max="{{.Longest}}" required></label> <button>{{t "make_pause"}}</button></form>
+<p class="hint">{{t "why_pause"}}</p>
+{{with .Pauses}}<ul class="rows">
+{{range .}}<li class="row"><p>{{t "pause" (day .From.Time) (day .Until.Time)}}</p>
+<form method="post" action="/rhythm/resume"><input type="hidden" name="from" value="{{.From}}"><button>{{t "remove_pause"}}</button></form></li>
+{{end}}</ul>{{end}}
+</details>
+</section>{{end}}
+
+{{define "month"}}{{if eq . 1}}{{t "jan"}}{{else if eq . 2}}{{t "feb"}}{{else if eq . 3}}{{t "mar"}}{{else if eq . 4}}{{t "apr"}}{{else if eq . 5}}{{t "may"}}{{else if eq . 6}}{{t "jun"}}{{else if eq . 7}}{{t "jul"}}{{else if eq . 8}}{{t "aug"}}{{else if eq . 9}}{{t "sep"}}{{else if eq . 10}}{{t "oct"}}{{else if eq . 11}}{{t "nov"}}{{else}}{{t "dec"}}{{end}}{{end}}

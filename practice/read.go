@@ -3,6 +3,7 @@ package practice
 import (
 	"context"
 	"math"
+	"time"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/archive"
@@ -95,6 +96,31 @@ func (s *Service) Again(ctx context.Context, v access.Viewer) ([]Attempt, error)
 	list, err := s.list(ctx, `t.person = ? AND t.ended > 0 AND t.verdict <> 'right' AND NOT EXISTS (
 		SELECT 1 FROM practice_attempt n WHERE n.person = t.person AND n.exercise = t.exercise AND n.id > t.id) ORDER BY t.id LIMIT ?`, v.User, mostAgain)
 	return short(list), err
+}
+
+// Between returns the tries that a person ended in a time without their texts, the oldest first. The end of the time is not in it. An attempt whose solution the person only looked at is no try.
+func (s *Service) Between(ctx context.Context, v access.Viewer, from, to time.Time) ([]Attempt, error) {
+	if !v.SignedIn() {
+		return nil, errSignIn
+	}
+	list, err := s.list(ctx, "t.person = ? AND t.ended >= ? AND t.ended < ? AND t.ended > 0 AND t.looked = 0 ORDER BY t.ended, t.id", v.User, from, to)
+	return short(list), err
+}
+
+// Tried says how many exercises a person tried, and how many of them they tried for the first time after a time. An old name of an exercise counts as another one.
+func (s *Service) Tried(ctx context.Context, v access.Viewer, since time.Time) (all, fresh int, err error) {
+	if !v.SignedIn() {
+		return 0, 0, errSignIn
+	}
+	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		const first = "SELECT exercise FROM practice_attempt WHERE person = ? AND ended > 0 AND looked = 0 GROUP BY exercise"
+		if all, err = tx.One[int]("SELECT COUNT(*) FROM ("+first+") x", v.User); err != nil {
+			return err
+		}
+		fresh, err = tx.One[int]("SELECT COUNT(*) FROM ("+first+" HAVING MIN(ended) >= ?) x", v.User, since)
+		return err
+	})
+	return all, fresh, err
 }
 
 // State says in one word where a person is with an exercise.

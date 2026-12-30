@@ -1,10 +1,27 @@
 progress = "Tiến độ"
-books = "Sách"
-how_far = "Bạn đã đi đến đâu"
+title = "Những gì bạn biết"
+only_you = "Chỉ bạn thấy trang này."
+your_concepts = "Khái niệm của bạn"
+learned = "Đã học"
+week_now = "Tuần này"
+week_of = "{0} đến {1}"
+week_empty = "Tuần này chưa có gì. Những gì bạn đọc, giải và viết sẽ nằm ở đây."
+week_free = "Tuần này không có gì."
+earlier = "Trước đó"
+newer = "Tuần sau"
+met_new = "Mới:"
+solved = "Đúng {0}."
+kept = "Bạn nhớ {0}."
+a_note = "Một ghi chép"
+mon = "T2"
+tue = "T3"
+wed = "T4"
+thu = "T5"
+fri = "T6"
+sat = "T7"
+sun = "CN"
 count = "Số mục: {0} trên {1}"
-go_on = "Đọc tiếp {0}"
 read_on = "Đọc tiếp"
-concepts = "Khái niệm"
 how = "Phần này dựa vào những gì bạn đọc và giải. Mở một khái niệm để xem lý do."
 nothing = "Những gì bạn đã đọc và đã biết nằm ở đây. Hãy đánh dấu đã đọc ở cuối một mục, và giải vài bài tập."
 to_books = "Chọn một cuốn sách"
@@ -41,8 +58,29 @@ peer_check = "bạn đã kiểm tra một chứng minh, và người khác đồ
 remove = "Bỏ đi"
 rules = "Hai bài tập giải được vào hai ngày khác nhau cho thấy bạn dùng được khái niệm này. Thêm một bài sau ba tuần cho thấy bạn vẫn nhớ."
 
+[and_others]
+other = "và {0} khái niệm khác"
+
 [the_rest]
 other = "Thêm {0}"
+
+[new]
+other = "{0} mới trong tuần này"
+
+[of_concepts]
+other = "khái niệm"
+
+[of_sections]
+other = "mục"
+
+[of_exercises]
+other = "bài tập"
+
+[tried]
+other = "{0} bài tập."
+
+[answered]
+other = "{0} thẻ."
 
 [errors]
 "this does not count for you any more" = "phần này không còn được tính cho bạn"

@@ -313,15 +313,15 @@ func (a *Web) tie(w http.ResponseWriter, r *http.Request) error {
 }
 
 type profileData struct {
-	Handle, Name, Bio string
-	Approves          bool
-	Person            access.Person
-	Pictures          bool // the site takes pictures
+	Handle, Name, Bio, Zone string
+	Approves                bool
+	Person                  access.Person
+	Pictures                bool // the site takes pictures
 }
 
 func (a *Web) profileData(r *http.Request) (profileData, error) {
 	p, err := a.s.ProfileOf(r.Context(), me(r), me(r))
-	return profileData{p.Handle, p.Name, p.Bio, p.Approves, p.Person, a.s.Pictures()}, err
+	return profileData{p.Handle, p.Name, p.Bio, access.From(r.Context()).Zone, p.Approves, p.Person, a.s.Pictures()}, err
 }
 
 func (a *Web) profilePage(w http.ResponseWriter, r *http.Request) error {
@@ -342,8 +342,8 @@ func (a *Web) profile(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	// A browser sends each new line of a text as two characters.
-	d.Handle, d.Name, d.Bio, d.Approves = f.Get("handle"), f.Get("name"), strings.ReplaceAll(f.Get("bio"), "\r\n", "\n"), f.Has("approves")
-	if err := a.s.Edit(r.Context(), me(r), account.Edit{Handle: &d.Handle, Name: &d.Name, Bio: &d.Bio, Approves: &d.Approves}); err != nil {
+	d.Handle, d.Name, d.Bio, d.Zone, d.Approves = f.Get("handle"), f.Get("name"), strings.ReplaceAll(f.Get("bio"), "\r\n", "\n"), f.Get("zone"), f.Has("approves")
+	if err := a.s.Edit(r.Context(), me(r), account.Edit{Handle: &d.Handle, Name: &d.Name, Bio: &d.Bio, Zone: &d.Zone, Approves: &d.Approves}); err != nil {
 		return a.web.Fail(w, r, "profile", d, err)
 	}
 	return done(w, r, "/settings", "profile")

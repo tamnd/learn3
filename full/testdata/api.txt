@@ -114,6 +114,9 @@ DELETE /reactions token reactions:write
 DELETE /review/cards/{id} gives 204 nothing
 DELETE /review/cards/{id} takes path id: string
 DELETE /review/cards/{id} token study:write
+DELETE /rhythm/pauses/{day} gives 200 rhythm_State
+DELETE /rhythm/pauses/{day} takes path day: string
+DELETE /rhythm/pauses/{day} token study:write
 DELETE /shelved/{id} gives 204 nothing
 DELETE /shelved/{id} takes path id: string
 DELETE /shelved/{id} token shelf:write
@@ -382,6 +385,8 @@ GET /review/cards takes query before: string
 GET /review/cards token study:read
 GET /review/settings gives 200 review_Settings
 GET /review/settings token study:read
+GET /rhythm gives 200 rhythm_State
+GET /rhythm token study:read
 GET /search gives 200 search_Found
 GET /search takes query in: string
 GET /search takes query page: integer
@@ -555,6 +560,7 @@ PATCH /account takes body bio: string
 PATCH /account takes body handle: string
 PATCH /account takes body lang: string
 PATCH /account takes body name: string
+PATCH /account takes body zone: string
 PATCH /channels/{id} gives 200 group_Channel
 PATCH /channels/{id} takes body about: string
 PATCH /channels/{id} takes body heading: string
@@ -938,6 +944,10 @@ POST /review/cards takes body sources: list of string
 POST /review/cards token study:write
 POST /review/undo gives 200 review_Card
 POST /review/undo token study:write
+POST /rhythm/pauses gives 200 rhythm_State
+POST /rhythm/pauses takes body from: string
+POST /rhythm/pauses takes body weeks: integer
+POST /rhythm/pauses token study:write
 POST /shelf/{id} gives 200 shelf_Entry
 POST /shelf/{id} takes body thing: string
 POST /shelf/{id} takes path id: string
@@ -1071,6 +1081,9 @@ PUT /review/settings gives 200 review_Settings
 PUT /review/settings takes body minutes: integer
 PUT /review/settings takes body zone: string
 PUT /review/settings token study:write
+PUT /rhythm gives 200 rhythm_State
+PUT /rhythm takes body goal: integer
+PUT /rhythm token study:write
 PUT /threads/{id}/answer gives 200 discuss_Thread
 PUT /threads/{id}/answer takes body answer: string
 PUT /threads/{id}/answer takes path id: string
@@ -1716,6 +1729,7 @@ practice_Attempt.text: string
 practice_Attempt.verdict: string
 practice_Attempt.version: integer, always
 progress_Concept.evidence: list of progress_Evidence
+progress_Concept.first: date-time
 progress_Concept.ref: string, always
 progress_Concept.since: date-time
 progress_Concept.state: integer, always
@@ -1776,6 +1790,18 @@ reviewapi_plan.minutes: integer, always
 reviewapi_plan.next: date-time
 reviewapi_plan.rest: integer, always
 reviewapi_plan.undo: boolean, always
+rhythm_Pause.from: string, always
+rhythm_Pause.weeks: integer, always
+rhythm_State.all: integer, always
+rhythm_State.days: list of string, always
+rhythm_State.done: integer, always
+rhythm_State.goal: integer, always
+rhythm_State.paused: boolean, always
+rhythm_State.pauses: list of rhythm_Pause, always
+rhythm_State.row: integer, always
+rhythm_State.since: string, always
+rhythm_State.today: string, always
+rhythm_State.weeks: integer, always
 search_Found.filling: boolean
 search_Found.match: string
 search_Found.parts: list of search_Part, always

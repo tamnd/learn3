@@ -202,6 +202,7 @@ type user struct {
 	HTML     string
 	Picture  string
 	Lang     string
+	Zone     string
 	Role     Role
 	Approves bool
 	Password string
@@ -210,7 +211,7 @@ type user struct {
 	Closed   string // the reason of a moderator
 }
 
-const userColumns = "id, handle, name, bio, html, picture, lang, role, approves, password, made, leaves, closed"
+const userColumns = "id, handle, name, bio, html, picture, lang, zone, role, approves, password, made, leaves, closed"
 
 func (s *Service) person(u user) access.Person {
 	p := access.Person{ID: u.ID, Handle: u.Handle, Name: u.Name}
@@ -380,6 +381,7 @@ type Edit struct {
 	Name     *string `json:"name"`
 	Bio      *string `json:"bio"`
 	Lang     *string `json:"lang"`
+	Zone     *string `json:"zone"` // the time zone, as Asia/Ho_Chi_Minh. It says when a day begins. An empty one is UTC
 	Approves *bool   `json:"approves"`
 }
 
@@ -423,6 +425,11 @@ func (s *Service) Edit(ctx context.Context, person id.ID, e Edit) error {
 			}
 			u.Lang = *e.Lang
 		}
+		if e.Zone != nil {
+			if u.Zone = strings.TrimSpace(*e.Zone); !access.Zone(u.Zone) {
+				return errs.Field("zone", "there is no time zone with this name")
+			}
+		}
 		if e.Approves != nil {
 			u.Approves = *e.Approves
 			if !u.Approves {
@@ -432,8 +439,8 @@ func (s *Service) Edit(ctx context.Context, person id.ID, e Edit) error {
 				}
 			}
 		}
-		_, err = tx.Exec("UPDATE account_user SET handle = ?, name = ?, bio = ?, html = ?, lang = ?, approves = ? WHERE id = ?",
-			u.Handle, u.Name, u.Bio, u.HTML, u.Lang, u.Approves, person)
+		_, err = tx.Exec("UPDATE account_user SET handle = ?, name = ?, bio = ?, html = ?, lang = ?, zone = ?, approves = ? WHERE id = ?",
+			u.Handle, u.Name, u.Bio, u.HTML, u.Lang, u.Zone, u.Approves, person)
 		return err
 	})
 }

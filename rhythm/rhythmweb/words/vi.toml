@@ -1,0 +1,45 @@
+days_of_work = "Những ngày đã học"
+this_week = "Tuần này: {0} trên {1} ngày"
+this_paused = "Tuần này bạn đang nghỉ."
+change = "Mục tiêu và kỳ nghỉ"
+what_counts = "Một ngày được tính khi bạn đọc một mục, thử một bài tập, trả lời năm thẻ, hoặc viết một ghi chép từ 100 ký tự. Học thêm trong cùng ngày không làm thay đổi gì."
+goal = "Số ngày trong tuần"
+save_goal = "Lưu"
+pause_from = "Từ ngày"
+pause_weeks = "Số tuần"
+make_pause = "Thêm kỳ nghỉ"
+why_pause = "Kỳ nghỉ tính theo cả tuần, và bạn có thể thêm sau khi đã nghỉ. Nó không làm đứt chuỗi tuần của bạn."
+pause = "Nghỉ từ {0} đến {1}"
+remove_pause = "Xóa"
+jan = "Th1"
+feb = "Th2"
+mar = "Th3"
+apr = "Th4"
+may = "Th5"
+jun = "Th6"
+jul = "Th7"
+aug = "Th8"
+sep = "Th9"
+oct = "Th10"
+nov = "Th11"
+dec = "Th12"
+
+[errors]
+"write a day as 2027-03-01" = "hãy viết ngày theo mẫu 2027-03-01"
+"choose from %d to %d days" = "hãy chọn từ %d đến %d ngày"
+"a pause has 1 to %d weeks" = "một kỳ nghỉ có từ 1 đến %d tuần"
+"a pause begins at most %d weeks back and %d weeks ahead" = "kỳ nghỉ chỉ có thể bắt đầu nhiều nhất %d tuần trước và %d tuần sau"
+"sign in to keep your days" = "hãy đăng nhập để lưu những ngày đã học"
+"there is no such pause" = "không có kỳ nghỉ này"
+
+[days_since]
+other = "{0} ngày từ {1}"
+
+[days_in]
+other = "{0} ngày đã học trong 26 tuần qua"
+
+[in_row]
+other = "{0} tuần liên tiếp."
+
+[with_work]
+other = "{0} tuần có học."

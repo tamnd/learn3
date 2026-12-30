@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/day"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
@@ -18,7 +19,7 @@ import (
 	"github.com/tamnd/learn3/ui"
 )
 
-//go:embed pages words
+//go:embed assets pages words
 var files embed.FS
 
 // Volume says how far a person is in a book.
@@ -36,6 +37,38 @@ type Options struct {
 
 	// Volumes returns the books of the sections that a person read. The sections have the last one first. It is necessary.
 	Volumes func(ctx context.Context, sections []ref.Ref) ([]Volume, error)
+
+	// Books returns the HTML of the book that the viewer reads now, and of the other ones that they began.
+	Books func(r *http.Request) (template.HTML, error)
+
+	// Days returns the HTML of the days on which the viewer worked.
+	Days func(r *http.Request) (template.HTML, error)
+
+	// Work returns what the viewer did in a time besides the reading. The end of the time is not in it, and the order is not important.
+	Work func(ctx context.Context, v access.Viewer, from, to time.Time) ([]Work, error)
+
+	// Tried says how many exercises the viewer tried, and how many of them for the first time since a time.
+	Tried func(ctx context.Context, v access.Viewer, since time.Time) (all, fresh int, err error)
+}
+
+// Kind is a kind of work.
+type Kind int
+
+// The kinds of work for the diary.
+const (
+	Exercise Kind = iota // a try at an exercise
+	Card                 // an answer to a card
+	Note                 // a note that the person wrote or changed
+)
+
+// Work is something that a person did besides the reading.
+type Work struct {
+	Kind  Kind
+	At    time.Time
+	Right bool   // for an exercise and for a card
+	URL   string // of a note
+	Title string // of a note. It can be empty
+	Start string // the first words of a note, as HTML
 }
 
 // Web is the feature with the pages.
@@ -63,6 +96,7 @@ func (a *Web) Name() string { return "progress.web" }
 // Routes adds the pages.
 func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /progress", a.page, httpx.Member())
+	m.Page("GET /progress/concepts", a.concepts, httpx.Member())
 	m.Page("POST /progress/read", a.read, httpx.Member())
 	m.Page("POST /progress/said", a.said, httpx.Member())
 	m.Page("POST /progress/evidence/{id}/delete", a.remove, httpx.Member())
@@ -70,66 +104,246 @@ func (a *Web) Routes(m *httpx.Mux) {
 
 func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
 
-type pageData struct {
-	Books  []book
-	States []group
-}
-
 type book struct {
 	Volume
 	Card ref.Card
 	Go   ref.Card // the next section
 }
 
+type pageData struct {
+	Concepts, Sections, Exercises number
+	Practice                      bool // the site has exercises
+	Books, Days                   template.HTML
+	Diary                         diary
+	None                          bool // the person did nothing yet
+}
+
+// number is one of the large numbers at the top.
+type number struct{ All, New int }
+
+func (a *Web) page(w http.ResponseWriter, r *http.Request) error {
+	ctx, v := r.Context(), viewer(r)
+	where := v.Location()
+	today := day.Of(a.s.Now().In(where))
+	week := today.Monday()
+	since := week.Start(where)
+	read, err := a.s.Sections(ctx, v)
+	if err != nil {
+		return err
+	}
+	known, err := a.s.All(ctx, v)
+	if err != nil {
+		return err
+	}
+	d := pageData{Practice: a.opt.Tried != nil}
+	if d.Sections, err = a.sections(ctx, read, since); err != nil {
+		return err
+	}
+	for _, c := range known {
+		if c.State == progress.Fresh {
+			continue
+		}
+		d.Concepts.All++
+		if !c.First.Before(since) {
+			d.Concepts.New++
+		}
+	}
+	if a.opt.Tried != nil {
+		if d.Exercises.All, d.Exercises.New, err = a.opt.Tried(ctx, v, since); err != nil {
+			return err
+		}
+	}
+	for _, x := range []struct {
+		to   *template.HTML
+		from func(r *http.Request) (template.HTML, error)
+	}{{&d.Books, a.opt.Books}, {&d.Days, a.opt.Days}} {
+		if x.from == nil {
+			continue
+		}
+		if *x.to, err = x.from(r); err != nil {
+			return err
+		}
+	}
+	// A wrong address of a week is this week.
+	if x, err := day.Parse(r.URL.Query().Get("week")); err == nil && x <= today {
+		week = x.Monday()
+	}
+	if d.Diary, err = a.diary(r, week, read, known); err != nil {
+		return err
+	}
+	d.Diary.Now = week == today.Monday()
+	d.None = d.Concepts.All+len(read)+d.Exercises.All == 0 && len(d.Diary.Days) == 0 && d.Diary.Older == ""
+	return a.web.Show(w, r, "progress", d)
+}
+
+// sections counts as the page of a book does: only the sections with a number.
+func (a *Web) sections(ctx context.Context, read []progress.Done, since time.Time) (n number, err error) {
+	var all, fresh []ref.Ref
+	for _, x := range read {
+		all = append(all, x.Section)
+		if !x.At.Before(since) {
+			fresh = append(fresh, x.Section)
+		}
+	}
+	for _, x := range []struct {
+		to   *int
+		list []ref.Ref
+	}{{&n.All, all}, {&n.New, fresh}} {
+		volumes, err := a.opt.Volumes(ctx, x.list)
+		if err != nil {
+			return n, err
+		}
+		for _, v := range volumes {
+			*x.to += v.Read
+		}
+	}
+	return n, nil
+}
+
+// diary has what a person did in a week. It needs no work of the person.
+type diary struct {
+	Now          bool // it is this week
+	First, Last  time.Time
+	Older, Newer string // the weeks for the links, or empty
+	Days         []entry
+}
+
+// entry is a day with work.
+type entry struct {
+	Weekday       int // 1 is Monday
+	Day           time.Time
+	Read, More    []ref.Card // the sections, and the rest of them after a day with many
+	New           []ref.Card // the concepts that the person met on this day
+	Others        int        // how many concepts of the day are not in New
+	Tries, Solved int
+	Cards, Kept   int // the answers to cards, and how many of them were right
+	Notes         []Work
+}
+
+// lookBack is how many weeks before a week the page looks for older work. The sections and the concepts are found at any time.
+const lookBack = 8
+
+// most is how many sections and concepts of one day the diary shows.
+const most = 6
+
+func (a *Web) diary(r *http.Request, week day.Day, read []progress.Done, known []progress.Concept) (d diary, err error) {
+	ctx, v := r.Context(), viewer(r)
+	where := v.Location()
+	d.First, d.Last = week.Time(), (week + 6).Time()
+	start, end := week.Start(where), (week + 7).Start(where)
+	var days [7]entry
+	var last time.Time // of the older work
+	at := func(t time.Time) *entry {
+		if t.Before(start) && t.After(last) {
+			last = t
+		}
+		if t.Before(start) || !t.Before(end) {
+			return nil
+		}
+		return &days[day.Of(t.In(where))-week]
+	}
+	var work []Work
+	if a.opt.Work != nil {
+		if work, err = a.opt.Work(ctx, v, (week - 7*lookBack).Start(where), end); err != nil {
+			return d, err
+		}
+	}
+	var refs []ref.Ref
+	for _, x := range read {
+		if at(x.At) != nil {
+			refs = append(refs, x.Section)
+		}
+	}
+	for _, c := range known {
+		if c.State > progress.Fresh && at(c.First) != nil {
+			refs = append(refs, c.Ref)
+		}
+	}
+	cards, err := a.opt.Cards(ctx, refs)
+	if err != nil {
+		return d, err
+	}
+	for _, x := range slices.Backward(read) {
+		if e, c := at(x.At), cards[x.Section]; e != nil && c.URL != "" {
+			e.Read = append(e.Read, c)
+		}
+	}
+	for _, x := range slices.Backward(known) {
+		if e, c := at(x.First), cards[x.Ref]; e != nil && c.URL != "" {
+			e.New = append(e.New, c)
+		}
+	}
+	for _, x := range work {
+		e := at(x.At)
+		if e == nil {
+			continue
+		}
+		switch x.Kind {
+		case Exercise:
+			e.Tries++
+			if x.Right {
+				e.Solved++
+			}
+		case Card:
+			e.Cards++
+			if x.Right {
+				e.Kept++
+			}
+		case Note:
+			e.Notes = append(e.Notes, x)
+		}
+	}
+	for i := range slices.Backward(days[:]) {
+		e := &days[i]
+		if len(e.Read)+len(e.New)+e.Tries+e.Cards+len(e.Notes) > 0 {
+			if len(e.Read) > most+1 { // one line for one more section helps nobody
+				e.Read, e.More = e.Read[:most], e.Read[most:]
+			}
+			if len(e.New) > most+1 {
+				e.New, e.Others = e.New[:most], len(e.New)-most
+			}
+			e.Weekday, e.Day = i+1, (week + day.Day(i)).Time()
+			d.Days = append(d.Days, *e)
+		}
+	}
+	if !last.IsZero() {
+		d.Older = day.Of(last.In(where)).Monday().String()
+	}
+	if now := a.s.Now().In(where); !end.After(now) {
+		d.Newer = (week + 7).String()
+	}
+	return d, nil
+}
+
 // group has the concepts with one state, the ones that changed last first.
 type group struct {
 	State progress.State
+	Tile  int // the color, from 1 to 3
 	Count int
 	First []ref.Card
 	Rest  []ref.Card
 }
 
 // few is how many concepts of a state the page shows before a person opens the rest.
-const few = 12
+const few = 24
 
-func (a *Web) page(w http.ResponseWriter, r *http.Request) error {
+func (a *Web) concepts(w http.ResponseWriter, r *http.Request) error {
 	ctx, v := r.Context(), viewer(r)
-	done, err := a.s.Sections(ctx, v)
-	if err != nil {
-		return err
-	}
-	sections := make([]ref.Ref, len(done))
-	for i, d := range done {
-		sections[i] = d.Section
-	}
-	volumes, err := a.opt.Volumes(ctx, sections)
-	if err != nil {
-		return err
-	}
 	concepts, err := a.s.All(ctx, v)
 	if err != nil {
 		return err
 	}
-	var refs []ref.Ref
-	for _, x := range volumes {
-		refs = append(refs, x.Ref)
-		if !x.Next.IsZero() {
-			refs = append(refs, x.Next)
-		}
-	}
-	for _, c := range concepts {
-		refs = append(refs, c.Ref)
+	refs := make([]ref.Ref, len(concepts))
+	for i, c := range concepts {
+		refs[i] = c.Ref
 	}
 	cards, err := a.opt.Cards(ctx, refs)
 	if err != nil {
 		return err
 	}
-	var d pageData
-	for _, x := range volumes {
-		d.Books = append(d.Books, book{x, cards[x.Ref], cards[x.Next]})
-	}
+	var groups []group
 	for state := progress.Solid; state > progress.Fresh; state-- {
-		g := group{State: state}
+		g := group{State: state, Tile: min(int(state), 3)}
 		for _, c := range concepts {
 			if c.State != state {
 				continue
@@ -141,10 +355,10 @@ func (a *Web) page(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 		if g.Count > 0 {
-			d.States = append(d.States, g)
+			groups = append(groups, g)
 		}
 	}
-	return a.web.Show(w, r, "progress", d)
+	return a.web.Show(w, r, "concepts", groups)
 }
 
 // Today returns the section to go on with in the book that the viewer read last, and whether they read any section or know any concept. The HTML is empty when there is no such section.

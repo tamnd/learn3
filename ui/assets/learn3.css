@@ -134,7 +134,7 @@ main { max-width: var(--measure); margin: 0 auto; }
 .side { grid-area: side; width: 100%; max-width: calc(var(--measure) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter) 2rem; }
 /* An area is white and has space around it. A page without areas is one area. */
 .area, .body:not(:has(> .area)) { padding: var(--in); background: var(--paper); border-radius: 20px; }
-.area + .area { margin-top: 1rem; }
+.area + .area, .area + link + .area { margin-top: 1rem; }
 .body { isolation: isolate; }
 .body > :first-child, .area > :first-child { margin-top: 0; }
 .body > :last-child, .area > :last-child { margin-bottom: 0; }

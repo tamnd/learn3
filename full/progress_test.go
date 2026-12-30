@@ -33,7 +33,8 @@ func TestProgress(t *testing.T) {
 		}
 		kim.Open("/math/L1").Is(200).Sees("Sections that you read: 1 of 2", "Continue 1.1", "1 min read")
 		kim.Open("/math/concepts/determinant").Sees("You have met this", "Two lines", "you read it", "I can do this").Misses("I have seen it")
-		kim.Open("/progress").Sees("Sections: 1 of 2", "Go on with The equation ax+by=c", "You have met these").Click("Go on with The equation ax+by=c").Is(200)
+		kim.Open("/progress").Sees("What you know", "1 of 2 sections", "1 section", "1 new this week").Click("Continue 1.1").Is(200).Sees("The equation")
+		kim.Open("/progress/concepts").Is(200).Sees("Your concepts", "You have met these").Click("determinant").Is(200)
 
 		// Solve an exercise about the concept.
 		kim.Open("/math/item/exr:meet").Press("I did it on paper").Press("Right in part").Is(200)
@@ -59,7 +60,8 @@ func TestProgress(t *testing.T) {
 
 		lan := enter(t, site, url, "lan", "Lan")
 		lan.Press("Use", "lang", "vi").Open("/math/concepts/determinant").Sees("Khái niệm này mới với bạn", "Tôi làm được")
-		lan.Open("/progress").Is(200).Sees("Tiến độ")
+		lan.Open("/progress").Is(200).Sees("Những gì bạn biết")
+		visitor.Open("/progress/concepts").Sees("Sign in")
 	})
 }
 
@@ -74,7 +76,8 @@ func TestProgressAfterNewNames(t *testing.T) {
 			`"sections": {`, `"sections": {"L1/01-lines/02-two-lines": "L1/01-lines/02-pairs", `)
 		kim.Open("/math/L1/01-lines/02-pairs").Is(200).Sees("You read this section")
 		kim.Open("/math/L1").Sees("Sections that you read: 1 of 2")
-		kim.Open("/progress").Is(200).Sees("Sections: 1 of 2", "You have worked with these")
+		kim.Open("/progress").Is(200).Sees("1 of 2 sections")
+		kim.Open("/progress/concepts").Is(200).Sees("You have worked with these")
 		kim.Open("/math/L1/01-lines/02-pairs").Press("Undo").Is(200).Sees("Mark as read")
 	})
 }

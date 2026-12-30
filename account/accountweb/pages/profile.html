@@ -27,6 +27,10 @@
 <label for="bio">{{t "bio"}}</label>
 <textarea id="bio" name="bio" aria-describedby="bio_hint" {{wrong . "bio"}}>{{.Data.Bio}}</textarea>
 <p class="hint" id="bio_hint">{{t "bio_hint"}}</p>
+<label for="zone">{{t "zone"}}</label>
+<input id="zone" name="zone" value="{{.Data.Zone}}" list="zones" maxlength="64" autocapitalize="none" spellcheck="false" aria-describedby="zone_hint" {{wrong . "zone"}}>
+<datalist id="zones"></datalist>
+<p class="hint" id="zone_hint">{{t "zone_hint"}}</p>
 {{if not .Single}}<label class="check"><input type="checkbox" name="approves"{{if .Data.Approves}} checked{{end}}> {{t "approves"}}</label>
 <p class="hint">{{t "approves_hint"}}</p>{{end}}
 <p class="actions"><button class="main">{{t "save"}}</button></p>
