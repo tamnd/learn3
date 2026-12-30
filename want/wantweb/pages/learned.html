@@ -1,0 +1,8 @@
+{{define "head"}}{{template "sheet"}}{{end}}
+{{define "title"}}{{t "learned"}}{{end}}
+{{define "main"}}
+<div class="intro wide"><h1>{{t "learned"}}</h1></div>
+{{with .Data}}<ul class="covers all">
+{{range .}}{{template "learned" .}}
+{{end}}</ul>{{else}}<p class="end">{{t "none_learned"}}</p>{{end}}
+{{end}}

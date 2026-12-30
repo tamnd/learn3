@@ -38,6 +38,24 @@ The schedule is FSRS-6 with its usual weights. A card comes back when the chance
 
 `learn3 review` shows the same cards in the terminal. [Run learn3](run.md) has the command.
 
+## The page Learn
+
+The page "My shelf" shows what you learn now, what you want to learn, and what you learned. Nobody else can see it.
+
+At the top are the books that you read now, each with one square for each section, the time that is left, and a button for the next section. A book comes here when you read its first section. Under them are your paths that are not finished.
+
+The list "To learn" has your own order. You can put a book, a section, a concept or an exercise on it with the button "To learn" on its page, or find it with the search. You can also write your own words with an address of the web, for example for a video. The list takes 500 things. A thing says if you are ready for it:
+
+| The line says | It means |
+|---|---|
+| Ready | You met at least 90 percent of the concepts that it needs |
+| 38 of 41 concepts | You met 60 percent of them or more |
+| After N3 | You met less than 60 percent. The book N3 has most of the concepts that are missing |
+
+A book leaves the list when you begin to read it. A section leaves when you read it, and the concepts that it defines leave with it. An exercise leaves after you worked on it. This is only so for work after you put the thing on the list.
+
+Only you can say that you learned a book. When you read all its sections and practised at least half of its concepts, its page shows the button "I learned this book". Before that, the same choice is in the menu of the page, for a book that you know from elsewhere. A learned book is no longer with the books that you read now. You can learn it again, and your progress stays as it is.
+
 ## The page Progress
 
 The page "What you know" has the concepts that you met, the sections that you read and the exercises that you tried, each with what is new this week. Under it is the book that you read now, with one square for each section. The list "Learned" says for each day of a week what you read, which concepts were new, how many exercises and cards you did, and what you wrote. Nobody else can see this page.

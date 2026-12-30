@@ -64,6 +64,7 @@ to_concept = "Đến trang của khái niệm"
 write = "Viết bài về mục này"
 write_note = "Viết ghi chú về mục này"
 make_path = "Lập lộ trình đến đây"
+menu_of = "Thêm về quyển sách này"
 posts = "Bài đăng về mục này"
 
 [books]
@@ -77,6 +78,12 @@ other = "khoảng {0} giờ"
 
 [about_minutes]
 other = "khoảng {0} phút"
+
+[more_hours]
+other = "còn khoảng {0} giờ"
+
+[more_minutes]
+other = "còn khoảng {0} phút"
 
 [volumes]
 other = "{0} quyển"

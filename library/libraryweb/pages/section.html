@@ -2,7 +2,7 @@
 {{define "title"}}{{with .Data.Number}}{{.}} {{end}}{{.Data.Name.Plain}}{{end}}
 {{define "main"}}{{$d := .Data}}
 <div class="row way"><p><a href="{{$d.Volume.URL}}">{{$d.Volume.Number}} {{$d.Volume.Name.HTML}}</a></p>
-{{if $d.Other}}<form class="langs" method="post" action="/look"><input type="hidden" name="back" value="{{.Path}}">{{range $o := $d.Other}}{{range $.Langs}}{{if eq .Value $o}}<button name="lang" value="{{.Value}}" lang="{{.Value}}">{{.Text}}</button>{{end}}{{end}}{{end}}</form>{{end}}</div>
+{{if $d.Other}}<form class="langs" method="post" action="/look"><input type="hidden" name="back" value="{{.Path}}">{{range $o := $d.Other}}{{range $.Langs}}{{if eq .Value $o}}<button name="lang" value="{{.Value}}" lang="{{.Value}}">{{.Text}}</button>{{end}}{{end}}{{end}}</form>{{end}}{{$d.Want}}</div>
 <article>
 <h1 class="book">{{with $d.Number}}<span class="number">{{.}}</span> {{end}}{{$d.Name.HTML}}</h1>
 {{if ne $d.In .Lang}}<p class="quiet">{{t "no_translation"}}</p>{{else if $d.Draft}}<p class="quiet">{{t "draft"}}</p>{{end}}

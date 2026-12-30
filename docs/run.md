@@ -145,6 +145,7 @@ learn3 serve
 | `library` | The content of the packs | `account` |
 | `practice` | The work on exercises: a try, a hint, the solution and the result | `library` |
 | `progress` | What a person read, and what they know of each concept | `library` |
+| `want` | The list of what a person wants to learn, the books that they learned, and the page Learn | `library` |
 | `rhythm` | The days on which a person worked, with a goal for a week and pauses | `progress` |
 | `review` | Cards from the books and from notes, and the day on which each card comes back | `library`, `note` |
 | `path` | Paths to a goal, step by step | `library` |

@@ -331,6 +331,19 @@ func (a *Web) Today(r *http.Request) (template.HTML, bool, error) {
 	return h, true, err
 }
 
+// Learning returns the paths that the viewer goes now, with how far they are. It is empty when there is none.
+func (a *Web) Learning(r *http.Request) (template.HTML, error) {
+	list, err := a.s.Active(r.Context(), viewer(r))
+	if err != nil || len(list) == 0 {
+		return "", err
+	}
+	rows, err := a.rows(r.Context(), list)
+	if err != nil {
+		return "", err
+	}
+	return a.web.Part(r, "learning", rows)
+}
+
 type shown struct {
 	one
 	Mine   bool

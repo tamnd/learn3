@@ -6,7 +6,7 @@
 cmd/learn3     the binary
 full           all features joined
 features       account  post  tag  moderate  library  note  blog  path  practice
-               progress  rhythm  review  discuss  search  notify  group  chat
+               want  progress  rhythm  review  discuss  search  notify  group  chat
                direct  shelf  meet
 learn3         App and the contract of a feature
 kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx

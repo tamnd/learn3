@@ -58,6 +58,12 @@ type Options struct {
 	// Learner says what the viewer read and met. The pages show how far each book is, and which books the viewer can read now. Without it, they are the same for all people.
 	Learner func(r *http.Request) (Learner, error)
 
+	// Want returns the button to put a thing on the list of what the viewer wants to learn, as HTML, and for a book the lines for its menu. Begun says that the viewer reads it already, and end that they read all of it. Both are empty for a visitor. Without it, there is no such list.
+	Want func(r *http.Request, thing ref.Ref, begun, end bool) (button, more template.HTML, err error)
+
+	// Learned says which books the viewer learned. A page about their reading leaves these out.
+	Learned func(r *http.Request) (map[ref.Ref]bool, error)
+
 	// State returns what the viewer knows of a concept, as HTML for its page. It is empty for a visitor.
 	State func(r *http.Request, concept ref.Ref) (template.HTML, error)
 
@@ -366,9 +372,10 @@ type sectionData struct {
 	Name    Name
 
 	Text  template.HTML
-	In    string   // the language of the text
-	Other []string // the other languages that this text has
-	Draft bool     // nobody has read this translation
+	In    string        // the language of the text
+	Other []string      // the other languages that this text has
+	Draft bool          // nobody has read this translation
+	Want  template.HTML // the button to put it on the list
 	Prev  *Link
 	Next  *Link
 
@@ -425,6 +432,10 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 		}
 	}
 	if err := a.finished(r, &d.Chapter); err != nil {
+		return err
+	}
+	done := d.Chapter.Here && d.Chapter.Done || slices.ContainsFunc(d.Chapter.Links, func(l Link) bool { return l.Here && l.Done })
+	if d.Want, err = a.want(r, page, done); err != nil {
 		return err
 	}
 	if a.opt.Finish != nil {

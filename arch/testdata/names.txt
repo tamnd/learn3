@@ -1936,7 +1936,10 @@ library/graph: type Space.Beside float64
 library/graph: type Space.Line float64
 library/graph: type Space.Row float64
 library/graph: type Space.Width float64
+library/libraryweb: func (a *Web) Covers(r *http.Request, things []ref.Ref) (map[ref.Ref]ui.Cover, error)
+library/libraryweb: func (a *Web) Learning(r *http.Request) (template.HTML, error)
 library/libraryweb: func (a *Web) Name() string
+library/libraryweb: func (a *Web) Next(r *http.Request) (template.HTML, error)
 library/libraryweb: func (a *Web) Reading(r *http.Request) (template.HTML, error)
 library/libraryweb: func (a *Web) Routes(m *httpx.Mux)
 library/libraryweb: func Item(item ref.Ref) string
@@ -1961,6 +1964,7 @@ library/libraryweb: type Options.Errors (r *http.Request, about ref.Ref, lang st
 library/libraryweb: type Options.Finish (r *http.Request, section ref.Ref) (template.HTML, error)
 library/libraryweb: type Options.Finished (r *http.Request, sections ...ref.Ref) (map[ref.Ref]bool, error)
 library/libraryweb: type Options.Follow (r *http.Request, concept ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.Learned (r *http.Request) (map[ref.Ref]bool, error)
 library/libraryweb: type Options.Learner (r *http.Request) (Learner, error)
 library/libraryweb: type Options.Note string
 library/libraryweb: type Options.Notes (r *http.Request, page ref.Ref, others ...ref.Ref) (template.HTML, error)
@@ -1972,6 +1976,7 @@ library/libraryweb: type Options.State (r *http.Request, concept ref.Ref) (templ
 library/libraryweb: type Options.Talks (r *http.Request, page ref.Ref) (func(n int) (template.HTML, error), error)
 library/libraryweb: type Options.Tiles (r *http.Request, sections ...Part) (map[ref.Ref]int, error)
 library/libraryweb: type Options.Tries (r *http.Request, exercises ...ref.Ref) (map[ref.Ref]string, error)
+library/libraryweb: type Options.Want (r *http.Request, thing ref.Ref, begun, end bool) (button, more template.HTML, err error)
 library/libraryweb: type Options.Write string
 library/libraryweb: type Part struct
 library/libraryweb: type Part.Concepts []ref.Ref
@@ -3041,6 +3046,7 @@ path/pathapi: func (a *API) Routes(m *httpx.Mux)
 path/pathapi: func New(s *path.Service) *API
 path/pathapi: type API struct
 path/pathweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
+path/pathweb: func (a *Web) Learning(r *http.Request) (template.HTML, error)
 path/pathweb: func (a *Web) Name() string
 path/pathweb: func (a *Web) Routes(m *httpx.Mux)
 path/pathweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
@@ -4208,6 +4214,80 @@ ui: type View.Theme string
 ui: type View.Viewer access.Viewer
 ui: type View.Writes bool
 ui: type Web struct
+want/wantapi: const Read
+want/wantapi: const Write
+want/wantapi: func (a *API) Name() string
+want/wantapi: func (a *API) Routes(m *httpx.Mux)
+want/wantapi: func New(s *want.Service) *API
+want/wantapi: type API struct
+want/wantweb: func (a *Web) Button(r *http.Request, thing ref.Ref, begun, end bool) (h, more template.HTML, err error)
+want/wantweb: func (a *Web) Learned(r *http.Request) (map[ref.Ref]bool, error)
+want/wantweb: func (a *Web) Name() string
+want/wantweb: func (a *Web) Routes(m *httpx.Mux)
+want/wantweb: func (d Ready) Is() bool
+want/wantweb: func (d Ready) Near() bool
+want/wantweb: func New(s *want.Service, u *ui.UI, opt Options) (*Web, error)
+want/wantweb: type Options struct
+want/wantweb: type Options.Books string
+want/wantweb: type Options.Cards ref.Lookup
+want/wantweb: type Options.Covers (r *http.Request, things []ref.Ref) (map[ref.Ref]ui.Cover, error)
+want/wantweb: type Options.Learning (r *http.Request) (template.HTML, error)
+want/wantweb: type Options.Next (r *http.Request) (template.HTML, error)
+want/wantweb: type Options.Paths (r *http.Request) (template.HTML, error)
+want/wantweb: type Options.Ready (ctx context.Context, things []ref.Ref) (map[ref.Ref]Ready, error)
+want/wantweb: type Options.Search (ctx context.Context, words string, most int) ([]ref.Card, error)
+want/wantweb: type Ready struct
+want/wantweb: type Ready.After ref.Card
+want/wantweb: type Ready.All int
+want/wantweb: type Ready.Known int
+want/wantweb: type Web struct
+want: const MaxAddress
+want: const MaxItems
+want: const MaxLearned
+want: const MaxTitle
+want: func (s *Service) Add(ctx context.Context, v access.Viewer, d Draft) (i Item, err error)
+want: func (s *Service) Again(ctx context.Context, v access.Viewer, book ref.Ref) error
+want: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+want: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+want: func (s *Service) Forget(ctx context.Context, v access.Viewer, book ref.Ref) error
+want: func (s *Service) Learn(ctx context.Context, v access.Viewer, book ref.Ref) error
+want: func (s *Service) Learned(ctx context.Context, v access.Viewer) (list []Learned, err error)
+want: func (s *Service) List(ctx context.Context, v access.Viewer) (list []Item, err error)
+want: func (s *Service) Migrations() fs.FS
+want: func (s *Service) Move(ctx context.Context, v access.Viewer, item id.ID, first bool) error
+want: func (s *Service) Name() string
+want: func (s *Service) Of(ctx context.Context, v access.Viewer, thing ref.Ref) (out Standing, err error)
+want: func (s *Service) Remove(ctx context.Context, v access.Viewer, item id.ID) error
+want: func (s *Service) Subscribe(b *event.Bus)
+want: func New(d *db.DB, opt Options) (*Service, error)
+want: type Draft struct
+want: type Draft.Address string
+want: type Draft.Object ref.Ref
+want: type Draft.Title string
+want: type Item struct
+want: type Item.Address string
+want: type Item.At time.Time
+want: type Item.ID id.ID
+want: type Item.Object ref.Ref
+want: type Item.Title string
+want: type Learned struct
+want: type Learned.Again bool
+want: type Learned.At time.Time
+want: type Learned.Object ref.Ref
+want: type Options struct
+want: type Options.Cards ref.Lookup
+want: type Options.Ends (ctx context.Context, e event.Event) ([]ref.Ref, error)
+want: type Options.Events []string
+want: type Options.IDs *id.Source
+want: type Options.Kinds []ref.Kind
+want: type Options.Names (ctx context.Context, things ...ref.Ref) (map[ref.Ref]ref.Ref, error)
+want: type Options.Now () time.Time
+want: type Options.Pace *pace.Limiter
+want: type Service struct
+want: type Standing struct
+want: type Standing.Again bool
+want: type Standing.Item id.ID
+want: type Standing.Learned time.Time
 webpush: const MaxBody
 webpush: func (c *Client) Send(ctx context.Context, m Message) error
 webpush: func (e *StatusError) Error() string

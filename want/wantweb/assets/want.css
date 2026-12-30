@@ -1,0 +1,21 @@
+/* The page Learn, and the button that puts a thing on the list. */
+.wants:last-child, form:last-child > .wants { margin-bottom: 0; }
+.wants > li { display: flex; align-items: center; gap: .875rem; padding: .5rem 0; }
+.what { flex: 1; min-width: 0; display: flex; align-items: center; gap: .875rem; }
+.wants .thing { flex: 1; min-width: 0; }
+.wants .thing .quiet { display: block; font-size: .875rem; }
+.wants > li > :is(button, .menu, .since), .what > .mark { flex: none; }
+.wants .menu > ul { margin-top: .25rem; }
+.tiny { flex: none; width: 2.25rem; }
+.tiny .cover { border-radius: 6px; }
+.tiny .cover > b { display: none; }
+.tiny.own { display: grid; place-items: center; aspect-ratio: 3 / 4; border-radius: 6px; background: var(--fill); color: var(--ink-2); }
+.tiny.own .icon { width: 1.125rem; height: 1.125rem; }
+.ready { display: inline-flex; align-items: center; gap: .4rem; }
+.ready i { width: .625rem; height: .625rem; border-radius: 3px; }
+.colours ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: .875rem; }
+.colours li { display: flex; align-items: center; gap: .625rem; }
+@media (max-width: 43.99rem) {
+  .what { flex-direction: column; align-items: flex-start; gap: .3rem; }
+  .wants .what > .thing { flex: none; max-width: 100%; }
+}

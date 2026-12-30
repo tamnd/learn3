@@ -61,6 +61,9 @@ DELETE /groups/{id}/roles/{role} token groups:write
 DELETE /hooks/{id} gives 204 nothing
 DELETE /hooks/{id} takes path id: string
 DELETE /hooks/{id} token chat:write
+DELETE /learned gives 204 nothing
+DELETE /learned takes query object: string
+DELETE /learned token study:write
 DELETE /lists/{id} gives 204 nothing
 DELETE /lists/{id} takes path id: string
 DELETE /lists/{id} token lists:write
@@ -132,6 +135,9 @@ DELETE /threads/{id}/answer token threads:write
 DELETE /topics/{id}/done gives 200 chat_Topic
 DELETE /topics/{id}/done takes path id: string
 DELETE /topics/{id}/done token chat:write
+DELETE /want/{id} gives 204 nothing
+DELETE /want/{id} takes path id: string
+DELETE /want/{id} token study:write
 GET /account gives 200 accountapi_me
 GET /account token people:read
 GET /account/invites gives 200 List_account_InviteLink
@@ -250,6 +256,8 @@ GET /groups/{id}/requests token groups:read
 GET /groups/{id}/roles gives 200 List_group_Role
 GET /groups/{id}/roles takes path id: string
 GET /groups/{id}/roles token groups:read
+GET /learned gives 200 List_want_Learned
+GET /learned token study:read
 GET /lists gives 200 List_list_List
 GET /lists takes query which: string
 GET /lists token lists:read
@@ -455,6 +463,8 @@ GET /topics/{id}/messages takes query after: string
 GET /topics/{id}/messages takes query at: string
 GET /topics/{id}/messages takes query before: string
 GET /topics/{id}/messages token chat:read
+GET /want gives 200 List_want_Item
+GET /want token study:read
 List_access_Person.items: list of access_Person, always
 List_access_Person.next: string
 List_account_InviteLink.items: list of account_InviteLink, always
@@ -553,6 +563,10 @@ List_tag_Tag.items: list of tag_Tag, always
 List_tag_Tag.next: string
 List_tagapi_Found.items: list of tagapi_Found, always
 List_tagapi_Found.next: string
+List_want_Item.items: list of want_Item, always
+List_want_Item.next: string
+List_want_Learned.items: list of want_Learned, always
+List_want_Learned.next: string
 PATCH /account gives 200 accountapi_me
 PATCH /account no token
 PATCH /account takes body approves: boolean
@@ -815,6 +829,10 @@ POST /hooks/{secret} takes body nonce: string
 POST /hooks/{secret} takes body text: string
 POST /hooks/{secret} takes body topic: string
 POST /hooks/{secret} takes path secret: string
+POST /learned gives 204 nothing
+POST /learned takes body again: boolean
+POST /learned takes body object: string
+POST /learned token study:write
 POST /lists gives 201 list_List
 POST /lists takes body about: string
 POST /lists takes body name: string
@@ -989,6 +1007,11 @@ POST /topics/{id}/read gives 204 nothing
 POST /topics/{id}/read takes body last: string
 POST /topics/{id}/read takes path id: string
 POST /topics/{id}/read token chat:write
+POST /want gives 201 want_Item
+POST /want takes body address: string
+POST /want takes body object: string
+POST /want takes body title: string
+POST /want token study:write
 PUT /account/people/blocked/{handle} gives 204 nothing
 PUT /account/people/blocked/{handle} takes path handle: string
 PUT /account/people/blocked/{handle} token people:write
@@ -1107,6 +1130,10 @@ PUT /threads/{id}/closed token threads:write
 PUT /topics/{id}/done gives 200 chat_Topic
 PUT /topics/{id}/done takes path id: string
 PUT /topics/{id}/done token chat:write
+PUT /want/{id} gives 204 nothing
+PUT /want/{id} takes body to: string
+PUT /want/{id} takes path id: string
+PUT /want/{id} token study:write
 Problem.field: string
 Problem.request: string
 Problem.status: integer, always
@@ -1857,3 +1884,11 @@ tagapi_Found.ref: string, always
 tagapi_Found.title: string, always
 tagapi_Found.url: string, always
 tagapi_Found.write: string, always
+want_Item.address: string
+want_Item.at: date-time, always
+want_Item.id: string, always
+want_Item.object: string
+want_Item.title: string
+want_Learned.again: boolean
+want_Learned.at: date-time, always
+want_Learned.object: string, always

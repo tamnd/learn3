@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The page of a subject shows the books that you can read now, because you met what they need. A person who starts sees the books that need nothing before them. You can also look at one shelf only.
 - The page of a book has one small square for each section, and its colour says if you read it, practised it or know it. It also says how long the book and each section take, and one button leads to the section to read next.
 - The page Progress is new. It shows three numbers with what is new this week, the book that you read now with a square for each section, the days on which you worked, and a list of what you learned on each day.
+- The page Learn is new. It shows the books that you read now, your paths, a list of what you want to learn in your own order, and the books that you learned. The list takes a book, a section, a concept, an exercise, or your own words with an address of the web. Each thing says if you are ready for it, or which book comes first. The new feature `want` does this, and it has an API.
+- The pages of a book, a section, a concept and an exercise have the button "To learn". A book leaves the list when you begin it. When you read a book to the end and practised half of its concepts, its page asks if you learned it.
 - You can choose on how many days in a week you want to work, and make a pause that does not break your weeks in a row. The new feature `rhythm` does this. A site with a list of features in its settings gets it when you add `rhythm` to the list.
 - The account has a time zone. The browser gives it once, and a person can change it in the settings.
 

@@ -29,6 +29,7 @@ type conceptData struct {
 	State    template.HTML // what the viewer knows of it
 	Card     template.HTML // where the viewer makes a card
 	Follow   template.HTML // the button to hear of new texts about it
+	Want     template.HTML // the button to put it on the list
 	Talk     talk
 	Rights   Rights
 }
@@ -129,6 +130,9 @@ func (a *Web) concept(w http.ResponseWriter, r *http.Request, b *book, id string
 		if d.Talk.Close, err = a.opt.Close(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}, near); err != nil {
 			return err
 		}
+	}
+	if d.Want, err = a.want(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}, false); err != nil {
+		return err
 	}
 	if a.opt.Card != nil && !d.Talk.Older {
 		if d.Card, err = a.opt.Card(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}); err != nil {

@@ -97,6 +97,9 @@ import (
 	"github.com/tamnd/learn3/tag/tagapi"
 	"github.com/tamnd/learn3/tag/tagweb"
 	"github.com/tamnd/learn3/ui"
+	"github.com/tamnd/learn3/want"
+	"github.com/tamnd/learn3/want/wantapi"
+	"github.com/tamnd/learn3/want/wantweb"
 	"github.com/tamnd/learn3/webpush"
 )
 
@@ -136,7 +139,7 @@ type Options struct {
 	// NoLimits switches off all limits of speed, and the limits for new accounts. It is for tests.
 	NoLimits bool
 
-	// Features has the names of the features that the site has, as in Parts. When it is empty, the site has all of them, and with Single the accounts, the library, the practice, the progress, the cards, the paths, the notes and the search. A feature that is not in the list has no tables, no pages and no routes.
+	// Features has the names of the features that the site has, as in Parts. When it is empty, the site has all of them, and with Single the accounts, the library, the list of what to learn, the practice, the progress, the cards, the paths, the notes and the search. A feature that is not in the list has no tables, no pages and no routes.
 	Features []string
 
 	// Single is for one person on their own computer. There is no sign-in: each request has the rights of the only account, and account.Service.Sole says who that is. The server answers only programs on the same computer. See accountapi.Options.Single.
@@ -160,11 +163,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "rhythm", "review", "path", "note", "blog", "discuss", "group", "meet", "shelf", "direct", "chat", "search", "notify", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "want", "practice", "progress", "rhythm", "review", "path", "note", "blog", "discuss", "group", "meet", "shelf", "direct", "chat", "search", "notify", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"chat": {"group", "direct"}, "direct": {"chat"}, "shelf": {"group"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "rhythm": {"progress"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
+var needs = map[string][]string{"chat": {"group", "direct"}, "direct": {"chat"}, "shelf": {"group"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "want": {"library"}, "practice": {"library"}, "progress": {"library"}, "rhythm": {"progress"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -195,7 +198,7 @@ func New(opt Options) (*Site, error) {
 	}
 	if opt.Single && len(opt.Features) == 0 {
 		// One person has nobody to write to.
-		opt.Features = []string{"account", "library", "practice", "progress", "rhythm", "review", "path", "note", "search"}
+		opt.Features = []string{"account", "library", "want", "practice", "progress", "rhythm", "review", "path", "note", "search"}
 	}
 	has := func(name string) bool { return len(opt.Features) == 0 || slices.Contains(opt.Features, name) }
 	if opt.Log == nil {
@@ -351,6 +354,20 @@ func New(opt Options) (*Site, error) {
 	var days *rhythm.Service
 	if has("rhythm") {
 		if days, err = rhythm.New(opt.DB, rhythm.Options{Viewer: accounts.ViewerOf, Acts: did.acts, Kinds: workKinds, Pace: speed}); err != nil {
+			return nil, err
+		}
+	}
+	wish := wishes{content, known}
+	var wanted *want.Service
+	if has("want") {
+		o := want.Options{Kinds: wantKinds, Cards: cards, Names: current(content), Ends: wish.ends, IDs: ids, Pace: speed}
+		if known != nil {
+			o.Events = append(o.Events, "progress.read")
+		}
+		if exercises != nil {
+			o.Events = append(o.Events, "practice.done")
+		}
+		if wanted, err = want.New(opt.DB, o); err != nil {
 			return nil, err
 		}
 	}
@@ -882,6 +899,7 @@ func New(opt Options) (*Site, error) {
 		features = append(features, deck, reviewapi.New(deck), deckWeb)
 	}
 	var newPath string
+	var onWay func(r *http.Request) (template.HTML, error)
 	if has("path") {
 		y := ways{content, known, exercises}
 		o := pathweb.Options{Cards: cards, Search: y.search, Places: y.places, Page: libraryweb.Item, Starts: starts, Report: report}
@@ -903,7 +921,7 @@ func New(opt Options) (*Site, error) {
 		if err != nil {
 			return nil, err
 		}
-		newPath, show[ref.Path], day.paths = "/paths/new", pathWeb.Inspect, pathWeb.Today
+		newPath, show[ref.Path], day.paths, onWay = "/paths/new", pathWeb.Inspect, pathWeb.Today, pathWeb.Learning
 		features = append(features, paths, pathapi.New(paths), pathWeb)
 	}
 	if has("library") {
@@ -964,6 +982,25 @@ func New(opt Options) (*Site, error) {
 				on.Finish = finish(progressWeb, deckWeb)
 			}
 			features = append(features, known, progressapi.New(known), progressWeb)
+		}
+		if wanted != nil {
+			o := wantweb.Options{
+				Cards: cards, Paths: onWay, Search: ways{content, known, exercises}.search, Books: "/library",
+				Covers: func(r *http.Request, things []ref.Ref) (map[ref.Ref]ui.Cover, error) {
+					return contentWeb.Covers(r, things)
+				},
+				Next: func(r *http.Request) (template.HTML, error) { return contentWeb.Next(r) },
+			}
+			if known != nil {
+				o.Learning = func(r *http.Request) (template.HTML, error) { return contentWeb.Learning(r) }
+				o.Ready = wish.ready
+			}
+			wantWeb, err := wantweb.New(wanted, shell, o)
+			if err != nil {
+				return nil, err
+			}
+			on.Want, on.Learned = wish.button(wantWeb), wantWeb.Learned
+			features = append(features, wanted, wantapi.New(wanted), wantWeb)
 		}
 		if contentWeb, err = libraryweb.New(content, shell, on); err != nil {
 			return nil, err

@@ -1,0 +1,26 @@
+{{define "head"}}{{template "sheet"}}{{end}}
+{{define "title"}}{{t "add_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<section class="area">
+<h1>{{t "add_title"}}</h1>
+{{if $d.Search}}<form class="line" method="get" role="search"><input type="search" name="q" value="{{$d.Q}}" aria-label="{{t "thing"}}" placeholder="{{t "thing"}}" maxlength="200"{{if not $d.Q}} autofocus{{end}}> <button>{{t "find"}}</button></form>
+{{if $d.Found}}<form method="post" action="/learn"><input type="hidden" name="back" value="/learn/add?q={{$d.Q}}">
+<ul class="rows wants">
+{{range $d.Found}}<li>{{with .Cover}}<span class="tiny">{{template "cover" .}}</span>{{else}}<span class="tiny own">{{icon "learn"}}</span>{{end}}
+<a class="thing" href="{{.URL}}"><b>{{.Heading}}</b>{{with .Subtitle}}<span class="quiet">{{.}}</span>{{end}}</a>
+{{if .In}}<span class="quiet since">{{t "on_list"}}</span>{{else}}<button name="do" value="add:{{.Ref}}" aria-label="{{t "add_this" .Heading}}">{{t "add"}}</button>{{end}}</li>
+{{end}}</ul></form>{{else if $d.Q}}<p class="empty">{{t "not_found"}}</p>{{end}}{{end}}
+</section>
+<section class="area">
+<h2>{{t "own_words"}}</h2>
+<p class="quiet">{{t "own_text"}}</p>
+{{template "problem" .}}
+<form class="stack" method="post" action="/learn/add" autocomplete="off">
+<label for="title">{{t "own_title"}}</label>
+<input id="title" name="title" value="{{$d.Title}}" maxlength="200" required {{wrong . "title"}}>
+<label for="address">{{t "own_address"}}</label>
+<input id="address" name="address" type="url" value="{{$d.Address}}" maxlength="1000" placeholder="https://" {{wrong . "address"}}>
+<div class="actions"><button class="main">{{t "add"}}</button> <a class="button" href="/learn#want">{{t "ready_back"}}</a></div>
+</form>
+</section>
+{{end}}

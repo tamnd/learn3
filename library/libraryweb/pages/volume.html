@@ -10,7 +10,10 @@
 {{with $d.Needs}}<p class="quiet">{{t "read_first"}} {{range $i, $n := .}}{{if $i}}, {{end}}<a href="{{.URL}}">{{.Number}} {{.Name.HTML}}</a>{{template "ticked" .}}{{end}}</p>{{end}}
 {{if $d.Read}}<p class="quiet">{{t "read_of" $d.Read $d.All}}</p>{{end}}
 </div>
-<p class="actions">{{with $d.Go}}<a class="button main" href="{{.URL}}">{{if $d.Begun}}{{t "go_on" .Number}}{{else}}{{t "begin"}}{{end}}</a>{{end}}{{with $d.Map}}<a class="button" href="{{.}}">{{t "map"}}</a>{{end}}{{with $d.Path}}<a class="button" href="{{.}}">{{t "make_path"}}</a>{{end}}</p>
+<div class="actions">{{with $d.Go}}<a class="button main" href="{{.URL}}">{{if $d.Begun}}{{t "go_on" .Number}}{{else}}{{t "begin"}}{{end}}</a>{{end}}{{$d.Want}}{{if or $d.Map $d.Path $d.More}}<details class="menu round"><summary aria-label="{{t "menu_of"}}">{{icon "more"}}</summary><ul>
+{{with $d.Map}}<li><a href="{{.}}">{{icon "path"}}{{t "map"}}</a></li>{{end}}
+{{with $d.Path}}<li><a href="{{.}}">{{icon "new"}}{{t "make_path"}}</a></li>{{end}}
+{{$d.More}}</ul></details>{{end}}</div>
 </section>
 <section class="area chapters" aria-label="{{t "chapters"}}">
 {{template "chapters" $d.Chapters}}

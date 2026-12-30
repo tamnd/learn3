@@ -6,7 +6,6 @@ import (
 	"math"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/tamnd/learn3/cover"
 	"github.com/tamnd/learn3/library"
@@ -24,6 +23,7 @@ const enough = 9
 // bookLink is a book in a row of covers.
 type bookLink struct {
 	URL       string
+	Name      Name
 	Cover     ui.Cover
 	Level     string // as in the pack
 	Year      int
@@ -67,58 +67,100 @@ func (b *book) cover(v *pack.Volume, read library.Reading) ui.Cover {
 	return ui.Cover{Look: cover.Of(shelf, b.Text(v.Title, "en")), Title: name.HTML, Plain: name.Plain, Part: ui.Percent(read.Read, read.All)}
 }
 
-// learner returns what the viewer knows, and how far they are in each book that they began.
-func (a *Web) learner(r *http.Request) (l Learner, begun map[ref.Ref]library.Reading, err error) {
-	begun = map[ref.Ref]library.Reading{}
+// reader is what the pages of the books must know about the viewer.
+type reader struct {
+	Learner
+	begun   map[ref.Ref]library.Reading // how far they are in each book that they began
+	books   []library.Reading           // the same, with the last one first
+	learned map[ref.Ref]bool            // the books that they learned
+}
+
+func (a *Web) reader(r *http.Request) (p reader, err error) {
+	p.begun = map[ref.Ref]library.Reading{}
+	if a.opt.Learned != nil {
+		if p.learned, err = a.opt.Learned(r); err != nil {
+			return p, err
+		}
+	}
 	if a.opt.Learner == nil {
-		return l, begun, nil
+		return p, nil
 	}
-	if l, err = a.opt.Learner(r); err != nil {
-		return l, nil, err
+	if p.Learner, err = a.opt.Learner(r); err != nil {
+		return p, err
 	}
-	list, err := a.s.Reading(r.Context(), l.Read)
-	for _, x := range list {
-		begun[x.Volume] = x
+	p.books, err = a.s.Reading(r.Context(), p.Read)
+	for _, x := range p.books {
+		p.begun[x.Volume] = x
 	}
-	return l, begun, err
+	return p, err
+}
+
+// open returns the books that a person reads now: they began them, and did not say that they learned them.
+func (p reader) open() []library.Reading {
+	return slices.DeleteFunc(slices.Clone(p.books), func(x library.Reading) bool { return p.learned[x.Volume] })
+}
+
+// link returns a book for a row of covers. The cover of a learned book has a tick.
+func (b *book) link(v *pack.Volume, p reader) bookLink {
+	x := b.ref(ref.Volume, v.Code)
+	read := p.begun[x]
+	out := bookLink{URL: b.url(v.Code), Name: b.name(v.Title), Cover: b.cover(v, read), Level: v.Level, Year: v.Year, Read: read.Read, All: read.All}
+	if p.learned[x] {
+		out.Cover.Part = 100
+	}
+	return out
+}
+
+// ready returns the books that a person can read now and did not begin. The book that uses the most of what they know is the nearest one. A book that needs nothing is always possible, so it is last.
+func (b *book) ready(p reader) []bookLink {
+	type near struct {
+		*pack.Volume
+		met int
+	}
+	var can []near
+	for _, s := range b.Shelves {
+		for _, code := range s.Volumes {
+			v, x := b.Volume(code), b.ref(ref.Volume, code)
+			if _, open := p.begun[x]; v == nil || open || p.learned[x] {
+				continue
+			}
+			needs, met := b.Outside(code), 0
+			for _, id := range needs {
+				if p.Knows[b.ref(ref.Concept, id)] {
+					met++
+				}
+			}
+			if 10*met >= enough*len(needs) {
+				can = append(can, near{v, met})
+			}
+		}
+	}
+	slices.SortStableFunc(can, func(x, y near) int { return cmp.Compare(y.met, x.met) })
+	out := make([]bookLink, len(can))
+	for i, x := range can {
+		out[i] = b.link(x.Volume, p)
+	}
+	return out
 }
 
 func (a *Web) subject(w http.ResponseWriter, r *http.Request, b *book) error {
-	l, begun, err := a.learner(r)
+	p, err := a.reader(r)
 	if err != nil {
 		return err
 	}
 	q := r.URL.Query()
-	d := subjectData{Name: b.name(b.Info.Title), Rights: b.rights(), New: len(l.Read) == 0 && len(l.Knows) == 0}
+	d := subjectData{Name: b.name(b.Info.Title), Rights: b.rights(), New: p.new(), Ready: b.ready(p)}
 	if q.Has("ready") {
 		d.Only = "ready"
 	}
-	type ready struct {
-		bookLink
-		met int
-	}
-	var can []ready
 	for _, s := range b.Shelves {
 		g := shelf{Code: s.Code, Name: b.name(s.Title), Here: q.Get("shelf") == s.Code}
 		if g.Here {
 			d.Only = s.Code
 		}
 		for _, code := range s.Volumes {
-			v := b.Volume(code)
-			if v == nil {
-				continue
-			}
-			read, open := begun[b.ref(ref.Volume, code)]
-			x := bookLink{URL: b.url(code), Cover: b.cover(v, read), Level: v.Level, Year: v.Year, Read: read.Read, All: read.All}
-			g.Books = append(g.Books, x)
-			needs, met := b.Outside(code), 0
-			for _, id := range needs {
-				if l.Knows[b.ref(ref.Concept, id)] {
-					met++
-				}
-			}
-			if !open && 10*met >= enough*len(needs) {
-				can = append(can, ready{x, met})
+			if v := b.Volume(code); v != nil {
+				g.Books = append(g.Books, b.link(v, p))
 			}
 		}
 		g.All = len(g.Books)
@@ -128,12 +170,6 @@ func (a *Web) subject(w http.ResponseWriter, r *http.Request, b *book) error {
 		}
 	}
 	d.Names = slices.Clone(d.Shelves)
-
-	// The book that uses the most of what a person knows is the nearest one. A book that needs nothing is always possible, so it is last.
-	slices.SortStableFunc(can, func(x, y ready) int { return cmp.Compare(y.met, x.met) })
-	for _, x := range can {
-		d.Ready = append(d.Ready, x.bookLink)
-	}
 	switch d.Only {
 	case "":
 		if len(d.Ready) == d.All {
@@ -154,6 +190,9 @@ func (a *Web) subject(w http.ResponseWriter, r *http.Request, b *book) error {
 	return a.web.Show(w, r, "subject", d)
 }
 
+// new says that a person read nothing yet, so the books that are ready are the ones to start with.
+func (p reader) new() bool { return len(p.Read) == 0 && len(p.Knows) == 0 }
+
 type volumeData struct {
 	Subject    Link
 	Code       string
@@ -161,10 +200,11 @@ type volumeData struct {
 	Name       Name
 	Level      string
 	Year       int
-	Needs      []Link // with a mark at a book that the viewer finished
-	Map        string // empty for a volume that defines no concept
-	Path       string // the form for a path to this book, or empty
-	Hours, Min int    // how long the book takes: one of them is 0
+	Needs      []Link        // with a mark at a book that the viewer finished
+	Map        string        // empty for a volume that defines no concept
+	Path       string        // the form for a path to this book, or empty
+	Hours, Min int           // how long the book takes: one of them is 0
+	Want, More template.HTML // the button to put it on the list, and the lines for the menu
 	contents
 	Rights Rights
 }
@@ -194,20 +234,22 @@ type other struct {
 }
 
 func (a *Web) volume(w http.ResponseWriter, r *http.Request, b *book, v *pack.Volume) error {
-	_, begun, err := a.learner(r)
+	p, err := a.reader(r)
 	if err != nil {
 		return err
 	}
-	read := begun[b.ref(ref.Volume, v.Code)]
+	me := b.ref(ref.Volume, v.Code)
+	read, begun := p.begun[me]
 	d := volumeData{
 		Subject: Link{URL: "/" + b.Info.Subject, Name: b.name(b.Info.Title)}, Code: v.Code, Cover: b.cover(v, read), Name: b.name(v.Title), Level: v.Level, Year: v.Year,
-		Path: a.forms(r, b.ref(ref.Volume, v.Code)).Path, Rights: b.rights(),
+		Path: a.forms(r, me).Path, Rights: b.rights(),
 	}
 	d.Cover.Part = 0 // the page says it with the tiles
 	for _, code := range v.Needs {
 		if n := b.Volume(code); n != nil {
-			l, x := b.volume(n), begun[b.ref(ref.Volume, code)]
-			l.Done = x.All > 0 && x.Read == x.All
+			l, need := b.volume(n), b.ref(ref.Volume, code)
+			x := p.begun[need]
+			l.Done = x.All > 0 && x.Read == x.All || p.learned[need]
 			d.Needs = append(d.Needs, l)
 		}
 	}
@@ -219,10 +261,21 @@ func (a *Web) volume(w http.ResponseWriter, r *http.Request, b *book, v *pack.Vo
 	if c.Defines {
 		d.Map = b.url("map/" + v.Code)
 	}
-	if d.Min = c.Minutes; d.Min >= 90 {
-		d.Hours, d.Min = int(math.Round(float64(d.Min)/60)), 0
+	d.Hours, d.Min = hours(c.Minutes)
+	if a.opt.Want != nil {
+		if d.Want, d.More, err = a.opt.Want(r, me, begun, begun && read.Read == read.All); err != nil {
+			return err
+		}
 	}
 	return a.web.Show(w, r, "volume", d)
+}
+
+// hours returns a long time in hours, and a short one in minutes.
+func hours(minutes int) (hours, rest int) {
+	if minutes >= 90 {
+		return int(math.Round(float64(minutes) / 60)), 0
+	}
+	return 0, minutes
 }
 
 // contents has the chapters of a book, with how far the viewer is.
@@ -233,6 +286,7 @@ type contents struct {
 	Read     int
 	All      int  // the numbered sections
 	Minutes  int  // to read all of them
+	Left     int  // the minutes for the ones that the viewer did not read
 	Defines  bool // the book defines a concept
 }
 
@@ -279,6 +333,9 @@ func (a *Web) contents(r *http.Request, b *book, v *pack.Volume, read library.Re
 			s := &p.Steps[j]
 			s.Tile = tiles[s.ref()]
 			d.Minutes += s.Min
+			if s.Tile == 0 {
+				d.Left += s.Min
+			}
 			state := byte('0' + s.Tile) //nolint:gosec // a tile is at most 3
 			if s.Next {
 				state, p.Open, d.Go = 'n', true, &s.Link
@@ -298,57 +355,6 @@ func (a *Web) contents(r *http.Request, b *book, v *pack.Volume, read library.Re
 		}
 	}
 	return d, nil
-}
-
-type readingData struct {
-	contents
-	URL    string
-	Name   Name
-	Others []bookLink
-}
-
-// Reading returns the book that the viewer reads now, with its chapters, and the other books that they began. It is empty for a person who read nothing.
-func (a *Web) Reading(r *http.Request) (template.HTML, error) {
-	if a.opt.Learner == nil {
-		return "", nil
-	}
-	l, err := a.opt.Learner(r)
-	if err != nil {
-		return "", err
-	}
-	list, err := a.s.Reading(r.Context(), l.Read)
-	if err != nil || len(list) == 0 {
-		return "", err
-	}
-	// The book of the last section is the one that they read now, but not when they read it to the end and another one is open.
-	now, d, books := max(0, slices.IndexFunc(list, func(x library.Reading) bool { return !x.Next.IsZero() })), readingData{}, map[string]*book{}
-	for i, x := range list {
-		subject, code, _ := strings.Cut(x.Volume.Key, "/")
-		b := books[subject]
-		if b == nil {
-			e, err := a.s.Current(r.Context(), subject)
-			if err != nil {
-				return "", err
-			}
-			b = &book{e, a, a.u.Lang(r)}
-			books[subject] = b
-		}
-		v := b.Volume(code)
-		link := bookLink{URL: b.url(code), Cover: b.cover(v, x), Level: v.Level, Year: v.Year, Read: x.Read, All: x.All}
-		if i != now {
-			d.Others = append(d.Others, link)
-			continue
-		}
-		if d.contents, err = a.contents(r, b, v, x); err != nil {
-			return "", err
-		}
-		d.Chapters = slices.DeleteFunc(d.Chapters, func(p part) bool { return len(p.Steps) == 0 })
-		for i := range d.Chapters {
-			d.Chapters[i].Open = false // this page is about the whole book, and the button leads to the next section
-		}
-		d.URL, d.Name = link.URL, b.name(v.Title)
-	}
-	return a.web.Part(r, "reading", d)
 }
 
 // concepts returns the concepts that a section defines.
