@@ -333,38 +333,6 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 	return a.web.Show(w, r, "practice", d)
 }
 
-// fewToday is how many open exercises the page for a day shows.
-const fewToday = 5
-
-// Today returns the exercises that the viewer began and did not finish, and whether they worked on any exercise. The HTML is empty when there is none to go on with.
-func (a *Web) Today(r *http.Request) (template.HTML, bool, error) {
-	ctx, v := r.Context(), viewer(r)
-	open, err := a.s.Open(ctx, v)
-	if err != nil {
-		return "", false, err
-	}
-	refs := make([]ref.Ref, len(open))
-	for i, x := range open {
-		refs[i] = x.Exercise
-	}
-	cards, err := a.cards(ctx, refs...)
-	if err != nil {
-		return "", false, err
-	}
-	var lines []line
-	for _, x := range open {
-		if c := cards[x.Exercise]; c.URL != "" && len(lines) < fewToday {
-			lines = append(lines, line{x, c})
-		}
-	}
-	if len(lines) == 0 {
-		all, err := a.s.Recent(ctx, v, 0)
-		return "", len(all.Attempts) > 0, err
-	}
-	h, err := a.web.Part(r, "today", lines)
-	return h, true, err
-}
-
 func (a *Web) one(r *http.Request) (practice.Attempt, error) {
 	x, err := number(r)
 	if err != nil {

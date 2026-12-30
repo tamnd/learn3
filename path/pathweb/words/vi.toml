@@ -19,7 +19,6 @@ hidden = "Người điều hành đã ẩn lộ trình này. Chỉ bạn xem đ�
 is_public = "công khai"
 is_away = "đã cất đi"
 next = "Bước tiếp theo"
-next_steps = "Bước tiếp theo trong lộ trình"
 go = "Bắt đầu"
 all_paths = "Tất cả lộ trình"
 go_to = "Bắt đầu: {0}"

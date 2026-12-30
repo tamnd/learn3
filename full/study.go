@@ -136,7 +136,7 @@ func volumes(content *library.Service) func(ctx context.Context, sections []ref.
 		list, err := content.Reading(ctx, sections)
 		out := make([]progressweb.Volume, len(list))
 		for i, x := range list {
-			out[i] = progressweb.Volume{Ref: x.Volume, Read: x.Read, All: x.All, Next: x.Next}
+			out[i] = progressweb.Volume{Ref: x.Volume, Read: x.Read, All: x.All}
 		}
 		return out, err
 	}

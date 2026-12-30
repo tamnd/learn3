@@ -27,6 +27,22 @@ func TestRead(t *testing.T) {
 	p.open("/search?q=line").sees("Đường thẳng").check()
 }
 
+// The first page of a day says what to do now, and a person with a phone sees the button without scrolling.
+func TestToday(t *testing.T) {
+	t.Parallel()
+	p := newSite(t).enter(t, "kim", "Kim", account.Owner)
+	p.open("/today").sees("What do you want to learn?").check()
+	p.open("/math/L1/01-lines/01-equations").check().touch("Mark as read").sees("Section 1.1 is read")
+	p.open("/today").sees("Your plan for today").check()
+	p.do(chromedp.EmulateViewport(390, 700, chromedp.EmulateMobile))
+	const seen = `(() => { const a = document.querySelector('.go-on .main'), r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 2)) })()`
+	if !run[bool](p, seen) {
+		t.Error("the button Continue is not on the first screen of a phone")
+	}
+	p.do(chromedp.EmulateViewport(1280, 900))
+	p.follow("Continue").sees("Two lines meet in one point")
+}
+
 func TestNote(t *testing.T) {
 	t.Parallel()
 	p := newSite(t).enter(t, "kim", "Kim", account.Owner)

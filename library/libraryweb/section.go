@@ -197,30 +197,35 @@ func (a *Web) end(r *http.Request, b *book, p library.Place, d *sectionData) err
 
 // try finds the first exercise for some concepts that the viewer did not solve.
 func (a *Web) try(r *http.Request, b *book, concepts []ref.Ref) (string, error) {
-	if a.opt.Untried == nil {
-		return "", nil
+	list, err := a.untried(r, b, concepts)
+	if err != nil || len(list) == 0 {
+		return "", err
+	}
+	return Item(list[0]), nil
+}
+
+// untried returns the first exercises for some concepts of one book that the viewer did not solve.
+func (a *Web) untried(r *http.Request, b *book, concepts []ref.Ref) ([]ref.Ref, error) {
+	if a.opt.Untried == nil || len(concepts) == 0 {
+		return nil, nil
+	}
+	names := make([]string, len(concepts))
+	for i, c := range concepts {
+		_, names[i], _ = strings.Cut(c.Key, "/")
+	}
+	labels, err := a.s.Trains(r.Context(), b.Edition, mostTries, names...)
+	if err != nil {
+		return nil, err
 	}
 	var list []ref.Ref
-	for _, c := range concepts {
-		_, id, _ := strings.Cut(c.Key, "/")
-		labels, _, err := a.s.Uses(r.Context(), b.Edition, id, mostTries)
-		if err != nil {
-			return "", err
-		}
-		for _, label := range labels {
-			if x, ok := doc.Label(label, b.Info.Subject); ok && x.Kind == ref.Exercise && !slices.Contains(list, x) && len(list) < mostTries {
-				list = append(list, x)
-			}
+	for _, label := range labels {
+		if x, ok := doc.Label(label, b.Info.Subject); ok && x.Kind == ref.Exercise {
+			list = append(list, x)
 		}
 	}
 	if len(list) == 0 {
-		return "", nil
+		return nil, nil
 	}
 	free, err := a.opt.Untried(r, list...)
-	for _, x := range list {
-		if free[x] {
-			return Item(x), err
-		}
-	}
-	return "", err
+	return slices.DeleteFunc(list, func(x ref.Ref) bool { return !free[x] }), err
 }

@@ -74,6 +74,7 @@ main:focus { outline: none; }
 code, pre { font-family: var(--mono); font-size: .875em; }
 img { max-width: 100%; height: auto; }
 .quiet { color: var(--ink-2); }
+.onward { color: var(--ink-2); font-weight: 600; font-size: .875rem; }
 /* A link in a grey line is dark and stronger, because a colour alone is hard to see there. */
 p.quiet a { color: var(--ink); font-weight: 500; }
 mark { color: inherit; background: var(--fill-2); border-radius: 4px; }

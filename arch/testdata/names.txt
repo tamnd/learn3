@@ -1940,9 +1940,13 @@ library/libraryweb: func (a *Web) Covers(r *http.Request, things []ref.Ref) (map
 library/libraryweb: func (a *Web) Learning(r *http.Request) (template.HTML, error)
 library/libraryweb: func (a *Web) Name() string
 library/libraryweb: func (a *Web) Next(r *http.Request) (template.HTML, error)
+library/libraryweb: func (a *Web) Reader(r *http.Request) (Reader, error)
 library/libraryweb: func (a *Web) Reading(r *http.Request) (template.HTML, error)
 library/libraryweb: func (a *Web) Routes(m *httpx.Mux)
 library/libraryweb: func (a *Web) Spots(r *http.Request, things []ref.Ref) (map[ref.Ref]Spot, error)
+library/libraryweb: func (x Reader) Books() (list []ref.Ref)
+library/libraryweb: func (x Reader) Exercises(sections []ref.Ref) (list []ref.Ref, err error)
+library/libraryweb: func (x Reader) Steps(things []ref.Ref) ([]Step, error)
 library/libraryweb: func Item(item ref.Ref) string
 library/libraryweb: func New(s *library.Service, u *ui.UI, opt Options) (*Web, error)
 library/libraryweb: type End has Part
@@ -1993,6 +1997,7 @@ library/libraryweb: type Options.Write string
 library/libraryweb: type Part struct
 library/libraryweb: type Part.Concepts []ref.Ref
 library/libraryweb: type Part.Section ref.Ref
+library/libraryweb: type Reader struct
 library/libraryweb: type Rights has pack.License
 library/libraryweb: type Rights struct
 library/libraryweb: type Rights.Edition string
@@ -2004,6 +2009,22 @@ library/libraryweb: type Spot.Number string
 library/libraryweb: type Spot.Plain string
 library/libraryweb: type Spot.Section string
 library/libraryweb: type Spot.Title template.HTML
+library/libraryweb: type Step struct
+library/libraryweb: type Step.All int
+library/libraryweb: type Step.BookURL string
+library/libraryweb: type Step.Chapter string
+library/libraryweb: type Step.Cover ui.Cover
+library/libraryweb: type Step.Done bool
+library/libraryweb: type Step.Kind ref.Kind
+library/libraryweb: type Step.Minutes int
+library/libraryweb: type Step.Name Name
+library/libraryweb: type Step.New int
+library/libraryweb: type Step.Number string
+library/libraryweb: type Step.Of ref.Ref
+library/libraryweb: type Step.Read int
+library/libraryweb: type Step.Section ref.Ref
+library/libraryweb: type Step.Tiles string
+library/libraryweb: type Step.URL string
 library/libraryweb: type Web struct
 library/pack: const Answer
 library/pack: const Box
@@ -2209,6 +2230,7 @@ library: func (s *Service) Subjects() []string
 library: func (s *Service) Texts(ctx context.Context, e *Edition, from int) (list []access.Text, next int, err error)
 library: func (s *Service) Ties(ctx context.Context, e *Edition, label string) (list []Tie, err error)
 library: func (s *Service) Title(text string) string
+library: func (s *Service) Trains(ctx context.Context, e *Edition, limit int, concepts ...string) (list []string, err error)
 library: func (s *Service) Uses(ctx context.Context, e *Edition, concept string, limit int) (train, name []string, err error)
 library: func Block(text, label string) string
 library: func Definition(text string, names ...string) (part, label string)
@@ -3103,7 +3125,6 @@ path/pathweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.H
 path/pathweb: func (a *Web) Learning(r *http.Request) (template.HTML, error)
 path/pathweb: func (a *Web) Name() string
 path/pathweb: func (a *Web) Routes(m *httpx.Mux)
-path/pathweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
 path/pathweb: func New(s *path.Service, u *ui.UI, opt Options) (*Web, error)
 path/pathweb: type Options struct
 path/pathweb: type Options.Aside (channel id.ID) string
@@ -3466,7 +3487,6 @@ practice/practiceapi: func New(s *practice.Service) *API
 practice/practiceapi: type API struct
 practice/practiceweb: func (a *Web) Name() string
 practice/practiceweb: func (a *Web) Routes(m *httpx.Mux)
-practice/practiceweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
 practice/practiceweb: func (a *Web) Tries(r *http.Request, exercises ...ref.Ref) (map[ref.Ref]string, error)
 practice/practiceweb: func (a *Web) Work(r *http.Request, exercise ref.Ref, hint, solution template.HTML) (template.HTML, error)
 practice/practiceweb: func New(s *practice.Service, u *ui.UI, opt Options) (*Web, error)
@@ -3564,7 +3584,6 @@ progress/progressweb: func (a *Web) Finished(r *http.Request, sections ...ref.Re
 progress/progressweb: func (a *Web) Name() string
 progress/progressweb: func (a *Web) Routes(m *httpx.Mux)
 progress/progressweb: func (a *Web) State(r *http.Request, concept ref.Ref) (template.HTML, error)
-progress/progressweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
 progress/progressweb: func (e Ended) Whole() bool
 progress/progressweb: func New(s *progress.Service, u *ui.UI, opt Options) (*Web, error)
 progress/progressweb: type Ended struct
@@ -3586,7 +3605,6 @@ progress/progressweb: type Options.Volumes (ctx context.Context, sections []ref.
 progress/progressweb: type Options.Work (ctx context.Context, v access.Viewer, from, to time.Time) ([]Work, error)
 progress/progressweb: type Volume struct
 progress/progressweb: type Volume.All int
-progress/progressweb: type Volume.Next ref.Ref
 progress/progressweb: type Volume.Read int
 progress/progressweb: type Volume.Ref ref.Ref
 progress/progressweb: type Web struct
@@ -3787,7 +3805,6 @@ review/reviewweb: func (a *Web) Button(r *http.Request, source ref.Ref) (templat
 review/reviewweb: func (a *Web) Name() string
 review/reviewweb: func (a *Web) Offer(r *http.Request, section ref.Ref) (template.HTML, error)
 review/reviewweb: func (a *Web) Routes(m *httpx.Mux)
-review/reviewweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
 review/reviewweb: func New(s *review.Service, u *ui.UI, opt Options) (*Web, error)
 review/reviewweb: type Options struct
 review/reviewweb: type Options.Questions (r *http.Request, section ref.Ref) ([]ref.Ref, error)

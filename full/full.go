@@ -158,7 +158,7 @@ type Site struct {
 	Search    *search.Service  // nil when the site has no search
 }
 
-//go:embed pages words
+//go:embed pages words assets
 var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
@@ -899,7 +899,10 @@ func New(opt Options) (*Site, error) {
 		}
 		features = append(features, tags, tagapi.New(tags, api), tagWeb)
 	}
-	day := today{web: pages}
+	day := today{web: pages, cards: cards, known: known, exercises: exercises, deck: deck, paths: paths, wanted: wanted, days: days, notes: notes}
+	if known != nil {
+		day.needs = wish.ready
+	}
 	var deckWeb *reviewweb.Web
 	if has("review") {
 		o := reviewweb.Options{}
@@ -909,7 +912,6 @@ func New(opt Options) (*Site, error) {
 		if deckWeb, err = reviewweb.New(deck, shell, o); err != nil {
 			return nil, err
 		}
-		day.cards = deckWeb.Today
 		features = append(features, deck, reviewapi.New(deck), deckWeb)
 	}
 	var newPath string
@@ -935,7 +937,7 @@ func New(opt Options) (*Site, error) {
 		if err != nil {
 			return nil, err
 		}
-		newPath, show[ref.Path], day.paths, onWay = "/paths/new", pathWeb.Inspect, pathWeb.Today, pathWeb.Learning
+		newPath, show[ref.Path], onWay = "/paths/new", pathWeb.Inspect, pathWeb.Learning
 		features = append(features, paths, pathapi.New(paths), pathWeb)
 	}
 	if has("library") {
@@ -969,7 +971,7 @@ func New(opt Options) (*Site, error) {
 			if err != nil {
 				return nil, err
 			}
-			on.Practice, on.Tries, on.Untried, day.exercises = practiceWeb.Work, practiceWeb.Tries, untried(exercises), practiceWeb.Today
+			on.Practice, on.Tries, on.Untried = practiceWeb.Work, practiceWeb.Tries, untried(exercises)
 			features = append(features, exercises, practiceapi.New(exercises), practiceWeb)
 		}
 		if has("progress") {
@@ -989,7 +991,7 @@ func New(opt Options) (*Site, error) {
 			if err != nil {
 				return nil, err
 			}
-			on.Finish, on.Finished, on.State, day.reading = ends{progressWeb, noteWeb, deckWeb}.finish, progressWeb.Finished, progressWeb.State, progressWeb.Today
+			on.Finish, on.Finished, on.State = ends{progressWeb, noteWeb, deckWeb}.finish, progressWeb.Finished, progressWeb.State
 			on.Tiles, on.Learner = tiles(known), learner(known)
 			features = append(features, known, progressapi.New(known), progressWeb)
 		}
@@ -1018,6 +1020,7 @@ func New(opt Options) (*Site, error) {
 		features = append(features, content, contentWeb)
 	}
 	if study {
+		day.books = contentWeb
 		features = append(features, day)
 	}
 	if has("group") {

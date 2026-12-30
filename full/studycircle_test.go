@@ -56,7 +56,7 @@ func TestStudyCircle(t *testing.T) {
 		messages := "POST /chat" + strings.TrimPrefix(talk, url+"/chat") + "/messages"
 		write(messages, `{"name": "Books", "text": "I have the book."}`, 201)
 		lan.Open("/search?q=determinant+zero").Sees("When is a determinant zero?")
-		lan.Open("/").Sees("Next in your paths", "Determinants")
+		lan.Open("/").Sees("Next in the plan of Topology", "0 of 2")
 
 		// Lan leaves. No event is handled between this and the next requests.
 		lan.Open(group + "/leave").Press("Leave the group").Is(200)
@@ -64,7 +64,7 @@ func TestStudyCircle(t *testing.T) {
 			lan.Open(page).Is(404)
 		}
 		lan.Open("/groups").Misses("Topology")
-		lan.Open("/").Misses("Determinants")
+		lan.Open("/").Misses("Determinants", "Topology")
 		lan.Open("/search?q=determinant+zero").Is(200).Misses("When is a determinant zero?")
 		write(messages, `{"name": "Books", "text": "Am I still here?"}`, 404)
 

@@ -1,8 +1,55 @@
+{{define "head"}}<link rel="stylesheet" href="{{asset "today.css"}}">{{end}}
 {{define "title"}}{{t "today"}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<h1>{{t "today"}}</h1>
-{{range $d.Parts}}{{.}}
-{{end}}{{if $d.Parts}}<p class="end">{{t "today_end"}}</p>
-{{else}}<p class="empty">{{if $d.Used}}{{t "today_done"}}{{else}}{{t "today_new"}}{{end}}</p>
-<p class="actions">{{if $d.Path}}<a class="button{{if not $d.Used}} main{{end}}" href="/paths/new">{{t "today_path"}}</a> {{end}}<a class="button" href="/library">{{t "today_library"}}</a></p>{{end}}
-{{end}}
+<header class="hello"><p class="quiet">{{template "weekday" $d.Weekday}}, {{day $d.Now}}</p>
+<h1>{{if $d.Hello}}{{t (print "good_" $d.Hello) .Me.Name}}{{else}}{{t "hello" .Me.Name}}{{end}}</h1></header>
+{{with $d.First}}<section class="area go-on" aria-labelledby="go-on">
+<a href="{{.BookURL}}" tabindex="-1" aria-hidden="true">{{template "cover" .Cover}}</a>
+<div><p class="quiet of">{{.Cover.Title}}{{with .Chapter}}, {{t "in_chapter" .}}{{end}}</p>
+<h2 id="go-on">{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</h2>
+<p class="quiet">{{if .Minutes}}{{t "takes" .Minutes}}{{end}}{{if .New}} {{t "you_meet" .New}}{{end}}</p>
+{{if ne .Why "book"}}<p class="quiet">{{template "why" .}}</p>{{end}}
+{{if .Tiles}}<p class="so-far">{{tiles .Tiles}}<span class="quiet">{{t "part_of" .Read .All}}</span></p>{{end}}</div>
+<div class="actions"><a class="button main" href="{{.URL}}">{{if $d.Done}}{{t "read_more"}}{{else}}{{t "go_on"}}{{end}}</a>
+{{with $d.Others}}<details class="menu"><summary class="button">{{t "choose_another"}}</summary><ul>
+{{range .}}<li><a href="{{.URL}}"><span class="thing"><b>{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</b><span class="quiet">{{.Cover.Title}}{{if .Minutes}}, {{t "short_time" .Minutes}}{{end}}</span><span class="quiet">{{template "why" .}}</span></span></a></li>
+{{end}}</ul></details>{{end}}</div>
+</section>
+{{else}}<section class="area">{{if or $d.Plan $d.All}}<h2>{{t "what_next"}}</h2>
+<p class="quiet">{{t "what_next_text"}}</p>{{else}}<h2>{{t "today_new"}}</h2>
+<p class="quiet">{{t "today_new_text"}}</p>{{end}}
+<p class="actions"><a class="button main" href="/library">{{t "today_library"}}</a>{{if $d.Path}} <a class="button" href="/paths/new">{{t "today_path"}}</a>{{end}}</p></section>
+{{with $d.Next}}<div class="area starts">{{.}}</div>{{end}}
+{{end}}{{with $d.Plan}}<section class="area plan" aria-labelledby="plan">
+<div class="row title"><h2 id="plan">{{if $d.Done}}{{t "today_done"}}{{else}}{{t "plan_today"}}{{end}}</h2>{{if not $d.Done}}<span class="quiet">{{t "done_of" $d.Did (len .)}}{{if $d.Left}}, {{t "time_left" $d.Left}}{{end}}</span>{{end}}</div>
+<ul>
+{{range .}}<li{{if .Done}} class="did"{{end}}><span class="check">{{if .Done}}{{icon "check"}}<span class="hide">{{t "is_done"}}</span>{{end}}</span>
+<div class="thing">{{template "task" .}}</div>
+{{if and .Minutes (not .Done)}}<span class="quiet time">{{t "short_time" .Minutes}}</span>{{end}}
+{{if .Path}}<form method="post" action="{{.Tick}}"><input type="hidden" name="back" value="/today"><button name="do" value="tick:{{.Path.Next.ID}}">{{t "tick"}}</button></form>{{else if not .Done}}<a class="button" href="{{.URL}}">{{if eq .Kind "cards"}}{{t "do_cards"}}{{else if eq .Kind "tries"}}{{t "do_tries"}}{{else if eq .Step "section"}}{{t "do_read"}}{{else}}{{t "do_open"}}{{end}}</a>{{end}}</li>
+{{end}}</ul></section>
+{{end}}{{with $d.Rhythm}}<section class="area" aria-labelledby="week">
+<div class="row title"><h2 id="week">{{t "week"}}</h2><a class="onward" href="/progress#days">{{t "all_days"}}</a></div>
+<div class="week"><ol aria-hidden="true">{{range $d.Week}}<li{{if .Today}} class="now"{{end}}><i{{if .On}} class="on"{{end}}>{{if .On}}{{icon "check"}}{{end}}</i>{{template "letter" .Number}}</li>{{end}}</ol>
+<p>{{if .Paused}}{{t "week_paused"}}{{else}}<b>{{t "week_days" .Done .Goal}}</b>{{end}}{{if gt .Row 1}} <span class="quiet">{{t "weeks_row" .Row}}</span>{{end}}</p></div></section>
+{{end}}{{if or $d.Heads $d.Wrong}}<section class="area heads" aria-labelledby="heads">
+<div class="row title"><h2 id="heads">{{t "new_in_head"}}</h2><a class="onward" href="/progress">{{t "all_concepts" $d.All}}</a></div>
+{{with $d.Heads}}<p class="pills">{{range .}}<a href="{{.URL}}"><i class="t{{.Tile}}"></i>{{.Heading}}</a>{{end}}</p>{{end}}
+{{with $d.Wrong}}<p class="again">{{t "look_again"}} {{range $i, $c := .}}{{if $i}}, {{end}}<a href="{{.URL}}">{{.Heading}}</a>{{end}}</p>{{end}}</section>
+{{end}}{{end}}
+
+{{define "side"}}{{with .Data}}{{.Meetings}}
+{{with .Once}}<section class="nearest" aria-labelledby="once"><h2 id="once">{{t "you_wrote"}}</h2>
+<p><a class="thing" href="/notes/{{.ID}}">{{doc .Start}}</a></p>
+<p class="quiet">{{date .At}}{{with $.Data.About}}{{if .URL}}, <a href="{{.URL}}">{{.Heading}}</a>{{end}}{{end}}</p></section>{{end}}{{end}}{{end}}
+
+{{define "why"}}{{if eq .Why "begun"}}{{t "why_begun"}}{{else if eq .Why "path"}}{{if .Path.Place}}{{t "why_plan" .Path.Place.Above.Title}}{{else}}{{t "why_path" .Path.Title}}{{end}}{{else if eq .Why "list"}}{{t "why_list"}}{{else}}{{t "why_book"}}{{end}}{{end}}
+
+{{define "task"}}{{if eq .Kind "cards"}}<b>{{if .Done}}{{t "cards_done" .N}}{{else if .More}}{{t "cards_more" .N}}{{else}}{{t "cards_do" .N}}{{end}}</b>{{if .Done}}<span class="quiet">{{t "remembered" .Right .N}}</span>{{end}}
+{{- else if eq .Kind "tries"}}<b>{{if .Done}}{{t "tries_done" .N}}{{else if .More}}{{t "tries_more" .N}}{{else}}{{t "tries_do" .N}}{{end}}</b><span class="quiet">{{if .Done}}{{t "right_of" .Right .N}}{{else}}{{.Under}}{{end}}</span>
+{{- else if eq .Kind "step"}}<b>{{if eq .Step "section"}}{{t "read_it"}} {{end}}{{with .Number}}{{.}} {{end}}{{.Name}}</b><span class="quiet">{{.Under}}{{if gt .N 1}}, {{t "sections_today" .N}}{{end}}</span>
+{{- else}}<b>{{if .URL}}<a href="{{.URL}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</b><span class="quiet"><a href="{{.PathURL}}">{{.Path.Title}}</a></span>{{end}}{{end}}
+
+{{define "weekday"}}{{if eq . 0}}{{t "monday"}}{{else if eq . 1}}{{t "tuesday"}}{{else if eq . 2}}{{t "wednesday"}}{{else if eq . 3}}{{t "thursday"}}{{else if eq . 4}}{{t "friday"}}{{else if eq . 5}}{{t "saturday"}}{{else}}{{t "sunday"}}{{end}}{{end}}
+
+{{define "letter"}}{{if eq . 0}}{{t "mon"}}{{else if eq . 1}}{{t "tue"}}{{else if eq . 2}}{{t "wed"}}{{else if eq . 3}}{{t "thu"}}{{else if eq . 4}}{{t "fri"}}{{else if eq . 5}}{{t "sat"}}{{else}}{{t "sun"}}{{end}}{{end}}

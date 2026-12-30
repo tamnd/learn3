@@ -1,0 +1,50 @@
+/* The page Today: the next step, the plan for the day, the week, and what is new. */
+.hello { margin-bottom: 1.25rem; }
+.hello > * { margin: 0; }
+.go-on { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0 1.125rem; }
+.go-on p { margin: 0; }
+.go-on .of { font-size: .875rem; }
+.go-on h2 { margin: .15rem 0 .35rem; }
+.go-on .cover > b { display: none; }
+.go-on .so-far { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; font-size: .875rem; }
+.go-on > .actions { position: relative; grid-column: 1 / -1; margin: 1.125rem 0 0; }
+.go-on .menu { position: static; }
+.go-on .menu > ul { left: 0; right: auto; width: min(26rem, 100%); }
+.go-on .menu .thing { font-weight: 400; }
+.go-on .menu .quiet { display: block; font-size: .875rem; }
+.hello ~ .area > .actions .button { min-height: 2.75rem; }
+.starts > section, .starts .rows { margin-bottom: 0; }
+.starts > section { margin-top: 0; padding: 0; }
+.starts h2 { margin-top: 0; }
+.plan ul, .week ol { margin: 0; padding: 0; list-style: none; }
+.plan li { display: flex; align-items: center; gap: .875rem; padding: .6rem 0; }
+.plan .thing { flex: 1; min-width: 0; }
+.plan .thing b { font-weight: 600; }
+.plan .thing:hover b { text-decoration: none; }
+.plan .thing .quiet { display: block; font-size: .875rem; }
+.plan .thing a { color: inherit; }
+.plan .time { font-size: .875rem; white-space: nowrap; }
+.plan .button, .plan form { flex: none; }
+.check, .week i { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--fill); }
+.did .check, .week .on { background: var(--knows); color: var(--paper); }
+.check .icon, .week .icon { width: 1rem; height: 1rem; stroke-width: 2.6; }
+.did b { color: var(--ink-2); }
+.week { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .875rem 1.5rem; }
+.week ol { display: flex; gap: .625rem; }
+.week li { display: grid; justify-items: center; gap: .3rem; color: var(--ink-2); font-size: .75rem; line-height: 1.2; }
+.week .now { color: var(--ink); font-weight: 700; }
+.week p { margin: 0; }
+.heads .pills a { display: inline-flex; align-items: center; gap: .5rem; }
+.heads .pills i { width: .625rem; height: .625rem; border-radius: 3px; }
+.again::before { content: ""; display: inline-block; width: .625rem; height: .625rem; margin-right: .5rem; border-radius: 50%; background: var(--again); }
+.again a { color: inherit; font-weight: 600; }
+@media (max-width: 43.99rem) {
+  .plan .time { display: none; }
+  .plan .title { flex-wrap: wrap; }
+}
+@media (min-width: 44rem) {
+  .go-on { grid-template-columns: 8.25rem minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 0 1.5rem; }
+  .go-on > a { grid-row: span 2; }
+  .go-on .cover > b { display: revert; }
+  .go-on > .actions { grid-column: 2; }
+}

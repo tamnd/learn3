@@ -9,11 +9,105 @@ close_to = "Close to this"
 about_one = "About {0}"
 nothing_here = "There is nothing here yet."
 today = "Today"
-today_end = "That is all for today."
-today_done = "Nothing waits for you. You are done for today."
-today_new = "What do you want to learn? Make a path to a goal, or open a book. Then this page shows your next step and the cards that come back."
+today_new = "What do you want to learn?"
+today_new_text = "Open a book, or make a path to a goal. Then this page shows your next step, and the cards that come back."
 today_path = "New path"
 today_library = "Go to the library"
+today_done = "Done for today"
+what_next = "What comes next?"
+what_next_text = "No section waits for you now. Take a new book, or make a new path."
+hello = "Hello, {0}"
+good_morning = "Good morning, {0}"
+good_afternoon = "Good afternoon, {0}"
+good_evening = "Good evening, {0}"
+in_chapter = "chapter {0}"
+part_of = "{0} of {1}"
+go_on = "Continue"
+read_more = "Read more"
+choose_another = "Choose another"
+short_time = "{0} min"
+why_begun = "You wrote about it today"
+why_path = "Next in your path {0}"
+why_plan = "Next in the plan of {0}"
+why_book = "The next section of a book that you read"
+why_list = "On your list, and you are ready for it"
+plan_today = "Your plan for today"
+done_of = "{0} of {1} done"
+time_left = "{0} min left"
+is_done = "Done."
+tick = "Mark as done"
+do_cards = "Review"
+do_tries = "Solve"
+do_read = "Read"
+do_open = "Open"
+read_it = "Read"
+remembered = "{0} of {1} remembered at once"
+right_of = "{0} of {1} right"
+week = "This week"
+all_days = "All days"
+week_days = "{0} of {1} days."
+week_paused = "You have a pause this week."
+new_in_head = "New in your head"
+look_again = "Look again at"
+you_wrote = "You wrote this"
+monday = "Monday"
+tuesday = "Tuesday"
+wednesday = "Wednesday"
+thursday = "Thursday"
+friday = "Friday"
+saturday = "Saturday"
+sunday = "Sunday"
+mon = "M"
+tue = "T"
+wed = "W"
+thu = "T"
+fri = "F"
+sat = "S"
+sun = "S"
 near_step = "About {0}, in {1}"
 near_need = "About {0}, which your next step in {1} needs"
 near_wrong = "About {0}, which was wrong in an exercise or on a card"
+
+[takes]
+one = "{0} minute."
+other = "{0} minutes."
+
+[you_meet]
+one = "You meet {0} new concept."
+other = "You meet {0} new concepts."
+
+[cards_do]
+one = "Review {0} card"
+other = "Review {0} cards"
+
+[cards_more]
+one = "{0} more card"
+other = "{0} more cards"
+
+[cards_done]
+one = "{0} card reviewed"
+other = "{0} cards reviewed"
+
+[tries_do]
+one = "Solve {0} exercise"
+other = "Solve {0} exercises"
+
+[tries_more]
+one = "{0} more exercise"
+other = "{0} more exercises"
+
+[tries_done]
+one = "{0} exercise tried"
+other = "{0} exercises tried"
+
+[sections_today]
+one = "{0} section today"
+other = "{0} sections today"
+
+[weeks_row]
+one = "{0} week in a row."
+other = "{0} weeks in a row."
+
+[all_concepts]
+one = "{0} concept"
+other = "All {0} concepts"

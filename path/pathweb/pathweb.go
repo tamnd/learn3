@@ -304,33 +304,6 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 	return a.web.Show(w, r, "paths", d)
 }
 
-// Today returns the next step of each path of the viewer and of each plan in their groups, and whether they have any path. The HTML is empty when no step waits.
-func (a *Web) Today(r *http.Request) (template.HTML, bool, error) {
-	ctx, v := r.Context(), viewer(r)
-	list, err := a.s.Active(ctx, v)
-	if err != nil {
-		return "", false, err
-	}
-	plans, err := a.s.Plans(ctx, v)
-	if err != nil {
-		return "", false, err
-	}
-	list = append(list, plans...)
-	if len(list) == 0 {
-		all, err := a.s.Mine(ctx, v)
-		return "", len(all) > 0, err
-	}
-	rows, err := a.rows(ctx, list)
-	if err != nil {
-		return "", false, err
-	}
-	h, err := a.web.Part(r, "today", struct {
-		Rows []row
-		Back string
-	}{rows, r.URL.Path})
-	return h, true, err
-}
-
 // Learning returns the paths that the viewer goes now, with how far they are. It is empty when there is none.
 func (a *Web) Learning(r *http.Request) (template.HTML, error) {
 	list, err := a.s.Active(r.Context(), viewer(r))
