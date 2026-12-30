@@ -1,6 +1,6 @@
 {{define "problem"}}{{with .Problem}}<p class="problem" id="problem" role="alert">{{.Text}}</p>{{end}}{{end}}
 
-{{define "avatar"}}{{if .Picture}}<img class="avatar" src="{{.Picture}}" alt="" loading="lazy" decoding="async">{{else}}<span class="avatar" aria-hidden="true">{{initial .Name}}</span>{{end}}{{end}}
+{{define "avatar"}}{{if .Picture}}<img class="avatar" src="{{.Picture}}" alt="" loading="lazy" decoding="async">{{else}}<span class="avatar" {{face .ID}}aria-hidden="true">{{initial .Name}}</span>{{end}}{{end}}
 
 {{define "person"}}<span class="person">{{if .Handle}}<a href="/@{{.Handle}}">{{template "avatar" .}}<span class="names"><b>{{.Name}}</b> <span class="quiet">@{{.Handle}}{{if .Bot}} <span class="mark">{{t "bot"}}</span>{{end}}</span></span></a>{{else}}<span class="quiet">{{t "nobody"}}</span>{{end}}</span>{{end}}
 
@@ -34,4 +34,17 @@
 <pre tabindex="0">{{.}}</pre></section>
 <h2>{{t "write_yours"}}</h2>{{end}}
 
-{{define "badge"}}{{if .}}<b class="badge"><i aria-hidden="true">{{if gt . 99}}99+{{else}}{{.}}{{end}}</i><span class="hide">{{t "new_things" .}}</span></b>{{end}}{{end}}
+{{define "badge"}}{{if .}}<b class="badge"><span class="hide">{{t "new_things" .}}</span></b>{{end}}{{end}}
+
+{{define "look"}}<form class="look" method="post" action="/look">
+<input type="hidden" name="back" value="{{.Path}}">
+<label>{{t "language"}} <select name="lang">{{$lang := .Lang}}{{range .Langs}}<option value="{{.Value}}" lang="{{.Value}}"{{if eq .Value $lang}} selected{{end}}>{{.Text}}</option>{{end}}</select></label>
+<label>{{t "colours"}} <select name="theme">
+<option value="light"{{if eq .Theme "light"}} selected{{end}}>{{t "light"}}</option>
+<option value="dark"{{if eq .Theme "dark"}} selected{{end}}>{{t "dark"}}</option>
+<option value="auto"{{if eq .Theme "auto"}} selected{{end}}>{{t "auto"}}</option>
+</select></label>
+<button>{{t "use"}}</button>
+</form>{{end}}
+
+{{define "legal"}}{{range .Foot}}<a href="{{.URL}}">{{.Text}}</a> {{end}}<a href="{{asset "math-font.txt"}}">{{t "fonts"}}</a>{{end}}

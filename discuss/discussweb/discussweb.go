@@ -76,7 +76,8 @@ type Web struct {
 
 // New reads the files of the pages.
 func New(s *discuss.Service, u *ui.UI, opt Options) (*Web, error) {
-	web, err := u.Web("discuss", files, ui.Link{URL: "/questions", Word: "questions", Icon: "questions", Order: 12, Also: []string{"/threads", "/comments", "/talk"}})
+	web, err := u.Web("discuss", files, ui.Link{URL: "/questions", Word: "questions", Icon: "questions", Order: 32, Group: "people", Writes: true, Also: []string{"/threads", "/comments", "/talk"}},
+		ui.Link{URL: "/threads/new", Word: "question", Icon: "questions", Order: 83, New: true})
 	if err != nil {
 		return nil, err
 	}

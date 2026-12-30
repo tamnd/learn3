@@ -142,7 +142,7 @@ func TestSingle(t *testing.T) {
 		t.Cleanup(srv.Close)
 
 		me := uitest.NewBrowser(t, srv.URL)
-		me.Open("/").Is(200).Sees("Library", "Notes").Misses("Sign in", "Sign out", "Feed", "Articles", "Tags", "Lists", "Reports")
+		me.Open("/").Is(200).Sees("Today", "Learn", "Notes", "Progress").Misses("Sign in", "Sign out", "People", "Feed", "Articles", "Tags", "Lists", "Reports")
 		me.Open("/notes/new").Press("Done", "title", "Mine", "text", "Only for me. #rank").Is(200).Sees("Only for me.").Misses("Report", "Make a post", "Make an article")
 		me.Open("/settings").Is(200).Sees("API tokens").Misses("Invites", "Security", "Leave").Press("Save", "name", "Kim Le").Is(200).Sees("Kim Le")
 		me.Open("/settings/tokens").Is(200)

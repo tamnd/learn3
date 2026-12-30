@@ -94,16 +94,22 @@ func TestStreamForgets(t *testing.T) {
 				kim("PUT /channels/"+talk+"/rules", `{"rules": [{"person": "`+third.String()+`", "deny": ["view"]}]}`, 204)
 			}
 
-			hears, outside := listen(lan), listen(minh)
+			// The signals before this one, as the end of the older streams, are heard when the mark comes. So they cannot end the new stream.
+			outside := listen(minh)
+			settle := func() {
+				mark(access.Viewer{User: other})
+				if until(outside) {
+					t.Error("a person outside the group hears about a message")
+				}
+			}
+			settle()
+			hears := listen(lan)
 			kim(messages, `{"text": "One"}`, 201)
 			mark(access.Viewer{User: person})
-			mark(access.Viewer{User: other})
 			if !until(hears) {
 				t.Errorf("a member who %s later does not hear about a message", way.name)
 			}
-			if until(outside) {
-				t.Error("a person outside the group hears about a message")
-			}
+			settle()
 
 			way.close(group, talk)
 			kim(messages, `{"text": "Two"}`, way.write)
@@ -114,6 +120,7 @@ func TestStreamForgets(t *testing.T) {
 			if way.name == "signs out" {
 				continue
 			}
+			settle()
 			again := listen(lan)
 			if way.write == 201 {
 				kim(messages, `{"text": "Three"}`, 201)

@@ -34,8 +34,8 @@ for (const b of document.querySelectorAll("button[data-copy]")) {
   };
 }
 
-// The two choices at the end of the page work at once, so the button is not necessary.
-const look = document.querySelector('.foot form[action="/look"]');
+// The language and the colours change at once, so the button is not necessary.
+const look = document.querySelector("form.look");
 if (look) {
   look.querySelector("button").hidden = true;
   look.addEventListener("change", () => look.requestSubmit());

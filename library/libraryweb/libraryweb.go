@@ -87,7 +87,7 @@ type Web struct {
 
 // New reads the files of the pages. Each subject of the service gets its own address, as /math.
 func New(s *library.Service, u *ui.UI, opt Options) (*Web, error) {
-	link := ui.Link{URL: "/library", Word: "library", Icon: "library", Order: 15}
+	link := ui.Link{URL: "/library", Word: "library", Icon: "library", Order: 10, Group: "learn"}
 	for _, subject := range s.Subjects() {
 		link.Also = append(link.Also, "/"+subject)
 	}

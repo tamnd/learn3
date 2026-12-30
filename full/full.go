@@ -609,7 +609,7 @@ func New(opt Options) (*Site, error) {
 	study := has("library") && (has("path") || has("progress") || has("review") || has("practice"))
 	var links []ui.Link
 	if study {
-		links = []ui.Link{{URL: "/today", Word: "today", Icon: "today", Order: 5, Member: true, Group: "study"}}
+		links = []ui.Link{{URL: "/today", Word: "today", Icon: "today", Order: 5, Member: true}}
 	}
 	pages, err := shell.Web("full", files, links...)
 	if err != nil {

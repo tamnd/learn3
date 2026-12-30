@@ -1,4 +1,4 @@
 /* The pages of the notes. The style of the editor and of the lists is in write.css. */
-.text .ref.new { color: inherit; text-decoration: underline dotted var(--ink-3) 1px; text-underline-offset: .22em; }
+.text .ref.new { color: inherit; text-decoration: underline dotted var(--ink-2) 1px; text-underline-offset: .22em; }
 .new-link { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .days { margin: 2rem 0; }

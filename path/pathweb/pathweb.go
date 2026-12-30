@@ -82,7 +82,7 @@ func New(s *path.Service, u *ui.UI, opt Options) (*Web, error) {
 	if opt.Cards == nil || opt.Ask != nil && opt.Say == nil {
 		return nil, errs.New(errs.Internal, "pathweb: the options need Cards, and Say with Ask")
 	}
-	web, err := u.Web("path", files, ui.Link{URL: "/paths", Word: "paths", Icon: "path", Order: 13, Member: true, Group: "study"})
+	web, err := u.Web("path", files, ui.Link{URL: "/paths", Word: "paths", Icon: "path", Order: 11, Member: true, Group: "learn"}, ui.Link{URL: "/paths/new", Word: "path", Icon: "path", Order: 85, New: true})
 	if err != nil {
 		return nil, err
 	}

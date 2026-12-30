@@ -1,11 +1,11 @@
 /* The pages of the books. The text is a little larger than a post, because people read it for a long time. */
 /* The name of the volume and the other language stay at the top while a person reads. */
-.way { position: sticky; top: 0; z-index: 1; margin: 0 calc(-1 * var(--gutter)) .5rem; padding: .5rem var(--gutter); background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(16px); font-size: .875rem; min-height: 3rem; }
+.way { position: sticky; top: 0; z-index: 1; margin: 0 calc(-1 * var(--in)) .5rem; padding: .5rem var(--in); background: var(--paper); font-size: .875rem; min-height: 3rem; }
 .way p { margin: 0; }
-.way a { color: var(--ink-3); }
+.way a { color: var(--ink-2); }
 .way button { min-height: 2rem; padding: .25rem .85rem; font-size: .8125rem; }
 h1.book { margin-bottom: 1.25rem; font-size: 1.75rem; letter-spacing: -.01em; }
-.number { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.number { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 h1 .number, h2 .number { font-weight: 400; }
 
 .text.book { font-size: 1.0625rem; line-height: 1.6; }
@@ -17,16 +17,16 @@ h1 .number, h2 .number { font-weight: 400; }
 .text.book .block { margin: 1.4em 0; padding: 1rem 1.2rem; }
 /* The words of a book are grey only for what a reader looks up again: definitions and theorems. The rest is a part of the text. */
 .text.book .block:is([data-kind="proof"], [data-kind="remark"], [data-kind="example"], [data-kind="informal"], [data-kind="figure"], [data-kind="table"], [data-kind="exercise"]) { padding: 0; background: none; }
-.text.book .block:target, .text.book .display:target { background: var(--accent-soft); border-radius: var(--round); box-shadow: 0 0 0 .6rem var(--accent-soft); }
-.text.book .block:is([data-kind="definition"], [data-kind="theorem"]):target { box-shadow: none; }
+.text.book .block:target, .text.book .display:target { background: var(--fill); border-radius: 4px; outline: .6rem solid var(--fill); }
+.text.book .block:is([data-kind="definition"], [data-kind="theorem"]):target { background: var(--fill-2); border-radius: var(--round); outline: none; }
 .text.book .block > figcaption { margin-top: .6rem; color: var(--ink-2); font-size: .9375rem; line-height: 1.45; }
 .text.book img { display: block; margin: 0 auto; background: #ffffff; border-radius: 8px; }
 .text.book .display { display: block; }
 .text.book .display:has(> .number) { display: flex; align-items: center; gap: 1rem; }
 .text.book .display > math { flex: 1; }
 .text.book .cont { margin-top: -.2em; }
-.text.book .qed { float: right; color: var(--ink-3); }
-.text.book a.concept { color: inherit; text-decoration: underline dotted var(--ink-3) 1px; text-underline-offset: .22em; }
+.text.book .qed { float: right; color: var(--ink-2); }
+.text.book a.concept { color: inherit; text-decoration: underline dotted var(--ink-2) 1px; text-underline-offset: .22em; }
 .text.book a.concept:hover { color: var(--accent); }
 .text.book .works { padding: 0; }
 .text.book .works li { margin-bottom: .6em; }
@@ -34,7 +34,7 @@ h1 .number, h2 .number { font-weight: 400; }
 /* What the text does not show: hints, solutions and Lean. The links are at the right end of the head, and each part opens at the end of the block. */
 .text.book .block { position: relative; }
 .more { position: absolute; top: 1rem; right: 1.2rem; display: flex; gap: .9rem; font-size: .875rem; line-height: 1.85; }
-.more a { color: var(--ink-3); }
+.more a { color: var(--ink-2); }
 .more a:hover, .more a[aria-expanded="true"] { color: var(--ink); }
 .text.book .head:has(+ .more) { padding-right: 5rem; }
 .text.book .head:has(+ .more > :nth-child(2)) { padding-right: 9rem; }
@@ -53,12 +53,12 @@ h1 .number, h2 .number { font-weight: 400; }
 
 /* An algorithm: the number of the line is at the left, and the depth moves the text. */
 .text.book .line { position: relative; display: block; margin: 0; padding: .1rem 0 .1rem calc(2.25rem + var(--depth, 0) * 1.5rem); }
-.text.book .line::before { content: attr(data-number); position: absolute; left: 0; color: var(--ink-3); font-size: .8125rem; line-height: 2; font-variant-numeric: tabular-nums; }
+.text.book .line::before { content: attr(data-number); position: absolute; left: 0; color: var(--ink-2); font-size: .8125rem; line-height: 2; font-variant-numeric: tabular-nums; }
 .text.book .line + :not(.line) { margin-top: 1.4em; }
 .line[data-depth="1"] { --depth: 1; } .line[data-depth="2"] { --depth: 2; } .line[data-depth="3"] { --depth: 3; }
 .line[data-depth="4"] { --depth: 4; } .line[data-depth="5"] { --depth: 5; } .line[data-depth="6"] { --depth: 6; }
 .line[data-depth="7"] { --depth: 7; } .line[data-depth="8"] { --depth: 8; } .line[data-depth="9"] { --depth: 9; }
-.text.book .note { color: var(--ink-3); }
+.text.book .note { color: var(--ink-2); }
 
 /* A table of contents: each line is a link as wide as the page. */
 .toc { margin: 0 -.75rem 1.5rem; padding: 0; list-style: none; }
@@ -66,7 +66,7 @@ h2 a { color: inherit; }
 .entry-of { display: flex; gap: .75rem; padding: .5rem .75rem; border-radius: 10px; color: var(--ink); line-height: 1.4; }
 a.entry-of:hover { background: var(--fill); text-decoration: none; }
 .entry-of .number { flex: none; min-width: 1.75rem; }
-.ticked { flex: none; margin-left: auto; color: var(--accent); }
+.ticked { flex: none; margin-left: auto; color: var(--does); }
 .ticked .icon { width: 1.125rem; height: 1.125rem; vertical-align: -.2em; }
 h2 .ticked { margin-left: .5rem; }
 .toc.small { margin: 0 0 1.5rem; font-size: .875rem; }
@@ -76,9 +76,9 @@ h2 .ticked { margin-left: .5rem; }
 /* Concepts next to one, in columns. A concept that the book does not define yet is grey. */
 .terms { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); margin-bottom: 1rem; }
 .terms .entry-of { display: block; }
-.terms .later { color: var(--ink-3); }
+.terms .later { color: var(--ink-2); }
 .rest { margin: 0 0 1.5rem; }
-.rest > summary { width: fit-content; margin-bottom: .5rem; color: var(--ink-3); cursor: pointer; }
+.rest > summary { width: fit-content; margin-bottom: .5rem; color: var(--ink-2); cursor: pointer; }
 .ways { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
 
 /* The map: a pill for each concept, and a thin line to each one that needs it. The server draws it two times, for a wide window and for a phone. */
@@ -86,11 +86,11 @@ h2 .ticked { margin-left: .5rem; }
 .map.narrow { display: none; }
 .map text { fill: var(--ink); font-family: var(--sans); font-size: 14px; text-anchor: middle; dominant-baseline: central; }
 .map rect { fill: var(--fill); }
-.map path { fill: none; stroke: var(--ink-3); stroke-opacity: .35; stroke-width: 1.25; }
+.map path { fill: none; stroke: var(--ink-2); stroke-opacity: .35; stroke-width: 1.25; }
 .map a:hover { text-decoration: none; }
 .map :hover > rect, .map .next rect { fill: var(--fill-2); }
 .map path.next { stroke: var(--ink); stroke-opacity: 1; }
-.map .later text { fill: var(--ink-3); }
+.map .later text { fill: var(--ink-2); }
 .map .early rect { fill: var(--paper); }
 .map .early text { fill: var(--ink-2); }
 .map .here rect, .map .here:hover rect { fill: var(--strong); }
