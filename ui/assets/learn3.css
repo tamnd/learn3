@@ -209,6 +209,14 @@ main { max-width: var(--measure); margin: 0 auto; }
   .me > summary:hover { background: var(--fill-2); }
 }
 
+/* A page with rows of covers uses the whole width. The search stands over it, and what was at the side comes below it. */
+@media (min-width: 74rem) {
+  body:has(.wide) { grid-template: "top page" 1fr "top side" auto / 13.5rem minmax(0, 63.25rem); }
+  body:has(.wide) main { max-width: none; }
+  body:has(.wide) .ups { grid-area: page; place-self: start end; }
+  body:has(.wide) .side { position: static; max-width: var(--measure); margin: 0; }
+}
+
 /* Forms */
 button, input, select, textarea { font: inherit; color: inherit; }
 label { display: block; }
@@ -318,6 +326,35 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 .face label { font-weight: 500; }
 .face :is(label, input, .hint) { width: 100%; margin: 0; }
 .face .hint { margin-bottom: .25rem; }
+
+/* A cover: a true figure on the colour of its subject, with the title in the letters of the site. The letters are a part of the width of the cover. */
+.cover { position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden; container-type: inline-size; border-radius: var(--round); background: var(--fill-2); color: #ffffff; }
+.cover[data-subject="school"] { color: var(--night); }
+.cover img { display: block; width: 100%; height: 100%; }
+.cover > b { position: absolute; inset: 8% 7% auto 9%; font-size: 11.5cqi; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; }
+.cover > .long { font-size: 9.5cqi; }
+.cover .part { position: absolute; inset: auto 0 0; width: 100%; height: .375rem; fill: currentColor; }
+.whole { position: absolute; right: 7%; bottom: 5%; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--knows); color: var(--paper); }
+.whole .icon { width: 1.125rem; height: 1.125rem; stroke-width: 2.6; }
+/* Covers in a row, which moves to the side on a phone. */
+.covers { display: grid; grid: auto / auto-flow 8.25rem; gap: 1rem; margin: 0 calc(-1 * var(--in)); padding: .25rem var(--in); overflow-x: auto; scrollbar-width: none; list-style: none; }
+.covers.all { grid: auto / repeat(auto-fill, minmax(8.25rem, 1fr)); overflow: visible; }
+.book-of { display: block; font-size: .8125rem; }
+.book-of > .quiet { display: block; margin-top: .4rem; }
+.book-of:hover { text-decoration: none; }
+.book-of:hover .cover img { opacity: .88; }
+@media (min-width: 44rem) {
+  .covers, .covers.all { grid: auto / repeat(auto-fill, minmax(8.75rem, 1fr)); overflow: visible; gap: 1.25rem 1rem; }
+}
+/* One tile for each section of a book, and the green is darker when a person knows more. */
+.tiles { display: flex; flex-wrap: wrap; gap: 3px; }
+.tiles i, .t0, .t1, .t2, .t3, .tn { flex: none; width: .875rem; height: .875rem; border-radius: 4px; background: var(--none); }
+.t1, .tiles .t1 { background: var(--met); }
+.t2, .tiles .t2 { background: var(--does); }
+.t3, .tiles .t3 { background: var(--knows); }
+.tn, .tiles .tn { background: var(--paper); outline: 2px solid var(--ink); outline-offset: -2px; }
+.tiles.many i { width: .625rem; height: .625rem; border-radius: 3px; }
+@media (max-width: 43.99rem) { .tiles:not(.many) i { width: .75rem; height: .75rem; } }
 
 /* What people write: a post, a reply, a comment. The picture is at the left, and all the rest has one edge. */
 .entries { list-style: none; margin: 1.75rem 0 0; padding: 0; }

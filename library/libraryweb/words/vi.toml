@@ -1,4 +1,28 @@
 library = "Thư viện"
+filter = "Những sách nào"
+all = "Tất cả"
+can_read = "Tôi đọc được ngay"
+start_here = "Bắt đầu ở đây"
+start_why = "Những sách này không cần kiến thức nào trước."
+ready_for_you = "Sẵn sàng cho bạn"
+ready_why = "Bạn đã gặp những gì các sách này cần."
+nothing_ready = "Hiện chưa có sách nào khác sẵn sàng. Mỗi mục bạn đọc sẽ mở thêm sách."
+see_all = "Xem tất cả"
+part_of = "{0} trên {1}"
+elementary = "Tiểu học"
+middle = "Trung học cơ sở"
+high = "Trung học phổ thông"
+graduate = "Sau đại học"
+year = "Năm {0}"
+begin = "Bắt đầu"
+go_on = "Đọc tiếp {0}"
+chapters = "Các chương"
+introduction = "Mở đầu"
+min = "{0} phút"
+is_next = "tiếp theo"
+is_read = "đã đọc"
+is_practised = "đã luyện"
+is_known = "đã nắm"
 nothing_yet = "Ở đây chưa có sách nào. Chủ trang có thể cài đặt sách."
 read_first = "Đọc trước:"
 no_translation = "Mục này chưa được dịch nên hiển thị bằng tiếng Anh."
@@ -40,6 +64,18 @@ write_note = "Viết ghi chú về mục này"
 make_path = "Lập lộ trình đến đây"
 posts = "Bài đăng về mục này"
 
+[books]
+other = "{0} quyển sách"
+
+[all_books]
+other = "Cả {0} quyển"
+
+[about_hours]
+other = "khoảng {0} giờ"
+
+[about_minutes]
+other = "khoảng {0} phút"
+
 [volumes]
 other = "{0} quyển"
 
@@ -56,6 +92,7 @@ other = "Tổng cộng có {0} khái niệm đứng sau."
 other = "Thêm {0} khái niệm"
 
 [errors]
+"there is no such volume" = "không có quyển sách này"
 "there is no content for this subject" = "chưa có nội dung cho môn này"
 "this address leads to nothing" = "địa chỉ này không dẫn đến đâu"
 "there is no such figure" = "không có hình này"

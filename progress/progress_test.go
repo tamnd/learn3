@@ -201,6 +201,50 @@ func TestRead(t *testing.T) {
 	})
 }
 
+func TestTiles(t *testing.T) {
+	each(t, func(w *world) {
+		check := func(v access.Viewer, want map[ref.Ref]Tile) {
+			t.Helper()
+			got, err := w.Tiles(w.ctx, v, Section{lines, []ref.Ref{line, rank}}, Section{Ref: other})
+			w.ok(err)
+			if !maps.Equal(got, want) {
+				t.Errorf("the tiles are %v, want %v", got, want)
+			}
+		}
+		check(kim, map[ref.Ref]Tile{})
+		w.ok(w.Finish(w.ctx, kim, lines))
+		w.ok(w.Finish(w.ctx, kim, other))
+		check(kim, map[ref.Ref]Tile{lines: TileRead, other: TileRead})
+		w.ok(w.Say(w.ctx, kim, rank, Can))
+		check(kim, map[ref.Ref]Tile{lines: TilePractised, other: TileRead})
+		check(lan, map[ref.Ref]Tile{})
+		check(access.Viewer{}, map[ref.Ref]Tile{})
+
+		// A person can know a section before they read it.
+		w.ok(w.Say(w.ctx, lan, rank, Can))
+		check(lan, map[ref.Ref]Tile{lines: TilePractised})
+	})
+	for _, x := range []struct {
+		states []State
+		want   Tile
+	}{
+		{[]State{Known, Known, Known, Known, Fresh}, TileKnown},
+		{[]State{Solid, Known, Known, Practised}, TilePractised},
+		{[]State{Practised, Met}, TilePractised},
+		{[]State{Known, Met, Met}, TileRead},
+		{nil, TileRead},
+	} {
+		states, list := map[ref.Ref]State{}, []ref.Ref(nil)
+		for i, s := range x.states {
+			c := ref.Of(ref.Concept, id.ID(i+1))
+			states[c], list = s, append(list, c)
+		}
+		if got := tile(true, list, states); got != x.want {
+			t.Errorf("a section with %v has the tile %d, want %d", x.states, got, x.want)
+		}
+	}
+}
+
 func TestSay(t *testing.T) {
 	each(t, func(w *world) {
 		w.ok(w.Say(w.ctx, kim, rank, Can))

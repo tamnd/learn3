@@ -52,6 +52,12 @@ type Options struct {
 	// Finished says which sections the viewer read. A table of contents marks these.
 	Finished func(r *http.Request, sections ...ref.Ref) (map[ref.Ref]bool, error)
 
+	// Tiles says how far the viewer is with sections: 1 for a section that they read, 2 for one that they practised, and 3 for one that they know. A section with nothing is absent, and for a visitor the result is empty. The page of a book shows them. Without it, there are no tiles.
+	Tiles func(r *http.Request, sections ...Part) (map[ref.Ref]int, error)
+
+	// Learner says what the viewer read and met. The pages show how far each book is, and which books the viewer can read now. Without it, they are the same for all people.
+	Learner func(r *http.Request) (Learner, error)
+
 	// State returns what the viewer knows of a concept, as HTML for its page. It is empty for a visitor.
 	State func(r *http.Request, concept ref.Ref) (template.HTML, error)
 
@@ -75,6 +81,18 @@ type Options struct {
 
 	// Errors returns the link to report an error in a section, a theorem or an exercise, as HTML for the end of its page. The language is the one of the text on the page. Without it, there is no link.
 	Errors func(r *http.Request, about ref.Ref, lang string) (template.HTML, error)
+}
+
+// Part is a section with the concepts that it defines.
+type Part struct {
+	Section  ref.Ref
+	Concepts []ref.Ref
+}
+
+// Learner is what the pages must know about the viewer.
+type Learner struct {
+	Read  []ref.Ref        // the sections that they read, the newest one first
+	Knows map[ref.Ref]bool // the concepts that they met, or know better
 }
 
 // Web is the feature with the pages.
@@ -278,33 +296,6 @@ func (a *Web) library(w http.ResponseWriter, r *http.Request) error {
 	return a.web.Show(w, r, "library", list)
 }
 
-type group struct {
-	Name  Name
-	Links []Link
-}
-
-type subjectData struct {
-	Name    Name
-	Shelves []group
-	Rights  Rights
-}
-
-func (a *Web) subject(w http.ResponseWriter, r *http.Request, b *book) error {
-	d := subjectData{Name: b.name(b.Info.Title), Rights: b.rights()}
-	for _, s := range b.Shelves {
-		g := group{Name: b.name(s.Title)}
-		for _, code := range s.Volumes {
-			if v := b.Volume(code); v != nil {
-				g.Links = append(g.Links, b.volume(v))
-			}
-		}
-		if len(g.Links) > 0 {
-			d.Shelves = append(d.Shelves, g)
-		}
-	}
-	return a.web.Show(w, r, "subject", d)
-}
-
 // read shows what an address in a subject means now: a volume, a section, or an old name of one.
 func (a *Web) read(w http.ResponseWriter, r *http.Request, b *book) error {
 	path := rest(r, "path")
@@ -327,69 +318,29 @@ func (a *Web) read(w http.ResponseWriter, r *http.Request, b *book) error {
 	return a.lead(w, r, ref.Ref{Kind: kind, Key: b.Info.Subject + "/" + strings.TrimSuffix(path, "/")})
 }
 
-type volumeData struct {
-	Subject  Link
-	Code     string
-	Name     Name
-	Needs    []Link
-	Map      string // empty for a volume that defines no concept
-	Path     string // the form for a path to this book, or empty
-	Chapters []chapter
-	Read     int // how many of the sections the viewer read
-	All      int
-	Rights   Rights
-}
-
 // chapter has its first page as its own link, so the list does not have the title of the chapter two times.
 type chapter struct {
 	Link
 	Links []Link
 }
 
-func (a *Web) volume(w http.ResponseWriter, r *http.Request, b *book, v *pack.Volume) error {
-	d := volumeData{Subject: Link{URL: "/" + b.Info.Subject, Name: b.name(b.Info.Title)}, Code: v.Code, Name: b.name(v.Title), Rights: b.rights()}
-	d.Path = a.forms(r, ref.Ref{Kind: ref.Volume, Key: b.Info.Subject + "/" + v.Code}).Path
-	for _, code := range v.Needs {
-		if n := b.Volume(code); n != nil {
-			d.Needs = append(d.Needs, b.volume(n))
-		}
-	}
-	for i := range v.Chapters {
-		d.Chapters = append(d.Chapters, b.chapter(&v.Chapters[i], ""))
-		if len(b.defines(&v.Chapters[i])) > 0 {
-			d.Map = b.url("map/" + v.Code)
-		}
-		d.All += len(v.Chapters[i].Sections)
-	}
-	var err error
-	if d.Read, err = a.finished(r, d.Chapters); err != nil {
-		return err
-	}
-	return a.web.Show(w, r, "volume", d)
-}
-
-// finished marks the sections that the viewer read, and counts them.
-func (a *Web) finished(r *http.Request, chapters []chapter) (n int, err error) {
+// finished marks the sections of a chapter that the viewer read.
+func (a *Web) finished(r *http.Request, c *chapter) error {
 	if a.opt.Finished == nil {
-		return 0, nil
+		return nil
 	}
 	links := map[ref.Ref]*Link{}
-	for i := range chapters {
-		c := &chapters[i]
-		if c.URL != "" {
-			links[c.ref()] = &c.Link
-		}
-		for j := range c.Links {
-			links[c.Links[j].ref()] = &c.Links[j]
-		}
+	if c.URL != "" {
+		links[c.ref()] = &c.Link
+	}
+	for i := range c.Links {
+		links[c.Links[i].ref()] = &c.Links[i]
 	}
 	read, err := a.opt.Finished(r, slices.Collect(maps.Keys(links))...)
 	for x, l := range links {
-		if l.Done = read[x]; l.Done {
-			n++
-		}
+		l.Done = read[x]
 	}
-	return n, err
+	return err
 }
 
 // ref returns the section of a link.
@@ -473,11 +424,9 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 			*x.link = &l
 		}
 	}
-	chapters := []chapter{d.Chapter}
-	if _, err := a.finished(r, chapters); err != nil {
+	if err := a.finished(r, &d.Chapter); err != nil {
 		return err
 	}
-	d.Chapter = chapters[0]
 	if a.opt.Finish != nil {
 		if d.Finish, err = a.opt.Finish(r, page); err != nil {
 			return err

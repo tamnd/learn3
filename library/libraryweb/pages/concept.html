@@ -1,25 +1,31 @@
 {{define "head"}}{{template "reader"}}{{end}}
 {{define "title"}}{{.Data.Name.Plain}}{{end}}
 {{define "main"}}{{$d := .Data}}
-{{if $d.Talk.Older}}<h1><a href="?">{{$d.Name.HTML}}</a></h1>{{else}}{{if $d.Follow}}<div class="row title"><h1 class="book">{{$d.Name.HTML}}</h1><div class="actions tight">{{$d.Follow}}</div></div>{{else}}<h1 class="book">{{$d.Name.HTML}}</h1>{{end}}
+{{if $d.Talk.Older}}<h1><a href="?">{{$d.Name.HTML}}</a></h1>{{else}}<section class="area">
+{{if $d.Follow}}<div class="row title"><h1 class="book">{{$d.Name.HTML}}</h1><div class="actions tight">{{$d.Follow}}</div></div>{{else}}<h1 class="book">{{$d.Name.HTML}}</h1>{{end}}
 {{if $d.Text}}<div class="text book" lang="{{$d.In}}">{{$d.Text}}</div>{{end}}
 {{with $d.Home}}<p class="ways"><a href="{{.URL}}">{{t "in_the_text"}} {{with .Number}}{{.}} {{end}}{{.Name.HTML}}</a> <a href="{{$d.Map}}">{{t "on_the_map"}}</a>{{template "write" $d.Write}}</p>
 {{else}}<p class="quiet">{{t "not_defined"}}{{with $d.FirstMet}} {{t "first_met"}} <a href="{{.URL}}">{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</a>.{{end}}</p>
 <p class="ways"><a href="{{$d.Map}}">{{t "on_the_map"}}</a>{{template "write" $d.Write}}</p>
-{{end}}
-{{$d.State}}{{$d.Card}}
+{{end}}</section>
+{{if or $d.State $d.Card}}<div class="area">{{$d.State}}{{$d.Card}}</div>
+{{end}}{{if or $d.Needs.All $d.Opens.All}}<section class="area">
 {{with $d.Needs}}{{if .All}}<h2>{{t "needs"}}</h2>
 {{if or .Later (ne .All (len .List))}}<p class="quiet">{{if ne .All (len .List)}}{{t "all_needs" .All}} {{end}}{{if .Later}}{{t "grey"}}{{end}}</p>{{end}}
 {{template "concepts" .}}{{end}}{{end}}
 {{with $d.Opens}}{{if .All}}<h2>{{t "opens"}}</h2>
 {{if or .Later (ne .All (len .List))}}<p class="quiet">{{if ne .All (len .List)}}{{t "all_opens" .All}} {{end}}{{if .Later}}{{t "grey"}}{{end}}</p>{{end}}
 {{template "concepts" .}}{{end}}{{end}}
+</section>
+{{end}}{{if or $d.Train $d.Used}}<section class="area">
 {{with $d.Train}}<h2>{{t "exercises"}}</h2>
 {{template "cards" .}}{{end}}
 {{with $d.Used}}<h2>{{t "used_in"}}</h2>
 {{template "cards" .}}{{end}}
-{{template "rights" $d.Rights}}{{end}}
+</section>
+{{end}}{{end}}
 {{template "talk" $d.Talk}}
+{{if not $d.Talk.Older}}{{template "rights" $d.Rights}}{{end}}
 {{end}}
 {{define "concepts"}}{{template "terms" .List}}{{with .Rest}}<details class="rest"><summary>{{t "more_concepts" (len .)}}</summary>
 {{template "terms" .}}</details>{{end}}{{end}}

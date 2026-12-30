@@ -38,6 +38,7 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/cover"
 	"github.com/tamnd/learn3/doc/mathml/mathfont"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
@@ -210,12 +211,13 @@ func (u *UI) Name() string { return "ui" }
 // Langs returns the languages of the shell.
 func (u *UI) Langs() []string { return slices.Clone(u.langs) }
 
-// Routes adds the files and the form for the language and the colours.
+// Routes adds the files, the covers, and the form for the language and the colours.
 func (u *UI) Routes(m *httpx.Mux) {
 	m.Page("GET /assets/{file}", u.serveAsset, httpx.Cost(0)) // a page without its style is worse than no page
 	m.Page("GET /app.webmanifest", u.manifest, httpx.Cost(0))
 	m.Page("POST /look", u.look, httpx.Open())
 	m.Page("GET /badge", u.badge, httpx.Member())
+	cover.Routes(m)
 }
 
 // badge answers with the number at one entry of the main bar, as it is on a page. It is empty when nothing is new.
@@ -450,6 +452,8 @@ func (u *UI) funcs(w *words) template.FuncMap {
 		"icon": func(name string) template.HTML {
 			return template.HTML(`<svg class="icon" aria-hidden="true"><use href="` + u.assets["icons.svg"].url + `#` + template.HTMLEscapeString(name) + `"/></svg>`) //nolint:gosec // the name is escaped
 		},
+		// tiles draws the sections of a book, from their states in one text as "3310n00".
+		"tiles": w.tiles,
 		// initial is the first letter of a name, for a person without a picture.
 		"initial": func(name string) string {
 			for _, r := range name {
