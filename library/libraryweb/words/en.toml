@@ -64,6 +64,7 @@ to_concept = "Go to the page of the concept"
 write = "Write a post about it"
 write_note = "Write a note about it"
 make_path = "Make a path to it"
+menu_of = "More about this book"
 posts = "Posts about it"
 
 [books]
@@ -81,6 +82,14 @@ other = "about {0} hours"
 [about_minutes]
 one = "about {0} minute"
 other = "about {0} minutes"
+
+[more_hours]
+one = "about {0} more hour"
+other = "about {0} more hours"
+
+[more_minutes]
+one = "about {0} more minute"
+other = "about {0} more minutes"
 
 [volumes]
 one = "{0} volume"

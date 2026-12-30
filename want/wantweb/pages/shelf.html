@@ -1,0 +1,39 @@
+{{define "head"}}{{template "sheet"}}{{end}}
+{{define "title"}}{{t "shelf"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1 class="hide">{{t "shelf"}}</h1>
+{{if $d.Learning}}{{$d.Learning}}
+{{else if $d.Reads}}<section class="area"><h2>{{t "none_open"}}</h2>
+<p>{{t "none_open_text"}}</p>
+{{with $d.Library}}<p class="actions"><a class="button main" href="{{.}}">{{t "find_book"}}</a></p>{{end}}
+</section>
+{{end}}{{$d.Paths}}
+<section class="area" id="want">
+<div class="row title"><h2>{{t "to_learn"}}{{with $d.All}} <span class="quiet">{{number .}}</span>{{end}}</h2><a class="button" href="/learn/add">{{icon "new"}}{{t "add"}}</a></div>
+{{if $d.List}}<form method="post" action="/learn"><input type="hidden" name="back" value="/learn#want">
+<ul class="rows wants">
+{{range $d.List}}{{$i := .}}<li>{{with .Cover}}<span class="tiny">{{template "cover" .}}</span>{{else}}<span class="tiny own">{{if .Address}}{{icon "link"}}{{else}}{{icon "learn"}}{{end}}</span>{{end}}
+<div class="what">{{if .Title}}{{if .Address}}<a class="thing" href="{{.Address}}" rel="noopener noreferrer"><b>{{.Title}}</b><span class="quiet">{{.Host}}</span></a>{{else}}<div class="thing"><b>{{.Title}}</b></div>{{end}}
+{{else if .Card.URL}}<a class="thing" href="{{.Card.URL}}"><b>{{.Card.Heading}}</b>{{with .Card.Subtitle}}<span class="quiet">{{.}}</span>{{end}}</a>
+{{else}}<div class="thing"><b>{{t "gone"}}</b></div>{{end}}
+{{with .Ready}}{{if .Is}}<span class="mark ready"><i class="t2"></i>{{t "ready"}}</span>{{else if .Near}}<span class="mark">{{t "of_concepts" .Known .All}}</span>{{else if .After.URL}}<a class="mark" href="{{.After.URL}}">{{t "after" .After.Title}}</a>{{end}}{{end}}</div>
+<details class="menu round"><summary aria-label="{{t "change"}}">{{icon "more"}}</summary><ul><li>{{template "moves" .ID}}{{if .Book}}<button name="do" value="learned:{{.Object}}">{{icon "check"}}{{t "i_learned"}}</button>{{end}}</li></ul></details></li>
+{{end}}</ul></form>
+{{if gt $d.All (len $d.List)}}<p class="actions"><a class="button" href="/learn?all#want">{{t "show_all"}}</a></p>{{end}}
+{{else}}<p class="quiet">{{t "none_wanted"}}</p>{{end}}
+</section>
+{{if $d.Learned}}<section class="area" id="learned">
+<div class="row title"><h2>{{t "learned"}} <span class="quiet">{{number $d.Books}}</span></h2>{{if gt $d.Books (len $d.Learned)}}<a class="onward" href="/learn/learned">{{t "show_all"}}</a>{{end}}</div>
+<ul class="covers">
+{{range $d.Learned}}{{template "learned" .}}
+{{end}}</ul>
+</section>{{end}}
+{{end}}
+{{define "side"}}{{.Data.Next}}
+<section class="nearest colours" aria-labelledby="colours"><h2 id="colours">{{t "colours_say"}}</h2>
+<ul>
+<li><i class="t0"></i>{{t "not_read"}}</li>
+<li><i class="t1"></i>{{t "is_read"}}</li>
+<li><i class="t2"></i>{{t "is_practised"}}</li>
+<li><i class="t3"></i>{{t "is_known"}}</li>
+</ul></section>{{end}}

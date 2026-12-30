@@ -36,3 +36,11 @@
 {{define "their"}}<ol class="ticks">
 {{range .}}<li id="step-{{.ID}}"{{if .Done}} class="did"{{end}}>{{template "seen" .}}<div>{{template "name" .}}{{template "about" .}}</div></li>
 {{end}}</ol>{{end}}
+
+{{define "learning"}}<section class="area"><div class="row title"><h2>{{t "paths"}}</h2><a class="onward" href="/paths">{{t "all_paths"}}</a></div>
+<ul class="rows">
+{{range .}}<li class="row"><div class="how-far"><a class="thing" href="{{.URL}}"><b>{{.Title}}</b></a>
+{{template "bar" .}}
+<p class="quiet">{{t "count" .Done .Size}}{{with .Go}}{{if .Named}} · {{t "next_is" .Card.Heading}}{{end}}{{end}}</p></div>
+{{with .Go}}{{if .Named}}<a class="button" href="{{.URL}}" aria-label="{{t "go_to" .Card.Heading}}">{{t "go"}}</a>{{end}}{{end}}</li>
+{{end}}</ul></section>{{end}}

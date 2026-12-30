@@ -56,3 +56,25 @@
 {{range .}}<li>{{template "book" .}}</li>
 {{end}}</ul>
 </section>{{end}}{{end}}
+
+{{define "learning"}}<link rel="stylesheet" href="{{asset "books.css"}}">
+{{range .Open}}<section class="area on-shelf">
+<a href="{{.URL}}" tabindex="-1" aria-hidden="true">{{template "cover" .Cover}}</a>
+<div><h2><a href="{{.URL}}">{{.Name.HTML}}</a></h2>
+<p class="quiet">{{t "read_short" .Read .All}}{{if .Hours}}, {{t "more_hours" .Hours}}{{else if .Min}}, {{t "more_minutes" .Min}}{{end}}</p>
+<div class="wall">{{range .Chapters}}{{if .Tiles}}{{tiles .Tiles}}{{end}}{{end}}</div></div>
+<div class="actions">{{with .Go}}<a class="button main" href="{{.URL}}">{{t "go_on" .Number}}</a>{{end}}{{.Want}}</div>
+</section>
+{{end}}{{with .Others}}<section class="area">
+<h2>{{t "other_books"}}</h2>
+<ul class="covers">
+{{range .}}<li>{{template "book" .}}</li>
+{{end}}</ul>
+</section>{{end}}{{end}}
+
+{{define "next"}}<link rel="stylesheet" href="{{asset "books.css"}}">
+<section class="nearest" aria-labelledby="nearest"><h2 id="nearest">{{if .New}}{{t "start_here"}}{{else}}{{t "ready_for_you"}}{{end}}</h2>
+<p class="quiet">{{if .New}}{{t "start_why"}}{{else}}{{t "ready_why"}}{{end}}</p>
+<ul class="rows">
+{{range .Books}}<li><a class="thing small-cover" href="{{.URL}}">{{template "cover" .Cover}}<span><b>{{.Name.HTML}}</b><span class="quiet">{{template "level" .}}</span></span></a></li>
+{{end}}</ul></section>{{end}}

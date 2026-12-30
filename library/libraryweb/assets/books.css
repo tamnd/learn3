@@ -36,3 +36,22 @@
   .chapters summary { grid-template-columns: minmax(0, 1fr) 13.5rem; align-items: center; }
   .chapters .tiles { justify-content: flex-end; }
 }
+/* The page Learn: a book with one small square for each section, and the books that come next. */
+.on-shelf { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0 1.125rem; }
+.on-shelf h2 { margin: 0; }
+.on-shelf h2 a { color: inherit; }
+.on-shelf .quiet { margin: .15rem 0 .875rem; }
+.on-shelf .cover > b { display: none; }
+.on-shelf > .actions { grid-column: 1 / -1; margin: 1.125rem 0 0; }
+.wall { display: flex; flex-wrap: wrap; gap: .5rem .75rem; }
+.wall .tiles i { width: .75rem; height: .75rem; border-radius: 3px; }
+.small-cover { display: flex; align-items: center; gap: .875rem; }
+.small-cover .cover { flex: none; width: 2.75rem; border-radius: 7px; }
+.small-cover .cover > b { display: none; }
+.small-cover .quiet { display: block; font-size: .875rem; }
+@media (min-width: 44rem) {
+  .on-shelf { grid-template-columns: 6.5rem minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 0 1.5rem; }
+  .on-shelf > a { grid-row: span 2; }
+  .on-shelf .cover > b { display: revert; }
+  .on-shelf > .actions { grid-column: 2; }
+}

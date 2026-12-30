@@ -185,6 +185,11 @@ func (w *words) date(t time.Time) string {
 	return w.must("date", strconv.Itoa(t.Day()), w.must("month_"+strconv.Itoa(int(t.Month()))), strconv.Itoa(t.Year()))
 }
 
+// month returns a month with its year, as "January 2026".
+func (w *words) month(t time.Time) string {
+	return w.must("month_year", w.must("month_"+strconv.Itoa(int(t.Month()))), strconv.Itoa(t.Year()))
+}
+
 // short returns a time as the line over a post has it: "5m", "2h", "3d", and then the day.
 func (w *words) short(t, now time.Time) string {
 	switch d := now.Sub(t); {

@@ -149,6 +149,8 @@ func (s *things) more(box *mailtest.Box, host string) {
 		s.do(who, "POST /review/answers", fields{"answers": []fields{{"card": card["id"], "grade": "good", "count": 0}}})
 		s.do(who, "PUT /progress/sections", fields{"section": section})
 		s.do(who, "PUT /progress/concepts", fields{"concept": line, "answer": "can"})
+		s.do(who, "POST /want", fields{"title": "A talk of " + who, "address": "https://example.org/" + who})
+		s.do(who, "POST /learned", fields{"object": "volume:math/L1"})
 		s.do(who, "PUT /rhythm", fields{"goal": 4})
 		s.do(who, "POST /rhythm/pauses", fields{"from": "2027-03-01", "weeks": 1})
 		s.do(who, "PUT /notifications/settings", fields{"topics": fields{"replies": fields{"page": true, "mail": "soon", "push": true}}, "quiet_from": 20, "zone": "Asia/Tokyo"})
