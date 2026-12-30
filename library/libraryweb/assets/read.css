@@ -53,10 +53,6 @@ article.area h1.book { margin-bottom: 1.25rem; }
 .turn .button { max-width: 100%; min-height: 2.75rem; padding: .5rem 1.375rem; line-height: 1.35; }
 .turn .before { flex-basis: 100%; color: var(--ink-2); font-size: .875rem; }
 
-/* The page has nothing to show here until there is a note. */
-.area:has(> .margin[hidden]) { margin: 0; padding: 0; }
-.area > .margin { margin: 0; }
-
 @media (prefers-reduced-motion: no-preference) {
   .now .tick { animation: arrive .35s cubic-bezier(.2, 1.4, .4, 1); }
   .now .tiles i { animation: arrive .3s backwards; }

@@ -19,7 +19,17 @@ When you read all sections of a chapter that have a number, the end shows that t
 
 ## Exercises
 
-You write a solution, and then you compare it with the one of the book. After that you say how it went: right, right in part, or not right. You can also work on paper and only give the result. A hint is there before the solution when the book has one.
+You write a solution, and then you compare it with the one of the book. After that you say how it went: right, right in part, or not yet. You can also work on paper and only give the result. A hint is there before the solution when the book has one, and the first answer is then "Right with the hint".
+
+The result says what it changed. After a good result you see the concepts that moved to a new state. After "Not yet" you see the concepts to look at again. The button "Another one" gives the next exercise.
+
+The page "Exercises" has the button "Give me an exercise". It takes an exercise from the first of these groups that has one:
+
+1. An exercise for the sections that you read in the last 7 days, one that you did not solve yet, or one about a concept that was wrong in the last days.
+2. An exercise that you began and did not finish.
+3. An exercise for the sections that you read before.
+
+The exercises for a section are the ones that train its concepts, the questions in its text, and the exercises of its chapter when you read all numbered sections of the chapter. The button does not give an exercise that you did today. When a concept was wrong today, the page Today has the button "An exercise about this", and it can give one of these again.
 
 When you open the solution first, the attempt has no result, because it does not show what you can do. The exercise then stays in the list "Look at these again".
 

@@ -35,7 +35,7 @@
 {{end}}{{if or $d.Heads $d.Wrong}}<section class="area heads" aria-labelledby="heads">
 <div class="row title"><h2 id="heads">{{t "new_in_head"}}</h2><a class="onward" href="/progress">{{t "all_concepts" $d.All}}</a></div>
 {{with $d.Heads}}<p class="pills">{{range .}}<a href="{{.URL}}"><i class="t{{.Tile}}"></i>{{.Heading}}</a>{{end}}</p>{{end}}
-{{with $d.Wrong}}<p class="again">{{t "look_again"}} {{range $i, $c := .}}{{if $i}}, {{end}}<a href="{{.URL}}">{{.Heading}}</a>{{end}}</p>{{end}}</section>
+{{with $d.Wrong}}<p class="again">{{t "look_again"}} {{range $i, $c := .}}{{if $i}}, {{end}}<a href="{{.URL}}">{{.Heading}}</a>{{end}}</p>{{with $d.Practise}}<p class="actions"><a class="button" href="{{.}}">{{t "practise_wrong"}}</a></p>{{end}}{{end}}</section>
 {{end}}{{end}}
 
 {{define "side"}}{{with .Data}}{{.Meetings}}

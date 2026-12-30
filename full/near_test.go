@@ -41,7 +41,7 @@ func TestNearYourStudy(t *testing.T) {
 		}
 
 		// A post of the person is not there, and an exercise that went wrong brings its concept.
-		minh.Open("/math/item/exr:meet").Press("I did it on paper").Press("Not right").Is(200)
+		minh.Open("/math/item/exr:meet").Press("I did it on paper").Press("Not yet").Is(200)
 		heard()
 		minh.Open("/feed/near").Sees("About determinant, which was wrong in an exercise or on a card", "is an area").Misses("is flat", "A point on a line", "No end")
 

@@ -93,8 +93,13 @@ func TestPractise(t *testing.T) {
 	p.open("/practice").check()
 	p.open("/math/L1/01-lines/exercises").check().follow("Try it").sees("Find the point").check()
 	p.fill("Your solution", "It is $(1, 1)$.").press("Compare with the solution").sees("How did it go?").check()
-	p.press("Right").sees("Right").check()
-	p.open("/practice").sees("Find the point").check()
+	p.press("Right").sees("Another one", "Try again").check()
+	p.open("/practice").sees("Find the point", "Find the common point of").check()
+
+	// The site chooses an exercise from what the person read.
+	p.open("/math/L1/01-lines/02-two-lines").touch("Mark as read").sees("Section 1.2 is read")
+	p.open("/practice").follow("Give me an exercise").sees("Your solution").check()
+	p.press("I did it on paper").check().press("Not yet").sees("Look again at").check()
 }
 
 func TestReview(t *testing.T) {

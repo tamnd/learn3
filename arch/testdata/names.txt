@@ -1944,6 +1944,7 @@ library/libraryweb: func (a *Web) Reader(r *http.Request) (Reader, error)
 library/libraryweb: func (a *Web) Reading(r *http.Request) (template.HTML, error)
 library/libraryweb: func (a *Web) Routes(m *httpx.Mux)
 library/libraryweb: func (a *Web) Spots(r *http.Request, things []ref.Ref) (map[ref.Ref]Spot, error)
+library/libraryweb: func (x Reader) About(concepts []ref.Ref) (list []ref.Ref, err error)
 library/libraryweb: func (x Reader) Books() (list []ref.Ref)
 library/libraryweb: func (x Reader) Exercises(sections []ref.Ref) (list []ref.Ref, err error)
 library/libraryweb: func (x Reader) Steps(things []ref.Ref) ([]Step, error)
@@ -2208,6 +2209,7 @@ library: func (s *Service) Back(ctx context.Context, subject string, accept func
 library: func (s *Service) Current(ctx context.Context, subject string) (e *Edition, err error)
 library: func (s *Service) Editions(ctx context.Context) (list []Summary, err error)
 library: func (s *Service) Erase(*db.Tx, id.ID) error
+library: func (s *Service) Exercises(ctx context.Context, e *Edition, limit int, sections ...string) (list []string, err error)
 library: func (s *Service) Export(context.Context, id.ID, *archive.Folder) error
 library: func (s *Service) Faces(ctx context.Context, lang string, refs ...ref.Ref) (map[ref.Ref]Face, error)
 library: func (s *Service) Figure(ctx context.Context, name string) (content []byte, kind string, err error)
@@ -3494,7 +3496,10 @@ practice/practiceweb: func New(s *practice.Service, u *ui.UI, opt Options) (*Web
 practice/practiceweb: type Options struct
 practice/practiceweb: type Options.After (r *http.Request, exercise ref.Ref, attempt id.ID) (template.HTML, error)
 practice/practiceweb: type Options.Cards ref.Lookup
+practice/practiceweb: type Options.Changed (r *http.Request, attempt practice.Attempt) (template.HTML, error)
+practice/practiceweb: type Options.Next (r *http.Request, concepts, not []ref.Ref) (string, error)
 practice/practiceweb: type Options.Page (exercise ref.Ref) string
+practice/practiceweb: type Options.Starts (ctx context.Context, exercises []ref.Ref, lang string) (map[ref.Ref]string, error)
 practice/practiceweb: type Web struct
 practice: const Compare Action
 practice: const Hint Action

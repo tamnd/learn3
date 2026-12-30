@@ -1,12 +1,20 @@
 {{define "title"}}{{t "practice"}}{{end}}
 {{define "main"}}{{$d := .Data}}
 <h1>{{t "practice"}}</h1>
-{{with $d.Open}}<h2>{{t "open"}}</h2>
-{{template "lines" .}}{{end}}
-{{with $d.Again}}<h2>{{t "again"}}</h2>
-{{template "lines" .}}{{end}}
-{{with $d.Recent}}<h2>{{t "recent"}}</h2>
-{{template "lines" .}}{{else}}{{if not (or $d.Open $d.Again $d.Older)}}<p class="empty">{{t "nothing"}}</p>
-<p><a class="button" href="/library">{{t "to_library"}}</a></p>{{end}}{{end}}
+{{if or $d.Give (not (or $d.Open $d.Again $d.Recent $d.Older))}}<section class="area">
+{{if $d.None}}<p>{{t "none"}}</p>
+<p class="actions"><a class="button main" href="/library">{{t "to_library"}}</a></p>
+{{else if $d.Give}}<p>{{t "give_text"}}</p>
+<p class="actions"><a class="button main" href="{{$d.Give}}">{{t "give"}}</a></p>
+{{else}}<p>{{t "nothing"}}</p>
+<p class="actions"><a class="button main" href="/library">{{t "to_library"}}</a></p>
+{{end}}</section>{{end}}
+{{with $d.Open}}<section class="area"><h2>{{t "open"}}</h2>
+{{template "lines" .}}</section>{{end}}
+{{with $d.Again}}<section class="area"><h2>{{t "again"}}</h2>
+{{template "lines" .}}</section>{{end}}
+{{with $d.Recent}}<section class="area"><h2>{{t "recent"}}</h2>
+{{template "lines" .}}</section>{{end}}
 {{template "older" $d.Next}}
+<p class="hint alone">{{t "only_you"}}</p>
 {{end}}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"html/template"
 	"net/http"
+	"net/url"
 	"slices"
 	"time"
 
@@ -81,10 +82,23 @@ type todayData struct {
 	Heads []head
 	All   int // the concepts that the person knows something of
 	Wrong []ref.Card
+	Tries bool // the site has exercises
 
 	Meetings template.HTML
 	Once     *note.Note // what the person wrote some time ago
 	About    ref.Card   // the section of it
+}
+
+// Practise returns the address of an exercise about the concepts that were wrong. It is empty when the site has no exercises.
+func (d todayData) Practise() string {
+	if !d.Tries {
+		return ""
+	}
+	q := url.Values{}
+	for _, c := range d.Wrong {
+		q.Add("about", c.Ref.String())
+	}
+	return "/practice/next?" + q.Encode()
 }
 
 // Done says that the plan is at its end.
@@ -141,7 +155,7 @@ func (c task) Tick() string { return path.URL(c.Path.ID) + "/tick" }
 
 func (t today) show(w http.ResponseWriter, r *http.Request) error {
 	x := t.begin(r)
-	x.d.Weekday, x.d.Path = (int(x.d.Now.Weekday())+6)%7, t.paths != nil
+	x.d.Weekday, x.d.Path, x.d.Tries = (int(x.d.Now.Weekday())+6)%7, t.paths != nil, t.exercises != nil
 	if x.v.Zone != "" {
 		x.d.Hello = partOfDay(x.d.Now.Hour())
 	}
@@ -177,7 +191,7 @@ func (t today) after(r *http.Request) (got, next template.HTML, err error) {
 		}
 	}
 	if t.known != nil {
-		if _, err := x.changed(x.start); err != nil {
+		if _, err := x.moved(x.start); err != nil {
 			return "", "", err
 		}
 	}
@@ -450,7 +464,7 @@ func (x *daily) try() error {
 			}
 			e := cards[list[0]]
 			c.Done, c.N, c.Minutes = false, len(list), len(list)*tryMinutes
-			c.URL, c.Under = e.URL, template.HTML(template.HTMLEscapeString(e.Heading())) //nolint:gosec // it is escaped
+			c.URL, c.Under = libraryweb.Item(e.Ref), template.HTML(template.HTMLEscapeString(e.Heading())) //nolint:gosec // it is escaped
 			if e.Subtitle != "" {
 				c.Under += template.HTML(" · " + template.HTMLEscapeString(e.Subtitle)) //nolint:gosec // it is escaped
 			}
@@ -467,13 +481,11 @@ const tryMinutes = 5
 
 func (x *daily) untried(ctx context.Context) (list []ref.Ref, err error) {
 	for _, find := range []func(context.Context, access.Viewer) ([]practice.Attempt, error){x.exercises.Open, x.exercises.Again} {
-		some, err := find(ctx, x.v)
+		some, err := x.tried(ctx, find)
 		if err != nil {
 			return nil, err
 		}
-		for _, a := range some {
-			list = append(list, a.Exercise)
-		}
+		list = append(list, some...)
 	}
 	var read []ref.Ref
 	for _, d := range x.done {
@@ -525,7 +537,7 @@ func (x *daily) heads() error {
 		return nil
 	}
 	ctx, since := x.r.Context(), x.now.Add(-lately)
-	all, err := x.changed(since)
+	all, err := x.moved(since)
 	if err != nil {
 		return err
 	}
@@ -543,8 +555,8 @@ func (x *daily) heads() error {
 	return err
 }
 
-// changed adds the concepts whose state changed after a time, and returns how many the person knows something of.
-func (x *daily) changed(since time.Time) (int, error) {
+// moved adds the concepts whose state changed after a time, and returns how many the person knows something of.
+func (x *daily) moved(since time.Time) (int, error) {
 	ctx := x.r.Context()
 	all, err := x.known.All(ctx, x.v)
 	if err != nil {

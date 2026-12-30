@@ -183,14 +183,21 @@ func (b *book) next(v *pack.Volume, read library.Reading) string {
 	return ""
 }
 
-// Exercises returns exercises for the concepts of some sections that the viewer did not solve, in the order of the book.
+// mostExercises is how many exercises of one book Exercises and About look at.
+const mostExercises = 60
+
+// Exercises returns exercises for some sections that the viewer read and did not solve yet. The ones that train a concept of the sections are first, then the questions in the sections, and then the exercises of the chapters that the viewer read to the end.
 func (x Reader) Exercises(sections []ref.Ref) (list []ref.Ref, err error) {
 	found, err := x.a.s.Find(x.r.Context(), sections, "")
 	if err != nil {
 		return nil, err
 	}
-	bySubject := map[string][]ref.Ref{}
-	var subjects []string
+	type work struct {
+		b        *book
+		names    []string // of the concepts
+		sections []string
+	}
+	var all []*work // one for each subject
 	for _, s := range sections {
 		f, ok := found[s]
 		if !ok || f.Gone != "" {
@@ -200,18 +207,65 @@ func (x Reader) Exercises(sections []ref.Ref) (list []ref.Ref, err error) {
 		if err != nil {
 			return nil, err
 		}
-		subject := b.Info.Subject
+		i := slices.IndexFunc(all, func(w *work) bool { return w.b == b })
+		if i < 0 {
+			i, all = len(all), append(all, &work{b: b})
+		}
+		w := all[i]
+		w.names, w.sections = append(w.names, b.Defines(f.Section)...), append(w.sections, f.Section)
+		if p, ok := b.Section(f.Section); ok && x.finished(b, p.Chapter) {
+			for _, c := range p.Chapter.Sections {
+				if c.Kind == "exercises" {
+					w.sections = append(w.sections, c.Path)
+				}
+			}
+		}
+	}
+	for _, w := range all {
+		labels, err := x.a.s.Trains(x.r.Context(), w.b.Edition, mostExercises, w.names...)
+		if err != nil {
+			return nil, err
+		}
+		more, err := x.a.s.Exercises(x.r.Context(), w.b.Edition, mostExercises, w.sections...)
+		if err != nil {
+			return nil, err
+		}
+		some, err := x.a.unsolved(x.r, w.b, append(labels, more...))
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, some...)
+	}
+	return list, nil
+}
+
+// finished says whether the viewer read all numbered sections of a chapter.
+func (x Reader) finished(b *book, c *pack.Chapter) bool {
+	for _, s := range library.Steps(c) {
+		if !slices.Contains(x.p.Read, b.ref(ref.Section, s.Path)) {
+			return false
+		}
+	}
+	return true
+}
+
+// About returns exercises for some concepts that the viewer did not solve, in the order of the book.
+func (x Reader) About(concepts []ref.Ref) (list []ref.Ref, err error) {
+	bySubject := map[string][]ref.Ref{}
+	var subjects []string
+	for _, c := range concepts {
+		subject := c.Subject()
 		if bySubject[subject] == nil {
 			subjects = append(subjects, subject)
 		}
-		bySubject[subject] = append(bySubject[subject], b.concepts(f.Section)...)
+		bySubject[subject] = append(bySubject[subject], c)
 	}
 	for _, subject := range subjects {
 		b, err := x.all.in(subject)
 		if err != nil {
 			return nil, err
 		}
-		some, err := x.a.untried(x.r, b, bySubject[subject])
+		some, err := x.a.untried(x.r, b, bySubject[subject], mostExercises)
 		if err != nil {
 			return nil, err
 		}

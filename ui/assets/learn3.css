@@ -462,6 +462,9 @@ main > :is(.card, .quoted) + p:not([class]) { margin-top: 1rem; }
 .work .hint button { min-height: 0; padding: .25rem .4rem; background: none; color: var(--ink); font-size: inherit; }
 .work button[aria-pressed="true"] { background: var(--strong); color: var(--on-strong); }
 .work .behind { margin-top: 1rem; }
+.changed { margin-bottom: 1rem; }
+.changed > p { margin: 0 0 .5rem; }
+.thing .start { display: block; overflow: hidden; margin-top: .15rem; color: var(--ink-2); font-size: .9375rem; white-space: nowrap; text-overflow: ellipsis; }
 .told { scroll-margin-top: 1rem; }
 .told + .told { margin-top: .75rem; }
 .told summary { width: fit-content; color: var(--ink-2); cursor: pointer; }
