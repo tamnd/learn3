@@ -110,6 +110,7 @@ for (const box of document.querySelectorAll(".editor")) {
     // A second click does not send the text again, and a picture that is on its way comes first.
     if (sent || field.form.querySelector("[aria-busy]")) return e.preventDefault();
     sent = true;
+    setTimeout(() => { sent = !e.defaultPrevented; }); // a script that sends the form itself keeps the page, so the next text can go too
   });
   addEventListener("pageshow", () => { sent = false; });
   changed();

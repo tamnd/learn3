@@ -3,25 +3,33 @@
 {{define "main"}}{{$n := .Data}}{{$gone := not $n.Deleted.IsZero}}
 {{if $gone}}<div class="done row"><p>{{t "in_the_bin"}}</p>
 <form method="post" action="/notes/{{$n.ID}}/restore"><button class="main">{{t "restore"}}</button></form></div>{{end}}
-<article>
-<div class="tools"><span class="quiet">{{t "saved_at"}} {{ago $n.Saved}}{{if $n.Pinned}} <span class="mark">{{t "pinned"}}</span>{{end}}</span>
+<article{{if not $gone}} data-edit="/notes/{{$n.ID}}/edit"{{end}}>
+<div class="tools"><a class="quiet back" href="/notes">{{icon "back"}}{{t "notes"}}</a><span class="quiet">{{t "saved_at"}} {{ago $n.Saved}}{{if $n.Pinned}} <span class="mark">{{t "pinned"}}</span>{{end}}</span>
 {{if not $gone}}<a class="button" href="/notes/{{$n.ID}}/edit">{{t "edit"}}</a>
 <details class="menu round"><summary aria-label="{{t "more"}}">{{icon "more"}}</summary><ul>
 <li><form method="post" action="/notes/{{$n.ID}}/pin"><button name="pinned" value="{{if $n.Pinned}}false{{else}}true{{end}}">{{icon "pin"}}{{if $n.Pinned}}{{t "unpin"}}{{else}}{{t "pin"}}{{end}}</button></form></li>
-<li><a href="/notes/{{$n.ID}}/versions">{{icon "history"}}{{t "versions"}}</a></li>
-<li><a href="/notes/{{$n.ID}}/share">{{icon "link"}}{{t "share"}}</a></li>
+{{with $n.Ask}}<li><a href="{{.}}">{{icon "questions"}}{{t "ask_about"}}</a></li>{{end}}
 {{if $n.Opt.Post}}<li><a href="{{$n.Post}}">{{icon "feed"}}{{t "make_post"}}</a></li>{{end}}
 {{if $n.Opt.Article}}<li><a href="{{$n.Opt.Article}}?from={{$n.ID}}">{{icon "articles"}}{{t "make_article"}}</a></li>{{end}}
+<li><a href="/notes/{{$n.ID}}/share">{{icon "link"}}{{t "share"}}</a></li>
+<li><a href="/notes/{{$n.ID}}/versions">{{icon "history"}}{{t "versions"}}</a></li>
 <li><form method="post" action="/notes/{{$n.ID}}/delete"><button class="bad">{{icon "delete"}}{{t "delete"}}</button></form></li>
 </ul></details>{{end}}</div>
 <h1 class="paper">{{template "name" $n}}</h1>
-{{with $n.Place}}{{template "place" .}}{{end}}
-{{if not $n.Earlier}}{{if $n.Text}}<div class="text paper">{{doc $n.HTML}}</div>{{else}}<p class="quiet">{{t "no_text"}}</p>{{end}}{{end}}
+{{if $n.Spot}}{{with $n.Place.HTML}}<p class="marked"><mark>{{doc .}}</mark></p>{{end}}{{else}}{{with $n.Place}}{{template "place" .}}{{end}}{{end}}
+{{if $n.Text}}<div class="text paper">{{doc $n.HTML}}</div>{{else if ne $n.Kind "margin"}}<p class="quiet">{{t "no_text"}}</p>{{end}}
 </article>
 {{if $n.Last}}<nav class="days row" aria-label="{{t "other_days"}}"><a href="/log/{{$n.Last}}">{{t "day_before"}}</a> <a href="/log/{{$n.Next}}">{{t "day_after"}}</a></nav>{{end}}
-{{if $n.Back}}<section><h2>{{t "links_here"}}</h2>
-<ul class="rows papers">
-{{range $n.Back}}{{template "row" .}}
-{{end}}</ul></section>{{end}}
-{{template "older" $n.More}}
+{{end}}
+{{define "side"}}{{$n := .Data}}
+{{with $n.Spot}}<section class="beside" aria-labelledby="book"><h2 id="book">{{t "in_book"}}</h2>
+<a class="of-book" href="{{$n.Place.URL}}">{{template "cover" .Cover}}<span><b>{{$n.Place.Title}}</b> <span class="quiet">{{.Title}}</span></span></a></section>{{end}}
+{{if and $n.Deleted.IsZero (or (not .Single) $n.Readers.Links $n.Readers.Lent)}}<section class="beside" aria-labelledby="readers"><h2 id="readers">{{t "who_sees"}}</h2>
+{{if $n.Readers.Lent}}<p>{{t "seen_in_group"}}</p>{{end}}
+{{if $n.Readers.Links}}<p><a href="/notes/{{$n.ID}}/share">{{t "seen_with_link" $n.Readers.Links}}</a></p>{{else if not $n.Readers.Lent}}<p>{{t "seen_by_you"}}</p>{{end}}</section>{{end}}
+{{if or $n.Back $n.Earlier}}<section class="beside" aria-labelledby="back"><h2 id="back">{{t "links_here"}}</h2>
+<ul class="names-of">
+{{range $n.Back}}<li><a href="/notes/{{.ID}}"><b>{{template "name" .}}</b>{{with .Start}} <span class="quiet">{{doc .}}</span>{{end}}</a></li>
+{{end}}</ul>
+{{template "older" $n.More}}</section>{{end}}
 {{end}}

@@ -1,7 +1,4 @@
 /* The notes on the pages of the books. The words with a note have the colour of a marker, and all the rest looks as the page does. */
-:root { --marker: #fff1b8; }
-:root[data-theme="dark"] { --marker: #4d4117; }
-@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --marker: #4d4117; } }
 ::highlight(notes) { background-color: var(--marker); }
 
 .margin { margin: 2.5rem 0; }

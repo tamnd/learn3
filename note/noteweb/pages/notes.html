@@ -1,11 +1,33 @@
 {{define "head"}}{{template "papers"}}{{end}}
 {{define "title"}}{{t "notes"}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<h1 class="hide">{{t "notes"}}</h1>
-<div class="row places">{{template "places" "notes"}}<p class="actions"><a class="button" href="/log/{{$d.Today}}" data-today>{{t "today"}}</a> <a class="button main" href="/notes/new">{{t "new_note"}}</a></p></div>
-{{if or $d.Pinned $d.Notes}}<ul class="rows papers">
-{{range $d.Pinned}}{{template "row" .}}
-{{end}}{{range $d.Notes}}{{template "row" .}}
-{{end}}</ul>{{else}}<p class="end">{{if $d.Before}}{{t "no_more"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
-{{template "older" $d.Next}}
+<div class="row title"><h1>{{t "notes"}}</h1>
+<details class="menu round"><summary aria-label="{{t "more"}}">{{icon "more"}}</summary><ul>
+<li><a href="/log/{{$d.Today}}" data-today>{{icon "today"}}{{t "page_today"}}</a></li>
+<li><a href="/notes/files">{{icon "library"}}{{t "files"}}</a></li>
+<li><a href="/notes/bin">{{icon "delete"}}{{t "bin"}}</a></li>
+</ul></details></div>
+<nav class="tabs parts" aria-label="{{t "notes"}}"><ul>
+<li><a href="{{$d.All.URL}}"{{if $d.All.Here}} aria-current="page"{{end}}>{{t "all"}}{{template "many" $d.All.Notes}}</a></li>
+{{if or $d.Understood.Notes $d.Understood.Here}}<li><a href="{{$d.Understood.URL}}"{{if $d.Understood.Here}} aria-current="page"{{end}}>{{t "understood"}}{{template "many" $d.Understood.Notes}}</a></li>
+{{end}}{{if or $d.Marked.Notes $d.Marked.Here}}<li><a href="{{$d.Marked.URL}}"{{if $d.Marked.Here}} aria-current="page"{{end}}>{{t "marked"}}{{template "many" $d.Marked.Notes}}</a></li>
+{{end}}{{if or $d.Written.Here (and $d.Written.Notes (or $d.Understood.Notes $d.Marked.Notes))}}<li><a href="{{$d.Written.URL}}"{{if $d.Written.Here}} aria-current="page"{{end}}>{{t "written"}}{{template "many" $d.Written.Notes}}</a></li>
+{{end}}{{range $d.Books}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{.Title}}{{template "many" .Notes}}</a></li>
+{{end}}</ul></nav>
+{{if $d.Quick}}<form class="area quick" method="post" action="/notes" data-saved="{{t "quick_saved"}}" data-back="{{t "undo"}}" data-lost="{{t "not_saved"}}">
+{{template "problem" .}}
+<input type="hidden" name="quick" value="1">
+{{template "editor" (editor . (t "quick_hint") $d.Editor)}}
+<div class="row"><p class="quiet" role="status"></p><a class="button plain" href="/notes/new">{{t "new_note"}}</a><button class="main">{{t "keep_scrap"}}</button></div>
+</form>{{end}}
+<div class="area sheets">
+{{if or $d.Pinned $d.Notes}}<ul>
+{{range $d.Pinned}}{{template "sheet" .}}
+{{end}}{{range $d.Notes}}{{template "sheet" .}}
+{{end}}</ul>{{else}}<p class="end">{{if $d.Before}}{{t "no_more"}}{{else if $d.All.Here}}{{t "nothing"}}{{else}}{{t "nothing_here"}}{{end}}</p>{{end}}
+{{with $d.Older}}<nav class="older"><a href="{{.}}">{{t "older_notes"}}</a></nav>{{end}}
+</div>
 {{end}}
+{{define "side"}}{{with .Data.Summary}}<section class="beside" aria-labelledby="sentences"><h2 id="sentences">{{t "sentences" $.Data.Understood.Notes}}</h2>
+<p class="quiet">{{t "sentences_text"}}</p>
+<p><a class="button" href="{{.}}">{{t "make_summary"}}</a></p></section>{{end}}{{end}}

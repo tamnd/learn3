@@ -199,6 +199,32 @@ func (s *Service) Understood(ctx context.Context, v access.Viewer, sections ...r
 	return list, err
 }
 
+// maxSentences is far above what a person writes, and it keeps the answer small enough.
+const maxSentences = 3000
+
+// Sentences returns all that the viewer understood, the newest first and with the texts. After 3000 of them, the oldest are absent.
+func (s *Service) Sentences(ctx context.Context, v access.Viewer) ([]Note, error) {
+	if !v.SignedIn() {
+		return nil, errs.New(errs.SignIn, "sign in to see your notes")
+	}
+	var rows []row
+	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		rows, err = tx.All[row]("SELECT "+columns+" FROM note_note t WHERE t.author = ? AND t.kind = ? AND t.deleted = 0 ORDER BY t.id DESC LIMIT ?", v.User, string(Understood), maxSentences)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Note, len(rows))
+	for i := range rows {
+		if err := s.renew(&rows[i]); err != nil {
+			return nil, err
+		}
+		out[i] = rows[i].note()
+	}
+	return out, nil
+}
+
 // places fills the titles, the addresses and the quotes of the places.
 func (s *Service) places(ctx context.Context, v access.Viewer, notes []*Note) error {
 	var refs []ref.Ref

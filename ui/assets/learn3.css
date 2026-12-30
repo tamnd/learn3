@@ -14,6 +14,7 @@
   --strong-2: #33373b;
   --on-strong: #ffffff;
   --accent: #0062c4;
+  --marker: #fff1b8;
   --bad: #c22a2a;
   --again: #e08a1e;
   --none: #e4e4e4;
@@ -45,13 +46,13 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --page: #0f1011; --paper: #191a1c; --fill: #25272a; --fill-2: #303338; --raised: #25272a; --ink: #f1f2f3; --ink-2: #a3a7ad; --strong: #f1f2f3; --strong-2: #d5d7da; --on-strong: #121416;
-  --accent: #6cb2ff; --bad: #ff7b72; --again: #f0a13c; --none: #33363a; --met: #2f7d4c; --does: #4fb377; --knows: #a5e6ba; --dim: rgb(0 0 0 / .6); --float: 0 12px 40px rgb(0 0 0 / .6);
+  --accent: #6cb2ff; --marker: #4d4117; --bad: #ff7b72; --again: #f0a13c; --none: #33363a; --met: #2f7d4c; --does: #4fb377; --knows: #a5e6ba; --dim: rgb(0 0 0 / .6); --float: 0 12px 40px rgb(0 0 0 / .6);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
     color-scheme: dark;
     --page: #0f1011; --paper: #191a1c; --fill: #25272a; --fill-2: #303338; --raised: #25272a; --ink: #f1f2f3; --ink-2: #a3a7ad; --strong: #f1f2f3; --strong-2: #d5d7da; --on-strong: #121416;
-    --accent: #6cb2ff; --bad: #ff7b72; --again: #f0a13c; --none: #33363a; --met: #2f7d4c; --does: #4fb377; --knows: #a5e6ba; --dim: rgb(0 0 0 / .6); --float: 0 12px 40px rgb(0 0 0 / .6);
+    --accent: #6cb2ff; --marker: #4d4117; --bad: #ff7b72; --again: #f0a13c; --none: #33363a; --met: #2f7d4c; --does: #4fb377; --knows: #a5e6ba; --dim: rgb(0 0 0 / .6); --float: 0 12px 40px rgb(0 0 0 / .6);
   }
 }
 @media (min-width: 44rem) { :root { --in: 1.5rem; } }
@@ -96,7 +97,7 @@ img.avatar { object-fit: cover; }
 [data-face="7"] { background: var(--foundations); }
 
 /* The frame: on a wide window the bar is at the left, on a phone it is at the bottom. */
-body { display: grid; grid-template: "name ups me" auto "page page page" 1fr "side side side" auto / 1fr auto auto; align-content: start; min-height: 100vh; }
+body { display: grid; grid-template: "name ups me" auto "page page page" auto "side side side" 1fr / 1fr auto auto; align-content: start; min-height: 100vh; }
 .top { display: contents; }
 .name { grid-area: name; align-self: center; padding: .5rem var(--gutter); color: var(--ink); font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; }
 .name:hover { text-decoration: none; }
@@ -167,7 +168,7 @@ main { max-width: var(--measure); margin: 0 auto; }
 @media (min-width: 44rem) {
   h1 { font-size: 1.75rem; line-height: 1.215; }
   .me .spare { display: none; }
-  body { grid-template: "top ups" auto "top page" 1fr "top side" auto / 4rem minmax(0, var(--measure)); justify-content: center; gap: 0 2rem; padding: 0 1.5rem; }
+  body { grid-template: "top ups" auto "top page" auto "top side" 1fr / 4rem minmax(0, var(--measure)); justify-content: center; gap: 0 2rem; padding: 0 1.5rem; }
   .top { grid-area: top; position: sticky; top: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: .125rem; height: 100vh; padding: 1.25rem 0; }
   .name, .menu.me { grid-area: auto; margin: 0; }
   .enter { min-height: 2.5rem; margin: 0; }
@@ -211,7 +212,7 @@ main { max-width: var(--measure); margin: 0 auto; }
 
 /* A page with rows of covers uses the whole width. The search stands over it, and what was at the side comes below it. */
 @media (min-width: 74rem) {
-  body:has(.wide) { grid-template: "top page" 1fr "top side" auto / 13.5rem minmax(0, 63.25rem); }
+  body:has(.wide) { grid-template: "top page" auto "top side" 1fr / 13.5rem minmax(0, 63.25rem); }
   body:has(.wide) main { max-width: none; }
   body:has(.wide) .ups { grid-area: page; place-self: start end; }
   body:has(.wide) .side { position: static; max-width: var(--measure); margin: 0; }

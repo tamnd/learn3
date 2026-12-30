@@ -1942,6 +1942,7 @@ library/libraryweb: func (a *Web) Name() string
 library/libraryweb: func (a *Web) Next(r *http.Request) (template.HTML, error)
 library/libraryweb: func (a *Web) Reading(r *http.Request) (template.HTML, error)
 library/libraryweb: func (a *Web) Routes(m *httpx.Mux)
+library/libraryweb: func (a *Web) Spots(r *http.Request, things []ref.Ref) (map[ref.Ref]Spot, error)
 library/libraryweb: func Item(item ref.Ref) string
 library/libraryweb: func New(s *library.Service, u *ui.UI, opt Options) (*Web, error)
 library/libraryweb: type End has Part
@@ -1995,6 +1996,14 @@ library/libraryweb: type Part.Section ref.Ref
 library/libraryweb: type Rights has pack.License
 library/libraryweb: type Rights struct
 library/libraryweb: type Rights.Edition string
+library/libraryweb: type Spot struct
+library/libraryweb: type Spot.At int
+library/libraryweb: type Spot.Book ref.Ref
+library/libraryweb: type Spot.Cover ui.Cover
+library/libraryweb: type Spot.Number string
+library/libraryweb: type Spot.Plain string
+library/libraryweb: type Spot.Section string
+library/libraryweb: type Spot.Title template.HTML
 library/libraryweb: type Web struct
 library/pack: const Answer
 library/pack: const Box
@@ -2171,6 +2180,7 @@ library: func (e *Edition) Section(name string) (Place, bool)
 library: func (e *Edition) Text(t pack.Text, lang string) string
 library: func (e *Edition) Volume(code string) *pack.Volume
 library: func (e *Edition) Way(concepts []string) (sections, alone []string)
+library: func (p Place) At() int
 library: func (s *Service) Add(ctx context.Context, p *pack.Pack, opt AddOptions) (Added, error)
 library: func (s *Service) Answer(ctx context.Context, e *Edition, label, kind, lang string) (html, in string, err error)
 library: func (s *Service) Back(ctx context.Context, subject string, accept func(Change) bool) (Change, error)
@@ -2247,6 +2257,7 @@ library: type Found struct
 library: type Found.Gone string
 library: type Found.Kind NameKind
 library: type Found.Name string
+library: type Found.Section string
 library: type Item has pack.Item
 library: type Item struct
 library: type Item.Formal []pack.Lean
@@ -2702,6 +2713,7 @@ note/noteweb: func New(s *note.Service, u *ui.UI, opt Options) (*Web, error)
 note/noteweb: type Options struct
 note/noteweb: type Options.Article string
 note/noteweb: type Options.Ask string
+note/noteweb: type Options.Books (r *http.Request, things []ref.Ref) (map[ref.Ref]Spot, error)
 note/noteweb: type Options.Card string
 note/noteweb: type Options.Comments (r *http.Request, note ref.Ref, secret string) (template.HTML, error)
 note/noteweb: type Options.Error string
@@ -2710,6 +2722,14 @@ note/noteweb: type Options.Post string
 note/noteweb: type Options.Report bool
 note/noteweb: type Options.Shelves (r *http.Request, note ref.Ref) (template.HTML, error)
 note/noteweb: type Options.URL string
+note/noteweb: type Spot struct
+note/noteweb: type Spot.At int
+note/noteweb: type Spot.Book ref.Ref
+note/noteweb: type Spot.Cover ui.Cover
+note/noteweb: type Spot.Number string
+note/noteweb: type Spot.Plain string
+note/noteweb: type Spot.Section string
+note/noteweb: type Spot.Title template.HTML
 note/noteweb: type Web struct
 note: const Log Kind
 note: const Margin Kind
@@ -2735,6 +2755,7 @@ note: func (s *Service) Between(ctx context.Context, v access.Viewer, from, to t
 note: func (s *Service) Bin(ctx context.Context, v access.Viewer, before id.ID) (List, error)
 note: func (s *Service) Cards(ctx context.Context, person, note id.ID) ([]doc.Block, error)
 note: func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
+note: func (s *Service) Counts(ctx context.Context, v access.Viewer) (list []Count, err error)
 note: func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (Note, error)
 note: func (s *Service) Day(ctx context.Context, v access.Viewer, date string) (Note, error)
 note: func (s *Service) Delete(ctx context.Context, v access.Viewer, note id.ID) error
@@ -2742,6 +2763,7 @@ note: func (s *Service) Empty(ctx context.Context, v access.Viewer) error
 note: func (s *Service) Erase(tx *db.Tx, person id.ID) error
 note: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
 note: func (s *Service) Extract(ctx context.Context, v access.Viewer, note id.ID) (Extract, error)
+note: func (s *Service) Find(ctx context.Context, v access.Viewer, f Filter, before id.ID) (List, error)
 note: func (s *Service) Finish(ctx context.Context, v access.Viewer, view doc.View, notes ...*Note) error
 note: func (s *Service) Get(ctx context.Context, v access.Viewer, note id.ID) (Note, error)
 note: func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error
@@ -2761,10 +2783,12 @@ note: func (s *Service) Pinned(ctx context.Context, v access.Viewer) ([]Note, er
 note: func (s *Service) Preview(ctx context.Context, v access.Viewer, view doc.View, text string) (string, error)
 note: func (s *Service) Read(ctx context.Context, v access.Viewer, view doc.View, secret string) (Shared, error)
 note: func (s *Service) ReadLent(ctx context.Context, v access.Viewer, view doc.View, note id.ID) (Shared, error)
+note: func (s *Service) Readers(ctx context.Context, v access.Viewer, note id.ID) (out Readers, err error)
 note: func (s *Service) Remove(tx *db.Tx, object ref.Ref) error
 note: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
 note: func (s *Service) Restore(ctx context.Context, v access.Viewer, note id.ID) (Note, error)
 note: func (s *Service) Save(ctx context.Context, v access.Viewer, note id.ID, e Save) (Note, error)
+note: func (s *Service) Sentences(ctx context.Context, v access.Viewer) ([]Note, error)
 note: func (s *Service) Share(ctx context.Context, v access.Viewer, note id.ID, ends time.Time) (l Link, err error)
 note: func (s *Service) Texts(ctx context.Context, from, to id.ID, limit int) ([]access.Text, error)
 note: func (s *Service) Understand(ctx context.Context, v access.Viewer, section ref.Ref, text string) (Note, error)
@@ -2783,6 +2807,10 @@ note: type Arrived struct
 note: type Arrived.ID id.ID
 note: type Arrived.Path string
 note: type Arrived.Version int
+note: type Count struct
+note: type Count.About ref.Ref
+note: type Count.Kind Kind
+note: type Count.Notes int
 note: type Draft struct
 note: type Draft.Kind Kind
 note: type Draft.Place *Place
@@ -2806,6 +2834,9 @@ note: type File.Saved time.Time
 note: type File.Tags []string
 note: type File.Text string
 note: type File.Title string
+note: type Filter struct
+note: type Filter.About []ref.Ref
+note: type Filter.Kinds []Kind
 note: type Imported struct
 note: type Imported.Added int
 note: type Imported.Notes []Arrived
@@ -2858,6 +2889,9 @@ note: type Place.Quote string
 note: type Place.Ref ref.Ref
 note: type Place.Title string
 note: type Place.URL string
+note: type Readers struct
+note: type Readers.Lent bool
+note: type Readers.Links int
 note: type Save struct
 note: type Save.Front *string
 note: type Save.Pinned *bool

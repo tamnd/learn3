@@ -14,6 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The pages of a book, a section, a concept and an exercise have the button "To learn". A book leaves the list when you begin it. When you read a book to the end and practised half of its concepts, its page asks if you learned it.
 - The end of a section is new. It shows how far you are in the chapter, asks what you understood in one sentence, asks which concepts you can explain, and offers cards, an exercise and the next section. The sentence is a note that only you see, and it is at the top of the section when you come back. At the end of a chapter you see all sentences that you wrote in it.
 - A section has a bar with the way back to the book, the minutes that are left and a button to share the page. It goes away when you scroll down.
+- The page Notes is new. It shows your notes as sheets with the book and the section that they are from, and has a tab for each kind and for each book. A field at the top saves a quick note, and "Undo" takes it back. The API can list the notes of one kind.
+- Your sentences about what you understood can become one text. You choose a book or a month, take out what you do not need, and get a note or an article.
+- The page of a note says who can see it, and shows the book that it is about. A click in the text begins to write at that place. A marked text can become a question with one button.
 - When you select words in a section, you can mark them with one touch, write a note, make a card of a definition or a theorem, or ask a question that begins with these words.
 - You can choose on how many days in a week you want to work, and make a pause that does not break your weeks in a row. The new feature `rhythm` does this. A site with a list of features in its settings gets it when you add `rhythm` to the list.
 - The account has a time zone. The browser gives it once, and a person can change it in the settings.

@@ -168,6 +168,30 @@ func (a *Web) Next(r *http.Request) (template.HTML, error) {
 
 // Covers returns the covers of the books that some things are in, as a section or a concept. A thing that is in no book is absent.
 func (a *Web) Covers(r *http.Request, things []ref.Ref) (map[ref.Ref]ui.Cover, error) {
+	spots, err := a.Spots(r, things)
+	out := make(map[ref.Ref]ui.Cover, len(spots))
+	for x, s := range spots {
+		out[x] = s.Cover
+	}
+	return out, err
+}
+
+// Spot is the place of a thing in the books.
+type Spot struct {
+	Book    ref.Ref
+	Title   template.HTML // of the book
+	Plain   string        // the same without HTML
+	Cover   ui.Cover
+	Number  string // of the section, as "6.3", or empty
+	Section string // the title of the section without HTML, empty for a book
+	At      int    // the place of the section in the order of all books of the subject, or -1 for a book
+}
+
+// Spots returns the places of some things. A thing that is in no book is absent.
+func (a *Web) Spots(r *http.Request, things []ref.Ref) (map[ref.Ref]Spot, error) {
+	if len(things) == 0 {
+		return nil, nil
+	}
 	p, err := a.reader(r)
 	if err != nil {
 		return nil, err
@@ -176,7 +200,7 @@ func (a *Web) Covers(r *http.Request, things []ref.Ref) (map[ref.Ref]ui.Cover, e
 	if err != nil {
 		return nil, err
 	}
-	out, all := make(map[ref.Ref]ui.Cover, len(found)), a.books(r)
+	out, all, covers := make(map[ref.Ref]Spot, len(found)), a.books(r), map[ref.Ref]ui.Cover{}
 	for x, f := range found {
 		if f.Gone != "" {
 			continue
@@ -185,30 +209,25 @@ func (a *Web) Covers(r *http.Request, things []ref.Ref) (map[ref.Ref]ui.Cover, e
 		if err != nil {
 			return nil, err
 		}
-		v := b.Volume(f.Name)
+		s, v := Spot{At: -1}, b.Volume(f.Name)
 		if x.Kind != ref.Volume {
-			section := f.Name
-			switch x.Kind {
-			case ref.Concept:
-				c := b.Concept(f.Name)
-				if section = c.Home; section == "" {
-					section = c.FirstMet
-				}
-				v = b.Volume(section)
-			case ref.Exercise, ref.Statement:
-				i, err := a.s.Item(r.Context(), b.Edition, f.Name)
-				if err != nil {
-					return nil, err
-				}
-				section = i.Section
+			at, ok := b.Section(f.Section)
+			if !ok {
+				continue
 			}
-			if at, ok := b.Section(section); ok {
-				v = at.Volume
-			}
+			v, s.Number, s.At = at.Volume, at.Section.Number, at.At()
+			s.Section = a.s.Plain(b.Text(at.Section.Title, b.lang))
 		}
-		if v != nil {
-			out[x] = b.link(v, p).Cover
+		if v == nil {
+			continue
 		}
+		s.Book = b.ref(ref.Volume, v.Code)
+		if _, ok := covers[s.Book]; !ok {
+			covers[s.Book] = b.link(v, p).Cover
+		}
+		s.Cover = covers[s.Book]
+		s.Title, s.Plain = s.Cover.Title, s.Cover.Plain
+		out[x] = s
 	}
 	return out, nil
 }

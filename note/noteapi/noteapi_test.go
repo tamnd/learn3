@@ -117,6 +117,9 @@ func TestRoutes(t *testing.T) {
 			t.Errorf("the page of a day is %+v", k)
 		}
 		do(kim, "PUT /notes/days/monday", "", 422)
+		if a := do(kim, "GET /notes?kind=log", "", 200); len(a.Items) != 1 || a.Items[0].ID != k.ID {
+			t.Errorf("the pages of days are %+v", a.Items)
+		}
 		kernel := do(kim, "POST /notes", `{"title":"Kernel"}`, 201)
 		if a := do(kim, "GET /notes/"+kernel.ID+"/links", "", 200); len(a.Items) != 1 || a.Items[0].ID != n.ID {
 			t.Errorf("the links back are %+v", a.Items)

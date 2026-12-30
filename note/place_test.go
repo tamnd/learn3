@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/doc"
@@ -193,5 +194,77 @@ func TestUnderstood(t *testing.T) {
 		stored()
 		understand("Again.")
 		stored("Again.")
+	})
+}
+
+// The lists of one kind and of some things, the numbers of them, and all sentences with their texts.
+func TestFind(t *testing.T) {
+	each(t, func(w *world) {
+		finds := func(f Filter, want string) {
+			t.Helper()
+			l, err := w.Find(w.ctx, kim, f, 0)
+			if err != nil || titles(l.Notes) != want {
+				t.Errorf("%+v finds %q, %v, want %q", f, titles(l.Notes), err, want)
+			}
+		}
+		w.create("Plan", "")
+		w.at(Place{Ref: kernel}, "About it", "x")
+		if _, err := w.Understand(w.ctx, kim, kernel, "It goes to **zero**."); err != nil {
+			t.Fatal(err)
+		}
+		bin := w.create("Old", "")
+		if err := w.Delete(w.ctx, kim, bin.ID); err != nil {
+			t.Fatal(err)
+		}
+		finds(Filter{}, "Kernel, About it, Plan")
+		finds(Filter{Kinds: []Kind{Understood}}, "Kernel")
+		finds(Filter{Kinds: []Kind{Page, Log}}, "About it, Plan")
+		finds(Filter{About: []ref.Ref{kernel}}, "Kernel, About it")
+		finds(Filter{About: []ref.Ref{kernel}, Kinds: []Kind{Page}}, "About it")
+		finds(Filter{About: []ref.Ref{}}, "")
+
+		counts, err := w.Counts(w.ctx, kim)
+		if want := []Count{{Page, ref.Ref{}, 1}, {Page, kernel, 1}, {Understood, kernel, 1}}; err != nil || !slices.Equal(counts, want) {
+			t.Errorf("the numbers are %+v, %v", counts, err)
+		}
+		if counts, err = w.Counts(w.ctx, lan); err != nil || len(counts) != 0 {
+			t.Errorf("another person has %+v, %v", counts, err)
+		}
+
+		list, err := w.Sentences(w.ctx, kim)
+		if err != nil || len(list) != 1 || list[0].Text != "It goes to **zero**." || list[0].Place.Ref != kernel {
+			t.Errorf("the sentences are %+v, %v", list, err)
+		}
+		if list, err = w.Sentences(w.ctx, lan); err != nil || len(list) != 0 {
+			t.Errorf("another person has %+v, %v", list, err)
+		}
+		_, err = w.Counts(w.ctx, access.Viewer{})
+		w.kind(err, errs.SignIn)
+		_, err = w.Sentences(w.ctx, access.Viewer{})
+		w.kind(err, errs.SignIn)
+	})
+}
+
+func TestReaders(t *testing.T) {
+	each(t, func(w *world) {
+		lent := false
+		w.opt.Lent = func(context.Context, ref.Ref) (bool, error) { return lent, nil }
+		n := w.create("Rank", "")
+		reads := func(want Readers) {
+			t.Helper()
+			if got, err := w.Readers(w.ctx, kim, n.ID); err != nil || got != want {
+				t.Errorf("the readers are %+v, %v, want %+v", got, err, want)
+			}
+		}
+		reads(Readers{})
+		w.share(n, time.Time{})
+		lent = true
+		reads(Readers{Links: 1, Lent: true})
+		_, err := w.Readers(w.ctx, lan, n.ID)
+		w.kind(err, errs.NotFound)
+		if err := w.Delete(w.ctx, kim, n.ID); err != nil {
+			t.Fatal(err)
+		}
+		reads(Readers{})
 	})
 }

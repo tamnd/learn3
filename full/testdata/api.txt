@@ -292,6 +292,7 @@ GET /moderation/totals token reports:read
 GET /notes gives 200 List_note_Note
 GET /notes takes query before: string
 GET /notes takes query bin: boolean
+GET /notes takes query kind: string
 GET /notes takes query ref: string
 GET /notes token notes:read
 GET /notes/named gives 200 note_Note
