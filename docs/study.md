@@ -47,7 +47,11 @@ Marks for reading are for sections. The number "Sections that you read: 1 of 6" 
 
 A card comes from a check in the text, from a definition, from a named theorem, or from your own notes. The end of a section offers at most five cards after you marked it as read. learn3 never adds a card by itself.
 
-The schedule is FSRS-6 with its usual weights. A card comes back when the chance to remember it falls to 90 percent. You set the minutes for one day, not a number of cards. The cards that you forget first come first, and the others wait. There is no number that grows when you do not come for a week.
+The schedule is FSRS-6 with its usual weights. A card comes back when the chance to remember it falls to 90 percent. You set the minutes for one day, not a number of cards. The cards that you forget first come first, and the others wait. There is no number that grows when you do not come for a week. A day starts at 4 in the morning in the time zone of your account.
+
+A session fills the page and shows one card at a time. You say how well you knew the answer: again, hard, good or easy. Each button shows when the card comes back if you choose it. The keys 1 to 4 do the same, the space bar shows the answer, and Z takes the last answer back.
+
+A session has an end. The last page says how many cards you did today and how many of them you knew each time, and has a button for the next line of your plan for today. When other cards wait, a second button gives you the minutes of one more day. The answers are on your computer until the site has them, so a session goes on when the network is away.
 
 `learn3 review` shows the same cards in the terminal. [Run learn3](run.md) has the command.
 

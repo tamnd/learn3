@@ -1,29 +1,45 @@
 {{define "head"}}{{template "deck" .Data.Reader}}
-<script type="module" src="{{asset "review.js"}}"></script>{{end}}
+{{if .Data.Cards}}<script type="module" src="{{asset "review.js"}}"></script>{{end}}{{end}}
 {{define "title"}}{{t "cards"}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<div class="row title"><h1>{{t "cards"}}</h1> <a class="button" href="/review/cards">{{t "all_cards"}}</a></div>
-{{if $d.Cards}}<p class="quiet"><span data-left="{{$d.All}}">{{t "count" $d.All}}</span>{{if $d.Minutes}} · {{t "takes" $d.Minutes}}{{end}}</p>
-<div class="deck" data-person="{{$d.Person}}" data-zone="{{$d.Zone}}"{{if $d.More}} data-more{{end}}>
+{{if $d.Cards}}<div class="session" data-person="{{$d.Person}}"{{with $d.More}} data-more="{{.}}"{{end}}>
+<h1 class="hide">{{t "cards"}}</h1>
+<div class="way"><a class="button round" href="{{$d.Home}}" title="{{t "stop"}}">{{icon "back"}}<span class="hide">{{t "stop"}}</span></a>
+<progress value="{{$d.Done}}" max="{{$d.All}}" aria-label="{{t "so_far"}}"></progress>
+<span class="count">{{t "at_card" $d.At $d.All}}</span></div>
+<div class="deck">
 {{range $i, $c := $d.Cards}}<form class="flash" method="post" action="/review"{{if $i}} hidden{{end}} data-state="{{.State}}">
-<input type="hidden" name="card" value="{{.ID}}"><input type="hidden" name="count" value="{{.Reps}}">{{if $d.More}}<input type="hidden" name="more" value="yes">{{end}}
+<input type="hidden" name="card" value="{{.ID}}"><input type="hidden" name="count" value="{{.Reps}}">{{with $d.More}}<input type="hidden" name="more" value="{{.}}">{{end}}
+<div class="sheet">
+{{if .Note}}<p class="of">{{t "in_note" .Title}}</p>{{else}}{{with .Place}}<p class="of">{{.}}</p>{{end}}{{end}}
+<div class="text front{{if not .Note}} book{{end}}"{{with .Lang}} lang="{{.}}"{{end}}>{{.Front}}</div>
 {{template "asks" .Source}}
-<div class="text{{if not .Note}} book{{end}}"{{with .Lang}} lang="{{.}}"{{end}}>{{.Front}}</div>
 <details><summary class="button main">{{t "show"}}</summary>
 <div class="text{{if not .Note}} book{{end}}"{{with .Lang}} lang="{{.}}"{{end}}>{{.Back}}</div>
-{{if .URL}}<p class="quiet"><a href="{{.URL}}">{{if .Note}}{{t "in_note" .Title}}{{else}}{{t "in_book"}}{{end}}</a></p>{{end}}
-<fieldset><legend>{{t "knew"}}</legend>
-<div class="grades"><button name="grade" value="again">{{t "again"}}</button> <button name="grade" value="hard">{{t "hard"}}</button> <button name="grade" value="good">{{t "good"}}</button> <button name="grade" value="easy">{{t "easy"}}</button></div></fieldset>
-</details>
+{{if .URL}}<p class="from"><a href="{{.URL}}">{{if .Note}}{{t "to_note"}}{{else}}{{t "in_book"}}{{end}}</a></p>{{end}}
+</details></div>
+<fieldset class="grades"><legend class="hide">{{t "knew"}}</legend>
+{{range .Grades}}<button name="grade" value="{{.Name}}"{{if eq .Name "good"}} class="main"{{end}}><b>{{t .Name}}</b> <span>{{t (print "in_" .Unit) .N}}</span></button>
+{{end}}</fieldset>
 </form>
 {{end}}</div>
 <p class="hint keys" hidden>{{t "keys"}}</p>
 <p class="hint lost" role="status" hidden>{{t "lost"}}</p>
-{{else if $d.None}}<p class="empty">{{t "no_cards"}}</p>
-<p><a class="button" href="/library">{{t "to_books"}}</a></p>
-{{else if $d.Rest}}<p class="empty">{{t "enough"}} {{t "wait" $d.Rest}}</p>
-<p><a class="button" href="/review?more">{{t "go_on"}}</a></p>
-{{else}}<p class="empty">{{t "done"}}{{if not $d.Next.IsZero}} {{t "next"}} {{date $d.Next}}.{{end}}</p>
+{{template "undo" $d}}
+</div>
+{{else if $d.None}}<h1>{{t "cards"}}</h1>
+<p>{{t "no_cards"}}</p>
+<p class="actions"><a class="button main" href="/library">{{t "to_books"}}</a></p>
+{{else}}<div class="ended">
+{{if $d.Done}}<span class="round-off">{{icon "check"}}</span>
+<h1>{{t "ended" $d.Done}}</h1>
+<p class="quiet">{{t "ended_right" $d.Right $d.Done}}</p>{{else}}<h1>{{t "done"}}</h1>{{end}}
+{{if $d.Rest}}<p class="quiet">{{t "wait" $d.Rest}}</p>{{else if $d.Back.N}}<p class="quiet">{{t "back_in" (t (print "in_" $d.Back.Unit) $d.Back.N)}}</p>{{else if not $d.Plan.Next.IsZero}}<p class="quiet">{{t "next"}} {{date $d.Plan.Next}}.</p>{{end}}
+{{$d.Got}}
+<div class="actions">{{if $d.Next}}{{$d.Next}}{{else}}<a class="button main" href="{{$d.Home}}">{{t "finish"}}</a>{{end}}
+{{if $d.Rest}}<a class="button" href="/review?more">{{t "go_on" $d.Minutes}}</a>{{end}}</div>
+{{template "undo" $d}}</div>
 {{end}}
-<form class="undo" method="post" action="/review/undo"{{if not $d.Undo}} hidden{{end}}><button>{{t "undo"}}</button></form>
 {{end}}
+
+{{define "undo"}}<form class="undo" method="post" action="/review/undo"{{if not .Undo}} hidden{{end}}>{{with .More}}<input type="hidden" name="more" value="{{.}}">{{end}}<button>{{t "undo"}}</button></form>{{end}}

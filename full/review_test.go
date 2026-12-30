@@ -36,20 +36,21 @@ func TestReview(t *testing.T) {
 		kim.Open("/math/concepts/line").Is(200).Press("Make a card").Is(200).Sees("You have a card of this").Press("Remove").Is(200).Sees("Make a card").Press("Make a card").Is(200)
 
 		// The first card is the check, then come the theorem and the concept.
-		kim.Open("/review").Is(200).Sees("3 cards", "have a common point?", "No. Two times", "In the book").Misses("Undo the last answer")
-		kim.Press("Yes").Is(200).Sees("2 cards", "What does it say?", "Undo the last answer").Misses("have a common point?")
-		kim.Press("Undo the last answer").Is(200).Sees("3 cards", "have a common point?").Press("Yes").Is(200)
-		kim.Press("Yes").Is(200).Sees("1 card", "What is this?")
-		kim.Press("Yes").Is(200).Sees("There are no more cards for now")
+		kim.Open("/review").Is(200).Sees("1 of 3", "have a common point?", "No. Two times", "In the book", "5 min").Misses("Undo the last answer")
+		kim.Press("Good").Is(200).Sees("2 of 3", "What does it say?", "Undo the last answer").Misses("have a common point?")
+		kim.Press("Undo the last answer").Is(200).Sees("1 of 3", "have a common point?").Press("Good").Is(200)
+		kim.Press("Good").Is(200).Sees("3 of 3", "What is this?")
+		kim.Press("Good").Is(200).Sees("3 cards done today", "You remembered 3 of 3").Misses("wait")
 		heard()
+		kim.Open("/review").Sees("New in your head").Link("Line")
 		kim.Open("/math/concepts/line").Sees("You have met this", "(card)")
 		kim.Open("/review").Press("Undo the last answer").Is(200).Sees("What is this?")
 
 		// A card in a note.
 		kim.Open("/notes/new").Press("Done", "title", "My lines", "text", "::: card\nHow many points do two lines share?\n---\nOne, or none, or all.\n:::").Is(200)
 		heard()
-		kim.Open("/review").Is(200).Sees("2 cards").Press("Yes").Is(200).Sees("How many points do two lines share?", "In your note My lines")
-		kim.Open("/review/cards").Is(200).Sees("My lines", "Remove", "Minutes for a day").Press("Save", "minutes", "20").Is(200)
+		kim.Open("/review").Is(200).Sees("3 of 4").Press("Good").Is(200).Sees("How many points do two lines share?", "In your note My lines")
+		kim.Open("/review/cards").Is(200).Sees("1 card for today", "My lines", "Remove", "Minutes for a day").Press("Save", "minutes", "20").Is(200)
 		if got := kim.Value("minutes"); got != "20" {
 			t.Errorf("the minutes are %s", got)
 		}
@@ -57,6 +58,6 @@ func TestReview(t *testing.T) {
 
 		lan := enter(t, site, url, "lan", "Lan")
 		lan.Press("Use", "lang", "vi").Open("/math/concepts/line").Press("Tạo thẻ nhớ").Is(200)
-		lan.Open("/review").Is(200).Sees("Thẻ nhớ", "đường thẳng", "Đây là gì?", "1 thẻ nhớ").Misses("My lines")
+		lan.Open("/review").Is(200).Sees("Thẻ nhớ", "đường thẳng", "Đây là gì?", "1 trên 1", "Được").Misses("My lines")
 	})
 }

@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The page of a book has one small square for each section, and its colour says if you read it, practised it or know it. It also says how long the book and each section take, and one button leads to the section to read next.
 - The page Progress is new. It shows three numbers with what is new this week, the book that you read now with a square for each section, the days on which you worked, and a list of what you learned on each day.
 - The page Today is new. It shows one next step with the reason for it, how long it takes and a button to continue, and a short list with other steps. Under it is a plan for the day with the cards, a section and two exercises. The plan shows what you did, and it has an end. The page also shows your days of this week and the concepts that are new to you.
+- A session with cards is new. It fills the page and shows how many cards are left. The four buttons say when the card comes back. At the end you see how many cards you knew, which concepts are new to you, and the next line of your plan for today.
 - The page Learn is new. It shows the books that you read now, your paths, a list of what you want to learn in your own order, and the books that you learned. The list takes a book, a section, a concept, an exercise, or your own words with an address of the web. Each thing says if you are ready for it, or which book comes first. The new feature `want` does this, and it has an API.
 - The pages of a book, a section, a concept and an exercise have the button "To learn". A book leaves the list when you begin it. When you read a book to the end and practised half of its concepts, its page asks if you learned it.
 - The end of a section is new. It shows how far you are in the chapter, asks what you understood in one sentence, asks which concepts you can explain, and offers cards, an exercise and the next section. The sentence is a note that only you see, and it is at the top of the section when you come back. At the end of a chapter you see all sentences that you wrote in it.
@@ -25,6 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Changed
 
 - A section counts as read when you reach its end and the page was open for a quarter of its minutes. The button does the same, and "Undo" takes it back.
+- `review.Service.Plan` takes the time when a person asked for more cards, and says how many cards are done and how many were right. `review.Service.Ahead` is new. The API has the numbers `done` and `right` in the plan of the cards.
+- The day of the cards follows the time zone of the account. The time zone in the settings of the cards counts only when the account has none.
 - The concepts that you know are now on the page `/progress/concepts`.
 - The count of the sections of a book has only the sections with a number. The introduction of a chapter, the exercises and the notes do not count, so a person can finish a book by reading it.
 - The site has a new frame. The main bar has five areas: Today, Learn, Notes, People and Progress. Search, messages and notifications are at the top right. The button "New" starts a note, a post, a question, an article, a path or a group.

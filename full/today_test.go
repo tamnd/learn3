@@ -21,7 +21,7 @@ func TestToday(t *testing.T) {
 		kim.Open("/today").Is(200).Sees("Lines in the plane, chapter 1", "1.2 Two lines", "1 of 2", "Continue", "Your plan for today", "1 of 2 done", "Read 1.1", "Solve", "1 of 3 days.", "New in your head", "line").Misses("What do you want to learn?", "Choose another")
 		kim.Click("Continue").Is(200).Sees("Two lines").Press("Mark as read").Is(200).Press("Make these cards").Is(200)
 		kim.Open("/today").Is(200).Sees("What comes next?", "Review 2 cards", "2 sections today")
-		kim.Click("Review").Is(200).Press("Yes").Is(200).Press("Yes").Is(200)
+		kim.Click("Review").Is(200).Press("Good").Is(200).Press("Good").Is(200)
 		kim.Open("/today").Sees("2 cards reviewed", "2 of 2 remembered at once").Misses("Review 2 cards")
 
 		// A step of a path in the words of the person is done here. A step in the books is the next step.

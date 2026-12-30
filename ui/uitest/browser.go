@@ -89,9 +89,9 @@ func (b *Browser) Link(text string) string {
 	return ""
 }
 
-// title returns the bold text at the start of a link.
-func title(link *html.Node) string {
-	if b := link.FirstChild; b != nil && b.DataAtom == atom.B {
+// title returns the bold text at the start of a link or a button.
+func title(n *html.Node) string {
+	if b := n.FirstChild; b != nil && b.DataAtom == atom.B {
 		return words(b)
 	}
 	return ""
@@ -108,7 +108,7 @@ func (b *Browser) PressIn(item, button string, fields ...string) *Browser {
 	b.t.Helper()
 	for form := range b.all(atom.Form) {
 		for n := range form.Descendants() {
-			if n.DataAtom != atom.Button || words(n) != button && attr(n, "aria-label") != button || !within(n, item) {
+			if n.DataAtom != atom.Button || words(n) != button && attr(n, "aria-label") != button && title(n) != button || !within(n, item) {
 				continue
 			}
 			values := b.fill(form, fields)

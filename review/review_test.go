@@ -117,7 +117,7 @@ func (w *world) add(sources ...ref.Ref) int {
 
 func (w *world) plan() Plan {
 	w.t.Helper()
-	return must[Plan](w)(w.Plan(w.ctx, kim, false))
+	return must[Plan](w)(w.Plan(w.ctx, kim, time.Time{}))
 }
 
 func (w *world) all() []Card {
@@ -290,6 +290,9 @@ func TestPlan(t *testing.T) {
 		for _, c := range p.Cards {
 			w.answer(c, Good)
 		}
+		if p = w.plan(); p.Done != 10 || p.Right != 10 {
+			w.t.Errorf("after ten good answers, %d cards are done and %d were right", p.Done, p.Right)
+		}
 		// Each answer took five seconds.
 		if p = w.plan(); len(p.Cards) == 0 || p.Rest+len(p.Cards) != 30 {
 			w.t.Errorf("the second plan has %d cards, and %d wait", len(p.Cards), p.Rest)
@@ -303,7 +306,8 @@ func TestPlan(t *testing.T) {
 		if p = w.plan(); len(p.Cards) != 0 || p.Rest != 30 || p.Next.IsZero() {
 			w.t.Errorf("the time is over, and the plan is %+v", p)
 		}
-		if p = must[Plan](w)(w.Plan(w.ctx, kim, true)); len(p.Cards) == 0 {
+		w.now = w.now.Add(time.Second)
+		if p = must[Plan](w)(w.Plan(w.ctx, kim, w.now)); len(p.Cards) == 0 {
 			w.t.Error("a person cannot go on")
 		}
 		// After a month there are old cards and new ones.
@@ -321,8 +325,25 @@ func TestPlan(t *testing.T) {
 				w.t.Error("the card that the person forgets first is not the first")
 			}
 		}
-		if p = must[Plan](w)(w.Plan(w.ctx, lan, false)); len(p.Cards) != 0 || p.Rest != 0 {
+		if p = must[Plan](w)(w.Plan(w.ctx, lan, time.Time{})); len(p.Cards) != 0 || p.Rest != 0 {
 			w.t.Errorf("another person has the plan %+v", p)
+		}
+	})
+}
+
+func TestAhead(t *testing.T) {
+	each(t, func(w *world) {
+		w.add(rank)
+		c := w.plan().Cards[0]
+		for i := range 6 {
+			ahead := must[[Easy]time.Duration](w)(w.Ahead(c))
+			if ahead[0] != again*time.Minute || !slices.IsSorted(ahead[:]) {
+				w.t.Errorf("before answer %d, the times are %v", i+1, ahead)
+			}
+			if c = w.answer(c, Good); c.Due.Sub(w.now).Hours() < ahead[Good-1].Hours()*.8 {
+				w.t.Errorf("answer %d said %v, and the card comes back at %v", i+1, ahead[Good-1], c.Due)
+			}
+			w.now = c.Due
 		}
 	})
 }
@@ -336,6 +357,9 @@ func TestLearningCardsComeBack(t *testing.T) {
 			w.t.Errorf("a card that was wrong is not at the end: %+v", p.Cards)
 		}
 		w.now = w.now.Add(6 * time.Minute)
+		if p.Done != 0 {
+			w.t.Errorf("a card that comes back counts as done: %+v", p)
+		}
 		if p = w.plan(); len(p.Cards) != 2 || p.Cards[0].ID != x.ID {
 			w.t.Errorf("a card that was wrong is not at the start after some minutes: %+v", p.Cards)
 		}

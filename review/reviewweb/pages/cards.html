@@ -1,14 +1,27 @@
 {{define "head"}}{{template "deck" .Data.Reader}}{{end}}
-{{define "title"}}{{t "all_cards"}}{{end}}
-{{define "main"}}{{$d := .Data}}
-<h1>{{t "all_cards"}}</h1>
+{{define "title"}}{{t "cards"}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$p := $d.Plan}}
+{{if or $d.Cards $p.Rest $p.Cards}}<section class="area due">
+<div>{{if $p.Cards}}<h1>{{t "ready" (len $p.Cards)}}</h1>
+<p class="quiet">{{t "takes" $p.Minutes}}{{if $p.Rest}}. {{t "wait" $p.Rest}}{{end}}</p>
+{{else}}<h1>{{if $p.Done}}{{t "ended" $p.Done}}{{else}}{{t "done"}}{{end}}</h1>
+<p class="quiet">{{if $p.Rest}}{{t "wait" $p.Rest}}{{else if not $p.Next.IsZero}}{{t "next"}} {{date $p.Next}}.{{end}}</p>{{end}}</div>
+{{if $p.Cards}}<a class="button main" href="/review">{{t "begin"}}</a>{{else if $p.Rest}}<a class="button" href="/review?more">{{t "go_on" $d.Settings.Minutes}}</a>{{end}}
+</section>
+{{end}}<section class="area">
+{{if $d.Cards}}<h2>{{t "all_cards"}}</h2>
+<ul class="rows" id="cards">
+{{range $d.Cards}}<li class="row"><div><div class="text{{if not .Note}} book{{end}}"{{with .Lang}} lang="{{.}}"{{end}}>{{.Front}}</div>
+<p class="quiet">{{if .URL}}<a href="{{.URL}}">{{if .Note}}{{t "in_note" .Title}}{{else}}{{or .Place (t "in_book")}}{{end}}</a> · {{end}}{{if .Due.IsZero}}{{t "new"}}{{else}}{{t "comes"}} {{short .Due}}{{end}}</p></div>
+{{if not .Note}}<form method="post" action="/review/cards/{{.ID}}/delete"><button>{{t "remove"}}</button></form>{{end}}</li>
+{{end}}</ul>
+{{template "older" $d.Next}}{{else}}<h1>{{t "cards"}}</h1>
+<p>{{t "no_cards"}}</p>
+<p class="actions"><a class="button main" href="/library">{{t "to_books"}}</a></p>{{end}}
+</section>
+<section class="area">
 {{template "problem" .}}
 <form class="pace" method="post" action="/review/settings"><label for="minutes">{{t "per_day"}}</label> <input type="number" id="minutes" name="minutes" value="{{$d.Settings.Minutes}}" min="1" max="240" required> <button>{{t "save"}}</button></form>
 <p class="hint">{{t "per_day_hint"}}</p>
-{{if $d.Cards}}<ul class="rows" id="cards">
-{{range $d.Cards}}<li class="row"><div><div class="text{{if not .Note}} book{{end}}"{{with .Lang}} lang="{{.}}"{{end}}>{{.Front}}</div>
-<p class="quiet">{{if .URL}}<a href="{{.URL}}">{{if .Note}}{{t "in_note" .Title}}{{else}}{{t "in_book"}}{{end}}</a> · {{end}}{{if .Due.IsZero}}{{t "new"}}{{else}}{{t "comes"}} {{short .Due}}{{end}}</p></div>
-{{if not .Note}}<form method="post" action="/review/cards/{{.ID}}/delete"><button>{{t "remove"}}</button></form>{{end}}</li>
-{{end}}</ul>{{else}}<p class="empty">{{t "no_cards"}}</p>{{end}}
-{{template "older" $d.Next}}
+</section>
 {{end}}

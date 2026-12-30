@@ -1,0 +1,13 @@
+{{define "task"}}{{if eq .Kind "own"}}<b>{{if .URL}}<a href="{{.URL}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</b><span class="quiet"><a href="{{.PathURL}}">{{.Path.Title}}</a></span>
+{{- else}}<b>{{template "what" .}}</b>
+{{- if eq .Kind "cards"}}{{if .Done}}<span class="quiet">{{t "remembered" .Right .N}}</span>{{end}}
+{{- else}}<span class="quiet">{{if eq .Kind "step"}}{{.Under}}{{if gt .N 1}}, {{t "sections_today" .N}}{{end}}{{else if .Done}}{{t "right_of" .Right .N}}{{else}}{{.Under}}{{end}}</span>{{end}}{{end}}{{end}}
+
+{{define "what"}}{{if eq .Kind "cards"}}{{if .Done}}{{t "cards_done" .N}}{{else if .More}}{{t "cards_more" .N}}{{else}}{{t "cards_do" .N}}{{end}}
+{{- else if eq .Kind "tries"}}{{if .Done}}{{t "tries_done" .N}}{{else if .More}}{{t "tries_more" .N}}{{else}}{{t "tries_do" .N}}{{end}}
+{{- else}}{{if eq .Step "section"}}{{t "read_it"}} {{end}}{{with .Number}}{{.}} {{end}}{{.Name}}{{end}}{{end}}
+
+{{define "got"}}<div class="got"><h2>{{t "new_in_head"}}</h2>
+<p class="pills">{{range .}}<a href="{{.URL}}"><i class="t{{.Tile}}"></i>{{.Heading}}</a>{{end}}</p></div>{{end}}
+
+{{define "next"}}{{range .}}<a class="button main" href="{{.URL}}">{{template "what" .}}</a>{{else}}<a class="button main" href="/today">{{t "to_today"}}</a>{{end}}{{end}}

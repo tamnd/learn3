@@ -1795,6 +1795,7 @@ review_Card.steps: integer
 review_Face.back: string, always
 review_Face.front: string, always
 review_Face.lang: string
+review_Face.place: string
 review_Face.source: string, always
 review_Face.title: string
 review_Face.url: string
@@ -1814,10 +1815,12 @@ reviewapi_card.source: string, always
 reviewapi_card.stability: number
 reviewapi_card.state: integer, always
 reviewapi_card.steps: integer
+reviewapi_plan.done: integer, always
 reviewapi_plan.items: list of reviewapi_card, always
 reviewapi_plan.minutes: integer, always
 reviewapi_plan.next: date-time
 reviewapi_plan.rest: integer, always
+reviewapi_plan.right: integer, always
 reviewapi_plan.undo: boolean, always
 rhythm_Pause.from: string, always
 rhythm_Pause.weeks: integer, always

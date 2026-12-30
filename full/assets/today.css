@@ -34,8 +34,6 @@
 .week li { display: grid; justify-items: center; gap: .3rem; color: var(--ink-2); font-size: .75rem; line-height: 1.2; }
 .week .now { color: var(--ink); font-weight: 700; }
 .week p { margin: 0; }
-.heads .pills a { display: inline-flex; align-items: center; gap: .5rem; }
-.heads .pills i { width: .625rem; height: .625rem; border-radius: 3px; }
 .again::before { content: ""; display: inline-block; width: .625rem; height: .625rem; margin-right: .5rem; border-radius: 50%; background: var(--again); }
 .again a { color: inherit; font-weight: 600; }
 @media (max-width: 43.99rem) {
