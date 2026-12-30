@@ -758,6 +758,17 @@ client: type Bytes.Data []byte
 client: type Bytes.Kind string
 client: type Client struct
 client: type Client.HTTP *http.Client
+cover: func (l Look) Dark() bool
+cover: func (l Look) SVG() []byte
+cover: func (l Look) URL() string
+cover: func Figures() []string
+cover: func Of(shelf, name string) Look
+cover: func Routes(m *httpx.Mux)
+cover: type Look struct
+cover: type Look.Figure string
+cover: type Look.Seed int
+cover: type Look.Subject string
+cover: var Colours
 db/sqlite: func Backup(ctx context.Context, addr, to string) error
 db/sqlite: func Check(ctx context.Context, file string) error
 db: const MaxTell
@@ -1915,6 +1926,9 @@ library/libraryweb: func (a *Web) Name() string
 library/libraryweb: func (a *Web) Routes(m *httpx.Mux)
 library/libraryweb: func Item(item ref.Ref) string
 library/libraryweb: func New(s *library.Service, u *ui.UI, opt Options) (*Web, error)
+library/libraryweb: type Learner struct
+library/libraryweb: type Learner.Knows map[ref.Ref]bool
+library/libraryweb: type Learner.Read []ref.Ref
 library/libraryweb: type Link struct
 library/libraryweb: type Link.Done bool
 library/libraryweb: type Link.Here bool
@@ -1932,6 +1946,7 @@ library/libraryweb: type Options.Errors (r *http.Request, about ref.Ref, lang st
 library/libraryweb: type Options.Finish (r *http.Request, section ref.Ref) (template.HTML, error)
 library/libraryweb: type Options.Finished (r *http.Request, sections ...ref.Ref) (map[ref.Ref]bool, error)
 library/libraryweb: type Options.Follow (r *http.Request, concept ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.Learner (r *http.Request) (Learner, error)
 library/libraryweb: type Options.Note string
 library/libraryweb: type Options.Notes (r *http.Request, page ref.Ref, others ...ref.Ref) (template.HTML, error)
 library/libraryweb: type Options.Path string
@@ -1940,8 +1955,12 @@ library/libraryweb: type Options.Practice (r *http.Request, exercise ref.Ref, hi
 library/libraryweb: type Options.Questions (r *http.Request, about ref.Ref) (template.HTML, error)
 library/libraryweb: type Options.State (r *http.Request, concept ref.Ref) (template.HTML, error)
 library/libraryweb: type Options.Talks (r *http.Request, page ref.Ref) (func(n int) (template.HTML, error), error)
+library/libraryweb: type Options.Tiles (r *http.Request, sections ...Part) (map[ref.Ref]int, error)
 library/libraryweb: type Options.Tries (r *http.Request, exercises ...ref.Ref) (map[ref.Ref]string, error)
 library/libraryweb: type Options.Write string
+library/libraryweb: type Part struct
+library/libraryweb: type Part.Concepts []ref.Ref
+library/libraryweb: type Part.Section ref.Ref
 library/libraryweb: type Rights has pack.License
 library/libraryweb: type Rights struct
 library/libraryweb: type Rights.Edition string
@@ -2115,6 +2134,7 @@ library: func (e *Edition) Ask(all []string, can, cannot func(id string) bool) (
 library: func (e *Edition) Called(name string) []ref.Ref
 library: func (e *Edition) Concept(id string) *pack.Concept
 library: func (e *Edition) Defines(path string) []string
+library: func (e *Edition) Outside(volume string) []string
 library: func (e *Edition) Search(words string, most int, only ...ref.Kind) []ref.Ref
 library: func (e *Edition) Section(name string) (Place, bool)
 library: func (e *Edition) Text(t pack.Text, lang string) string
@@ -2134,6 +2154,7 @@ library: func (s *Service) Item(ctx context.Context, e *Edition, label string) (
 library: func (s *Service) Items(ctx context.Context, e *Edition, section string) (list []Item, err error)
 library: func (s *Service) Kinds() []ref.Kind
 library: func (s *Service) Migrations() fs.FS
+library: func (s *Service) Minutes(ctx context.Context, e *Edition, volume string) (map[string]int, error)
 library: func (s *Service) Name() string
 library: func (s *Service) Names(ctx context.Context, r ref.Ref) ([]ref.Ref, error)
 library: func (s *Service) Olds(ctx context.Context, refs ...ref.Ref) (map[ref.Ref]ref.Ref, error)
@@ -2156,6 +2177,7 @@ library: func PromptAt(text string, n int) (prompt, words string)
 library: func Prompts(text string, fn func(n int, prompt string) string) string
 library: func Sections(v *pack.Volume) (list []*pack.Section)
 library: func Start(part string, most int) string
+library: func Steps(c *pack.Chapter) (list []*pack.Section)
 library: func Sum(texts ...string) string
 library: func Words(text string) string
 library: type AddOptions struct
@@ -3480,6 +3502,10 @@ progress: const Right
 progress: const Said Kind
 progress: const Seen Answer
 progress: const Solid
+progress: const TileKnown
+progress: const TileNone Tile
+progress: const TilePractised
+progress: const TileRead
 progress: const WithGap
 progress: const WithHint
 progress: const Wrong
@@ -3495,6 +3521,7 @@ progress: func (s *Service) Say(ctx context.Context, v access.Viewer, concept re
 progress: func (s *Service) Sections(ctx context.Context, v access.Viewer) ([]Done, error)
 progress: func (s *Service) States(ctx context.Context, v access.Viewer, concepts ...ref.Ref) (map[ref.Ref]State, error)
 progress: func (s *Service) Subscribe(b *event.Bus)
+progress: func (s *Service) Tiles(ctx context.Context, v access.Viewer, sections ...Section) (map[ref.Ref]Tile, error)
 progress: func (s *Service) Undo(ctx context.Context, v access.Viewer, section ref.Ref) error
 progress: func (s *Service) WhenRead(ctx context.Context, v access.Viewer, sections ...ref.Ref) (map[ref.Ref]time.Time, error)
 progress: func (s *Service) Wrong(ctx context.Context, v access.Viewer, since time.Time) ([]ref.Ref, error)
@@ -3540,6 +3567,7 @@ progress: type State int
 progress: type Tie struct
 progress: type Tie.Concept ref.Ref
 progress: type Tie.Weight float64
+progress: type Tile int
 react/reactapi: const Read
 react/reactapi: const Write
 react/reactapi: func (a *API) Name() string
@@ -3967,6 +3995,7 @@ tag: type Use.About []ref.Ref
 tag: type Use.At time.Time
 tag: type Use.Author id.ID
 tag: type Use.Thing ref.Ref
+ui: func (c Cover) Long() bool
 ui: func (u *UI) Asked(r *http.Request) string
 ui: func (u *UI) Asset(name string) string
 ui: func (u *UI) ErrorPage(w http.ResponseWriter, r *http.Request, p httpx.Problem)
@@ -3989,9 +4018,15 @@ ui: func (web *Web) Word(r *http.Request, word string) string
 ui: func IsLocalURL(to string) bool
 ui: func Local(to, other string) string
 ui: func New(opt Options) (*UI, error)
+ui: func Percent(done, all int) int
 ui: type Choice struct
 ui: type Choice.Text string
 ui: type Choice.Value string
+ui: type Cover has cover.Look
+ui: type Cover struct
+ui: type Cover.Part int
+ui: type Cover.Plain string
+ui: type Cover.Title template.HTML
 ui: type Editor struct
 ui: type Editor.Max int
 ui: type Editor.Name string

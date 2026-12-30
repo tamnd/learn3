@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/library"
+	"github.com/tamnd/learn3/library/libraryweb"
 	"github.com/tamnd/learn3/library/pack"
 	"github.com/tamnd/learn3/note"
 	"github.com/tamnd/learn3/practice"
@@ -194,5 +196,44 @@ func finish(known *progressweb.Web, cards *reviewweb.Web) func(r *http.Request, 
 		}
 		more, err := cards.Offer(r, section)
 		return out + more, err
+	}
+}
+
+// tiles says how far a person is with the sections of a book.
+func tiles(known *progress.Service) func(r *http.Request, sections ...libraryweb.Part) (map[ref.Ref]int, error) {
+	return func(r *http.Request, sections ...libraryweb.Part) (map[ref.Ref]int, error) {
+		list := make([]progress.Section, len(sections))
+		for i, x := range sections {
+			list[i] = progress.Section{Ref: x.Section, Concepts: x.Concepts}
+		}
+		found, err := known.Tiles(r.Context(), access.From(r.Context()), list...)
+		out := make(map[ref.Ref]int, len(found))
+		for x, t := range found {
+			out[x] = int(t)
+		}
+		return out, err
+	}
+}
+
+// learner says what a person read and met, so that the pages of the books show the ones that they can read.
+func learner(known *progress.Service) func(r *http.Request) (libraryweb.Learner, error) {
+	return func(r *http.Request) (l libraryweb.Learner, err error) {
+		v := access.From(r.Context())
+		if !v.SignedIn() {
+			return l, nil
+		}
+		read, err := known.Sections(r.Context(), v)
+		if err != nil {
+			return l, err
+		}
+		for _, x := range read {
+			l.Read = append(l.Read, x.Section)
+		}
+		all, err := known.All(r.Context(), v)
+		l.Knows = make(map[ref.Ref]bool, len(all))
+		for _, c := range all {
+			l.Knows[c.Ref] = c.State >= progress.Met
+		}
+		return l, err
 	}
 }

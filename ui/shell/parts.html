@@ -17,6 +17,8 @@
 
 {{define "card"}}<a class="card" href="{{.URL}}"><b>{{.Heading}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a>{{end}}
 
+{{define "cover"}}<span class="cover" data-subject="{{.Subject}}"><img src="{{.URL}}" alt="" width="300" height="400" loading="lazy" decoding="async"><b{{if .Long}} class="long"{{end}}>{{.Title}}</b>{{if eq .Part 100}}<span class="whole">{{icon "check"}}</span>{{else if .Part}}<svg class="part" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{.Part}}" height="1"/></svg>{{end}}</span>{{end}}
+
 {{define "by"}}{{if .Handle}}<a class="by" href="/@{{.Handle}}">{{template "avatar" .}}<b>{{.Name}}</b> <span class="quiet">@{{.Handle}}</span></a>{{if .Bot}} <span class="mark">{{t "bot"}}</span>{{end}}{{else if .Bot}}<span class="by">{{template "avatar" .}}<b>{{.Name}}</b> <span class="mark">{{t "bot"}}</span></span>{{else}}<span class="by quiet">{{template "avatar" .}}{{t "nobody"}}</span>{{end}}{{end}}
 
 {{define "write_says"}}data-person="{{.Viewer.User}}"{{if .Problem}} data-unsaved{{end}} data-saving="{{t "write_saving"}}" data-saved="{{t "write_saved"}}" data-lost="{{t "write_lost"}}" data-found="{{t "write_found"}}"{{end}}

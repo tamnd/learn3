@@ -932,6 +932,7 @@ func New(opt Options) (*Site, error) {
 				return nil, err
 			}
 			on.Finish, on.Finished, on.State, day.reading = progressWeb.Finish, progressWeb.Finished, progressWeb.State, progressWeb.Today
+			on.Tiles, on.Learner = tiles(known), learner(known)
 			if deckWeb != nil {
 				on.Finish = finish(progressWeb, deckWeb)
 			}

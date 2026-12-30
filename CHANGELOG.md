@@ -4,8 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Each book has a cover that the program draws from its subject and its name.
+- The page of a subject shows the books that you can read now, because you met what they need. A person who starts sees the books that need nothing before them. You can also look at one shelf only.
+- The page of a book has one small square for each section, and its colour says if you read it, practised it or know it. It also says how long the book and each section take, and one button leads to the section to read next.
+
 ### Changed
 
+- The count of the sections of a book has only the sections with a number. The introduction of a chapter, the exercises and the notes do not count, so a person can finish a book by reading it.
 - The site has a new frame. The main bar has five areas: Today, Learn, Notes, People and Progress. Search, messages and notifications are at the top right. The button "New" starts a note, a post, a question, an article, a path or a group.
 - The site has a new style. The page is light grey, the content is on white areas, and words are larger. The dark theme has the same rules.
 - On a phone, the main bar has the same five areas, and the pages where people write have the button "New" above it.

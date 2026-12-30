@@ -1,4 +1,28 @@
 library = "Library"
+filter = "Which books"
+all = "All"
+can_read = "I can read this now"
+start_here = "Start here"
+start_why = "These books need nothing before them."
+ready_for_you = "Ready for you"
+ready_why = "You have met what these books need."
+nothing_ready = "No other book is ready now. Each section that you read opens more."
+see_all = "See all"
+part_of = "{0} of {1}"
+elementary = "Elementary school"
+middle = "Middle school"
+high = "High school"
+graduate = "Graduate"
+year = "Year {0}"
+begin = "Start"
+go_on = "Continue {0}"
+chapters = "Chapters"
+introduction = "Introduction"
+min = "{0} min"
+is_next = "next"
+is_read = "read"
+is_practised = "practised"
+is_known = "known"
 nothing_yet = "There is no book here yet. The owner of this site can install one."
 read_first = "Read this first:"
 no_translation = "Nobody has translated this section yet, so it is in English."
@@ -39,6 +63,22 @@ write = "Write a post about it"
 write_note = "Write a note about it"
 make_path = "Make a path to it"
 posts = "Posts about it"
+
+[books]
+one = "{0} book"
+other = "{0} books"
+
+[all_books]
+one = "The {0} book"
+other = "All {0} books"
+
+[about_hours]
+one = "about {0} hour"
+other = "about {0} hours"
+
+[about_minutes]
+one = "about {0} minute"
+other = "about {0} minutes"
 
 [volumes]
 one = "{0} volume"

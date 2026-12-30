@@ -20,6 +20,9 @@ fonts = "Giấy phép của phông chữ"
 close = "Đóng"
 picture = "Ảnh"
 older = "Cũ hơn"
+tiles_known = "{0} mục đã nắm"
+tiles_practised = "{0} mục đã luyện"
+tiles_read = "{0} mục đã đọc"
 nobody = "Tài khoản đã bị xóa"
 bot = "bot"
 home = "Về trang đầu"
@@ -72,6 +75,9 @@ kind_remark = "Nhận xét"
 kind_card = "Thẻ"
 kind_hidden = "Phần được ẩn"
 kind_solution = "Lời giải"
+
+[tiles]
+other = "{0} mục"
 
 [new_things]
 other = "{0} điều mới"

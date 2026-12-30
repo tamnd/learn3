@@ -18,7 +18,7 @@ func TestReading(t *testing.T) {
 			}
 			list, err := w.Reading(w.ctx, refs)
 			w.ok(err)
-			want := Reading{Volume: ref.Ref{Kind: ref.Volume, Key: "math/L1"}, Read: read, All: 6}
+			want := Reading{Volume: ref.Ref{Kind: ref.Volume, Key: "math/L1"}, Read: read, All: 2}
 			if next != "" {
 				want.Next = section(next)
 			}
@@ -26,14 +26,14 @@ func TestReading(t *testing.T) {
 				t.Errorf("after %q: got %+v, want %+v", sections, list, want)
 			}
 		}
-		check(1, "L1/01-lines/01-equations", "L1/01-lines")
-		// The first one is the last that the person read.
-		check(2, "L1/01-lines/works", "L1/01-lines/exercises", "L1/01-lines")
-		check(2, "L1/01-lines/01-equations", "L1/01-lines", "L1/01-lines/exercises")
-		check(1, "L1/front/preface", "L1/01-lines/works")
-		check(1, "L1/01-lines/exercises", "L1/01-lines/02-meeting") // an old name
-		check(1, "L1/01-lines/exercises", "L1/01-lines/02-meeting", "L1/01-lines/02-two-lines", "L1/nothing")
-		check(6, "", "L1/01-lines/works", "L1/front/preface", "L1/01-lines", "L1/01-lines/01-equations", "L1/01-lines/02-two-lines", "L1/01-lines/exercises")
+		// Only the two numbered sections count, but each page can be the last one.
+		check(0, "L1/01-lines/01-equations", "L1/01-lines")
+		check(0, "L1/01-lines/01-equations", "L1/01-lines/works")
+		check(1, "L1/01-lines/02-two-lines", "L1/01-lines/01-equations", "L1/front/preface")
+		check(1, "L1/01-lines/02-two-lines", "L1/01-lines/exercises", "L1/01-lines/01-equations")
+		check(1, "L1/01-lines/01-equations", "L1/01-lines/02-meeting") // an old name
+		check(1, "L1/01-lines/01-equations", "L1/01-lines/02-two-lines", "L1/nothing")
+		check(2, "", "L1/01-lines/02-two-lines", "L1/01-lines/01-equations")
 
 		if list, err := w.Reading(w.ctx, nil); err != nil || len(list) != 0 {
 			t.Errorf("nothing gives %v, %v", list, err)

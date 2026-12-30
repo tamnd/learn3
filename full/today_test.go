@@ -18,7 +18,7 @@ func TestToday(t *testing.T) {
 
 		// Without a path, the next section of the last book is there.
 		kim.Open("/math/L1/01-lines/02-two-lines").Press("Mark as read").Is(200).Press("Make these cards").Is(200)
-		kim.Open("/today").Is(200).Sees("Read on", "Lines in the plane", "Sections: 1 of 6", "2 cards, about 1 minute", "That is all for today.").Misses("What do you want to learn?")
+		kim.Open("/today").Is(200).Sees("Read on", "Lines in the plane", "Sections: 1 of 2", "2 cards, about 1 minute", "That is all for today.").Misses("What do you want to learn?")
 		kim.Click("Look at the cards").Is(200).Press("Yes").Is(200).Press("Yes").Is(200)
 		kim.Open("/today").Misses("Look at the cards")
 

@@ -10,10 +10,10 @@ import (
 // Reading says how far a person is in a volume.
 type Reading struct {
 	Volume ref.Ref
-	Read   int // the sections that they read
-	All    int // the sections of the volume
+	Read   int // the numbered sections that they read
+	All    int // the numbered sections of the volume
 
-	// Next is the section to go on with: the first one after the last section that they read, or an earlier one that they left out. It is zero when they read all.
+	// Next is the numbered section to go on with: the first one after the last page that they read, or an earlier one that they left out. It is zero when they read all.
 	Next ref.Ref
 }
 
@@ -48,14 +48,16 @@ func (s *Service) Reading(ctx context.Context, sections []ref.Ref) ([]Reading, e
 		if places[v] != nil {
 			continue
 		}
+		all := 0
 		for i := range p.Volume.Chapters {
 			c := &p.Volume.Chapters[i]
 			for j := range c.Sections {
 				places[v] = append(places[v], Place{Volume: p.Volume, Chapter: c, Section: &c.Sections[j]})
 			}
+			all += len(Steps(c))
 		}
 		last[v] = p.Section.Path
-		out = append(out, Reading{Volume: v, All: len(places[v])})
+		out = append(out, Reading{Volume: v, All: all})
 	}
 	for i := range out {
 		r := &out[i]
@@ -63,6 +65,9 @@ func (s *Service) Reading(ctx context.Context, sections []ref.Ref) ([]Reading, e
 		start := slices.IndexFunc(all, func(p Place) bool { return p.Section.Path == last[r.Volume] })
 		for k := range all {
 			p := all[(start+1+k)%len(all)]
+			if !numbered(p.Section) {
+				continue
+			}
 			here := ref.Ref{Kind: ref.Section, Key: r.Volume.Subject() + "/" + p.Section.Path}
 			switch {
 			case read[here]:

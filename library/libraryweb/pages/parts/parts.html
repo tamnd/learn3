@@ -3,6 +3,10 @@
 {{define "reader"}}<link rel="stylesheet" href="{{asset "reader.css"}}">
 <script type="module" src="{{asset "reader.js"}}"></script>{{end}}
 
+{{define "book"}}<a class="book-of" href="{{.URL}}">{{template "cover" .Cover}} <span class="quiet">{{if .All}}{{t "part_of" .Read .All}}{{else}}{{template "level" .}}{{end}}</span></a>{{end}}
+
+{{define "level"}}{{if eq .Level "elementary"}}<span>{{t "elementary"}}</span>{{else if eq .Level "middle"}}<span>{{t "middle"}}</span>{{else if eq .Level "high"}}<span>{{t "high"}}</span>{{else if eq .Level "graduate"}}<span>{{t "graduate"}}</span>{{else if .Year}}<span>{{t "year" .Year}}</span>{{end}}{{end}}
+
 {{define "entry"}}<a class="entry-of" href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Number}}<span class="number">{{.}}</span> {{end}}<span>{{.Name.HTML}}</span>{{template "ticked" .}}</a>{{end}}
 
 {{define "ticked"}}{{if .Done}}<span class="ticked">{{icon "check"}}<span class="hide">{{t "you_read"}}</span></span>{{end}}{{end}}
@@ -19,5 +23,8 @@
 
 {{define "write"}}{{with .Post}} <a href="{{.}}">{{t "write"}}</a>{{end}}{{with .Note}} <a href="{{.}}">{{t "write_note"}}</a>{{end}}{{with .Path}} <a href="{{.}}">{{t "make_path"}}</a>{{end}}{{end}}
 
-{{define "talk"}}{{.Notes}}{{.Articles}}{{.Questions}}{{.Close}}{{if .Posts}}<section class="talk"><h2 id="posts">{{t "posts"}}</h2>
-{{.Posts}}</section>{{end}}{{end}}
+{{define "talk"}}{{with .Notes}}<div class="area">{{.}}</div>
+{{end}}{{if or .Articles .Questions .Close}}<div class="area">{{.Articles}}{{.Questions}}{{.Close}}</div>
+{{end}}{{if .Posts}}<section class="area talk"><h2 id="posts">{{t "posts"}}</h2>
+{{.Posts}}</section>
+{{end}}{{end}}

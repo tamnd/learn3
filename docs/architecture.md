@@ -10,7 +10,7 @@ features       account  post  tag  moderate  library  note  blog  path  practice
                shelf  meet
 learn3         App and the contract of a feature
 kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx
-               ui  mail  webpush
+               cover  ui  mail  webpush
 ```
 
 An import goes down. It never goes up, and it never goes from one feature to another feature. The test in `arch` reads the import graph and fails on a wrong import. This is why there is no `internal/` folder. The border is a rule that a test checks, and you can still import each part.
@@ -51,6 +51,8 @@ A feature is a Go type with the method `Name`. Everything else is an optional in
 The server writes HTML, and each page works without a script. The package `ui` has the frame of a page, the style, the fonts and the words. A package with pages gives `ui.Web` a folder with three parts: `pages` for the templates, `words` for one TOML file per language, and `assets` for styles, scripts and pictures.
 
 A package says where its pages are with a `ui.Link`. The main bar has the areas of the site, as Today, Learn, Notes, People and Progress. Links with the same `Group` make one entry in the bar, and the page of each of them has all of them at the top as tabs. A link with `Top` is an icon at the top right. A link with `New` is in the menu of the button "New". A program that does not use a feature does not have its links, so the bar is always right.
+
+The package `cover` draws the front of a book as an SVG from its subject and its name, and it keeps no data. The same name always gives the same picture, and the address of the picture has all that it needs, so a browser keeps it. `ui.Cover` with the template `cover` puts the title on it, and the template function `tiles` draws one small square for each section.
 
 The variables at the start of `ui/assets/learn3.css` are the whole theme: the colours, the fonts and the widths. A page is grey, and what a person reads or uses is in white areas on it (the class `area`). A page that has no area is one white sheet. No thing has a line around it, only a thing that floats has a shadow, and green always means that a person learned something. Tests in the package `arch` check these rules, the contrast of the colours in the light and in the dark theme, and the size of the style sheets.
 
@@ -301,6 +303,8 @@ Each person also has the id of the moment from which on they see messages. "Dele
 A text of a person never points to a page. It points to a name, as `stmt:math/thm:rank-nullity`, and `library.Service.Find` gives the page in the current edition. The links between two sections work in the same way. So a new edition can move or rename a theorem, and no saved text needs a change. When a name is gone, `Find` still knows its title and the last edition that had it.
 
 The package `library/libraryweb` has the reader. The address of a section is its path in the pack, as `/math/A1/02-systems/03-row-reduction`, and a theorem is a place in it, as `#thm:rank-nullity`. `/ref/` and a name lead to the current address, also for an old name. A name that is gone gives a page that says which edition had it last. The text of a section never has a solution in it. `library` leaves a mark at each item, and the reader puts links to the page of the item there. The script takes the part from that page and opens it below the item, and without a script the link opens the page. The page of a concept takes the definition from the text: `library.Definition` returns the block or the paragraph that has the term in bold letters. Each subject in `library.Options.Subjects` has its own routes, so a subject cannot take the address of a person. A page for a visitor has an `ETag`, and a browser that has the same page gets only the answer 304.
+
+The page of all books shows first what a person can read now. `library.Edition.Outside` gives the concepts that a book needs from other books, and a book is ready when the person met 9 of 10 of them. `library.Service.Minutes` says how long each section takes, from its words and formulas. `libraryweb` does not know what a person knows: `full` gives it the options `Learner` and `Tiles` from `progress`.
 
 The package `library/graph` has the order of the concepts, and it works without the rest of learn3. It says what a concept needs and what it opens, directly or in total, and which concepts a person can start with. `Way` gives everything that a person has to learn for a goal, in an order that has each concept after all that it needs. The graph is in memory, so a question costs no query.
 

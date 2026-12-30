@@ -20,6 +20,9 @@ fonts = "License of the fonts"
 close = "Close"
 picture = "Picture"
 older = "Older"
+tiles_known = "{0} known"
+tiles_practised = "{0} practised"
+tiles_read = "{0} read"
 nobody = "An account that was deleted"
 bot = "bot"
 home = "Go to the first page"
@@ -72,6 +75,10 @@ kind_remark = "Remark"
 kind_card = "Card"
 kind_hidden = "Hidden text"
 kind_solution = "Solution"
+
+[tiles]
+one = "{0} section"
+other = "{0} sections"
 
 [new_things]
 one = "{0} new thing"

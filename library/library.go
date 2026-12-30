@@ -105,10 +105,27 @@ type Edition struct {
 	labels   map[string]string   // the path of a section by its label
 	order    []string            // the paths of all sections
 	defines  map[string][]string // the concepts of a section by its path
+	outside  map[string][]string // the concepts that a volume needs from other volumes, by its code
 
 	once  sync.Once
 	names []goal            // for Search, made at the first call
 	terms map[string]string // the concept that each word means, made with the names. It is empty for a word of two concepts
+
+	mu      sync.Mutex
+	minutes map[string]map[string]int // for Minutes, by volume and section
+}
+
+// numbered says that a section is a step of its volume. The opening, the notes, the exercises and the list of works of a chapter belong to the steps next to them, and nobody counts them.
+func numbered(s *pack.Section) bool { return s.Kind == "section" && s.Number != "" }
+
+// Steps returns the numbered sections of a chapter.
+func Steps(c *pack.Chapter) (list []*pack.Section) {
+	for i := range c.Sections {
+		if numbered(&c.Sections[i]) {
+			list = append(list, &c.Sections[i])
+		}
+	}
+	return list
 }
 
 // Place is a section with the parts of the book around it.
@@ -136,6 +153,9 @@ func (e *Edition) Section(name string) (Place, bool) {
 
 // Defines returns the ids of the concepts that a section defines, by its path, in an order for learning.
 func (e *Edition) Defines(path string) []string { return e.defines[path] }
+
+// Outside returns the ids of the concepts that a volume uses and another volume defines, in the order of the first use. A person who knows them can read the volume.
+func (e *Edition) Outside(volume string) []string { return e.outside[volume] }
 
 // Around returns the sections before and after a section of the same volume. A place with no Section says that there is none.
 func (e *Edition) Around(p Place) (prev, next Place) {
@@ -203,6 +223,23 @@ func (e *Edition) index(concepts []pack.Concept) (err error) {
 	}
 	for _, list := range e.defines {
 		e.Graph.Sort(list)
+	}
+	e.outside = map[string][]string{}
+	home := func(id string) *pack.Volume { return e.sections[e.concepts[id].Home].Volume }
+	type use struct{ volume, concept string }
+	used := map[use]bool{}
+	for _, c := range order {
+		v := home(c.ID)
+		if v == nil {
+			continue
+		}
+		for _, id := range c.Needs {
+			u := use{v.Code, id}
+			if from := home(id); from != nil && from != v && !used[u] {
+				used[u] = true
+				e.outside[v.Code] = append(e.outside[v.Code], id)
+			}
+		}
 	}
 	return nil
 }

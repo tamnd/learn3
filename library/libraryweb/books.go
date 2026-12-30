@@ -1,0 +1,290 @@
+package libraryweb
+
+import (
+	"cmp"
+	"math"
+	"net/http"
+	"slices"
+
+	"github.com/tamnd/learn3/cover"
+	"github.com/tamnd/learn3/library"
+	"github.com/tamnd/learn3/library/pack"
+	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/ui"
+)
+
+// fewBooks is the number of covers in a row. The rest of a subject is behind a link.
+const fewBooks = 12
+
+// enough of the concepts that a book needs is this part of ten.
+const enough = 9
+
+// bookLink is a book in a row of covers.
+type bookLink struct {
+	URL       string
+	Cover     ui.Cover
+	Level     string // as in the pack
+	Year      int
+	Read, All int // how far the viewer is
+}
+
+type shelf struct {
+	Code  string
+	Name  Name
+	Books []bookLink
+	All   int
+	Here  bool // the page shows only this one
+}
+
+type subjectData struct {
+	Name    Name
+	All     int
+	Ready   []bookLink // what the viewer can read now
+	New     bool       // the viewer read nothing yet, so these are the books to start with
+	More    bool       // there are more of them than the row has
+	Only    string     // "ready", or the code of a shelf, when the page has a filter
+	Names   []shelf    // for the filter
+	Shelves []shelf
+	Rights  Rights
+}
+
+func (b *book) ref(kind ref.Kind, name string) ref.Ref {
+	return ref.Ref{Kind: kind, Key: b.Info.Subject + "/" + name}
+}
+
+// cover returns the front of a book. The English names choose the picture.
+func (b *book) cover(v *pack.Volume, read library.Reading) ui.Cover {
+	shelf := ""
+	for _, s := range b.Shelves {
+		if slices.Contains(s.Volumes, v.Code) {
+			shelf = b.Text(s.Title, "en")
+			break
+		}
+	}
+	name := b.name(v.Title)
+	return ui.Cover{Look: cover.Of(shelf, b.Text(v.Title, "en")), Title: name.HTML, Plain: name.Plain, Part: ui.Percent(read.Read, read.All)}
+}
+
+// learner returns what the viewer knows, and how far they are in each book that they began.
+func (a *Web) learner(r *http.Request) (l Learner, begun map[ref.Ref]library.Reading, err error) {
+	begun = map[ref.Ref]library.Reading{}
+	if a.opt.Learner == nil {
+		return l, begun, nil
+	}
+	if l, err = a.opt.Learner(r); err != nil {
+		return l, nil, err
+	}
+	list, err := a.s.Reading(r.Context(), l.Read)
+	for _, x := range list {
+		begun[x.Volume] = x
+	}
+	return l, begun, err
+}
+
+func (a *Web) subject(w http.ResponseWriter, r *http.Request, b *book) error {
+	l, begun, err := a.learner(r)
+	if err != nil {
+		return err
+	}
+	q := r.URL.Query()
+	d := subjectData{Name: b.name(b.Info.Title), Rights: b.rights(), New: len(l.Read) == 0 && len(l.Knows) == 0}
+	if q.Has("ready") {
+		d.Only = "ready"
+	}
+	type ready struct {
+		bookLink
+		met int
+	}
+	var can []ready
+	for _, s := range b.Shelves {
+		g := shelf{Code: s.Code, Name: b.name(s.Title), Here: q.Get("shelf") == s.Code}
+		if g.Here {
+			d.Only = s.Code
+		}
+		for _, code := range s.Volumes {
+			v := b.Volume(code)
+			if v == nil {
+				continue
+			}
+			read, open := begun[b.ref(ref.Volume, code)]
+			x := bookLink{URL: b.url(code), Cover: b.cover(v, read), Level: v.Level, Year: v.Year, Read: read.Read, All: read.All}
+			g.Books = append(g.Books, x)
+			needs, met := b.Outside(code), 0
+			for _, id := range needs {
+				if l.Knows[b.ref(ref.Concept, id)] {
+					met++
+				}
+			}
+			if !open && 10*met >= enough*len(needs) {
+				can = append(can, ready{x, met})
+			}
+		}
+		g.All = len(g.Books)
+		d.All += g.All
+		if g.All > 0 {
+			d.Shelves = append(d.Shelves, g)
+		}
+	}
+	d.Names = slices.Clone(d.Shelves)
+
+	// The book that uses the most of what a person knows is the nearest one. A book that needs nothing is always possible, so it is last.
+	slices.SortStableFunc(can, func(x, y ready) int { return cmp.Compare(y.met, x.met) })
+	for _, x := range can {
+		d.Ready = append(d.Ready, x.bookLink)
+	}
+	switch d.Only {
+	case "":
+		if len(d.Ready) == d.All {
+			d.Ready = nil // the same covers stand below
+		}
+		if len(d.Ready) > fewBooks {
+			d.Ready, d.More = d.Ready[:fewBooks], true
+		}
+		for i := range d.Shelves {
+			d.Shelves[i].Books = d.Shelves[i].Books[:min(fewBooks, len(d.Shelves[i].Books))]
+		}
+	case "ready":
+		d.Shelves = nil
+	default:
+		d.Ready = nil
+		d.Shelves = slices.DeleteFunc(d.Shelves, func(s shelf) bool { return !s.Here })
+	}
+	return a.web.Show(w, r, "subject", d)
+}
+
+type volumeData struct {
+	Subject    Link
+	Code       string
+	Cover      ui.Cover
+	Name       Name
+	Level      string
+	Year       int
+	Needs      []Link // with a mark at a book that the viewer finished
+	Map        string // empty for a volume that defines no concept
+	Path       string // the form for a path to this book, or empty
+	Go         *Link  // the section to read now, or nothing when the viewer read all
+	Begun      bool
+	Read, All  int // the numbered sections
+	Hours, Min int // how long the book takes: one of them is 0
+	Chapters   []part
+	Rights     Rights
+}
+
+// part is a chapter on the page of its book.
+type part struct {
+	Number string
+	Name   Name
+	Steps  []step
+	Tiles  string // for the template function "tiles"
+	Open   bool
+	Others []other
+}
+
+// step is a numbered section.
+type step struct {
+	Link
+	Min  int
+	Tile int
+	Next bool
+}
+
+// other is a page of a chapter that nobody counts, as the notes.
+type other struct {
+	Link
+	Opening bool
+}
+
+func (a *Web) volume(w http.ResponseWriter, r *http.Request, b *book, v *pack.Volume) error {
+	_, begun, err := a.learner(r)
+	if err != nil {
+		return err
+	}
+	read := begun[b.ref(ref.Volume, v.Code)]
+	d := volumeData{
+		Subject: Link{URL: "/" + b.Info.Subject, Name: b.name(b.Info.Title)}, Code: v.Code, Cover: b.cover(v, read), Name: b.name(v.Title), Level: v.Level, Year: v.Year,
+		Path: a.forms(r, b.ref(ref.Volume, v.Code)).Path, Read: read.Read, Begun: !read.Volume.IsZero(), Rights: b.rights(),
+	}
+	d.Cover.Part = 0 // the page says it with the tiles
+	for _, code := range v.Needs {
+		if n := b.Volume(code); n != nil {
+			l, x := b.volume(n), begun[b.ref(ref.Volume, code)]
+			l.Done = x.All > 0 && x.Read == x.All
+			d.Needs = append(d.Needs, l)
+		}
+	}
+	minutes, err := a.s.Minutes(r.Context(), b.Edition, v.Code)
+	if err != nil {
+		return err
+	}
+	var parts []Part
+	for i := range v.Chapters {
+		c := &v.Chapters[i]
+		if len(b.defines(c)) > 0 {
+			d.Map = b.url("map/" + v.Code)
+		}
+		p, steps := part{Number: c.Number, Name: b.name(c.Title)}, library.Steps(c)
+		for j := range c.Sections {
+			s := &c.Sections[j]
+			if slices.Contains(steps, s) {
+				x := b.ref(ref.Section, s.Path)
+				p.Steps = append(p.Steps, step{Link: b.section(s, ""), Min: minutes[s.Path], Next: x == read.Next})
+				parts = append(parts, Part{x, b.concepts(s.Path)})
+				continue
+			}
+			p.Others = append(p.Others, other{b.section(s, ""), s.Kind == "opening"})
+		}
+		d.All += len(p.Steps)
+		d.Chapters = append(d.Chapters, p)
+	}
+	tiles := map[ref.Ref]int{}
+	if a.opt.Tiles != nil {
+		if tiles, err = a.opt.Tiles(r, parts...); err != nil {
+			return err
+		}
+	}
+	sum, first := 0, -1
+	for i := range d.Chapters {
+		p := &d.Chapters[i]
+		if len(p.Steps) == 0 {
+			continue
+		}
+		if first < 0 {
+			first = i
+		}
+		for j := range p.Steps {
+			s := &p.Steps[j]
+			s.Tile = tiles[s.ref()]
+			sum += s.Min
+			state := byte('0' + s.Tile) //nolint:gosec // a tile is at most 3
+			if s.Next {
+				state, p.Open, d.Go = 'n', true, &s.Link
+			}
+			p.Tiles += string(state)
+		}
+		if a.opt.Tiles == nil {
+			p.Tiles = ""
+		}
+	}
+	// A book that nobody began starts with the first page of its first chapter with numbers.
+	if !d.Begun && first >= 0 {
+		p := &d.Chapters[first]
+		p.Open, d.Go = true, &p.Steps[0].Link
+		if i := slices.IndexFunc(p.Others, func(o other) bool { return o.Opening }); i >= 0 {
+			d.Go = &p.Others[i].Link
+		}
+	}
+	if d.Min = sum; sum >= 90 {
+		d.Hours, d.Min = int(math.Round(float64(sum)/60)), 0
+	}
+	return a.web.Show(w, r, "volume", d)
+}
+
+// concepts returns the concepts that a section defines.
+func (b *book) concepts(path string) []ref.Ref {
+	list := b.Defines(path)
+	out := make([]ref.Ref, len(list))
+	for i, id := range list {
+		out[i] = b.ref(ref.Concept, id)
+	}
+	return out
+}

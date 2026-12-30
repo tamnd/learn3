@@ -55,7 +55,7 @@ func TestReader(t *testing.T) {
 
 		// With one subject, the library is the page of the subject.
 		b.Open("/library").Is(200).Sees("A small book", "Linear algebra", "Lines in the plane", "Text by the learn3 authors, CC0 1.0. Edition 2026.12.27.")
-		b.Click("L1 Lines in the plane").Is(200).Sees("Before you start", "1 Lines", "1.2 Two lines")
+		b.Click("Lines in the plane Year 1").Is(200).Sees("2 sections", "Before you start", "1 Lines", "Introduction", "1.2 Two lines", "Exercises").Misses("Sections that you read", "Go on")
 		b.Click("Preface").Is(200).Misses("Previous")
 		b.Click("Next Lines").Is(200).Sees("1 Lines", "is the first figure of geometry").Misses("in English")
 		b.Click("line").Is(200).Sees("Definition 1.1 (Line).").Click("Read it in 1.1 The equation ax+by=c").Is(200).Sees("1.1 The equation", "Definition 1.1 (Line).", "(1.1)")
@@ -74,6 +74,39 @@ func TestReader(t *testing.T) {
 		for _, address := range []string{"/math/L9", "/math/L1/09-none", "/math/concepts/none", "/ref/nothing", "/ref/post:0", "/ref/section:math/L1/none", "/physics", "/math/figures/none.svg"} {
 			b.Open(address).Is(404)
 		}
+	})
+}
+
+// twoBooks are the changes for install that put the second section of the small pack into a book of its own, which needs the first book.
+var twoBooks = []string{
+	"\"counts\": {\"volumes\": 1", "\"counts\": {\"volumes\": 2", `"volumes": ["L1"]`, `"volumes": ["L1", "L2"]`,
+	`"state": {"vi": "draft"}},
+      {"path": "L1/01-lines/02-two-lines"`, `"state": {"vi": "draft"}}]}]},
+{"code": "L2", "title": {"en": "Where lines meet"}, "level": "school", "year": 2, "needs": ["L1"], "chapters": [{"number": "1", "title": {"en": "Points"}, "sections": [
+      {"path": "L2/01-lines/02-two-lines"`,
+	"L1/01-lines/02-two-lines", "L2/01-lines/02-two-lines", "L1/01-lines/exercises", "L2/01-lines/exercises", "L1/01-lines/works", "L2/01-lines/works",
+}
+
+// The page of the books shows what a person can read now, and the page of a book shows how far they are.
+func TestBooks(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site, twoBooks...)
+		kim, visitor := enter(t, site, url, "kim", "Kim"), uitest.NewBrowser(t, url)
+		visitor.Open("/math").Is(200).Sees("2 books", "Start here", "Where lines meet", "Year 2")
+		visitor.Open("/math?ready").Is(200).Sees("Lines in the plane").Misses("Where lines meet")
+		visitor.Open("/math?shelf=L").Is(200).Sees("Lines in the plane", "Where lines meet").Misses("Start here")
+		visitor.Open("/math?shelf=none").Is(200).Sees("Start here", "Where lines meet")
+		visitor.Open("/math/L2").Is(200).Sees("Read this first: L1 Lines in the plane").Misses("1 of 1").Click("Start").Is(200).Sees("Two lines meet in one point")
+		if kind, status := visitor.Open("/math").Picture(""); kind != "image/svg+xml" || status != 200 {
+			t.Errorf("the cover is %s with the status %d", kind, status)
+		}
+
+		// A book that a person began is not in the row, and after its concepts the next book is.
+		kim.Open("/math/L1").Click("Start").Is(200).Sees("is the first figure of geometry")
+		kim.Open("/math/L1/01-lines/01-equations").Press("Mark as read").Is(200)
+		kim.Open("/math?ready").Is(200).Sees("Ready for you", "Where lines meet").Misses("Lines in the plane")
+		kim.Open("/math/L1").Is(200).Sees("1 of 1", "1 min read").Misses("Continue", "Start")
+		kim.Press("Use", "lang", "vi").Open("/math?ready").Is(200).Sees("Where lines meet")
 	})
 }
 

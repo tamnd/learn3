@@ -1,11 +1,26 @@
-{{define "head"}}{{template "reader"}}{{end}}
+{{define "head"}}{{template "reader"}}<link rel="stylesheet" href="{{asset "books.css"}}">{{end}}
 {{define "title"}}{{.Data.Name.Plain}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<h1>{{$d.Name.HTML}}</h1>
-{{range $d.Shelves}}<h2>{{.Name.HTML}}</h2>
-<ul class="toc">
-{{range .Links}}<li>{{template "entry" .}}</li>
+<div class="intro wide"><h1>{{$d.Name.HTML}}</h1>
+<p class="quiet">{{t "books" $d.All}}</p>
+{{if or $d.Only $d.Ready (gt (len $d.Names) 1)}}<nav class="tabs" aria-label="{{t "filter"}}"><ul>
+<li><a href="?"{{if not $d.Only}} aria-current="page"{{end}}>{{t "all"}}</a></li>
+<li><a href="?ready"{{if eq $d.Only "ready"}} aria-current="page"{{end}}>{{t "can_read"}}</a></li>
+{{range $d.Names}}<li><a href="?shelf={{.Code}}"{{if .Here}} aria-current="page"{{end}}>{{.Name.HTML}}</a></li>
+{{end}}</ul></nav>{{end}}</div>
+{{if or $d.Ready (eq $d.Only "ready")}}<section class="area">
+<div class="row title"><h2>{{if $d.New}}{{t "start_here"}}{{else}}{{t "ready_for_you"}}{{end}}</h2>{{if $d.More}}<a class="onward" href="?ready">{{t "see_all"}}</a>{{end}}</div>
+<p class="quiet">{{if not $d.Ready}}{{t "nothing_ready"}}{{else if $d.New}}{{t "start_why"}}{{else}}{{t "ready_why"}}{{end}}</p>
+{{with $d.Ready}}<ul class="covers{{if $d.Only}} all{{end}}">
+{{range .}}<li>{{template "book" .}}</li>
+{{end}}</ul>{{end}}
+</section>{{end}}
+{{range $d.Shelves}}<section class="area">
+<div class="row title"><h2>{{.Name.HTML}}</h2>{{if gt .All (len .Books)}}<a class="onward" href="?shelf={{.Code}}">{{t "all_books" .All}}</a>{{end}}</div>
+<ul class="covers{{if .Here}} all{{end}}">
+{{range .Books}}<li>{{template "book" .}}</li>
 {{end}}</ul>
+</section>
 {{end}}
 {{template "rights" $d.Rights}}
 {{end}}
