@@ -142,8 +142,12 @@ func (s *Service) About(ctx context.Context, v access.Viewer, thing ref.Ref, bef
 	return s.list(ctx, v, before, "t.deleted = 0 AND t.about {{in texts}}", texts(names))
 }
 
-// On returns the notes of the viewer on the things of a page with their texts, the oldest first. The place of each note has the reference that the caller gave, also when the note has an old name of the thing.
+// On returns the notes of the viewer on the things of a page with their texts, the oldest first. What they understood is not there, because Understood has it. The place of each note has the reference that the caller gave, also when the note has an old name of the thing.
 func (s *Service) On(ctx context.Context, v access.Viewer, things []ref.Ref) ([]Note, error) {
+	return s.on(ctx, v, things, "t.kind <> ?", string(Understood))
+}
+
+func (s *Service) on(ctx context.Context, v access.Viewer, things []ref.Ref, where string, args ...any) ([]Note, error) {
 	if !v.SignedIn() || len(things) == 0 {
 		return nil, nil
 	}
@@ -153,7 +157,7 @@ func (s *Service) On(ctx context.Context, v access.Viewer, things []ref.Ref) ([]
 	}
 	var rows []row
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		rows, err = tx.All[row]("SELECT "+columns+" FROM note_note t WHERE t.author = ? AND t.about {{in texts}} AND t.deleted = 0 ORDER BY t.id LIMIT ?", v.User, texts(names), maxPlaces)
+		rows, err = tx.All[row]("SELECT "+columns+" FROM note_note t WHERE t.author = ? AND t.about {{in texts}} AND t.deleted = 0 AND "+where+" ORDER BY t.id LIMIT ?", append(append([]any{v.User, texts(names)}, args...), maxPlaces)...)
 		return err
 	})
 	if err != nil {
@@ -168,6 +172,31 @@ func (s *Service) On(ctx context.Context, v access.Viewer, things []ref.Ref) ([]
 		out = append(out, n.note())
 	}
 	return out, nil
+}
+
+// Understand stores what a person understood of a section. A second text for the same section takes the place of the first one, which stays in the old versions.
+func (s *Service) Understand(ctx context.Context, v access.Viewer, section ref.Ref, text string) (Note, error) {
+	has, err := s.Understood(ctx, v, section)
+	if err != nil {
+		return Note{}, err
+	}
+	if len(has) == 0 {
+		return s.Create(ctx, v, Draft{Text: text, Place: &Place{Ref: section}, Kind: Understood})
+	}
+	n := has[len(has)-1]
+	if strings.TrimSpace(text) == "" {
+		return n, s.Delete(ctx, v, n.ID)
+	}
+	return s.Save(ctx, v, n.ID, Save{Version: n.Version, Text: &text})
+}
+
+// Understood returns what the viewer understood of some sections, in the order of the call and with the texts.
+func (s *Service) Understood(ctx context.Context, v access.Viewer, sections ...ref.Ref) ([]Note, error) {
+	list, err := s.on(ctx, v, sections, "t.kind = ?", string(Understood))
+	slices.SortStableFunc(list, func(a, b Note) int {
+		return slices.Index(sections, a.Place.Ref) - slices.Index(sections, b.Place.Ref)
+	})
+	return list, err
 }
 
 // places fills the titles, the addresses and the quotes of the places.

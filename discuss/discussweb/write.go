@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/tamnd/learn3/discuss"
+	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
@@ -78,7 +79,14 @@ func (a *Web) askPage(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	// The script of the reader knows the label of a block, and the words that the person selected.
+	if x, ok := doc.Label(r.URL.Query().Get("block"), about.Subject()); ok && (x.Kind == ref.Statement || x.Kind == ref.Exercise) {
+		about = x
+	}
 	d := asking{Kind: discuss.Question, About: about, Title: r.URL.Query().Get("title")}
+	if quote := strings.TrimSpace(r.URL.Query().Get("quote")); quote != "" {
+		d.Text = "> " + strings.ReplaceAll(lines(quote), "\n", "\n> ") + "\n\n"
+	}
 	if d.In, err = a.startIn(r, r.URL.Query().Get("channel")); err != nil {
 		return err
 	}

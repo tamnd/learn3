@@ -54,6 +54,12 @@ type Options struct {
 	// Error is the address of the form to report an error in a book, as "/questions/errors/new". A person who selects words of a book then sees a link to it, with the page in "about", and "block", "quote" and "lang". Without it, there is no link.
 	Error string
 
+	// Ask is the address of the form for a question, as "/questions/new". A person who selects words of a book then sees a link to it, with the page in "about", and "block" and "quote". Without it, there is no link.
+	Ask string
+
+	// Card is the address that makes a card from the "source" of a form, as "/review/cards". A person who selects words of a definition or a theorem then sees a button for it. Without it, there is no button.
+	Card string
+
 	// Report shows the button that reports a note to the moderators.
 	Report bool
 }
@@ -82,6 +88,7 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("POST /notes", a.create, large)
 	m.Page("POST /notes/preview", a.preview, large)
 	m.Page("POST /notes/margin", a.scribble)
+	m.Page("POST /notes/understood", a.understand)
 	m.Page("GET /log/{day}", a.day, member)
 	m.Page("GET /notes/bin", a.bin, member)
 	m.Page("GET /notes/bin/empty", a.emptyPage, member)
@@ -239,7 +246,7 @@ func (a *Web) note(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if n.Kind == note.Margin && n.Place.Title != "" {
+	if n.Kind.Placed() && n.Place.Title != "" {
 		n.Title = n.Place.Title // it has the number of the current edition
 	}
 	d := one{Opt: a.opt, Note: n, Back: back.Notes, Earlier: before != 0}

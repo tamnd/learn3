@@ -25,7 +25,7 @@ func TestReview(t *testing.T) {
 
 		// The end of a section offers cards after the person read it.
 		const section = "/math/L1/01-lines/02-two-lines"
-		kim.Open(section).Misses("Make these cards").Press("Mark as read").Is(200).Sees("Do you want to keep this?", "have a common point?")
+		kim.Open(section).Misses("Make these cards").Press("Mark as read").Is(200).Sees("Keep it with 2 cards", "have a common point?")
 		kim.Press("Make these cards").Is(200).Sees("You have 2 cards from this section").Misses("Make these cards")
 		if !strings.HasSuffix(kim.URL, section+"#cards") {
 			t.Errorf("after the cards the page is %s", kim.URL)

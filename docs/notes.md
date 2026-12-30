@@ -40,7 +40,7 @@ lang: "en"
 ---
 ```
 
-All lines are optional. `learn3` is the id of the note. `about`, `quote`, `before`, `after` and `lang` say which place in a book the note is about. `aliases` are other names that a link can use. Tags in a line `tags` go to the end of the text of the note, as `#linear`. All other lines belong to your other programs. They stay as they are, and they go to your other computers too.
+All lines are optional. `learn3` is the id of the note. `understood: true` is on a sentence about what you understood in a section, and `about` names the section. `about`, `quote`, `before`, `after` and `lang` say which place in a book the note is about. `aliases` are other names that a link can use. Tags in a line `tags` go to the end of the text of the note, as `#linear`. All other lines belong to your other programs. They stay as they are, and they go to your other computers too.
 
 ## Use it in a program
 

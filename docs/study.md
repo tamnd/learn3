@@ -4,6 +4,19 @@ learn3 keeps what you did and works out the rest from it. This page has all rule
 
 Only you see this data. The export has it, and it goes away with your account.
 
+## The end of a section
+
+A section is read when you press "Mark as read" at its end. The page also does it for you when its end was on the screen and the page was open for a quarter of the minutes that the section takes. "Undo" takes it back.
+
+After that, the end of the section has four things, and you need none of them to go on:
+
+- One sentence about what you understood, in your own words and with at most 500 characters. Only you can see it. When you open the section again, the sentence is at the top. The button "Share" starts a post with it.
+- The concepts that the section defines, at most five. You say for each one if you can explain it. "Yes" is the same as "I can do this" on the page of the concept, and "Not yet" is the same as "I have seen it".
+- The cards of the section.
+- An exercise that you did not solve yet, when the chapter has one that uses this section, and the next section.
+
+When you read all sections of a chapter that have a number, the end shows that the chapter is finished, and all sentences that you wrote in it.
+
 ## Exercises
 
 You write a solution, and then you compare it with the one of the book. After that you say how it went: right, right in part, or not right. You can also work on paper and only give the result. A hint is there before the solution when the book has one.

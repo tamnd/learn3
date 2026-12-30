@@ -1944,6 +1944,14 @@ library/libraryweb: func (a *Web) Reading(r *http.Request) (template.HTML, error
 library/libraryweb: func (a *Web) Routes(m *httpx.Mux)
 library/libraryweb: func Item(item ref.Ref) string
 library/libraryweb: func New(s *library.Service, u *ui.UI, opt Options) (*Web, error)
+library/libraryweb: type End has Part
+library/libraryweb: type End struct
+library/libraryweb: type End.Chapter string
+library/libraryweb: type End.Minutes int
+library/libraryweb: type End.Number string
+library/libraryweb: type End.Read int
+library/libraryweb: type End.Steps []Part
+library/libraryweb: type End.Tiles string
 library/libraryweb: type Learner struct
 library/libraryweb: type Learner.Knows map[ref.Ref]bool
 library/libraryweb: type Learner.Read []ref.Ref
@@ -1952,6 +1960,8 @@ library/libraryweb: type Link.Done bool
 library/libraryweb: type Link.Here bool
 library/libraryweb: type Link.Name Name
 library/libraryweb: type Link.Number string
+library/libraryweb: type Link.Step bool
+library/libraryweb: type Link.Tile int
 library/libraryweb: type Link.URL string
 library/libraryweb: type Name struct
 library/libraryweb: type Name.HTML template.HTML
@@ -1961,7 +1971,7 @@ library/libraryweb: type Options.Articles (r *http.Request, concept ref.Ref) (te
 library/libraryweb: type Options.Card (r *http.Request, thing ref.Ref) (template.HTML, error)
 library/libraryweb: type Options.Close (r *http.Request, concept ref.Ref, near []ref.Ref) (template.HTML, error)
 library/libraryweb: type Options.Errors (r *http.Request, about ref.Ref, lang string) (template.HTML, error)
-library/libraryweb: type Options.Finish (r *http.Request, section ref.Ref) (template.HTML, error)
+library/libraryweb: type Options.Finish (r *http.Request, end End) (top, html template.HTML, err error)
 library/libraryweb: type Options.Finished (r *http.Request, sections ...ref.Ref) (map[ref.Ref]bool, error)
 library/libraryweb: type Options.Follow (r *http.Request, concept ref.Ref) (template.HTML, error)
 library/libraryweb: type Options.Learned (r *http.Request) (map[ref.Ref]bool, error)
@@ -1976,6 +1986,7 @@ library/libraryweb: type Options.State (r *http.Request, concept ref.Ref) (templ
 library/libraryweb: type Options.Talks (r *http.Request, page ref.Ref) (func(n int) (template.HTML, error), error)
 library/libraryweb: type Options.Tiles (r *http.Request, sections ...Part) (map[ref.Ref]int, error)
 library/libraryweb: type Options.Tries (r *http.Request, exercises ...ref.Ref) (map[ref.Ref]string, error)
+library/libraryweb: type Options.Untried (r *http.Request, exercises ...ref.Ref) (map[ref.Ref]bool, error)
 library/libraryweb: type Options.Want (r *http.Request, thing ref.Ref, begun, end bool) (button, more template.HTML, err error)
 library/libraryweb: type Options.Write string
 library/libraryweb: type Part struct
@@ -2686,9 +2697,12 @@ note/noteweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.H
 note/noteweb: func (a *Web) Margin(r *http.Request, page ref.Ref, others ...ref.Ref) (template.HTML, error)
 note/noteweb: func (a *Web) Name() string
 note/noteweb: func (a *Web) Routes(m *httpx.Mux)
+note/noteweb: func (a *Web) Understood(r *http.Request, section ref.Ref, chapter []ref.Ref) (top, end template.HTML, err error)
 note/noteweb: func New(s *note.Service, u *ui.UI, opt Options) (*Web, error)
 note/noteweb: type Options struct
 note/noteweb: type Options.Article string
+note/noteweb: type Options.Ask string
+note/noteweb: type Options.Card string
 note/noteweb: type Options.Comments (r *http.Request, note ref.Ref, secret string) (template.HTML, error)
 note/noteweb: type Options.Error string
 note/noteweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
@@ -2701,15 +2715,18 @@ note: const Log Kind
 note: const Margin Kind
 note: const MaxFiles
 note: const MaxQuote
+note: const MaxSentence
 note: const MaxText
 note: const MaxTitle
 note: const MaxUpload
 note: const Page Kind
 note: const PageSize
 note: const SharedKind ref.Kind
+note: const Understood Kind
 note: func (f File) Body() string
 note: func (f File) Name() string
 note: func (f File) String() string
+note: func (k Kind) Placed() bool
 note: func (n Note) Day() time.Time
 note: func (s *Service) About(ctx context.Context, v access.Viewer, thing ref.Ref, before id.ID) (List, error)
 note: func (s *Service) At(ctx context.Context, v access.Viewer, thing ref.Ref) (*Place, error)
@@ -2750,6 +2767,8 @@ note: func (s *Service) Restore(ctx context.Context, v access.Viewer, note id.ID
 note: func (s *Service) Save(ctx context.Context, v access.Viewer, note id.ID, e Save) (Note, error)
 note: func (s *Service) Share(ctx context.Context, v access.Viewer, note id.ID, ends time.Time) (l Link, err error)
 note: func (s *Service) Texts(ctx context.Context, from, to id.ID, limit int) ([]access.Text, error)
+note: func (s *Service) Understand(ctx context.Context, v access.Viewer, section ref.Ref, text string) (Note, error)
+note: func (s *Service) Understood(ctx context.Context, v access.Viewer, sections ...ref.Ref) ([]Note, error)
 note: func (s *Service) Unshare(ctx context.Context, v access.Viewer, note id.ID, link string) error
 note: func (s *Service) Version(ctx context.Context, v access.Viewer, note id.ID, n int) (Version, error)
 note: func (s *Service) Versions(ctx context.Context, v access.Viewer, note id.ID) ([]Version, error)
@@ -2765,6 +2784,7 @@ note: type Arrived.ID id.ID
 note: type Arrived.Path string
 note: type Arrived.Version int
 note: type Draft struct
+note: type Draft.Kind Kind
 note: type Draft.Place *Place
 note: type Draft.Text string
 note: type Draft.Title string
@@ -2778,7 +2798,7 @@ note: type File.Created time.Time
 note: type File.Deleted time.Time
 note: type File.Front string
 note: type File.ID id.ID
-note: type File.Margin bool
+note: type File.Kind Kind
 note: type File.Path string
 note: type File.Pinned bool
 note: type File.Place *Place
@@ -3504,13 +3524,24 @@ progress/progressapi: type API struct
 progress/progressweb: const Card
 progress/progressweb: const Exercise Kind
 progress/progressweb: const Note
-progress/progressweb: func (a *Web) Finish(r *http.Request, section ref.Ref) (template.HTML, error)
+progress/progressweb: func (a *Web) Explain(r *http.Request, concepts []ref.Ref) (template.HTML, error)
+progress/progressweb: func (a *Web) Finish(r *http.Request, e Ended) (h template.HTML, read bool, err error)
 progress/progressweb: func (a *Web) Finished(r *http.Request, sections ...ref.Ref) (map[ref.Ref]bool, error)
 progress/progressweb: func (a *Web) Name() string
 progress/progressweb: func (a *Web) Routes(m *httpx.Mux)
 progress/progressweb: func (a *Web) State(r *http.Request, concept ref.Ref) (template.HTML, error)
 progress/progressweb: func (a *Web) Today(r *http.Request) (template.HTML, bool, error)
+progress/progressweb: func (e Ended) Whole() bool
 progress/progressweb: func New(s *progress.Service, u *ui.UI, opt Options) (*Web, error)
+progress/progressweb: type Ended struct
+progress/progressweb: type Ended.All int
+progress/progressweb: type Ended.Chapter string
+progress/progressweb: type Ended.Minutes int
+progress/progressweb: type Ended.New int
+progress/progressweb: type Ended.Number string
+progress/progressweb: type Ended.Read int
+progress/progressweb: type Ended.Section ref.Ref
+progress/progressweb: type Ended.Tiles string
 progress/progressweb: type Kind int
 progress/progressweb: type Options struct
 progress/progressweb: type Options.Books (r *http.Request) (template.HTML, error)
@@ -3567,6 +3598,7 @@ progress: func (s *Service) Now() time.Time
 progress: func (s *Service) Remove(ctx context.Context, v access.Viewer, evidence id.ID) error
 progress: func (s *Service) Say(ctx context.Context, v access.Viewer, concept ref.Ref, answer Answer) error
 progress: func (s *Service) Sections(ctx context.Context, v access.Viewer) ([]Done, error)
+progress: func (s *Service) Some(ctx context.Context, v access.Viewer, concepts ...ref.Ref) (map[ref.Ref]Concept, error)
 progress: func (s *Service) States(ctx context.Context, v access.Viewer, concepts ...ref.Ref) (map[ref.Ref]State, error)
 progress: func (s *Service) Subscribe(b *event.Bus)
 progress: func (s *Service) Tiles(ctx context.Context, v access.Viewer, sections ...Section) (map[ref.Ref]Tile, error)

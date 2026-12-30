@@ -251,7 +251,7 @@ if (pill && book && pill.showPopover) {
     problem.hidden = !words;
   };
   const text = form.elements.text;
-  const wrong = pill.querySelector(".tell"); // the site does not always have it
+  const card = pill.querySelector(".make-card"); // the site does not always have it
 
   document.addEventListener("selectionchange", () => {
     clearTimeout(timer);
@@ -260,11 +260,12 @@ if (pill && book && pill.showPopover) {
       const next = chosen();
       if (!next) return pill.hidePopover();
       choice = next;
-      if (wrong) {
-        const to = new URL(wrong.href);
+      for (const link of pill.querySelectorAll(".tell")) {
+        const to = new URL(link.href);
         for (const [name, value] of [["block", choice.block], ["quote", choice.quote], ["lang", book.lang]]) to.searchParams.set(name, value);
-        wrong.href = to;
+        link.href = to;
       }
+      if (card) card.hidden = !block(choice.block)?.matches('[data-kind="definition"], [data-kind="theorem"]');
       const rects = choice.range.getClientRects();
       at(pill, rects[rects.length - 1] ?? choice.range.getBoundingClientRect());
     }, 200);
@@ -281,6 +282,29 @@ if (pill && book && pill.showPopover) {
     at(form, choice.range.getBoundingClientRect());
     text.focus({ preventScroll: true });
   });
+  // The words alone are a note too, and they need no form.
+  pill.querySelector(".mark-words").addEventListener("click", async () => {
+    pill.hidePopover();
+    const draft = text.value;
+    text.value = "";
+    if (!(await send())) at(form, choice.range.getBoundingClientRect());
+    text.value = draft;
+  });
+  card?.addEventListener("click", async () => {
+    const words = card.querySelector("span"), old = words.textContent;
+    const subject = form.elements.page.value.replace(/^section:|\/.*/g, "");
+    try {
+      const answer = await fetch(card.dataset.to, { method: "POST", body: new URLSearchParams({ source: `stmt:${subject}/${choice.block}`, back: location.pathname }) });
+      if (!answer.ok) throw new Error(answer.status);
+      words.textContent = card.dataset.done;
+    } catch {
+      words.textContent = form.dataset.lost;
+    }
+    setTimeout(() => {
+      words.textContent = old;
+      pill.hidePopover();
+    }, 1500);
+  });
   form.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) form.requestSubmit();
   });
@@ -288,13 +312,19 @@ if (pill && book && pill.showPopover) {
   let busy = false;
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (busy) return;
+    if (await send()) text.value = "";
+  });
+  const send = async () => {
+    if (busy) return false;
     busy = true;
     for (const name of ["block", "quote", "before", "after"]) form.elements[name].value = choice[name];
     form.elements.lang.value = book.lang;
     try {
       const answer = await fetch(form.action, { method: "POST", headers: { "X-Part": "1" }, body: new URLSearchParams(new FormData(form)) });
-      if (answer.status === 422) return tell((await answer.json()).problem);
+      if (answer.status === 422) {
+        tell((await answer.json()).problem);
+        return false;
+      }
       if (!answer.ok) throw new Error(answer.status);
       const made = document.createElement("template");
       made.innerHTML = await answer.text(); // the server made it, as it makes the list
@@ -302,15 +332,16 @@ if (pill && book && pill.showPopover) {
       list.querySelector("ul").append(line);
       list.hidden = false;
       put(line);
-      text.value = "";
       form.hidePopover();
       getSelection().empty();
+      return true;
     } catch {
       tell(form.dataset.lost);
+      return false;
     } finally {
       busy = false;
     }
-  });
+  };
 }
 
 if (book && form) for (const line of list.querySelectorAll("li")) put(line);

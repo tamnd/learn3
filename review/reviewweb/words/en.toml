@@ -27,7 +27,6 @@ comes = "comes back"
 remove = "Remove"
 has_card = "You have a card of this"
 make_one = "Make a card"
-offer = "Do you want to keep this?"
 offer_text = "Make cards from this section. They come back from time to time, before you forget them."
 make = "Make these cards"
 to_cards = "Go to your cards"
@@ -48,3 +47,7 @@ other = "{0} cards wait for another day."
 [has]
 one = "You have {0} card from this section."
 other = "You have {0} cards from this section."
+
+[offer]
+one = "Keep it with {0} card"
+other = "Keep it with {0} cards"

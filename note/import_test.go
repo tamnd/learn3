@@ -106,6 +106,9 @@ func TestThereAndBack(t *testing.T) {
 		if _, err := w.Create(w.ctx, kim, Draft{Title: "My kernel", Place: &at}); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := w.Understand(w.ctx, kim, at.Ref, "It goes to zero."); err != nil {
+			t.Fatal(err)
+		}
 		for range 2 {
 			if err := w.Delete(w.ctx, kim, w.create("Gone", "with a text").ID); err != nil {
 				t.Fatal(err)
@@ -118,7 +121,7 @@ func TestThereAndBack(t *testing.T) {
 		if err := u.unpack(zipped); err != nil {
 			t.Fatal(err)
 		}
-		if out := w.bring(&u); out.Added != 0 || out.There != 12 || out.Other != 0 {
+		if out := w.bring(&u); out.Added != 0 || out.There != 13 || out.Other != 0 {
 			t.Errorf("an import into the same notes says %+v", out)
 		}
 		if got := plain(w.export(), w.order()); got != before {
@@ -127,7 +130,7 @@ func TestThereAndBack(t *testing.T) {
 		if err := w.d.Write(w.ctx, func(tx *db.Tx) error { return w.Erase(tx, kim.User) }); err != nil {
 			t.Fatal(err)
 		}
-		if out := w.bring(&u); out.Added != 12 || out.There != 0 || len(out.Skipped) != 0 {
+		if out := w.bring(&u); out.Added != 13 || out.There != 0 || len(out.Skipped) != 0 {
 			t.Errorf("an import into an empty site says %+v", out)
 		}
 		if got := plain(w.export(), w.order()); got != before {

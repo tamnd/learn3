@@ -28,6 +28,13 @@ nothing_yet = "There is no book here yet. The owner of this site can install one
 read_first = "Read this first:"
 no_translation = "Nobody has translated this section yet, so it is in English."
 draft = "This translation is a draft."
+to_book = "To the book"
+chapter_n = "Chapter {0}"
+copied = "The address is copied"
+share_page = "Share this page"
+page_menu = "Other languages"
+end_of = "The end of this page"
+try_one = "Try an exercise"
 turn = "Previous and next section"
 previous = "Previous"
 next = "Next"
@@ -110,3 +117,7 @@ other = "{0} concepts come after it in all."
 [more_concepts]
 one = "{0} more"
 other = "{0} more"
+
+[left]
+one = "{0} minute left"
+other = "{0} minutes left"

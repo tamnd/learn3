@@ -27,7 +27,7 @@ func TestProgress(t *testing.T) {
 		kim.Open("/math/concepts/determinant").Is(200).Sees("This is new to you", "I have seen it", "I can do this").Misses("Why?")
 
 		// Read a section.
-		kim.Open("/math/L1/01-lines/02-two-lines").Is(200).Misses("You read this").Press("Mark as read").Is(200).Sees("You read this section", "Undo").Misses("Mark as read")
+		kim.Open("/math/L1/01-lines/02-two-lines").Is(200).Misses("is read", "What did you understand?").Press("Mark as read").Is(200).Sees("Section 1.2 is read", "1 of 2 in this chapter", "Undo", "What did you understand?").Misses("Mark as read")
 		if !strings.HasSuffix(kim.URL, "/math/L1/01-lines/02-two-lines#read") {
 			t.Errorf("after the reading the page is %s", kim.URL)
 		}
@@ -74,7 +74,7 @@ func TestProgressAfterNewNames(t *testing.T) {
 		kim.Open("/math/concepts/line").Press("I can do this").Is(200)
 		install(t, site, "2026.12.27", "2027.01.02", "L1/01-lines/02-two-lines", "L1/01-lines/02-pairs",
 			`"sections": {`, `"sections": {"L1/01-lines/02-two-lines": "L1/01-lines/02-pairs", `)
-		kim.Open("/math/L1/01-lines/02-pairs").Is(200).Sees("You read this section")
+		kim.Open("/math/L1/01-lines/02-pairs").Is(200).Sees("Section 1.2 is read")
 		kim.Open("/math/L1").Sees("Sections that you read: 1 of 2")
 		kim.Open("/progress").Is(200).Sees("1 of 2 sections")
 		kim.Open("/progress/concepts").Is(200).Sees("You have worked with these")

@@ -4,14 +4,11 @@ package libraryweb
 import (
 	"embed"
 	"html/template"
-	"maps"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/tamnd/learn3/access"
-	"github.com/tamnd/learn3/doc"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/library"
@@ -46,8 +43,11 @@ type Options struct {
 	// Tries returns the words of the link from an exercise in the text to its page, as "Try it" or "Solved". An exercise without words, as for a visitor, has the links to its hint and its solution.
 	Tries func(r *http.Request, exercises ...ref.Ref) (map[ref.Ref]string, error)
 
-	// Finish returns the place at the end of a section where the viewer says that they read it, as HTML. It is empty for a visitor.
-	Finish func(r *http.Request, section ref.Ref) (template.HTML, error)
+	// Finish returns the place at the end of a section where the viewer says that they read it, and what comes after that, as HTML. The first result is a line for the top of the page, as what the viewer wrote about the section. Both are empty for a visitor.
+	Finish func(r *http.Request, end End) (top, html template.HTML, err error)
+
+	// Untried says which exercises the viewer did not solve yet. The end of a section has a button to one of them. It is empty for a visitor.
+	Untried func(r *http.Request, exercises ...ref.Ref) (map[ref.Ref]bool, error)
 
 	// Finished says which sections the viewer read. A table of contents marks these.
 	Finished func(r *http.Request, sections ...ref.Ref) (map[ref.Ref]bool, error)
@@ -93,6 +93,17 @@ type Options struct {
 type Part struct {
 	Section  ref.Ref
 	Concepts []ref.Ref
+}
+
+// End is a section at its end, with its place in the book.
+type End struct {
+	Part
+	Number  string // as "6.3", or empty
+	Chapter string // the number of the chapter
+	Steps   []Part // the numbered sections of the chapter
+	Read    int    // how many of them the viewer read
+	Tiles   string // one for each of them, for the template function "tiles"
+	Minutes int    // the time to read the section
 }
 
 // Learner is what the pages must know about the viewer.
@@ -260,6 +271,8 @@ type Link struct {
 	Name   Name
 	Here   bool
 	Done   bool // the viewer read it
+	Tile   int  // how far the viewer is, from 1 to 3
+	Step   bool // it has a number, so the pages with tiles show one
 }
 
 func (b *book) volume(v *pack.Volume) Link {
@@ -322,143 +335,6 @@ func (a *Web) read(w http.ResponseWriter, r *http.Request, b *book) error {
 		kind = ref.Volume
 	}
 	return a.lead(w, r, ref.Ref{Kind: kind, Key: b.Info.Subject + "/" + strings.TrimSuffix(path, "/")})
-}
-
-// chapter has its first page as its own link, so the list does not have the title of the chapter two times.
-type chapter struct {
-	Link
-	Links []Link
-}
-
-// finished marks the sections of a chapter that the viewer read.
-func (a *Web) finished(r *http.Request, c *chapter) error {
-	if a.opt.Finished == nil {
-		return nil
-	}
-	links := map[ref.Ref]*Link{}
-	if c.URL != "" {
-		links[c.ref()] = &c.Link
-	}
-	for i := range c.Links {
-		links[c.Links[i].ref()] = &c.Links[i]
-	}
-	read, err := a.opt.Finished(r, slices.Collect(maps.Keys(links))...)
-	for x, l := range links {
-		l.Done = read[x]
-	}
-	return err
-}
-
-// ref returns the section of a link.
-func (l Link) ref() ref.Ref { return ref.Ref{Kind: ref.Section, Key: strings.TrimPrefix(l.URL, "/")} }
-
-func (b *book) chapter(c *pack.Chapter, here string) chapter {
-	out := chapter{Link: Link{Number: c.Number, Name: b.name(c.Title)}}
-	for i := range c.Sections {
-		s := &c.Sections[i]
-		if s.Kind == "opening" {
-			out.URL, out.Here = b.url(s.Path), s.Path == here
-			continue
-		}
-		out.Links = append(out.Links, b.section(s, here))
-	}
-	return out
-}
-
-type sectionData struct {
-	Volume  Link
-	Chapter chapter
-	Number  string
-	Name    Name
-
-	Text  template.HTML
-	In    string        // the language of the text
-	Other []string      // the other languages that this text has
-	Draft bool          // nobody has read this translation
-	Want  template.HTML // the button to put it on the list
-	Prev  *Link
-	Next  *Link
-
-	Finish    template.HTML
-	Notes     template.HTML
-	Questions template.HTML
-	Errors    template.HTML
-
-	Rights Rights
-}
-
-func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library.Place) error {
-	text, in, err := a.s.Section(r.Context(), b.Edition, p.Section.Path, b.lang)
-	if err != nil {
-		return err
-	}
-	items, err := a.s.Items(r.Context(), b.Edition, p.Section.Path)
-	if err != nil {
-		return err
-	}
-	marks, err := a.marks(r, b, items)
-	if err != nil {
-		return err
-	}
-	page := ref.Ref{Kind: ref.Section, Key: b.Info.Subject + "/" + p.Section.Path}
-	text = library.Marks(text, func(label string) string { return marks[label] })
-	if p.Section.Kind == "exercises" {
-		if text, err = a.prompts(r, page, text); err != nil {
-			return err
-		}
-	}
-	d := sectionData{
-		Volume: b.volume(p.Volume), Chapter: b.chapter(p.Chapter, p.Section.Path),
-		Number: p.Section.Number, Name: b.name(p.Section.Title),
-		Text: template.HTML(text), //nolint:gosec // library makes this HTML from the tokens that a pack can have
-		In:   in, Draft: p.Section.State[in] == "draft", Rights: b.rights(),
-	}
-	if p.Section.Kind == "opening" {
-		d.Number = p.Chapter.Number
-	}
-	for i, lang := range b.Info.Languages {
-		if lang != in && (i == 0 || p.Section.State[lang] != "") {
-			d.Other = append(d.Other, lang)
-		}
-	}
-	prev, next := b.Around(p)
-	for _, x := range []struct {
-		to   library.Place
-		link **Link
-	}{{prev, &d.Prev}, {next, &d.Next}} {
-		if x.to.Section != nil {
-			l := b.section(x.to.Section, "")
-			*x.link = &l
-		}
-	}
-	if err := a.finished(r, &d.Chapter); err != nil {
-		return err
-	}
-	done := d.Chapter.Here && d.Chapter.Done || slices.ContainsFunc(d.Chapter.Links, func(l Link) bool { return l.Here && l.Done })
-	if d.Want, err = a.want(r, page, done); err != nil {
-		return err
-	}
-	if a.opt.Finish != nil {
-		if d.Finish, err = a.opt.Finish(r, page); err != nil {
-			return err
-		}
-	}
-	var shown []ref.Ref
-	for _, label := range append([]string{p.Section.Label}, labels(items)...) {
-		if to, ok := doc.Label(label, b.Info.Subject); ok {
-			shown = append(shown, to)
-		}
-	}
-	if d.Notes, err = a.notes(r, page, shown...); err != nil {
-		return err
-	}
-	if d.Questions, err = a.questions(r, page); err != nil {
-		return err
-	}
-	if d.Errors, err = a.errors(r, page, in); err != nil {
-		return err
-	}
-	return a.web.Show(w, r, "section", d)
 }
 
 // prompts puts the link to the talk below each prompt.

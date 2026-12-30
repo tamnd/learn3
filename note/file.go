@@ -24,7 +24,7 @@ type File struct {
 	Saved   time.Time
 	Deleted time.Time // the note was in the bin
 	Pinned  bool
-	Margin  bool     // the title comes from the place
+	Kind    Kind     // Margin or Understood when the title comes from the place, or empty
 	Aliases []string // other names of the note
 	Tags    []string // the tags of the text. ReadFile returns only the ones that the text does not have
 	Place   *Place
@@ -32,6 +32,14 @@ type File struct {
 	// Front has the lines of the top that no field has. Another program needs them, so they stay as they are.
 	Front string
 	Text  string
+}
+
+// ofFile is the kind for a file. A page and a day say it with their titles.
+func (k Kind) ofFile() Kind {
+	if k.Placed() {
+		return k
+	}
+	return ""
 }
 
 const (
@@ -101,7 +109,8 @@ func (f File) String() string {
 	when("saved", f.Saved)
 	when(keyDeleted, f.Deleted)
 	yes("pinned", f.Pinned)
-	yes("margin", f.Margin)
+	yes("margin", f.Kind == Margin)
+	yes("understood", f.Kind == Understood)
 	list("aliases", f.Aliases)
 	list("tags", f.Tags)
 	if p := f.Place; p != nil {
@@ -169,6 +178,13 @@ func (f *File) take(p part) (ok bool) {
 		*on = v == "true"
 		return v == "true" || v == "false"
 	}
+	kind := func(k Kind) (ok bool) {
+		var on bool
+		if ok = yes(&on); on {
+			f.Kind = k
+		}
+		return ok
+	}
 	place := func(s func(*Place) *string) bool {
 		if f.Place == nil {
 			return false
@@ -193,7 +209,9 @@ func (f *File) take(p part) (ok bool) {
 	case "pinned":
 		return yes(&f.Pinned)
 	case "margin":
-		return yes(&f.Margin)
+		return kind(Margin)
+	case "understood":
+		return kind(Understood)
 	case "aliases":
 		f.Aliases = p.list(false)
 		return true

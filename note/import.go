@@ -280,8 +280,11 @@ func (s *Service) arrive(person id.ID, f File, versions []Version) (a arrival, e
 		if err := a.put(*f.Place); err != nil {
 			return a, err
 		}
-		if f.Margin {
-			a.Kind = Margin
+		if f.Kind.Placed() {
+			a.Kind = f.Kind
+			if w.short() != nil {
+				a.Kind = Margin // a text that somebody made longer in another program
+			}
 		}
 	}
 	a.Start = s.first(a.row, w)

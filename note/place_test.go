@@ -2,6 +2,7 @@ package note
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -128,5 +129,69 @@ func TestNotesOnAPage(t *testing.T) {
 		if back, err := w.Restore(w.ctx, kim, gone.ID); err != nil || back.Kind != Margin || back.Name != "margin-kernel" {
 			t.Errorf("out of the bin the note is %+v, %v", back, err)
 		}
+	})
+}
+
+func TestUnderstood(t *testing.T) {
+	each(t, func(w *world) {
+		understand := func(text string) Note {
+			t.Helper()
+			n, err := w.Understand(w.ctx, kim, kernel, text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		stored := func(want ...string) {
+			t.Helper()
+			list, err := w.Understood(w.ctx, kim, nobody, kernel)
+			var got []string
+			for _, n := range list {
+				got = append(got, n.Text)
+			}
+			if err != nil || !slices.Equal(got, want) {
+				t.Errorf("the person understood %q, %v, want %q", got, err, want)
+			}
+		}
+		stored()
+		first := understand("It goes to zero.")
+		if first.Kind != Understood || first.Title != "Kernel" || first.Place.Ref != kernel {
+			t.Errorf("the note is %+v", first)
+		}
+
+		// A second text changes the same note, and the notes of the page do not have it.
+		w.at(Place{Ref: kernel}, "", "A note.")
+		if n := understand("The map sends it to zero."); n.ID != first.ID || n.Version != 2 {
+			t.Errorf("the second text made %+v", n)
+		}
+		stored("The map sends it to zero.")
+		if on, err := w.On(w.ctx, kim, []ref.Ref{kernel}); err != nil || titles(on) != "Kernel" || on[0].Text != "A note." {
+			t.Errorf("the page has %+v, %v", on, err)
+		}
+		if list, err := w.Understood(w.ctx, lan, kernel); err != nil || len(list) != 0 {
+			t.Errorf("another person sees %+v, %v", list, err)
+		}
+
+		long := strings.Repeat("ế", MaxSentence)
+		understand(long)
+		for _, d := range []Draft{
+			{Kind: Understood, Text: long + "x", Place: &Place{Ref: kernel}},
+			{Kind: Understood, Text: " ", Place: &Place{Ref: kernel}},
+			{Kind: Understood, Text: "No place."},
+			{Kind: Margin, Text: "x", Place: &Place{Ref: kernel}},
+		} {
+			_, err := w.Create(w.ctx, kim, d)
+			w.kind(err, errs.Invalid)
+		}
+		_, err := w.Understand(w.ctx, kim, kernel, long+"x")
+		w.kind(err, errs.Invalid)
+		_, err = w.Understand(w.ctx, access.Viewer{}, kernel, "x")
+		w.kind(err, errs.SignIn)
+
+		// No text takes the note away, and a new text begins again.
+		understand("")
+		stored()
+		understand("Again.")
+		stored("Again.")
 	})
 }

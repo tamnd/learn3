@@ -1,8 +1,8 @@
 {{define "sheet"}}<link rel="stylesheet" href="{{asset "want.css"}}">{{end}}
 
-{{define "button"}}{{if .Item}}<details class="menu listed"><summary class="button">{{icon "check"}}{{t "on_list"}}</summary><ul>
+{{define "button"}}{{if .Item}}<details class="menu listed"><summary class="button">{{icon "check"}}<span class="word">{{t "on_list"}}</span></summary><ul>
 <li><form method="post" action="/learn"><input type="hidden" name="back" value="{{.Back}}">{{template "moves" .Item}}</form></li>
-</ul></details>{{else if and (not .Learned.IsZero) (not .Again)}}<span class="quiet since">{{t "learned_in" (month .Learned)}}</span>{{else if .End}}<form method="post" action="/learn"><input type="hidden" name="back" value="{{.Back}}"><button name="do" value="learned:{{.Thing}}">{{icon "check"}}{{t "i_learned"}}</button></form>{{else if not .Begun}}<form method="post" action="/learn"><input type="hidden" name="back" value="{{.Back}}"><button name="do" value="add:{{.Thing}}">{{icon "new"}}{{t "to_learn"}}</button></form>{{end}}{{end}}
+</ul></details>{{else if and (not .Learned.IsZero) (not .Again)}}<span class="quiet since">{{t "learned_in" (month .Learned)}}</span>{{else if .End}}<form method="post" action="/learn"><input type="hidden" name="back" value="{{.Back}}"><button name="do" value="learned:{{.Thing}}">{{icon "check"}}<span class="word">{{t "i_learned"}}</span></button></form>{{else if not .Begun}}<form method="post" action="/learn"><input type="hidden" name="back" value="{{.Back}}"><button name="do" value="add:{{.Thing}}">{{icon "new"}}<span class="word">{{t "to_learn"}}</span></button></form>{{end}}{{end}}
 
 {{define "moves"}}<button name="do" value="first:{{.}}">{{icon "up"}}{{t "first"}}</button><button name="do" value="last:{{.}}">{{icon "down"}}{{t "last"}}</button><button name="do" value="remove:{{.}}">{{icon "close"}}{{t "remove"}}</button>{{end}}
 

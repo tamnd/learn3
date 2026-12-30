@@ -404,7 +404,7 @@ func (s *Service) Get(ctx context.Context, v access.Viewer, concept ref.Ref) (Co
 	if err != nil {
 		return Concept{}, err
 	}
-	all, err := s.some(ctx, v, c)
+	all, err := s.Some(ctx, v, c)
 	out := all[c]
 	out.Ref = c
 	slices.Reverse(out.Evidence)
@@ -417,14 +417,14 @@ func (s *Service) States(ctx context.Context, v access.Viewer, concepts ...ref.R
 	if !v.SignedIn() || len(concepts) == 0 {
 		return out, nil
 	}
-	all, err := s.some(ctx, v, concepts...)
+	all, err := s.Some(ctx, v, concepts...)
 	for r, c := range all {
 		out[r] = c.State
 	}
 	return out, err
 }
 
-func (s *Service) some(ctx context.Context, v access.Viewer, concepts ...ref.Ref) (map[ref.Ref]Concept, error) {
+func (s *Service) Some(ctx context.Context, v access.Viewer, concepts ...ref.Ref) (map[ref.Ref]Concept, error) {
 	names, keys, err := s.keys(ctx, concepts...)
 	if err != nil {
 		return nil, err
