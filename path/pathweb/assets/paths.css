@@ -3,9 +3,9 @@
 .ticks > li { display: flex; align-items: flex-start; gap: .85rem; padding: .5rem 0; scroll-margin-top: 1rem; }
 .ticks > li > div { min-width: 0; padding-top: .15rem; }
 .ticks a { color: inherit; }
-.ticks .number, .next-of .number { margin-right: .15rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ticks .number, .next-of .number { margin-right: .15rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ticks p { margin: .15rem 0 0; font-size: .875rem; }
-.ticks .did > div { color: var(--ink-3); }
+.ticks .did > div { color: var(--ink-2); }
 .tick { flex: none; display: grid; place-items: center; width: 1.625rem; height: 1.625rem; min-height: 0; padding: 0; background: var(--fill-2); border-radius: 50%; color: transparent; }
 .tick .icon { width: 1.125rem; height: 1.125rem; stroke-width: 2.25; }
 button.tick:hover { color: var(--ink-2); }
@@ -19,4 +19,4 @@ span.tick.on { background: var(--fill-2); color: var(--ink-2); }
 .next-of { color: inherit; font-weight: 600; }
 .state.next .said, .state.next > .quiet { margin-top: .5rem; }
 .goals .moves { margin-left: 0; }
-.thing .start { display: -webkit-box; margin-top: .15rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--ink-3); }
+.thing .start { display: -webkit-box; margin-top: .15rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--ink-2); }

@@ -97,20 +97,24 @@ type Link struct {
 	Icon   string // the name of a drawing in icons.svg, as "feed"
 	Order  int    // the entry with the lowest number is first
 	Menu   bool   // the entry is in the menu of the person and not in the main bar
-	Foot   bool   // the entry is at the end of each page and not in the main bar
+	Foot   bool   // the entry is with the rules and the licenses, at the end of the page of a visitor and in the menu of a person
+	New    bool   // the entry is a form for a new thing, and it is in the menu of the button "New"
 	Member bool   // a visitor does not see it
 	Staff  bool   // only a moderator or an owner sees it
 
 	// Also has other addresses that belong to the entry, as "/math". The entry is marked on all pages below them.
 	Also []string
 
-	// Group joins entries that belong together, as "study". Only the first one that the person can see is in the main bar. On the pages of a group, all its entries are at the top as tabs.
+	// Group joins entries that belong together, as "learn". Only the first one that the person can see is in the main bar, with the name and the icon of the group when the shell has them. The page of each entry has all of them at the top as tabs.
 	Group string
 
-	// Top puts the entry beside the picture of the person on a phone, where the bar at the bottom has no room for it. On a wide window it is in the main bar.
+	// Top puts the entry at the top right, as an icon, and not in the main bar.
 	Top bool
 
-	// Count returns the number of new things behind the entry. The shell asks for it on each page that a signed-in person opens, and shows it when it is not 0.
+	// Writes is for an entry whose page is a place to write. On a phone, that page has the button "New" above the main bar.
+	Writes bool
+
+	// Count returns the number of new things behind the entry. The shell asks for it on each page that a signed-in person opens. The entry has a red point when it is not 0, and a screen reader says the number.
 	Count func(r *http.Request) (int, error)
 
 	// Live is the kind of the live signal that says that the number can be another one, as "notify". Then an open page asks for the number again.
@@ -258,7 +262,7 @@ func (u *UI) manifest(w http.ResponseWriter, _ *http.Request) error {
 		Background string  `json:"background_color"`
 		Theme      string  `json:"theme_color"`
 		Icons      []image `json:"icons"`
-	}{"/", u.opt.Name, u.opt.Name, "/", "standalone", "#ffffff", "#ffffff", icons})
+	}{"/", u.opt.Name, u.opt.Name, "/", "standalone", "#f5f5f5", "#f5f5f5", icons})
 	if err != nil {
 		return err
 	}
@@ -453,6 +457,14 @@ func (u *UI) funcs(w *words) template.FuncMap {
 			}
 			return ""
 		},
+		// face gives a person without a picture one of eight colours. It comes from the number of the person, so it stays the same.
+		"face": func(who id.ID) template.HTMLAttr {
+			if who == 0 {
+				return ""
+			}
+			sum := sha256.Sum256([]byte(who.String()))
+			return template.HTMLAttr(fmt.Sprintf(`data-face="%d" `, sum[0]%8)) //nolint:gosec // it is a number
+		},
 		// doc is for the HTML that the package doc made. Nothing else may use it.
 		"doc": func(s string) template.HTML { return template.HTML(s) }, //nolint:gosec // doc escapes all texts of people
 		// editor is the dot for the template "editor": a field for a long text, with a preview.
@@ -503,6 +515,8 @@ type View struct {
 	Nav     []NavItem
 	Tabs    []NavItem // the entries of the group that this page belongs to
 	Menu    []NavItem
+	New     []NavItem // the forms for new things
+	Writes  bool      // this page is a place to write
 	Foot    []NavItem
 	Notice  template.HTML
 	Langs   []Choice
@@ -526,7 +540,7 @@ type Reactor func(r *http.Request, things []Thing) (map[ref.Ref]template.HTML, e
 type NavItem struct {
 	URL, Text, Icon string
 	Here            bool
-	Top             bool // on a phone, the entry is beside the picture of the person
+	Top             bool // the entry is at the top right
 	Rest            bool // on a phone, the entry is in the menu of the person
 	Count           int  // the new things behind it
 	Live            string
@@ -660,16 +674,25 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 	for _, n := range u.nav {
 		item := NavItem{URL: n.URL, Text: n.words[lang].must(n.Word), Icon: n.Icon, Top: n.Top, Here: here(path, n.URL) || slices.ContainsFunc(n.Also, func(also string) bool { return here(path, also) })}
 		switch {
-		case (n.Member || n.Menu) && !v.Viewer.SignedIn() || n.Staff && !v.Viewer.Staff:
+		case (n.Member || n.Menu || n.New) && !v.Viewer.SignedIn() || n.Staff && !v.Viewer.Staff:
+		case n.New:
+			v.New = append(v.New, item)
 		case n.Menu:
 			v.Menu = append(v.Menu, item)
 		case n.Foot:
 			v.Foot = append(v.Foot, item)
 		default:
+			v.Writes = v.Writes || n.Writes && path == n.URL
 			if n.Group != "" {
 				groups[n.Group] = append(groups[n.Group], item)
 				if len(groups[n.Group]) > 1 {
 					continue
+				}
+				if name := "group_" + n.Group; u.words[lang].has(name) {
+					item.Text = u.words[lang].must(name)
+				}
+				if u.hasIcon(n.Group) {
+					item.Icon = n.Group
 				}
 			}
 			if n.Count != nil && v.Viewer.SignedIn() {
@@ -689,7 +712,8 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 		if slices.ContainsFunc(tabs, func(t NavItem) bool { return t.Here }) {
 			first := slices.IndexFunc(v.Nav, func(n NavItem) bool { return n.URL == tabs[0].URL })
 			v.Nav[first].Here = true
-			if len(tabs) > 1 {
+			// A page below an entry, as one book, says itself where it is. So the tabs do not stand above it.
+			if len(tabs) > 1 && slices.ContainsFunc(tabs, func(t NavItem) bool { return t.URL == path }) {
 				v.Tabs = tabs
 			}
 		}

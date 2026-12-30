@@ -109,7 +109,7 @@ func ask(t *testing.T, method, url, body string, head ...string) (answer, string
 	return answer{resp.StatusCode, resp.Header, resp.Cookies()}, string(b)
 }
 
-// The page of a visitor has the links at its end. The links for moderators and the notice depend on who looks.
+// The links to the rules are at the end of the page of a visitor, and in the menu of a person. The links for moderators and the notice depend on who looks.
 func TestLinksAndNotice(t *testing.T) {
 	who := access.Viewer{}
 	u, err := ui.New(ui.Options{People: people, Log: slog.New(slog.DiscardHandler), Notice: func(r *http.Request) (template.HTML, error) {
@@ -136,8 +136,13 @@ func TestLinksAndNotice(t *testing.T) {
 	}{{access.Viewer{}, false}, {access.Viewer{User: 1}, false}, {access.Viewer{User: 1, Staff: true}, true}} {
 		who = c.who
 		_, body := ask(t, "GET", srv.URL+"/notes", "")
-		if _, foot, _ := strings.Cut(body, "<footer"); !strings.Contains(foot, `<a href="/rules">Notes</a>`) {
-			t.Errorf("the end of the page of %+v has no link:\n%s", c.who, foot)
+		from, to := "<footer", "</footer>"
+		if c.who.SignedIn() {
+			from, to = `<details class="menu me">`, "</details>"
+		}
+		_, part, _ := strings.Cut(body, from)
+		if part, _, _ = strings.Cut(part, to); !strings.Contains(part, `<a href="/rules">Notes</a>`) || strings.Count(body, `href="/rules"`) != 1 {
+			t.Errorf("the page of %+v does not have the link one time, in %s:\n%s", c.who, from, body)
 		}
 		if got := strings.Contains(body, `href="/queue"`); got != c.staff {
 			t.Errorf("the link for moderators on the page of %+v is %v", c.who, got)
@@ -313,7 +318,7 @@ func TestAsked(t *testing.T) {
 	}
 }
 
-// The number of new things is beside a link of a signed-in person. On a phone, five links are in the bar, one is at the top, and the others are in the menu.
+// The number of new things is beside a link of a signed-in person. An entry with Top is at the top right. On a phone, five links are in the bar, and the others are in the menu.
 func TestCountsAndPhoneBar(t *testing.T) {
 	who, count := access.Viewer{}, 3
 	u, err := ui.New(ui.Options{People: people, Log: slog.New(slog.DiscardHandler), Live: "/stream"})
@@ -348,14 +353,14 @@ func TestCountsAndPhoneBar(t *testing.T) {
 	}
 	who = access.Viewer{User: 1}
 	_, body = ask(t, "GET", srv.URL+"/notes", "")
-	want(t, body, `<body data-live="/stream">`, `<li class="up"><a href="/news" data-live="news">`, `<a class="up" href="/news" data-live="news">`, `<i aria-hidden="true">3</i><span class="hide">3 new things</span>`, `<li><a href="/p4">`, `<li class="spare"><a href="/p5">`)
+	want(t, body, `<body data-live="/stream">`, `<a href="/news" data-live="news" title="Notes">`, `<b class="badge"><span class="hide">3 new things</span></b>`, `<li><a href="/p4">`, `<li class="spare"><a href="/p5">`)
 	if got := strings.Count(body, `<li class="spare"><a href="/p`); got != 4 {
 		t.Errorf("%d entries for the menu, want two in the bar and two in the menu", got)
 	}
 	count = 120
 	_, body = ask(t, "GET", srv.URL+"/notes", "")
-	want(t, body, `99+</i><span class="hide">120 new things</span>`)
-	if _, body = ask(t, "GET", srv.URL+"/badge?of=/news", ""); body != `<b class="badge"><i aria-hidden="true">99+</i><span class="hide">120 new things</span></b>` {
+	want(t, body, `<b class="badge"><span class="hide">120 new things</span></b>`)
+	if _, body = ask(t, "GET", srv.URL+"/badge?of=/news", ""); body != `<b class="badge"><span class="hide">120 new things</span></b>` {
 		t.Errorf("the number alone is %s", body)
 	}
 	if r, _ := ask(t, "GET", srv.URL+"/badge?of=/p1", ""); r.StatusCode != http.StatusNotFound {
@@ -367,6 +372,50 @@ func TestCountsAndPhoneBar(t *testing.T) {
 	}
 	if _, body = ask(t, "GET", srv.URL+"/badge?of=/news", ""); body != "" {
 		t.Errorf("the number for nothing new is %s", body)
+	}
+}
+
+// A group has one entry in the bar, with the name of the group. The tabs are on the page of each entry and not on the pages below it. The menu "New" is for a signed-in person.
+func TestGroupsAndNew(t *testing.T) {
+	who := access.Viewer{}
+	u, err := ui.New(ui.Options{People: people, Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	web, err := u.Web("note", files(map[string]string{"pages/list.html": `{{define "title"}}{{t "notes"}}{{end}}{{define "main"}}<h1>{{t "notes"}}</h1>{{end}}`}),
+		ui.Link{URL: "/a", Word: "notes", Order: 1, Group: "learn"},
+		ui.Link{URL: "/b", Word: "notes", Order: 2, Group: "learn", Member: true, Writes: true},
+		ui.Link{URL: "/c", Word: "notes", Order: 3},
+		ui.Link{URL: "/b/new", Word: "notes", Order: 4, New: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := httpx.New(httpx.Options{Log: slog.New(slog.DiscardHandler), ErrorPage: u.ErrorPage, Authenticate: func(*http.Request) (access.Viewer, error) { return who, nil }})
+	for _, p := range []string{"/a", "/b", "/b/7", "/c"} {
+		m.Page("GET "+p, func(w http.ResponseWriter, r *http.Request) error { return web.Show(w, r, "list", nil) })
+	}
+	srv := httptest.NewServer(m.Handler())
+	t.Cleanup(srv.Close)
+	const here, tabs, new, writes = `<span>Learn</span></a>`, `class="tabs parts"`, `<a href="/b/new">`, `class="menu new here"`
+	for _, c := range []struct {
+		who       access.Viewer
+		path      string
+		has, hasn []string
+	}{
+		{access.Viewer{}, "/a", []string{here}, []string{tabs, new}},
+		{access.Viewer{User: 1}, "/a", []string{here, tabs, new}, []string{writes}},
+		{access.Viewer{User: 1}, "/b", []string{here, tabs, new, writes}, nil},
+		{access.Viewer{User: 1}, "/b/7", []string{`<a href="/a" aria-current="page">`, here, new}, []string{tabs, writes}},
+		{access.Viewer{User: 1}, "/c", []string{`<a href="/c" aria-current="page">`, here, new}, []string{tabs, writes, `<a href="/a" aria-current`}},
+	} {
+		who = c.who
+		_, body := ask(t, "GET", srv.URL+c.path, "")
+		want(t, body, c.has...)
+		for _, no := range c.hasn {
+			if strings.Contains(body, no) {
+				t.Errorf("the page %s of %+v has %s:\n%s", c.path, c.who, no, body)
+			}
+		}
 	}
 }
 

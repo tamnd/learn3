@@ -17,43 +17,45 @@
 <header class="top">
 <a class="name" href="/">{{.Site}}</a>
 {{if .Nav}}<nav class="bar" aria-label="{{t "main_bar"}}"><ul>
-{{range .Nav}}<li{{if .Top}} class="up"{{else if .Rest}} class="spare"{{end}}><a href="{{.URL}}"{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}<span>{{.Text}}</span>{{template "badge" .Count}}</a></li>
-{{end}}</ul></nav>{{end}}
-{{range .Nav}}{{if .Top}}<a class="up" href="{{.URL}}"{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}<span class="hide">{{.Text}}</span>{{template "badge" .Count}}</a>
-{{end}}{{end}}{{if .Viewer.SignedIn}}<details class="menu me">
+{{range .Nav}}{{if not .Top}}<li{{if .Rest}} class="spare"{{end}}><a href="{{.URL}}"{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}<span>{{.Text}}</span>{{template "badge" .Count}}</a></li>
+{{end}}{{end}}</ul></nav>{{end}}
+{{with .New}}<details class="menu new{{if $.Writes}} here{{end}}"><summary>{{icon "new"}}<span>{{t "new_one"}}</span></summary>
+<ul>
+{{range .}}<li><a href="{{.URL}}">{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>
+{{end}}</ul>
+</details>{{end}}
+{{if .Viewer.SignedIn}}<details class="menu me">
 <summary>{{template "avatar" .Me}}<span class="names"><b>{{.Me.Name}}</b> <span class="quiet">@{{.Me.Handle}}</span></span> <span class="hide">{{t "menu"}}</span></summary>
 <ul>
 {{with .Me.Handle}}<li><a href="/@{{.}}">{{icon "person"}}{{t "profile"}}</a></li>{{end}}
 {{range .Nav}}{{if .Rest}}<li class="spare"><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>
 {{end}}{{end}}{{range .Menu}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>
-{{end}}{{if not .Single}}<li><form method="post" action="{{.SignOut}}"><button>{{icon "leave"}}{{t "sign_out"}}</button></form></li>{{end}}
+{{end}}<li>{{template "look" .}}</li>
+{{if not .Single}}<li><form method="post" action="{{.SignOut}}"><button>{{icon "leave"}}{{t "sign_out"}}</button></form></li>{{end}}
+<li class="facts">{{template "legal" .}}</li>
 </ul>
-</details>{{else}}<a class="enter button" href="{{.SignIn}}">{{t "sign_in"}}</a>{{end}}
+</details>{{end}}
 </header>
+<nav class="ups" aria-label="{{t "top_bar"}}">
+{{range .Nav}}{{if .Top}}<a href="{{.URL}}"{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}} title="{{.Text}}">{{with .Icon}}{{icon .}}{{end}}<span class="hide">{{.Text}}</span>{{template "badge" .Count}}</a>
+{{end}}{{end}}{{if not .Viewer.SignedIn}}<a class="enter button main" href="{{.SignIn}}">{{t "sign_in"}}</a>{{end}}</nav>
 <div class="page">
 <main id="main" tabindex="-1">
 {{.Notice}}
-{{with .Tabs}}<nav class="tabs" aria-label="{{t "tabs"}}"><ul>
+{{with .Tabs}}<nav class="tabs parts" aria-label="{{t "tabs"}}"><ul>
 {{range .}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{.Text}}</a></li>
 {{end}}</ul></nav>{{end}}
+<div class="body">
 {{template "main" .}}
+</div>
 </main>
 </div>
 <div class="side">
 {{block "side" .}}{{end}}
-<footer class="foot">
-<form method="post" action="/look">
-<input type="hidden" name="back" value="{{.Path}}">
-<label>{{t "language"}} <select name="lang">{{$lang := .Lang}}{{range .Langs}}<option value="{{.Value}}" lang="{{.Value}}"{{if eq .Value $lang}} selected{{end}}>{{.Text}}</option>{{end}}</select></label>
-<label>{{t "colours"}} <select name="theme">
-<option value="light"{{if eq .Theme "light"}} selected{{end}}>{{t "light"}}</option>
-<option value="dark"{{if eq .Theme "dark"}} selected{{end}}>{{t "dark"}}</option>
-<option value="auto"{{if eq .Theme "auto"}} selected{{end}}>{{t "auto"}}</option>
-</select></label>
-<button>{{t "use"}}</button>
-</form>
-<p class="facts">{{range .Foot}}<a href="{{.URL}}">{{.Text}}</a> {{end}}<a href="{{asset "math-font.txt"}}">{{t "fonts"}}</a></p>
-</footer>
+{{if not .Viewer.SignedIn}}<footer class="foot">
+{{template "look" .}}
+<p class="facts">{{template "legal" .}}</p>
+</footer>{{end}}
 </div>
 <dialog class="viewer" aria-label="{{t "picture"}}"><form method="dialog"><button class="round" aria-label="{{t "close"}}">{{icon "close"}}</button></form></dialog>
 </body>

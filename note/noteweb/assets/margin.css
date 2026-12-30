@@ -10,25 +10,22 @@
 .margin h2, .margin .scrap { scroll-margin-top: 4.5rem; }
 .scrap > *, .slip > * { margin: 0 0 .5rem; }
 .scrap > :last-child, .slip > :last-child { margin-bottom: 0; }
-:is(.scrap, .slip) blockquote { padding: 0; color: var(--ink-3); background: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+:is(.scrap, .slip) blockquote { padding: 0; color: var(--ink-2); background: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 :is(.scrap, .slip) .text > :last-child { margin-bottom: 0; }
 .does { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; font-size: .8125rem; }
-.does :is(a, button) { min-height: 1.75rem; padding: 0; background: none; color: var(--ink-3); font-size: inherit; font-weight: 400; line-height: 1.75rem; }
+.does :is(a, button) { min-height: 1.75rem; padding: 0; background: none; color: var(--ink-2); font-size: inherit; font-weight: 400; line-height: 1.75rem; }
 .does :is(a, button):hover { color: var(--ink); background: none; text-decoration: none; }
 
 /* What opens at the words. It moves with the page. */
-.slip { position: absolute; inset: auto; z-index: 4; width: min(22rem, 100vw - 2 * var(--gutter)); max-height: 24rem; margin: 0; padding: 1rem; overflow-y: auto; border: 0; border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
-:root[data-theme="dark"] .slip { background: var(--fill); }
+.slip { position: absolute; inset: auto; z-index: 4; width: min(22rem, 100vw - 2 * var(--gutter)); max-height: 24rem; margin: 0; padding: 1rem; overflow-y: auto; border: 0; border-radius: 20px; background: var(--raised); color: var(--ink); box-shadow: var(--float); }
 .slip textarea { min-height: 5.5rem; max-height: 11rem; }
-:root[data-theme="dark"] .slip textarea { background: var(--fill-2); }
 .slip .bad { color: var(--bad); font-size: .8125rem; }
 .slip .row { justify-content: flex-end; }
 .choose { width: auto; padding: .2rem; border-radius: 999px; }
 .choose:popover-open { display: flex; }
 .choose :is(button, .button) { padding: .35rem .8rem; border-radius: 999px; background: none; font-size: .875rem; white-space: nowrap; }
-.choose :is(button, .button):hover { background: var(--fill); }
-:root[data-theme="dark"] .choose :is(button, .button):hover { background: var(--fill-2); }
+.choose :is(button, .button):hover { background: var(--fill-2); }
 .choose > * { margin: 0; }
 .choose .icon { width: 1.125rem; height: 1.125rem; }
-.more button { min-height: 0; padding: 0; background: none; color: var(--ink-3); font-size: inherit; font-weight: 400; line-height: inherit; }
+.more button { min-height: 0; padding: 0; background: none; color: var(--ink-2); font-size: inherit; font-weight: 400; line-height: inherit; }
 .more button:hover { color: var(--ink); background: none; }

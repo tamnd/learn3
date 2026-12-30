@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Changed
+
+- The site has a new frame. The main bar has five areas: Today, Learn, Notes, People and Progress. Search, messages and notifications are at the top right. The button "New" starts a note, a post, a question, an article, a path or a group.
+- The site has a new style. The page is light grey, the content is on white areas, and words are larger. The dark theme has the same rules.
+- On a phone, the main bar has the same five areas, and the pages where people write have the button "New" above it.
+
+### Fixed
+
+- In the dark theme that follows the system, the menus have the right background.
+
 ## 0.7.0 (2026-12-29)
 
 A study circle or a class has a place to work: groups with channels for a chat, a forum, a plan, a shelf and news, and meetings with a calendar file.

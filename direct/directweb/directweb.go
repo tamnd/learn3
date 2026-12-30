@@ -58,7 +58,7 @@ func New(s *direct.Service, u *ui.UI, opt Options) (*Web, error) {
 	}
 	a := &Web{s: s, opt: opt}
 	var err error
-	a.web, err = u.Web("direct", files, ui.Link{URL: Page, Word: "messages", Icon: "messages", Order: 9, Member: true, Top: true, Count: a.count, Live: direct.Kind})
+	a.web, err = u.Web("direct", files, ui.Link{URL: Page, Word: "messages", Icon: "messages", Order: 3, Member: true, Top: true, Count: a.count, Live: direct.Kind})
 	return a, err
 }
 

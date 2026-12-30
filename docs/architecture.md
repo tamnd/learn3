@@ -50,6 +50,10 @@ A feature is a Go type with the method `Name`. Everything else is an optional in
 
 The server writes HTML, and each page works without a script. The package `ui` has the frame of a page, the style, the fonts and the words. A package with pages gives `ui.Web` a folder with three parts: `pages` for the templates, `words` for one TOML file per language, and `assets` for styles, scripts and pictures.
 
+A package says where its pages are with a `ui.Link`. The main bar has the areas of the site, as Today, Learn, Notes, People and Progress. Links with the same `Group` make one entry in the bar, and the page of each of them has all of them at the top as tabs. A link with `Top` is an icon at the top right. A link with `New` is in the menu of the button "New". A program that does not use a feature does not have its links, so the bar is always right.
+
+The variables at the start of `ui/assets/learn3.css` are the whole theme: the colours, the fonts and the widths. A page is grey, and what a person reads or uses is in white areas on it (the class `area`). A page that has no area is one white sheet. No thing has a line around it, only a thing that floats has a shadow, and green always means that a person learned something. Tests in the package `arch` check these rules, the contrast of the colours in the light and in the dark theme, and the size of the style sheets.
+
 The program does not start when a template names a word or a file that does not exist, or when a word is missing in one language. `uitest.Words` finds the words that nothing uses, and the error messages in the code that have no text in a language. `uitest.Browser` opens the pages in a test, sends their forms as a browser without JavaScript does, and checks the labels and headings of each page.
 
 The template `editor` of `ui` is a field for a text with formulas. With a script, it shows below the field how the text will look, and it gets this from the route of `doc/docapi`. Without a script it is an ordinary field. The template `card` shows the title and the address of a thing that a text points to.

@@ -6,7 +6,7 @@
 .flash .text > :first-child { margin-top: 0; }
 .flash .text > :last-child { margin-bottom: 0; }
 .flash .text.book .block { margin: 0; padding: 0; background: none; }
-.flash .asks { margin: 0 0 .35rem; color: var(--ink-3); }
+.flash .asks { margin: 0 0 .35rem; color: var(--ink-2); }
 .flash details { margin-top: 1.75rem; }
 .flash summary { list-style: none; }
 .flash summary::-webkit-details-marker { display: none; }

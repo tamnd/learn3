@@ -4007,11 +4007,13 @@ ui: type Link.Icon string
 ui: type Link.Live string
 ui: type Link.Member bool
 ui: type Link.Menu bool
+ui: type Link.New bool
 ui: type Link.Order int
 ui: type Link.Staff bool
 ui: type Link.Top bool
 ui: type Link.URL string
 ui: type Link.Word string
+ui: type Link.Writes bool
 ui: type NavItem struct
 ui: type NavItem.Count int
 ui: type NavItem.Here bool
@@ -4057,6 +4059,7 @@ ui: type View.Live string
 ui: type View.Me access.Person
 ui: type View.Menu []NavItem
 ui: type View.Nav []NavItem
+ui: type View.New []NavItem
 ui: type View.Notice template.HTML
 ui: type View.Path string
 ui: type View.Problem *Problem
@@ -4067,6 +4070,7 @@ ui: type View.Site string
 ui: type View.Tabs []NavItem
 ui: type View.Theme string
 ui: type View.Viewer access.Viewer
+ui: type View.Writes bool
 ui: type Web struct
 webpush: const MaxBody
 webpush: func (c *Client) Send(ctx context.Context, m Message) error

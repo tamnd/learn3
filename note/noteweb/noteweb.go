@@ -60,7 +60,8 @@ type Options struct {
 
 // New reads the files of the pages.
 func New(s *note.Service, u *ui.UI, opt Options) (*Web, error) {
-	web, err := u.Web("note", files, ui.Link{URL: "/notes", Word: "notes", Icon: "notes", Order: 16, Member: true, Also: []string{"/log"}})
+	web, err := u.Web("note", files, ui.Link{URL: "/notes", Word: "notes", Icon: "notes", Order: 20, Member: true, Writes: true, Also: []string{"/log"}},
+		ui.Link{URL: "/notes/new", Word: "note", Icon: "notes", Order: 81, New: true})
 	if err != nil {
 		return nil, err
 	}

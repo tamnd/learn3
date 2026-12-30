@@ -61,7 +61,7 @@ type Web struct {
 
 // New reads the files of the pages.
 func New(s *blog.Service, u *ui.UI, opt Options) (*Web, error) {
-	web, err := u.Web("blog", files, ui.Link{URL: "/articles", Word: "articles", Icon: "articles", Order: 17})
+	web, err := u.Web("blog", files, ui.Link{URL: "/articles", Word: "articles", Icon: "articles", Order: 33, Group: "people", Writes: true}, ui.Link{URL: "/articles/new", Word: "article", Icon: "articles", Order: 84, New: true})
 	if err != nil {
 		return nil, err
 	}

@@ -48,7 +48,7 @@ func New(s *tag.Service, u *ui.UI, opt Options) (*Web, error) {
 	if opt.Texts == nil {
 		return nil, errs.New(errs.Internal, "tagweb: the options need Texts")
 	}
-	web, err := u.Web("tag", files, ui.Link{URL: "/tags", Word: "tags", Icon: "tags", Order: 20})
+	web, err := u.Web("tag", files, ui.Link{URL: "/tags", Word: "tags", Icon: "tags", Order: 2, Top: true, Group: "find"})
 	if err != nil {
 		return nil, err
 	}

@@ -52,7 +52,7 @@ type Web struct {
 
 // New reads the files of the pages. The number of new things is on each page of the site.
 func New(s *notify.Service, u *ui.UI, opt Options) (*Web, error) {
-	web, err := u.Web("notify", files, ui.Link{URL: notify.URL, Word: "notifications", Icon: "bell", Order: 9, Member: true, Top: true, Live: notify.Signal, Count: func(r *http.Request) (int, error) {
+	web, err := u.Web("notify", files, ui.Link{URL: notify.URL, Word: "notifications", Icon: "bell", Order: 4, Member: true, Top: true, Live: notify.Signal, Count: func(r *http.Request) (int, error) {
 		return s.Visit(r.Context(), access.From(r.Context()), keys(r)...)
 	}})
 	if err != nil {
