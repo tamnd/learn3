@@ -44,7 +44,7 @@ func TestPlanPages(t *testing.T) {
 		kim.Press("Set the days", "first", "soon", "few", "1").Is(422).Sees("Write the day as 2027-03-01")
 		kim.Press("Set the days", "first", time.Now().UTC().Format(time.DateOnly), "few", "1").Is(200).Sees("This week", "Until ")
 		lan.Open(channel).Is(200).Sees("This week", "0 of 2").Misses("Next step", "Give the steps days")
-		lan.Open("/").Sees("Next in your paths", "Determinants", "Topology", "0 of 2")
+		lan.Open("/").Sees("Next in the plan of Topology", "Continue")
 		lan.Open(channel).Press("Mark as done").Is(200).Sees("1 of 2")
 		lan.Open(page).Is(200).Sees("Our plan", "1 of 2")
 		for _, part := range []string{"/edit", "/add", "/days", "/delete"} {

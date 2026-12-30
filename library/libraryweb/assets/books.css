@@ -2,7 +2,6 @@
 .intro { margin-bottom: 1.25rem; }
 .intro > h1 { margin-bottom: .15rem; }
 .intro .tabs { margin-bottom: 0; }
-.onward { color: var(--ink-2); font-weight: 600; font-size: .875rem; }
 .front { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0 1.125rem; }
 .front h1 { margin: .1rem 0 .5rem; }
 .front p { margin-bottom: .35rem; }

@@ -30,7 +30,6 @@ make_one = "Tạo thẻ nhớ"
 offer_text = "Hãy tạo thẻ từ mục này. Thẻ sẽ quay lại vào từng lúc, trước khi bạn quên."
 make = "Tạo các thẻ nhớ này"
 to_cards = "Đến thẻ nhớ của bạn"
-begin = "Xem thẻ nhớ"
 
 [count]
 other = "{0} thẻ nhớ"

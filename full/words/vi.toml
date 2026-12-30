@@ -9,11 +9,61 @@ close_to = "Gần với khái niệm này"
 about_one = "Về {0}"
 nothing_here = "Ở đây chưa có gì."
 today = "Hôm nay"
-today_end = "Hôm nay chỉ có vậy."
-today_done = "Không còn gì đợi bạn. Hôm nay bạn đã xong."
-today_new = "Bạn muốn học gì? Hãy tạo một lộ trình đến mục tiêu, hoặc mở một cuốn sách. Sau đó trang này sẽ cho bạn thấy bước tiếp theo và các thẻ nhớ quay lại."
+today_new = "Bạn muốn học gì?"
+today_new_text = "Hãy mở một cuốn sách, hoặc lập một lộ trình đến mục tiêu. Sau đó trang này cho thấy bước tiếp theo và các thẻ cần ôn lại."
 today_path = "Lộ trình mới"
 today_library = "Đến thư viện"
+today_done = "Hôm nay đã xong"
+what_next = "Tiếp theo là gì?"
+what_next_text = "Hiện không có mục nào chờ bạn. Hãy chọn một cuốn sách mới hoặc lập một lộ trình mới."
+hello = "Xin chào, {0}"
+good_morning = "Chào buổi sáng, {0}"
+good_afternoon = "Chào buổi chiều, {0}"
+good_evening = "Chào buổi tối, {0}"
+in_chapter = "chương {0}"
+part_of = "{0} trên {1}"
+go_on = "Học tiếp"
+read_more = "Đọc thêm"
+choose_another = "Chọn bước khác"
+short_time = "{0} phút"
+why_begun = "Hôm nay bạn đã viết về mục này"
+why_path = "Bước tiếp theo trong lộ trình {0}"
+why_plan = "Bước tiếp theo trong kế hoạch của {0}"
+why_book = "Mục tiếp theo của cuốn sách bạn đang đọc"
+why_list = "Có trong danh sách của bạn, và bạn đã sẵn sàng"
+plan_today = "Kế hoạch hôm nay"
+done_of = "Xong {0} trên {1}"
+time_left = "còn {0} phút"
+is_done = "Đã xong."
+tick = "Đánh dấu đã xong"
+do_cards = "Ôn tập"
+do_tries = "Giải"
+do_read = "Đọc"
+do_open = "Mở"
+read_it = "Đọc"
+remembered = "Nhớ ngay {0} trên {1}"
+right_of = "Đúng {0} trên {1}"
+week = "Tuần này"
+all_days = "Tất cả các ngày"
+week_days = "{0} trên {1} ngày."
+week_paused = "Tuần này bạn tạm nghỉ."
+new_in_head = "Kiến thức mới của bạn"
+look_again = "Hãy xem lại"
+you_wrote = "Bạn đã viết"
+monday = "Thứ Hai"
+tuesday = "Thứ Ba"
+wednesday = "Thứ Tư"
+thursday = "Thứ Năm"
+friday = "Thứ Sáu"
+saturday = "Thứ Bảy"
+sunday = "Chủ Nhật"
+mon = "T2"
+tue = "T3"
+wed = "T4"
+thu = "T5"
+fri = "T6"
+sat = "T7"
+sun = "CN"
 near_step = "Về {0}, trong {1}"
 near_need = "Về {0}, mà bước tiếp theo của bạn trong {1} cần đến"
 near_wrong = "Về {0}, mà bạn đã sai trong một bài tập hoặc một thẻ nhớ"
@@ -25,3 +75,36 @@ near_wrong = "Về {0}, mà bạn đã sai trong một bài tập hoặc một t
 "all goals of a path are from one subject" = "mọi mục tiêu của một lộ trình phải cùng một môn"
 "there is nothing with the name %s" = "không có gì mang tên %s"
 "a goal is a concept, a section or a book" = "mục tiêu là một khái niệm, một mục hoặc một cuốn sách"
+
+[takes]
+other = "{0} phút."
+
+[you_meet]
+other = "Bạn gặp {0} khái niệm mới."
+
+[cards_do]
+other = "Ôn {0} thẻ"
+
+[cards_more]
+other = "Thêm {0} thẻ"
+
+[cards_done]
+other = "Đã ôn {0} thẻ"
+
+[tries_do]
+other = "Giải {0} bài tập"
+
+[tries_more]
+other = "Thêm {0} bài tập"
+
+[tries_done]
+other = "Đã làm {0} bài tập"
+
+[sections_today]
+other = "{0} mục hôm nay"
+
+[weeks_row]
+other = "{0} tuần liên tiếp."
+
+[all_concepts]
+other = "Tất cả {0} khái niệm"

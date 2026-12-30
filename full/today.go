@@ -1,61 +1,577 @@
 package full
 
 import (
+	"cmp"
+	"context"
 	"html/template"
 	"net/http"
+	"slices"
+	"time"
 
+	"github.com/tamnd/learn3/access"
+	"github.com/tamnd/learn3/day"
 	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/library/libraryweb"
+	"github.com/tamnd/learn3/note"
+	"github.com/tamnd/learn3/path"
+	"github.com/tamnd/learn3/practice"
+	"github.com/tamnd/learn3/progress"
+	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/review"
+	"github.com/tamnd/learn3/rhythm"
 	"github.com/tamnd/learn3/ui"
+	"github.com/tamnd/learn3/want"
+	"github.com/tamnd/learn3/want/wantweb"
 )
 
-// waits returns what waits for the viewer in one feature, and whether they use the feature at all. The HTML is empty when nothing waits.
-type waits func(r *http.Request) (template.HTML, bool, error)
+// The page for a day stays short, so that a person can come to its end.
+const (
+	otherSteps  = 5 // behind "Choose another"
+	newConcepts = 9
+	wrongNames  = 3
+	ownToday    = 2 // steps of a path that the person does outside the site
+	dayTries    = 2 // the exercises of one day
+	mostWanted  = 10
+	recentReads = 8 // the sections of the last days that give the exercises
 
-// today is the first page of a person who studies: the meetings of the day, the next steps, the cards that come back and the open exercises. It has an end, and it says when nothing waits.
+	lately = 7 * 24 * time.Hour
+)
+
+// today is the first page of a person who studies. It says what to do now, how long it takes, and what the person got from the last days. It has an end: when the plan is done, it does not ask for more.
 type today struct {
-	web *ui.Web
+	web   *ui.Web
+	books *libraryweb.Web
+	cards func(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+	needs func(ctx context.Context, things []ref.Ref) (map[ref.Ref]wantweb.Ready, error) // nil when nobody knows what a person knows
 
-	// Each of these is nil when the site does not have the feature. A person with a path has their next section there, so reading is for the others.
-	meetings, paths, reading, cards, exercises waits
+	// Each of these is nil when the site does not have the feature.
+	known     *progress.Service
+	exercises *practice.Service
+	deck      *review.Service
+	paths     *path.Service
+	wanted    *want.Service
+	days      *rhythm.Service
+	notes     *note.Service
+	meetings  func(r *http.Request) (template.HTML, bool, error)
 }
 
 func (today) Name() string { return "today" }
 
 func (t today) Routes(m *httpx.Mux) { m.Page("GET /today", t.show, httpx.Member()) }
 
-func (t today) show(w http.ResponseWriter, r *http.Request) error {
-	d := struct {
-		Parts []template.HTML
-		Used  bool
-		Path  bool
-	}{Path: t.paths != nil}
-	add := func(part waits) (bool, error) {
-		if part == nil {
-			return false, nil
-		}
-		h, used, err := part(r)
-		if h != "" {
-			d.Parts = append(d.Parts, h)
-		}
-		d.Used = d.Used || used
-		return h != "", err
+// todayData is what the page shows.
+type todayData struct {
+	Now     time.Time // in the zone of the person
+	Weekday int       // from 0 for Monday
+	Hello   string    // the part of the day, or empty when nobody knows the zone
+
+	First  *choice
+	Others []choice
+	Path   bool          // the site has paths
+	Next   template.HTML // books to begin with, for a person without a next step
+
+	Plan []task
+	Did  int // the tasks that are done
+	Left int // minutes
+
+	Rhythm *rhythm.State
+	Week   []weekday
+
+	Heads []head
+	All   int // the concepts that the person knows something of
+	Wrong []ref.Card
+
+	Meetings template.HTML
+	Once     *note.Note // what the person wrote some time ago
+	About    ref.Card   // the section of it
+}
+
+// Done says that the plan is at its end.
+func (d todayData) Done() bool { return len(d.Plan) > 0 && d.Did == len(d.Plan) }
+
+// choice is a next step with the reason for it.
+type choice struct {
+	libraryweb.Step
+	Why  string // begun, path, book or list
+	Path *path.Path
+}
+
+// task is a line of the plan.
+type task struct {
+	Kind    string // cards, step, tries or own
+	Done    bool
+	N       int // how many cards, sections or exercises
+	More    bool
+	Right   int
+	Minutes int
+	URL     string
+	Name    template.HTML
+	Number  string
+	Under   template.HTML
+	Step    ref.Kind   // of the thing to do, for a step
+	Path    *path.Path // for a step of a path that the person ticks
+}
+
+type weekday struct {
+	Number    int // from 0 for Monday
+	On, Today bool
+}
+
+type head struct {
+	ref.Card
+	Tile int
+}
+
+// place returns the page that shows a path. For the plan of a group, it is the page of the channel.
+func place(p *path.Path) string {
+	if p.Channel != 0 {
+		return path.PlanURL(p.Channel)
 	}
-	if _, err := add(t.meetings); err != nil {
+	return path.URL(p.ID)
+}
+
+func (c choice) PathURL() string { return place(c.Path) }
+
+// PathURL returns the page of the path of a task.
+func (c task) PathURL() string { return place(c.Path) }
+
+// Tick returns the address that ticks the step of a path.
+func (c task) Tick() string { return path.URL(c.Path.ID) + "/tick" }
+
+func (t today) show(w http.ResponseWriter, r *http.Request) error {
+	v := access.From(r.Context())
+	x := daily{today: t, r: r, v: v, now: time.Now()}
+	x.d.Now = x.now.In(v.Location())
+	x.d.Weekday, x.d.Path = (int(x.d.Now.Weekday())+6)%7, t.paths != nil
+	x.start = day.Of(x.d.Now).Start(v.Location())
+	if v.Zone != "" {
+		x.d.Hello = partOfDay(x.d.Now.Hour())
+	}
+	for _, part := range []func() error{x.steps, x.review, x.read, x.try, x.own, x.rhythm, x.heads, x.side} {
+		if err := part(); err != nil {
+			return err
+		}
+	}
+	for _, c := range x.d.Plan {
+		if c.Done {
+			x.d.Did++
+		} else {
+			x.d.Left += c.Minutes
+		}
+	}
+	return t.web.Show(w, r, "today", x.d)
+}
+
+func partOfDay(hour int) string {
+	switch {
+	case hour < 4 || hour >= 18:
+		return "evening"
+	case hour < 12:
+		return "morning"
+	}
+	return "afternoon"
+}
+
+// daily makes the page of one person for one day.
+type daily struct {
+	today
+	r     *http.Request
+	v     access.Viewer
+	now   time.Time
+	start time.Time // of the day
+	d     todayData
+
+	reader libraryweb.Reader
+	done   []progress.Done // the sections that they read, the last one first
+	last   *libraryweb.Step
+	ticks  []task
+}
+
+// steps finds the next step and the other ones. The order of the reasons is the order of the page: what the person began today, their paths, the books that they read, and their list.
+func (x *daily) steps() (err error) {
+	ctx := x.r.Context()
+	if x.reader, err = x.books.Reader(x.r); err != nil {
 		return err
 	}
-	next, err := add(t.paths)
+	if x.known != nil {
+		if x.done, err = x.known.Sections(ctx, x.v); err != nil {
+			return err
+		}
+	}
+	var all []choice // with only what they are from
+	add := func(why string, p *path.Path, things ...ref.Ref) {
+		for _, thing := range things {
+			all = append(all, choice{Step: libraryweb.Step{Of: thing}, Why: why, Path: p})
+		}
+	}
+	begun, err := x.begun(ctx)
 	if err != nil {
 		return err
 	}
-	if !next {
-		if _, err := add(t.reading); err != nil {
+	add("begun", nil, begun...)
+	paths, err := x.ways(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range paths {
+		if p := &paths[i]; p.Next.Ref.Kind != "" {
+			add("path", p, p.Next.Ref)
+		} else {
+			x.ticks = append(x.ticks, task{Kind: "own", Name: template.HTML(template.HTMLEscapeString(p.Next.Note)), Path: p}) //nolint:gosec // it is escaped
+		}
+	}
+	add("book", nil, x.reader.Books()...)
+	if x.wanted != nil {
+		ready, err := x.ready(ctx)
+		if err != nil {
+			return err
+		}
+		add("list", nil, ready...)
+	}
+	var things []ref.Ref
+	for _, c := range all {
+		things = append(things, c.Of)
+	}
+	if len(x.done) > 0 && !x.done[0].At.Before(x.start) {
+		things = append(things, x.done[0].Section)
+	}
+	steps, err := x.reader.Steps(things)
+	if err != nil {
+		return err
+	}
+	found := make(map[ref.Ref]libraryweb.Step, len(steps))
+	for _, s := range steps {
+		found[s.Of] = s
+	}
+	if len(x.done) > 0 {
+		if s, ok := found[x.done[0].Section]; ok {
+			x.last = &s
+		}
+	}
+	var can []choice
+	seen := map[string]bool{}
+	for _, c := range all {
+		s, ok := found[c.Of]
+		// The person did all that the site can see of this step, or the books do not have it, so only a tick ends it.
+		if c.Path != nil && (!ok || s.Done && c.Path.Next.Rule == path.ByHand) {
+			if err := x.byHand(ctx, c.Path); err != nil {
+				return err
+			}
+			continue
+		}
+		if !ok || seen[s.URL] || s.Done && s.Kind == ref.Section {
+			continue
+		}
+		seen[s.URL], c.Step = true, s
+		can = append(can, c)
+	}
+	if len(can) > 0 {
+		x.d.First, x.d.Others = &can[0], can[1:min(len(can), 1+otherSteps)]
+		return nil
+	}
+	x.d.Next, err = x.books.Next(x.r)
+	return err
+}
+
+// ready returns the things on the list of the person that they know enough for.
+func (x *daily) ready(ctx context.Context) (out []ref.Ref, err error) {
+	list, err := x.wanted.List(ctx, x.v)
+	if err != nil {
+		return nil, err
+	}
+	for _, i := range list {
+		if len(out) < mostWanted && i.Object.Kind != "" {
+			out = append(out, i.Object)
+		}
+	}
+	if x.needs == nil || len(out) == 0 {
+		return out, nil
+	}
+	needs, err := x.needs(ctx, out)
+	return slices.DeleteFunc(out, func(thing ref.Ref) bool {
+		n, ok := needs[thing]
+		return ok && !n.Is()
+	}), err
+}
+
+// byHand adds a step of a path that has a thing, and that only the person can say that they did.
+func (x *daily) byHand(ctx context.Context, p *path.Path) error {
+	cards, err := x.cards(ctx, []ref.Ref{p.Next.Ref})
+	c := cards[p.Next.Ref]
+	x.ticks = append(x.ticks, task{Kind: "own", URL: c.URL, Name: template.HTML(template.HTMLEscapeString(c.Heading())), Path: p}) //nolint:gosec // it is escaped
+	return err
+}
+
+// begun returns the sections that the person wrote in today. A site does not store which pages somebody opened, so a mark or a note is how it knows.
+func (x *daily) begun(ctx context.Context) (list []ref.Ref, err error) {
+	if x.notes == nil {
+		return nil, nil
+	}
+	notes, err := x.notes.Notes(ctx, x.v, 0)
+	for _, n := range notes.Notes {
+		if n.Saved.Before(x.start) {
+			break
+		}
+		if n.Place != nil && n.Place.Ref.Kind == ref.Section && n.Kind != note.Understood && !slices.Contains(list, n.Place.Ref) {
+			list = append(list, n.Place.Ref)
+		}
+	}
+	return list, err
+}
+
+// ways returns the paths of the person and the plans of their groups that have a next step. A path with a date comes first.
+func (x *daily) ways(ctx context.Context) ([]path.Path, error) {
+	if x.paths == nil {
+		return nil, nil
+	}
+	list, err := x.paths.Active(ctx, x.v)
+	if err != nil {
+		return nil, err
+	}
+	plans, err := x.paths.Plans(ctx, x.v)
+	list = slices.DeleteFunc(append(list, plans...), func(p path.Path) bool { return p.Next == nil })
+	slices.SortStableFunc(list, func(a, b path.Path) int {
+		return cmp.Compare(cmp.Or(a.Next.Due, "9999"), cmp.Or(b.Next.Due, "9999"))
+	})
+	return list, err
+}
+
+// review adds the cards of the day.
+func (x *daily) review() error {
+	if x.deck == nil {
+		return nil
+	}
+	ctx := x.r.Context()
+	plan, err := x.deck.Plan(ctx, x.v, false)
+	if err != nil {
+		return err
+	}
+	given, err := x.deck.Given(ctx, x.v, x.start, x.now.Add(time.Second))
+	if err != nil {
+		return err
+	}
+	good := map[id.ID]bool{} // each card of today, and whether the person knew it each time
+	for _, g := range given {
+		before, seen := good[g.Card]
+		good[g.Card] = g.Grade > review.Again && (before || !seen)
+	}
+	switch c := (task{Kind: "cards", URL: "/review", More: len(good) > 0}); {
+	case len(plan.Cards) > 0:
+		c.N, c.Minutes = len(plan.Cards), plan.Minutes
+		x.d.Plan = append(x.d.Plan, c)
+	case len(good) > 0:
+		c.N, c.Done = len(good), true
+		for _, ok := range good {
+			if ok {
+				c.Right++
+			}
+		}
+		x.d.Plan = append(x.d.Plan, c)
+	}
+	return nil
+}
+
+// read adds the section of the day: the one that the person read, or the next one.
+func (x *daily) read() error {
+	n := 0
+	for _, d := range x.done {
+		if !d.At.Before(x.start) {
+			n++
+		}
+	}
+	line := func(s libraryweb.Step) task {
+		return task{Kind: "step", N: n, Step: s.Kind, URL: s.URL, Number: s.Number, Name: s.Name.HTML, Under: s.Cover.Title}
+	}
+	switch {
+	case x.last != nil:
+		c := line(*x.last)
+		c.Done = true
+		x.d.Plan = append(x.d.Plan, c)
+	case x.d.First != nil:
+		c := line(x.d.First.Step)
+		c.Minutes = x.d.First.Minutes
+		x.d.Plan = append(x.d.Plan, c)
+	}
+	return nil
+}
+
+// try adds the exercises of the day: the ones that the person began, the ones that were wrong, and the ones for the sections of the last days.
+func (x *daily) try() error {
+	if x.exercises == nil {
+		return nil
+	}
+	ctx := x.r.Context()
+	tries, err := x.exercises.Between(ctx, x.v, x.start, x.now.Add(time.Second))
+	if err != nil {
+		return err
+	}
+	did := map[ref.Ref]practice.Verdict{} // the last one of today
+	for _, a := range tries {
+		did[a.Exercise] = a.Verdict
+	}
+	c := task{Kind: "tries", N: len(did), Done: true, More: len(did) > 0}
+	for _, verdict := range did {
+		if verdict == practice.Right {
+			c.Right++
+		}
+	}
+	if c.N < dayTries {
+		list, err := x.untried(ctx)
+		if err != nil {
+			return err
+		}
+		list = slices.DeleteFunc(list, func(e ref.Ref) bool {
+			_, today := did[e]
+			return today || x.d.First != nil && x.d.First.URL == libraryweb.Item(e)
+		})
+		if list = list[:min(len(list), dayTries-c.N)]; len(list) > 0 {
+			cards, err := x.cards(ctx, list[:1])
+			if err != nil {
+				return err
+			}
+			e := cards[list[0]]
+			c.Done, c.N, c.Minutes = false, len(list), len(list)*tryMinutes
+			c.URL, c.Under = e.URL, template.HTML(template.HTMLEscapeString(e.Heading())) //nolint:gosec // it is escaped
+			if e.Subtitle != "" {
+				c.Under += template.HTML(" · " + template.HTMLEscapeString(e.Subtitle)) //nolint:gosec // it is escaped
+			}
+		}
+	}
+	if c.N > 0 {
+		x.d.Plan = append(x.d.Plan, c)
+	}
+	return nil
+}
+
+// tryMinutes is how long an exercise takes in the plan.
+const tryMinutes = 5
+
+func (x *daily) untried(ctx context.Context) (list []ref.Ref, err error) {
+	for _, find := range []func(context.Context, access.Viewer) ([]practice.Attempt, error){x.exercises.Open, x.exercises.Again} {
+		some, err := find(ctx, x.v)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range some {
+			list = append(list, a.Exercise)
+		}
+	}
+	var read []ref.Ref
+	for _, d := range x.done {
+		if len(read) < recentReads && x.now.Sub(d.At) < lately {
+			read = append(read, d.Section)
+		}
+	}
+	if len(list) < dayTries && len(read) > 0 {
+		some, err := x.reader.Exercises(read)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range some {
+			if !slices.Contains(list, e) {
+				list = append(list, e)
+			}
+		}
+	}
+	// An exercise that the books do not have any more is not there.
+	cards, err := x.cards(ctx, list)
+	return slices.DeleteFunc(list, func(e ref.Ref) bool { return cards[e].URL == "" }), err
+}
+
+// own adds the steps that the person does outside the site.
+func (x *daily) own() error {
+	x.d.Plan = append(x.d.Plan, x.ticks[:min(len(x.ticks), ownToday)]...)
+	return nil
+}
+
+func (x *daily) rhythm() error {
+	if x.days == nil {
+		return nil
+	}
+	s, err := x.days.Get(x.r.Context(), x.v)
+	if err != nil || s.All == 0 {
+		return err
+	}
+	x.d.Rhythm = &s
+	for i := range 7 {
+		here := s.Today.Monday() + day.Day(i)
+		x.d.Week = append(x.d.Week, weekday{i, slices.Contains(s.Days, here), here == s.Today})
+	}
+	return nil
+}
+
+// heads adds the concepts of the last days, and the ones that were wrong.
+func (x *daily) heads() error {
+	if x.known == nil {
+		return nil
+	}
+	ctx, since := x.r.Context(), x.now.Add(-lately)
+	all, err := x.known.All(ctx, x.v)
+	if err != nil {
+		return err
+	}
+	x.d.All = len(all)
+	var refs []ref.Ref
+	tiles := map[ref.Ref]int{}
+	for _, c := range all {
+		if len(refs) < newConcepts && c.Since.After(since) && c.State > progress.Fresh {
+			refs, tiles[c.Ref] = append(refs, c.Ref), int(min(c.State, progress.Known))
+		}
+	}
+	wrong, err := x.wrong(ctx, since)
+	if err != nil {
+		return err
+	}
+	cards, err := x.cards(ctx, append(slices.Clone(refs), wrong...))
+	for _, c := range refs {
+		if card := cards[c]; card.URL != "" {
+			x.d.Heads = append(x.d.Heads, head{card, tiles[c]})
+		}
+	}
+	for _, c := range wrong {
+		if card := cards[c]; card.URL != "" {
+			x.d.Wrong = append(x.d.Wrong, card)
+		}
+	}
+	return err
+}
+
+// wrong returns the concepts whose last result was wrong.
+func (x *daily) wrong(ctx context.Context, since time.Time) (out []ref.Ref, err error) {
+	list, err := x.known.Wrong(ctx, x.v, since)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	facts, err := x.known.Some(ctx, x.v, list...)
+	for _, c := range list {
+		if e := facts[c].Evidence; len(out) < wrongNames && len(e) > 0 && e[len(e)-1].Score == progress.Wrong {
+			out = append(out, c)
+		}
+	}
+	return out, err
+}
+
+// side adds the meetings of the day, and one older sentence of the person. It is another one each day.
+func (x *daily) side() (err error) {
+	if x.meetings != nil {
+		if x.d.Meetings, _, err = x.meetings(x.r); err != nil {
 			return err
 		}
 	}
-	for _, part := range []waits{t.cards, t.exercises} {
-		if _, err := add(part); err != nil {
-			return err
-		}
+	if x.notes == nil {
+		return nil
 	}
-	return t.web.Show(w, r, "today", d)
+	ctx := x.r.Context()
+	old, err := x.notes.Find(ctx, x.v, note.Filter{Kinds: []note.Kind{note.Understood}}, id.At(x.start.Add(-lately)))
+	if err != nil || len(old.Notes) == 0 {
+		return err
+	}
+	x.d.Once = &old.Notes[int(day.Of(x.d.Now))%len(old.Notes)]
+	if p := x.d.Once.Place; p != nil {
+		cards, err := x.cards(ctx, []ref.Ref{p.Ref})
+		x.d.About = cards[p.Ref]
+		return err
+	}
+	return nil
 }

@@ -138,7 +138,7 @@ To make the plan, choose what the group wants to understand, and learn3 finds th
 
 "Give the steps days" on the page "Change the plan" asks for the first day and for the number of steps in a week. Each step gets the last day of its week. You can start with a later step, change the day of one step, or take all days out. The page of the plan then has the part "This week", with the steps for the next seven days and the late steps that you did not do. The days are in UTC.
 
-The page Today shows the next step in the plan of each of your groups, until you finish the plan. It shows 20 plans at most. You can also make your own copy of a plan and change it for yourself.
+The page Today has the next step in the plan of your groups, until you finish the plan. The plan with the nearest day is first, and "Choose another" has the next ones. It looks at 20 plans at most. You can also make your own copy of a plan and change it for yourself.
 
 In a study circle each member can change the plan. In a class the teachers and the assistants can do it, and in a community the owner and the co-owners. The right "Change the plan and the meetings" of the channel changes this. A plan belongs to the group, so it stays when the person who made it leaves. Everybody can read the plan in an open channel of an open group, and a person with an account can also tick its steps.
 

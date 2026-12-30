@@ -93,7 +93,16 @@ A group can have one path for all its members, see [the plan of a group](groups.
 
 ## Today
 
-The page Today has the [meetings](groups.md#meetings) of the next 24 hours, the next step of each path and of the plans of your groups, the cards for now, and the exercises that you began. It ends, and it says when nothing waits for you. There are no points, and nothing counts the days without a gap.
+The page Today says what to do now. It takes the first of these that fits, and "Choose another" has at most five of the others:
+
+1. A section that you marked or wrote about today, and did not read to the end.
+2. The next step of a path, or of the plan of one of your groups. The one with the nearest day is first.
+3. The next section of a book that you read. The last one that you read is first.
+4. A thing on your list "To learn", when you know what it needs.
+
+Under it is the plan for the day: the cards that wait, one section, and at most two exercises. The exercises are first the ones that you began, then the ones that were wrong, then new ones for the sections of the last 7 days. A step of a path in your own words is also there, and you tick it on this page. An exercise counts as 5 minutes. The day begins at 4 in the morning.
+
+When all is done, the page says "Done for today" and does not ask for more. There are no points. The page also shows the days with work in this week, the concepts that are new to you in the last 7 days, the concepts whose last answer was wrong, the [meetings](groups.md#meetings) of the next 24 hours, and one sentence that you wrote before.
 
 ## Near your study
 

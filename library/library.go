@@ -447,6 +447,22 @@ func (s *Service) Items(ctx context.Context, e *Edition, section string) (list [
 	return list, err
 }
 
+// Trains returns the labels of the exercises that train one of some concepts, in the order of the book and at most limit of them.
+func (s *Service) Trains(ctx context.Context, e *Edition, limit int, concepts ...string) (list []string, err error) {
+	if len(concepts) == 0 {
+		return nil, nil
+	}
+	names := make([]string, len(concepts))
+	for i, id := range concepts {
+		names[i] = conceptPrefix + id
+	}
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		list, err = tx.All[string]("SELECT i.label FROM library_item i WHERE i.edition = ? AND EXISTS (SELECT 1 FROM library_use u WHERE u.edition = i.edition AND u.label = i.label AND u.trains = ? AND u.name {{in texts}}) ORDER BY i.place LIMIT ?", e.ID, true, db.List(names), limit)
+		return err
+	})
+	return list, err
+}
+
 // Uses says which exercises train a concept, and which other items name it. Both lists have labels in the order of the book, and each one has at most limit of them.
 func (s *Service) Uses(ctx context.Context, e *Edition, concept string, limit int) (train, name []string, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
