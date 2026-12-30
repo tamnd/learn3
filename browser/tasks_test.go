@@ -133,3 +133,28 @@ func TestErase(t *testing.T) {
 	lan.open("/settings/leave").check().fill("Password", secret).press("Leave").check()
 	s.visitor(t).open("/signin").check()
 }
+
+// A person reads a section to its end. The end changes with no new page.
+func TestSection(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	p := s.enter(t, "kim", "Kim", account.Owner)
+	const section = "/math/L1/01-lines/02-two-lines"
+	p.open(section).check()
+	here := run[float64](p, `(document.querySelector('#read').scrollIntoView(), window.same = 1, scrollY)`)
+	p.touch("Mark as read").sees("Section 1.2 is read", "What did you understand?", "Can you explain these?").check()
+	p.fill("What did you understand?", "Two lines have one point, or none, or all.").touch("Save").sees("Two lines have one point, or none, or all.", "Share")
+	p.touch("Keep it with 2 cards").touch("Make these cards").sees("You have 2 cards from this section").touch("Not yet")
+	run[int](p, `new Promise(done => { const wait = setInterval(() => document.querySelector('#read [name=answer]') || (clearInterval(wait), done(1)), 50) })`)
+	p.check()
+	if now := run[float64](p, `window.same * scrollY`); now < here-50 {
+		t.Errorf("the page was at %v and is at %v", here, now)
+	}
+	p.open(section).sees("you wrote:", "Two lines have one point, or none, or all.").check()
+
+	// A person who only reads gets the tick too. The clock of the page is fast here.
+	p.do(fast())
+	p.open("/math/L1/01-lines/01-equations")
+	run[int](p, `(document.querySelector('#read').scrollIntoView(), 0)`)
+	p.sees("Chapter 1 is finished", "What you wrote in this chapter").check()
+}

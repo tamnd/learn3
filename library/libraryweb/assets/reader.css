@@ -1,9 +1,4 @@
 /* The pages of the books. The text is a little larger than a post, because people read it for a long time. */
-/* The name of the volume and the other language stay at the top while a person reads. */
-.way { position: sticky; top: 0; z-index: 1; margin: 0 calc(-1 * var(--in)) .5rem; padding: .5rem var(--in); background: var(--paper); font-size: .875rem; min-height: 3rem; }
-.way p { margin: 0; }
-.way a { color: var(--ink-2); }
-.way button { min-height: 2rem; padding: .25rem .85rem; font-size: .8125rem; }
 h1.book { margin-bottom: 1.25rem; font-size: 1.75rem; letter-spacing: -.01em; }
 .number { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 h1 .number, h2 .number { font-weight: 400; }
@@ -72,6 +67,8 @@ h2 .ticked { margin-left: .5rem; }
 .toc.small { margin: 0 0 1.5rem; font-size: .875rem; }
 .toc.small .entry-of { padding: .4rem .6rem; color: var(--ink-2); }
 .toc.small .first { color: var(--ink); font-weight: 600; }
+.toc.small :is(.t0, .t1, .t2, .t3) { align-self: center; margin-left: auto; }
+.toc.small .t0 { background: var(--fill-2); }
 .toc.small [aria-current] { background: var(--fill); color: var(--ink); font-weight: 600; }
 /* Concepts next to one, in columns. A concept that the book does not define yet is grey. */
 .terms { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); margin-bottom: 1rem; }
@@ -100,15 +97,12 @@ h2 .ticked { margin-left: .5rem; }
   .map.narrow { display: block; }
 }
 
-.turn { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 3rem 0 1.5rem; }
-.turn a { padding: .75rem 1rem; border-radius: var(--round); background: var(--fill); color: var(--ink); line-height: 1.35; }
-.turn a:hover { background: var(--fill-2); text-decoration: none; }
-.turn .quiet { display: block; font-size: .8125rem; }
-.turn b { font-weight: 600; }
-.turn [rel="next"] { grid-column: 2; text-align: right; }
 .rights { margin: 2rem 0 0; font-size: .8125rem; }
 .rights a { color: inherit; text-decoration: underline; }
-@media (max-width: 30rem) {
-  .turn { grid-template-columns: 1fr; }
-  .turn [rel="next"] { grid-column: 1; }
+
+/* A formula in a line does not break. On a phone, a part with a wide one moves to the side, and the title has its own line. */
+@media (max-width: 43.99rem) {
+  .text.book > :is(p, ol, ul, .block) { overflow: auto hidden; }
+  .row.title:has(> h1.book) { flex-wrap: wrap; }
+  .row.title > h1.book { flex-basis: 100%; }
 }

@@ -9,7 +9,7 @@
 
 {{define "entry"}}<a class="entry-of" href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Number}}<span class="number">{{.}}</span> {{end}}<span>{{.Name.HTML}}</span>{{template "ticked" .}}</a>{{end}}
 
-{{define "ticked"}}{{if .Done}}<span class="ticked">{{icon "check"}}<span class="hide">{{t "you_read"}}</span></span>{{end}}{{end}}
+{{define "ticked"}}{{if .Step}}<i class="t{{.Tile}}"></i>{{if .Done}}<span class="hide">{{t "you_read"}}</span>{{end}}{{else if .Done}}<span class="ticked">{{icon "check"}}<span class="hide">{{t "you_read"}}</span></span>{{end}}{{end}}
 
 {{define "kind"}}{{if eq . "hint"}}{{t "hint"}}{{else if eq . "solution"}}{{t "solution"}}{{else if eq . "answer"}}{{t "answer"}}{{else}}Lean{{end}}{{end}}
 

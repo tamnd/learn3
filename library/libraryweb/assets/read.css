@@ -1,0 +1,69 @@
+/* The page of a section: the bar at the top, the text, and the area at its end. */
+article.area .text.book { font-size: 1.125rem; line-height: 1.667; }
+article.area h1.book { margin-bottom: 1.25rem; }
+@media (min-width: 44rem) { .way ~ .area { --in: 2.25rem; } }
+
+/* The bar goes away when a person scrolls down, and comes back when they scroll up. */
+.way { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; padding: .5rem 0 .75rem; background: var(--page); transition: transform .2s; }
+.way.away:not(:focus-within, :has([open])) { transform: translateY(-105%); }
+.way p { flex: 1; min-width: 0; margin: 0 0 0 .25rem; line-height: 1.3; }
+.way p > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.way p > a { color: var(--ink); font-weight: 600; }
+.way p > .quiet { font-size: .8125rem; }
+.way .left:not(:first-child)::before { content: " · "; }
+.way :is(.round, .round > summary, form > button, .listed > summary) { flex: none; background: var(--paper); }
+.way :is(.round, .round > summary, form > button, .listed > summary):hover { background: var(--fill-2); }
+.way .menu li button { background: none; }
+.way .menu.round { border-radius: 50%; }
+.way .menu.round > summary { justify-content: center; }
+.way .round .icon { width: 1.25rem; height: 1.25rem; }
+.way .share.done { width: auto; padding: 0 .9rem; }
+.way .share.done .hide { position: static; width: auto; height: auto; clip-path: none; }
+.way-line { position: absolute; inset: auto 0 .25rem; height: 3px; border-radius: 3px; background: var(--does); transform: scaleX(0); transform-origin: left; }
+@media (max-width: 43.99rem) {
+  body:has(.way) :is(.name, .ups, .menu.me) { display: none; }
+  .way { margin: 0 calc(-1 * var(--gutter)) .25rem; padding: .5rem var(--gutter) .75rem; }
+  .way-line { inset-inline: var(--gutter); }
+  .way :is(form > button, .listed > summary):has(.word) { width: 2.25rem; padding: 0; }
+  .way .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .body > .way ~ .area { margin-inline: calc(-1 * var(--gutter)); border-radius: 0; }
+  .body > .way + .area { border-radius: 20px 20px 0 0; }
+  article.area .text.book { font-size: 1.0625rem; line-height: 1.647; }
+}
+
+/* The end: the tick, one sentence, the concepts, and what comes next. */
+#read { scroll-margin-top: 4.5rem; }
+#read > * { margin: 0; }
+#read > * + * { margin-top: 1.75rem; }
+#read h2 { margin: 0; font-size: 1.25rem; }
+#read h3 { margin: 0 0 .5rem; font-size: 1.0625rem; }
+.ended { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+.ended > div { flex: 1; }
+.ended p { margin: 0; }
+.ended p button { min-height: 0; padding: 0; margin-left: .5rem; background: none; color: inherit; font-weight: 400; text-decoration: underline; text-underline-offset: .2em; }
+.ended .tiles { flex: none; max-width: 100%; }
+@media (max-width: 43.99rem) { .ended .tiles { flex-basis: 100%; } }
+.tick { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--does); color: var(--paper); }
+.tick .icon { width: 1.625rem; height: 1.625rem; stroke-width: 2.6; }
+.explain ul { margin: 0; padding: 0; list-style: none; }
+.explain li { display: flex; align-items: center; gap: .75rem; min-height: 3rem; }
+.explain li > a { flex: 1; color: var(--ink); }
+.explain form { display: flex; gap: .5rem; }
+.turn { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.turn .button { max-width: 100%; min-height: 2.75rem; padding: .5rem 1.375rem; line-height: 1.35; }
+.turn .before { flex-basis: 100%; color: var(--ink-2); font-size: .875rem; }
+
+/* The page has nothing to show here until there is a note. */
+.area:has(> .margin[hidden]) { margin: 0; padding: 0; }
+.area > .margin { margin: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .now .tick { animation: arrive .35s cubic-bezier(.2, 1.4, .4, 1); }
+  .now .tiles i { animation: arrive .3s backwards; }
+  .now .tiles i:nth-child(2) { animation-delay: .06s; } .now .tiles i:nth-child(3) { animation-delay: .12s; }
+  .now .tiles i:nth-child(4) { animation-delay: .18s; } .now .tiles i:nth-child(5) { animation-delay: .24s; }
+  .now .tiles i:nth-child(6) { animation-delay: .3s; } .now .tiles i:nth-child(n + 7) { animation-delay: .36s; }
+  @keyframes arrive { from { transform: scale(.3); opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { .way { transition: none; } }
+@media print { .way, #read { display: none; } }

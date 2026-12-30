@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/db"
@@ -19,6 +20,15 @@ type Draft struct {
 	Title string `json:"title"`
 	Text  string `json:"text"`
 	Place *Place `json:"place,omitzero"` // what the note is about. Then a note without a title has the one of the place, and the text can be empty
+	Kind  Kind   `json:"kind,omitzero"`  // empty, or "understood" for a note with a place and a short text
+}
+
+// short looks at the size of a note of the kind Understood.
+func (w written) short() error {
+	if n := utf8.RuneCountInString(w.body); n > MaxSentence {
+		return errs.Field("text", "write at most %d characters about what you understood, and this has %d", MaxSentence, n)
+	}
+	return nil
 }
 
 // Create makes a note. A note with a date as its title is the page of that day.
@@ -30,6 +40,20 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (Note, e
 	if err != nil {
 		return Note{}, err
 	}
+	understood := d.Kind == Understood
+	switch {
+	case d.Kind != "" && !understood:
+		return Note{}, errs.Field("kind", "a new note can have the kind understood, or none")
+	case understood && (d.Place == nil || d.Place.Ref.IsZero()):
+		return Note{}, errs.Field("place", "say which section you understood")
+	case understood && strings.TrimSpace(w.body) == "":
+		return Note{}, errs.Field("text", "write what you understood")
+	case understood:
+		if err := w.short(); err != nil {
+			return Note{}, err
+		}
+		d.Title = ""
+	}
 	n := row{ID: s.opt.IDs.Next(), Author: v.User, Kind: Page, Body: w.body, HTML: w.html, HTMLVersion: doc.Version, Version: 1}
 	if d.Place != nil && !d.Place.Ref.IsZero() {
 		thing, err := s.where(ctx, v, *d.Place)
@@ -38,6 +62,9 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (Note, e
 		}
 		if strings.TrimSpace(d.Title) == "" {
 			d.Title, n.Kind = cut(thing, MaxTitle-1), Margin
+			if understood {
+				n.Kind = Understood
+			}
 		}
 		if err := n.put(*d.Place); err != nil {
 			return Note{}, err
@@ -80,8 +107,8 @@ func (s *Service) insert(tx *db.Tx, n row, d *doc.Doc) error {
 
 // base is the name that comes from the title.
 func (n row) base() string {
-	if n.Kind == Margin {
-		return "margin-" + doc.Slug(n.Title)
+	if n.Kind.Placed() {
+		return string(n.Kind) + "-" + doc.Slug(n.Title)
 	}
 	return doc.Slug(n.Title)
 }
@@ -119,7 +146,7 @@ func take(tx *db.Tx, n *row, name string) (bool, error) {
 		return false, err
 	}
 	n.Slug = name
-	if n.Kind != Margin {
+	if !n.Kind.Placed() {
 		n.Kind = Page
 		if day(name) {
 			n.Kind = Log
@@ -205,9 +232,14 @@ func (s *Service) save(ctx context.Context, v access.Viewer, note id.ID, e Save)
 		}
 		if t != base.Title {
 			n.Title = t
-			if n.Kind == Margin {
+			if n.Kind.Placed() {
 				n.Kind = Page
 			}
+		}
+	}
+	if n.Kind == Understood {
+		if err := w.short(); err != nil {
+			return Note{}, false, err
 		}
 	}
 	if e.Pinned != nil {

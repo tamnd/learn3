@@ -512,7 +512,7 @@ func (r *run) clash(e *entry, n *note.Note) error {
 
 // page makes the file of a note. The other names in the old file stay, and its old title is one of them, so the links of other programs still work.
 func page(n *note.Note, old *file) note.File {
-	f := note.File{Title: n.Title, ID: n.ID, Created: n.At, Pinned: n.Pinned, Margin: n.Kind == note.Margin, Place: n.Place, Front: n.Front, Text: n.Text}
+	f := note.File{Title: n.Title, ID: n.ID, Created: n.At, Pinned: n.Pinned, Kind: n.Kind, Place: n.Place, Front: n.Front, Text: n.Text}
 	if old != nil {
 		f.Aliases = old.Aliases
 		if old.title != n.Title && !slices.Contains(f.Aliases, old.title) {

@@ -19,7 +19,8 @@ func TestFileRoundTrip(t *testing.T) {
 		{Title: `A "title": with \ and 'all' # of it`, Text: "x"},
 		{Title: "- [x] {y}", Text: "x", Aliases: []string{"a, b", "c]", `"d"`, "'e", "#f"}},
 		{Title: "Hạng của ma trận", ID: 77, Created: at, Saved: at.Add(time.Hour), Deleted: at.Add(2 * time.Hour), Pinned: true, Text: "x"},
-		{Title: "kernel", Margin: true, Place: &Place{Ref: ref.Ref{Kind: ref.Concept, Key: "math/kernel"}, Quote: "the  map $\\ker f$ is \"small\"\nhere", Before: "so ", After: " \\$5", Lang: "en"}},
+		{Title: "kernel", Kind: Margin, Place: &Place{Ref: ref.Ref{Kind: ref.Concept, Key: "math/kernel"}, Quote: "the  map $\\ker f$ is \"small\"\nhere", Before: "so ", After: " \\$5", Lang: "en"}},
+		{Title: "kernel", Kind: Understood, Place: &Place{Ref: ref.Ref{Kind: ref.Section, Key: "math/L1/01-lines/01-equations"}}, Text: "It keeps sums."},
 		{Title: "Rank", Front: "cssclasses:\n  - wide\n# a comment\nid: 202401011200\nlang: vi\nlink: https://example.com\n", Text: "x"},
 	} {
 		f.Path = "a/b.md"

@@ -57,13 +57,13 @@ func TestReader(t *testing.T) {
 		b.Open("/library").Is(200).Sees("A small book", "Linear algebra", "Lines in the plane", "Text by the learn3 authors, CC0 1.0. Edition 2026.12.27.")
 		b.Click("Lines in the plane Year 1").Is(200).Sees("2 sections", "Before you start", "1 Lines", "Introduction", "1.2 Two lines", "Exercises").Misses("Sections that you read", "Go on")
 		b.Click("Preface").Is(200).Misses("Previous")
-		b.Click("Next Lines").Is(200).Sees("1 Lines", "is the first figure of geometry").Misses("in English")
+		b.Click("Next: Lines").Is(200).Sees("1 Lines", "is the first figure of geometry").Misses("in English")
 		b.Click("line").Is(200).Sees("Definition 1.1 (Line).").Click("Read it in 1.1 The equation ax+by=c").Is(200).Sees("1.1 The equation", "Definition 1.1 (Line).", "(1.1)")
-		b.Click("Next 1.2 Two lines").Is(200).Sees("Theorem 1.2", "Figure 1.1.")
+		b.Click("Next: 1.2 Two lines").Is(200).Sees("Theorem 1.2", "Figure 1.1.")
 		if kind, status := b.Picture("A blue line and an orange line that cross in the middle"); kind != "image/svg+xml" || status != 200 {
 			t.Errorf("the figure is %s with the status %d", kind, status)
 		}
-		b.Click("Previous 1.1 The equation ax+by=c").Is(200)
+		b.Click("Previous: 1.1 The equation ax+by=c").Is(200)
 
 		// The other language, and a section that is only in English.
 		b.Press("Tiếng Việt").Is(200).Sees("Phương trình ax+by=c", "Định nghĩa 1.1 (Đường thẳng).", "Bản dịch này là bản nháp.")

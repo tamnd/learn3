@@ -13,6 +13,7 @@ import (
 	"github.com/tamnd/learn3/library/libraryweb"
 	"github.com/tamnd/learn3/library/pack"
 	"github.com/tamnd/learn3/note"
+	"github.com/tamnd/learn3/note/noteweb"
 	"github.com/tamnd/learn3/practice"
 	"github.com/tamnd/learn3/progress"
 	"github.com/tamnd/learn3/progress/progressweb"
@@ -183,19 +184,63 @@ func asks(content *library.Service) func(r *http.Request, section ref.Ref) ([]re
 	}
 }
 
-// finish joins the end of a section: the person says that they read it, and then they can make cards from it.
-func finish(known *progressweb.Web, cards *reviewweb.Web) func(r *http.Request, section ref.Ref) (template.HTML, error) {
-	return func(r *http.Request, section ref.Ref) (template.HTML, error) {
-		out, err := known.Finish(r, section)
-		if err != nil {
-			return "", err
+// ends has the features that take part at the end of a section. Each one can be nil, but not the first.
+type ends struct {
+	known *progressweb.Web
+	notes *noteweb.Web
+	cards *reviewweb.Web
+}
+
+// finish joins the end of a section: the person says that they read it, writes what they understood, says which concepts they can explain, and can make cards.
+func (x ends) finish(r *http.Request, e libraryweb.End) (top, html template.HTML, err error) {
+	at := progressweb.Ended{Section: e.Section, Number: e.Number, Chapter: e.Chapter, Read: e.Read, All: len(e.Steps), Tiles: e.Tiles, Minutes: e.Minutes}
+	var chapter []ref.Ref
+	for _, s := range e.Steps {
+		at.New += len(s.Concepts)
+	}
+	if at.Whole() {
+		for _, s := range e.Steps {
+			chapter = append(chapter, s.Section)
 		}
-		read, err := known.Finished(r, section)
-		if err != nil || !read[section] {
-			return out, err
+	}
+	html, read, err := x.known.Finish(r, at)
+	if err != nil {
+		return "", "", err
+	}
+	var wrote template.HTML
+	if x.notes != nil {
+		if top, wrote, err = x.notes.Understood(r, e.Section, chapter); err != nil {
+			return "", "", err
 		}
-		more, err := cards.Offer(r, section)
-		return out + more, err
+	}
+	if !read {
+		return top, html, nil
+	}
+	ask, err := x.known.Explain(r, e.Concepts)
+	if err != nil {
+		return "", "", err
+	}
+	html += wrote + ask
+	if x.cards != nil {
+		more, err := x.cards.Offer(r, e.Section)
+		return top, html + more, err
+	}
+	return top, html, nil
+}
+
+// untried says which exercises a person did not solve.
+func untried(exercises *practice.Service) func(r *http.Request, list ...ref.Ref) (map[ref.Ref]bool, error) {
+	return func(r *http.Request, list ...ref.Ref) (map[ref.Ref]bool, error) {
+		v := access.From(r.Context())
+		if !v.SignedIn() {
+			return nil, nil
+		}
+		states, err := exercises.States(r.Context(), v, list...)
+		out := make(map[ref.Ref]bool, len(list))
+		for _, x := range list {
+			out[x] = states[x] != practice.Solved
+		}
+		return out, err
 	}
 }
 

@@ -31,6 +31,8 @@ type margin struct {
 	Page  ref.Ref
 	Write bool   // the page has a text, so the script can make notes on its words
 	Error string // the address of the form to report an error in the text, or empty
+	Ask   string // the address of the form for a question, or empty
+	Card  string // the address that makes a card, or empty
 	Notes []scrap
 }
 
@@ -74,7 +76,7 @@ func (a *Web) Margin(r *http.Request, page ref.Ref, others ...ref.Ref) (template
 		at[thing] = i
 	}
 	slices.SortStableFunc(notes, func(x, y note.Note) int { return at[x.Place.Ref] - at[y.Place.Ref] })
-	d := margin{Page: page, Write: page.Kind == ref.Section, Error: a.opt.Error}
+	d := margin{Page: page, Write: page.Kind == ref.Section, Error: a.opt.Error, Ask: a.opt.Ask, Card: a.opt.Card}
 	for _, n := range notes {
 		d.Notes = append(d.Notes, scrapOf(n, page))
 	}

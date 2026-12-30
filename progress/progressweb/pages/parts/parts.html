@@ -4,10 +4,17 @@
 
 {{define "pills"}}<p class="pills">{{range .}}<a href="{{.URL}}">{{.Title}}</a> {{end}}</p>{{end}}
 
-{{define "finish"}}<form class="finish" id="read" method="post" action="/progress/read">
+{{define "finish"}}<form class="ended" method="post" action="/progress/read"{{if .At.IsZero}}{{with .Minutes}} data-minutes="{{.}}"{{end}}{{end}}>
 <input type="hidden" name="section" value="{{.Section}}"><input type="hidden" name="back" value="{{.Back}}">
-{{if .At.IsZero}}<button>{{icon "check"}}{{t "mark"}}</button>{{else}}<p>{{icon "check"}} {{t "marked"}} <span class="quiet">{{short .At}}</span></p> <button name="undo" value="yes">{{t "undo"}}</button>{{end}}
+{{if .At.IsZero}}<button class="main">{{icon "check"}}{{t "mark"}}</button>{{else}}<span class="tick">{{icon "check"}}</span>
+<div><h2>{{if .Whole}}{{t "chapter_done" .Chapter}}{{else if .Number}}{{t "section_done" .Number}}{{else}}{{t "page_done"}}{{end}}</h2>
+<p class="quiet">{{if .Whole}}{{t "chapter_has" .All .New}}{{else if .Number}}{{t "in_chapter" .Read .All}}{{else}}{{short .At}}{{end}} <button name="undo" value="yes">{{t "undo"}}</button></p></div>
+{{tiles .Tiles}}{{end}}
 </form>{{end}}
+
+{{define "explain"}}{{$d := .}}<div class="explain"><h3>{{t "can_explain"}}</h3>
+<ul>{{range .Concepts}}<li><i class="t{{.Tile}}"></i> <a href="{{.Card.URL}}">{{.Card.Title}}</a> {{if .Said}}<span class="quiet">{{if ge .Said.Score 1.0}}{{t "said_yes"}}{{else}}{{t "said_no"}}{{end}}</span>{{else}}<form method="post" action="/progress/said"><input type="hidden" name="concept" value="{{.Card.Ref}}"><input type="hidden" name="back" value="{{$d.Back}}"><input type="hidden" name="place" value="read"><button name="answer" value="seen">{{t "said_no"}}</button><button name="answer" value="can">{{t "said_yes"}}</button></form>{{end}}</li>
+{{end}}</ul></div>{{end}}
 
 {{define "reason"}}{{$k := printf "%s" .Kind}}{{if eq $k "said"}}{{if ge .Score 1.0}}{{t "you_can"}}{{else}}{{t "you_saw"}}{{end}}{{else}}{{if .Card.URL}}<a href="{{.Card.URL}}">{{.Card.Heading}}</a>{{else}}{{t "gone"}}{{end}}{{if eq $k "card"}} ({{t "card"}}){{end}}: {{if eq $k "read"}}{{t "read"}}{{else if eq $k "peer"}}{{if ge .Score 1.0}}{{t "peer_right"}}{{else if ge .Score 0.75}}{{t "peer_help"}}{{else if ge .Score 0.7}}{{t "peer_gap"}}{{else}}{{t "peer_check"}}{{end}}{{else if ge .Score 1.0}}{{t "right"}}{{else if ge .Score 0.75}}{{if eq $k "card"}}{{t "hardly"}}{{else}}{{t "with_hint"}}{{end}}{{else if ge .Score 0.5}}{{t "in_part"}}{{else}}{{t "wrong"}}{{end}}{{end}}{{end}}
 

@@ -23,7 +23,7 @@
 <ul>
 {{range .Notes}}{{template "scrap" .}}
 {{end}}</ul></section>
-{{if .Write}}<div class="slip choose" popover="manual"><button type="button" class="write-note">{{icon "edit"}}{{t "write_note"}}</button>{{with .Error}}<a class="button tell" href="{{.}}?about={{$.Page}}">{{icon "report"}}{{t "tell"}}</a>{{end}}</div>
+{{if .Write}}<div class="slip choose" popover="manual"><button type="button" class="mark-words">{{icon "marker"}}{{t "mark_it"}}</button><button type="button" class="write-note">{{icon "edit"}}{{t "a_note"}}</button>{{with .Card}}<button type="button" class="make-card" data-to="{{.}}" data-done="{{t "card_made"}}">{{icon "cards"}}<span>{{t "a_card"}}</span></button>{{end}}{{with .Ask}}<a class="button tell" href="{{.}}?about={{$.Page}}">{{icon "questions"}}{{t "ask_it"}}</a>{{end}}{{with .Error}}<a class="button tell" href="{{.}}?about={{$.Page}}" title="{{t "tell"}}">{{icon "report"}}<span class="hide">{{t "tell"}}</span></a>{{end}}</div>
 <form class="slip new-scrap" method="post" action="/notes/margin" autocomplete="off" popover data-lost="{{t "not_saved"}}" data-long="{{t "too_long"}}" data-mark="{{t "a_note"}}">
 <input type="hidden" name="page" value="{{.Page}}">{{range .Fields}}<input type="hidden" name="{{.}}">{{end}}
 <blockquote></blockquote>
@@ -39,3 +39,17 @@
 {{if .HTML}}<div class="text">{{doc .HTML}}</div>{{end}}
 <p class="quiet changed" hidden>{{t "changed"}}</p>
 <div class="does">{{if .Block}}<a class="there" href="#{{.Block}}">{{t "show"}}</a>{{end}}<a href="/notes/{{.ID}}">{{t "open"}}</a><a href="/notes/{{.ID}}/edit">{{t "edit"}}</a><form method="post" action="/notes/{{.ID}}/delete"><button>{{t "remove"}}</button></form></div></li>{{end}}
+
+{{define "wrote"}}<div class="wrote"><a class="quiet" href="#understood">{{t "you_wrote" (date .Mine.Saved)}}</a><div class="text">{{doc .Mine.HTML}}</div></div>{{end}}
+
+{{define "sentence"}}<form method="post" action="/notes/understood"><input type="hidden" name="section" value="{{.Section}}">
+<textarea id="sentence" name="text" rows="2" maxlength="{{.Most}}" placeholder="{{t "own_words"}}" aria-labelledby="understood">{{with .Mine}}{{.Text}}{{end}}</textarea>
+<div class="row"><p class="quiet">{{t "only_me"}}</p><button>{{t "keep_scrap"}}</button></div></form>{{end}}
+
+{{define "understood"}}<div class="understood"><h3 id="understood">{{t "what_understood"}}</h3>
+{{if .Mine}}<div class="text">{{doc .Mine.HTML}}</div>
+<div class="actions tight">{{if .Post}}<a class="button" href="{{.Share}}">{{icon "share"}}{{t "share_it"}}</a>{{end}}<details class="again"><summary class="button">{{t "edit"}}</summary>{{template "sentence" .}}</details></div>
+{{else}}{{template "sentence" .}}{{end}}</div>
+{{with .Others}}<div class="sentences"><h3>{{t "in_this_chapter"}}</h3>
+<ul>{{range .}}<li><a href="{{.Place.URL}}">{{.Place.Title}}</a><div class="text">{{doc .HTML}}</div></li>
+{{end}}</ul></div>{{end}}{{end}}

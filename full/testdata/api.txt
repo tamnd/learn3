@@ -862,6 +862,7 @@ POST /moderation/actions/{id}/appeal takes body text: string
 POST /moderation/actions/{id}/appeal takes path id: string
 POST /moderation/actions/{id}/appeal token reports:write
 POST /notes gives 201 note_Note
+POST /notes takes body kind: string
 POST /notes takes body place.after: string
 POST /notes takes body place.before: string
 POST /notes takes body place.html: string

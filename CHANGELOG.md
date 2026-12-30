@@ -12,11 +12,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The page Progress is new. It shows three numbers with what is new this week, the book that you read now with a square for each section, the days on which you worked, and a list of what you learned on each day.
 - The page Learn is new. It shows the books that you read now, your paths, a list of what you want to learn in your own order, and the books that you learned. The list takes a book, a section, a concept, an exercise, or your own words with an address of the web. Each thing says if you are ready for it, or which book comes first. The new feature `want` does this, and it has an API.
 - The pages of a book, a section, a concept and an exercise have the button "To learn". A book leaves the list when you begin it. When you read a book to the end and practised half of its concepts, its page asks if you learned it.
+- The end of a section is new. It shows how far you are in the chapter, asks what you understood in one sentence, asks which concepts you can explain, and offers cards, an exercise and the next section. The sentence is a note that only you see, and it is at the top of the section when you come back. At the end of a chapter you see all sentences that you wrote in it.
+- A section has a bar with the way back to the book, the minutes that are left and a button to share the page. It goes away when you scroll down.
+- When you select words in a section, you can mark them with one touch, write a note, make a card of a definition or a theorem, or ask a question that begins with these words.
 - You can choose on how many days in a week you want to work, and make a pause that does not break your weeks in a row. The new feature `rhythm` does this. A site with a list of features in its settings gets it when you add `rhythm` to the list.
 - The account has a time zone. The browser gives it once, and a person can change it in the settings.
 
 ### Changed
 
+- A section counts as read when you reach its end and the page was open for a quarter of its minutes. The button does the same, and "Undo" takes it back.
 - The concepts that you know are now on the page `/progress/concepts`.
 - The count of the sections of a book has only the sections with a number. The introduction of a chapter, the exercises and the notes do not count, so a person can finish a book by reading it.
 - The site has a new frame. The main bar has five areas: Today, Learn, Notes, People and Progress. Search, messages and notifications are at the top right. The button "New" starts a note, a post, a question, an article, a path or a group.
@@ -25,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Fixed
 
+- On a phone, a wide formula in a line is no longer cut. The part with it moves to the side.
 - In the dark theme that follows the system, the menus have the right background.
 
 ## 0.7.0 (2026-12-29)

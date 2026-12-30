@@ -763,7 +763,7 @@ func New(opt Options) (*Site, error) {
 		o := noteweb.Options{URL: opt.URL, Post: newPost, Article: newArticle, Opened: opened, Report: report}
 		if has("discuss") {
 			if content != nil {
-				o.Error = "/questions/errors/new"
+				o.Error, o.Ask = "/questions/errors/new", "/threads/new"
 			}
 			o.Comments = func(r *http.Request, note ref.Ref, secret string) (template.HTML, error) {
 				return discussWeb.Comments(r, note, secret)
@@ -771,6 +771,9 @@ func New(opt Options) (*Site, error) {
 		}
 		if shared != nil {
 			o.Shelves = func(r *http.Request, note ref.Ref) (template.HTML, error) { return shelfWeb.Of(r, note) }
+		}
+		if deck != nil {
+			o.Card = "/review/cards"
 		}
 		if noteWeb, err = noteweb.New(notes, shell, o); err != nil {
 			return nil, err
@@ -956,7 +959,7 @@ func New(opt Options) (*Site, error) {
 			if err != nil {
 				return nil, err
 			}
-			on.Practice, on.Tries, day.exercises = practiceWeb.Work, practiceWeb.Tries, practiceWeb.Today
+			on.Practice, on.Tries, on.Untried, day.exercises = practiceWeb.Work, practiceWeb.Tries, untried(exercises), practiceWeb.Today
 			features = append(features, exercises, practiceapi.New(exercises), practiceWeb)
 		}
 		if has("progress") {
@@ -976,11 +979,8 @@ func New(opt Options) (*Site, error) {
 			if err != nil {
 				return nil, err
 			}
-			on.Finish, on.Finished, on.State, day.reading = progressWeb.Finish, progressWeb.Finished, progressWeb.State, progressWeb.Today
+			on.Finish, on.Finished, on.State, day.reading = ends{progressWeb, noteWeb, deckWeb}.finish, progressWeb.Finished, progressWeb.State, progressWeb.Today
 			on.Tiles, on.Learner = tiles(known), learner(known)
-			if deckWeb != nil {
-				on.Finish = finish(progressWeb, deckWeb)
-			}
 			features = append(features, known, progressapi.New(known), progressWeb)
 		}
 		if wanted != nil {

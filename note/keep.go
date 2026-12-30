@@ -172,7 +172,7 @@ func (s *Service) Zip(ctx context.Context, v access.Viewer, w io.Writer) error {
 // file returns the file of a note.
 func (s *Service) file(n row, path string, names []string) File {
 	d, _ := doc.Parse(n.Body, s.profile)
-	f := File{Path: path, Title: n.Title, ID: n.ID, Created: n.at(), Saved: n.Saved.Time(), Deleted: n.Deleted, Pinned: n.Pinned, Margin: n.Kind == Margin, Tags: d.Tags(), Place: n.place(), Front: n.Front, Text: n.Body}
+	f := File{Path: path, Title: n.Title, ID: n.ID, Created: n.at(), Saved: n.Saved.Time(), Deleted: n.Deleted, Pinned: n.Pinned, Kind: n.Kind.ofFile(), Tags: d.Tags(), Place: n.place(), Front: n.Front, Text: n.Body}
 	for _, name := range names {
 		if name != n.Slug {
 			f.Aliases = append(f.Aliases, name)

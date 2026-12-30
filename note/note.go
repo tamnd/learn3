@@ -109,7 +109,13 @@ const (
 
 	// Margin is a note on a place that has its title from the place. A person who gives it a title makes it a Page. Its name starts with "margin-", so [[rank]] still leads to the concept.
 	Margin Kind = "margin"
+
+	// Understood is what a person understood of a section, in one or two sentences. It has its title from the section, as a Margin does.
+	Understood Kind = "understood"
 )
+
+// Placed says whether a note has its title from its place.
+func (k Kind) Placed() bool { return k == Margin || k == Understood }
 
 // Note is a note as its author sees it. A list has no Text and no HTML.
 type Note struct {
@@ -182,6 +188,9 @@ const (
 	MaxText = 100_000
 	// MaxTitle is the largest number of characters in a title.
 	MaxTitle = 200
+
+	// MaxSentence is the largest number of characters in a note of the kind Understood.
+	MaxSentence = 500
 
 	startLength = 200
 	titleLength = 80 // of a title that comes from the text

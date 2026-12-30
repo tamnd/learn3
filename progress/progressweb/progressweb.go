@@ -430,7 +430,11 @@ func (a *Web) said(w http.ResponseWriter, r *http.Request) error {
 	if err := a.s.Say(r.Context(), viewer(r), concept, progress.Answer(f.Get("answer"))); err != nil {
 		return err
 	}
-	back(w, r, f.Get("back"), "#state")
+	place := "#state"
+	if f.Get("place") == "read" { // the question at the end of a section
+		place = "#read"
+	}
+	back(w, r, f.Get("back"), place)
 	return nil
 }
 
@@ -448,25 +452,6 @@ func (a *Web) remove(w http.ResponseWriter, r *http.Request) error {
 	}
 	back(w, r, f.Get("back"), "#state")
 	return nil
-}
-
-type finish struct {
-	Section ref.Ref
-	Back    string
-	At      time.Time // zero when the person did not read it
-}
-
-// Finish returns the end of a section, where the viewer says that they read it. For a visitor the result is empty.
-func (a *Web) Finish(r *http.Request, section ref.Ref) (template.HTML, error) {
-	v := viewer(r)
-	if !v.SignedIn() {
-		return "", nil
-	}
-	read, err := a.s.WhenRead(r.Context(), v, section)
-	if err != nil {
-		return "", err
-	}
-	return a.web.Part(r, "finish", finish{section, r.URL.Path, read[section]})
 }
 
 // Finished says which sections the viewer read.

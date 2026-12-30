@@ -29,3 +29,22 @@
 .choose .icon { width: 1.125rem; height: 1.125rem; }
 .more button { min-height: 0; padding: 0; background: none; color: var(--ink-2); font-size: inherit; font-weight: 400; line-height: inherit; }
 .more button:hover { color: var(--ink); background: none; }
+
+/* One sentence about what the person understood: at the end of a section, and above the text when they come back. */
+.wrote { margin: 0 0 1.25rem; padding: .75rem 1rem; border-radius: var(--round); background: var(--fill); font-size: 1rem; }
+.wrote .quiet { display: block; font-size: .8125rem; }
+.understood { padding: 1rem 1.125rem; border-radius: var(--round); background: var(--fill); }
+.understood .text { margin-bottom: .75rem; font-size: 1.0625rem; }
+.understood .text > *, .wrote p, .sentences .text > * { margin: 0; }
+.understood textarea { min-height: 4.5rem; background: var(--paper); }
+.understood form .row { margin-top: .625rem; }
+.understood .row p { margin: 0; }
+.understood :is(button, .button) { background: var(--fill-2); }
+.understood .actions { align-items: flex-start; }
+.again > summary { list-style: none; }
+.again > summary::-webkit-details-marker { display: none; }
+.again[open] { flex-basis: 100%; }
+.again[open] > summary { display: none; }
+.sentences ul { margin: 0; padding: 0; list-style: none; }
+.sentences li { padding: .5rem 0; }
+.sentences li > a { color: var(--ink-2); font-size: .875rem; }

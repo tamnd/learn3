@@ -1,24 +1,36 @@
-{{define "head"}}{{template "reader"}}{{end}}
+{{define "head"}}{{template "reader"}}<link rel="stylesheet" href="{{asset "read.css"}}">{{end}}
 {{define "title"}}{{with .Data.Number}}{{.}} {{end}}{{.Data.Name.Plain}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<div class="row way"><p><a href="{{$d.Volume.URL}}">{{$d.Volume.Number}} {{$d.Volume.Name.HTML}}</a></p>
-{{if $d.Other}}<form class="langs" method="post" action="/look"><input type="hidden" name="back" value="{{.Path}}">{{range $o := $d.Other}}{{range $.Langs}}{{if eq .Value $o}}<button name="lang" value="{{.Value}}" lang="{{.Value}}">{{.Text}}</button>{{end}}{{end}}{{end}}</form>{{end}}{{$d.Want}}</div>
-<article>
+<div class="way">
+<a class="button round" href="{{$d.Volume.URL}}" title="{{t "to_book"}}">{{icon "back"}}<span class="hide">{{t "to_book"}}</span></a>
+<p><a href="{{$d.Volume.URL}}">{{$d.Volume.Name.HTML}}</a><span class="quiet">{{with $d.Chapter.Number}}<span>{{t "chapter_n" .}}</span>{{end}}{{with $d.Minutes}}<span class="left" data-minutes="{{.}}" data-one="{{t "left" 1}}" data-more="{{t "left" 0}}">{{t "left" .}}</span>{{end}}</span></p>
+{{$d.Want}}
+<button type="button" class="round share" data-copied="{{t "copied"}}" title="{{t "share_page"}}" hidden>{{icon "share"}}<span class="hide">{{t "share_page"}}</span></button>
+{{if $d.Other}}<details class="menu round"><summary title="{{t "page_menu"}}">{{icon "more"}}<span class="hide">{{t "page_menu"}}</span></summary>
+<ul><li><form method="post" action="/look"><input type="hidden" name="back" value="{{.Path}}">{{range $o := $d.Other}}{{range $.Langs}}{{if eq .Value $o}}<button name="lang" value="{{.Value}}" lang="{{.Value}}">{{.Text}}</button>{{end}}{{end}}{{end}}</form></li></ul></details>{{end}}
+<i class="way-line"></i></div>
+<article class="area">
 <h1 class="book">{{with $d.Number}}<span class="number">{{.}}</span> {{end}}{{$d.Name.HTML}}</h1>
+{{$d.Top}}
 {{if ne $d.In .Lang}}<p class="quiet">{{t "no_translation"}}</p>{{else if $d.Draft}}<p class="quiet">{{t "draft"}}</p>{{end}}
 <div class="text book" lang="{{$d.In}}">
 {{$d.Text}}
 </div>
 </article>
+<section class="area" id="read" aria-label="{{t "end_of"}}">
 {{$d.Finish}}
-{{$d.Notes}}
-{{$d.Questions}}
-{{if or $d.Prev $d.Next}}<nav class="turn" aria-label="{{t "turn"}}">
-{{with $d.Prev}}<a rel="prev" href="{{.URL}}"><span class="quiet">{{t "previous"}}</span> <b>{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</b></a>{{end}}
-{{with $d.Next}}<a rel="next" href="{{.URL}}"><span class="quiet">{{t "next"}}</span> <b>{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</b></a>{{end}}
+{{if or $d.Prev $d.Next $d.Try}}<nav class="turn" aria-label="{{t "turn"}}">
+{{with $d.Try}}<a class="button main" href="{{.}}">{{t "try_one"}}</a>{{end}}
+{{with $d.Next}}<a class="button{{if not $d.Try}} main{{end}}" rel="next" href="{{.URL}}"><span>{{t "next"}}: {{with .Number}}{{.}} {{end}}{{.Name.HTML}}</span></a>{{end}}
+{{with $d.Prev}}<a class="before" rel="prev" href="{{.URL}}">{{t "previous"}}: {{with .Number}}{{.}} {{end}}{{.Name.HTML}}</a>{{end}}
 </nav>{{end}}
+</section>
+{{with $d.Notes}}<div class="area">{{.}}</div>{{end}}
+<div class="area">
+{{$d.Questions}}
 {{$d.Errors}}
 {{template "rights" $d.Rights}}
+</div>
 {{end}}
 {{define "side"}}{{with .Data.Chapter}}<nav class="contents" aria-label="{{t "chapter"}}">
 <ul class="toc small">
