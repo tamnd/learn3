@@ -99,12 +99,13 @@ func (s *Service) EndToken(ctx context.Context, person, token id.ID) error {
 func (s *Service) OpenToken(ctx context.Context, secret string) (v access.Viewer, err error) {
 	type row struct {
 		Token, Person id.ID
-		Lang, Scopes  string
+		Lang, Zone    string
+		Scopes        string
 		Seen          time.Time
 	}
 	var r row
 	err = s.view(ctx, &v, func(tx *db.Tx) error {
-		list, err := tx.All[row]("SELECT t.id AS token, u.id AS person, u.lang, t.scopes, t.seen FROM account_token t JOIN account_user u ON u.id = t.person WHERE t.hash = ? AND t.ends > ? AND "+visible, tokenHash(secret), s.now())
+		list, err := tx.All[row]("SELECT t.id AS token, u.id AS person, u.lang, u.zone, t.scopes, t.seen FROM account_token t JOIN account_user u ON u.id = t.person WHERE t.hash = ? AND t.ends > ? AND "+visible, tokenHash(secret), s.now())
 		if err != nil {
 			return err
 		}
@@ -112,7 +113,7 @@ func (s *Service) OpenToken(ctx context.Context, secret string) (v access.Viewer
 			return errs.New(errs.SignIn, "this token is wrong or too old")
 		}
 		r = list[0]
-		v = access.Viewer{User: r.Person, Token: true, Scopes: strings.Fields(r.Scopes), Lang: r.Lang}
+		v = access.Viewer{User: r.Person, Token: true, Scopes: strings.Fields(r.Scopes), Lang: r.Lang, Zone: r.Zone}
 		v.Spaces, err = circles(tx, r.Person)
 		return err
 	})

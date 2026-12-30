@@ -6,6 +6,7 @@ package access
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/id"
@@ -45,9 +46,27 @@ type Viewer struct {
 
 	Session id.ID  // the session on the site, zero for a token and for a visitor
 	Lang    string // the language that the person chose, empty when they did not
+	Zone    string // the time zone of the person, as Asia/Ho_Chi_Minh, empty when nobody gave it
 
 	Token  bool     // the request came with an API token
 	Scopes []string // what the token allows, as "notes:read"
+}
+
+// Zone reports whether a time zone has this name. The empty name is right, because a person can have no zone. The name Local is the zone of the server, and no person means that.
+func Zone(name string) bool {
+	if name == "Local" || len(name) > 64 {
+		return false
+	}
+	_, err := time.LoadLocation(name)
+	return err == nil
+}
+
+// Location returns the time zone of the person, or UTC.
+func (v Viewer) Location() *time.Location {
+	if where, err := time.LoadLocation(v.Zone); err == nil {
+		return where
+	}
+	return time.UTC
 }
 
 // SignedIn reports whether the viewer has an account.

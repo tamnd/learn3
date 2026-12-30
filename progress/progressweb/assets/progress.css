@@ -1,0 +1,22 @@
+/* The page with what a person learned. */
+.numbers { display: grid; grid: auto / auto-flow 1fr; gap: .625rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.numbers a { display: block; height: 100%; padding: 1rem .875rem; border-radius: 20px; background: var(--paper); color: var(--ink); line-height: 1.35; }
+.numbers a:hover { text-decoration: none; background: var(--fill); }
+.numbers b { display: block; font-size: 1.75rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.numbers span { display: block; font-size: .875rem; font-weight: 600; }
+.numbers .quiet { font-weight: 400; }
+.diary { scroll-margin-top: 1rem; }
+.diary .one-day { display: grid; grid-template-columns: 3rem 1fr; }
+.diary .one-day + .one-day { margin-top: 1.25rem; }
+.diary h3 { margin: 0; color: var(--ink-2); font-size: .9375rem; line-height: 1.5; font-weight: 400; }
+.diary .one-day p, .diary .told { margin: 0 0 .25rem; }
+.diary .one-day p > a { color: var(--ink); font-weight: 600; }
+.diary .one-day .quiet a { color: inherit; font-weight: 400; }
+.diary .wrote .quiet { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.alone { margin: 1.25rem 0; text-align: center; }
+@media (min-width: 44rem) {
+  .numbers { gap: 1rem; }
+  .numbers a { padding: 1.25rem 1.5rem; }
+  .numbers b { font-size: 2.125rem; }
+  .diary .one-day { grid-template-columns: 4.5rem 1fr; }
+}

@@ -353,7 +353,7 @@ func TestCountsAndPhoneBar(t *testing.T) {
 	}
 	who = access.Viewer{User: 1}
 	_, body = ask(t, "GET", srv.URL+"/notes", "")
-	want(t, body, `<body data-live="/stream">`, `<a href="/news" data-live="news" title="Notes">`, `<b class="badge"><span class="hide">3 new things</span></b>`, `<li><a href="/p4">`, `<li class="spare"><a href="/p5">`)
+	want(t, body, `<body data-live="/stream" data-asks-zone>`, `<a href="/news" data-live="news" title="Notes">`, `<b class="badge"><span class="hide">3 new things</span></b>`, `<li><a href="/p4">`, `<li class="spare"><a href="/p5">`)
 	if got := strings.Count(body, `<li class="spare"><a href="/p`); got != 4 {
 		t.Errorf("%d entries for the menu, want two in the bar and two in the menu", got)
 	}

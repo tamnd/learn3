@@ -26,6 +26,7 @@ func TestCheckParts(t *testing.T) {
 		"account,blog,list":               "list needs post",
 		"account,practice":                "practice needs library",
 		"account,progress":                "progress needs library",
+		"account,rhythm":                  "rhythm needs progress",
 		"account,chat":                    "chat needs group",
 		"account,group,meet":              "meet needs group and path",
 		"account,library,path,group,meet": "",

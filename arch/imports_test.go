@@ -16,10 +16,10 @@ import (
 const module = "github.com/tamnd/learn3"
 
 // kernel has the packages under every feature.
-var kernel = []string{"id", "ref", "errs", "access", "db", "event", "job", "pace", "once", "live", "blob", "doc", "archive", "httpx", "cover", "ui", "mail", "webpush"}
+var kernel = []string{"id", "ref", "errs", "access", "db", "event", "job", "pace", "once", "live", "blob", "doc", "archive", "httpx", "day", "cover", "ui", "mail", "webpush"}
 
 // features has one entry for each product.
-var features = []string{"account", "post", "react", "list", "tag", "moderate", "library", "note", "blog", "path", "practice", "progress", "review", "discuss", "search", "notify", "group", "chat", "direct", "shelf", "meet"}
+var features = []string{"account", "post", "react", "list", "tag", "moderate", "library", "note", "blog", "path", "practice", "progress", "rhythm", "review", "discuss", "search", "notify", "group", "chat", "direct", "shelf", "meet"}
 
 // outside has the kernel packages and the standard packages that a service must not import, because they belong to HTTP and pages.
 var outside = []string{module + "/httpx", module + "/ui", "net/http", "html/template"}

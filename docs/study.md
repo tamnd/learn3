@@ -38,6 +38,20 @@ The schedule is FSRS-6 with its usual weights. A card comes back when the chance
 
 `learn3 review` shows the same cards in the terminal. [Run learn3](run.md) has the command.
 
+## The page Progress
+
+The page "What you know" has the concepts that you met, the sections that you read and the exercises that you tried, each with what is new this week. Under it is the book that you read now, with one square for each section. The list "Learned" says for each day of a week what you read, which concepts were new, how many exercises and cards you did, and what you wrote. Nobody else can see this page.
+
+## Days of work
+
+A day counts when you read a section, try an exercise, answer five cards, or write a note of 100 characters. More work on the same day changes nothing, so a short day is as good as a long one.
+
+You choose on how many days in a week you want to work, from 2 to 7. The first value is 3. When you reach this number in two weeks or more without a gap, the page shows how many weeks in a row it is. The week that runs now can only add to the number. After a week that you missed, the page shows how many weeks with work you had in total.
+
+You can make a pause of up to 12 weeks, and also later for a holiday that is over. A pause does not break the weeks in a row.
+
+A day begins at 4 in the morning in your time zone, so work after midnight belongs to the evening before. The browser gives the time zone the first time that you sign in, and you can change it in the settings. The days that already counted stay as they are.
+
 ## Paths
 
 A path leads to a goal in steps. You choose a concept, a section or a book, and learn3 takes everything that the goal needs, in the order of the books. It leaves out what you know already. A short check asks at most 20 questions and makes the path shorter. You can also make a path by hand, change the steps, and share it. Another person can read a shared path and make a copy, and they do not see what you did.
@@ -48,7 +62,7 @@ A group can have one path for all its members, see [the plan of a group](groups.
 
 ## Today
 
-The page Today has the [meetings](groups.md#meetings) of the next 24 hours, the next step of each path and of the plans of your groups, the cards for now, and the exercises that you began. It ends, and it says when nothing waits for you. There are no streaks and no points.
+The page Today has the [meetings](groups.md#meetings) of the next 24 hours, the next step of each path and of the plans of your groups, the cards for now, and the exercises that you began. It ends, and it says when nothing waits for you. There are no points, and nothing counts the days without a gap.
 
 ## Near your study
 

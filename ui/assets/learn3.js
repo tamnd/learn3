@@ -34,6 +34,11 @@ for (const b of document.querySelectorAll("button[data-copy]")) {
   };
 }
 
+// A day of a person begins on their own clock, so the site needs their time zone once. They can change it in the settings.
+const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+if (timeZone && "asksZone" in document.body.dataset) fetch("/look", { method: "POST", body: new URLSearchParams({ zone: timeZone }), redirect: "manual" }).catch(() => {});
+document.getElementById("zones")?.append(...(Intl.supportedValuesOf?.("timeZone") ?? []).map((value) => Object.assign(document.createElement("option"), { value })));
+
 // The language and the colours change at once, so the button is not necessary.
 const look = document.querySelector("form.look");
 if (look) {

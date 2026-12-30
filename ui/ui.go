@@ -63,6 +63,9 @@ type Options struct {
 	// SaveLang keeps the language that a person chose. Without it, the language is only in a cookie.
 	SaveLang func(ctx context.Context, person id.ID, lang string) error
 
+	// SaveZone keeps the time zone of a person who has none. The browser gives it. Without it, only the person can give it.
+	SaveZone func(ctx context.Context, person id.ID, zone string) error
+
 	// SignIn is the address of the page to sign in, "/signin" when empty. A visitor who opens a page for members goes there.
 	SignIn string
 
@@ -820,7 +823,7 @@ func theme(r *http.Request) string {
 	return "light"
 }
 
-// look keeps the language and the colours of a browser.
+// look keeps the language, the time zone and the colours of a browser.
 func (u *UI) look(w http.ResponseWriter, r *http.Request) error {
 	if err := r.ParseForm(); err != nil {
 		return errs.Wrap(errs.Invalid, err, "this form is broken")
@@ -832,6 +835,14 @@ func (u *UI) look(w http.ResponseWriter, r *http.Request) error {
 		keep("lang", l)
 		if v := access.From(r.Context()); v.SignedIn() && u.opt.SaveLang != nil {
 			if err := u.opt.SaveLang(r.Context(), v.User, l); err != nil {
+				return err
+			}
+		}
+	}
+	if z := r.PostForm.Get("zone"); z != "" && u.opt.SaveZone != nil {
+		// A person who travels keeps the zone that they have, because the days of their work would change with it.
+		if v := access.From(r.Context()); v.SignedIn() && v.Zone == "" {
+			if err := u.opt.SaveZone(r.Context(), v.User, z); err != nil {
 				return err
 			}
 		}

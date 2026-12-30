@@ -1,19 +1,37 @@
-{{define "title"}}{{t "progress"}}{{end}}
+{{define "head"}}<link rel="stylesheet" href="{{asset "progress.css"}}">{{end}}
+{{define "title"}}{{t "title"}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<h1>{{t "progress"}}</h1>
-{{with $d.Books}}<h2>{{t "books"}}</h2>
-<ul class="rows">
-{{range .}}<li><a class="thing" href="{{.Card.URL}}"><b>{{.Card.Heading}}</b></a>
-<progress value="{{.Read}}" max="{{.All}}" aria-label="{{t "how_far"}}"></progress>
-<p class="quiet">{{t "count" .Read .All}}{{if .Go.URL}} · <a href="{{.Go.URL}}">{{t "go_on" .Go.Heading}}</a>{{end}}</p></li>
+<h1>{{t "title"}}</h1>
+{{if $d.None}}<div class="area empty"><p>{{t "nothing"}}</p>
+<p class="actions"><a class="button main" href="/library">{{t "to_books"}}</a></p></div>
+{{else}}<ul class="numbers">
+<li><a href="/progress/concepts"><b>{{number $d.Concepts.All}}</b> <span>{{t "of_concepts" $d.Concepts.All}}</span> {{template "new" $d.Concepts.New}}</a></li>
+<li><a href="#learned"><b>{{number $d.Sections.All}}</b> <span>{{t "of_sections" $d.Sections.All}}</span> {{template "new" $d.Sections.New}}</a></li>
+{{if $d.Practice}}<li><a href="/practice"><b>{{number $d.Exercises.All}}</b> <span>{{t "of_exercises" $d.Exercises.All}}</span> {{template "new" $d.Exercises.New}}</a></li>
 {{end}}</ul>{{end}}
-{{with $d.States}}<h2>{{t "concepts"}}</h2>
-<p class="quiet">{{t "how"}}</p>
-{{range .}}<h3>{{template "many" .State}} <span class="quiet">{{.Count}}</span></h3>
-{{template "pills" .First}}
-{{with .Rest}}<details class="told"><summary>{{t "the_rest" (len .)}}</summary>
-{{template "pills" .}}</details>{{end}}
-{{end}}{{end}}
-{{if not (or $d.Books $d.States)}}<p class="empty">{{t "nothing"}}</p>
-<p><a class="button" href="/library">{{t "to_books"}}</a></p>{{end}}
+{{$d.Books}}
+{{$d.Days}}
+{{if not $d.None}}{{template "diary" $d.Diary}}{{end}}
+<p class="hint alone">{{t "only_you"}}</p>
 {{end}}
+
+{{define "new"}}{{if .}}<span class="quiet">{{t "new" .}}</span>{{end}}{{end}}
+
+{{define "diary"}}<section class="area diary" id="learned">
+<div class="row title"><h2>{{t "learned"}}</h2><span class="quiet">{{if .Now}}{{t "week_now"}}{{else}}{{t "week_of" (day .First) (day .Last)}}{{end}}</span></div>
+{{range .Days}}<div class="one-day"><h3><span>{{template "weekday" .Weekday}}</span></h3>
+<div>
+{{range .Read}}<p><a href="{{.URL}}">{{.Heading}}</a></p>
+{{end}}{{with .More}}<details class="told"><summary>{{t "the_rest" (len .)}}</summary>
+{{range .}}<p><a href="{{.URL}}">{{.Heading}}</a></p>
+{{end}}</details>
+{{end}}{{$others := .Others}}{{with .New}}<p class="quiet">{{t "met_new"}} {{range $i, $c := .}}{{if $i}}, {{end}}<a href="{{.URL}}">{{.Title}}</a>{{end}}{{if $others}} <a href="/progress/concepts">{{t "and_others" $others}}</a>{{end}}</p>
+{{end}}{{if .Tries}}<p>{{t "tried" .Tries}} <span class="quiet">{{t "solved" .Solved}}</span></p>
+{{end}}{{if .Cards}}<p>{{t "answered" .Cards}} <span class="quiet">{{t "kept" .Kept}}</span></p>
+{{end}}{{range .Notes}}<p class="wrote"><a href="{{.URL}}">{{with .Title}}{{.}}{{else}}{{t "a_note"}}{{end}}</a>{{with .Start}} <span class="quiet">{{doc .}}</span>{{end}}</p>
+{{end}}</div></div>
+{{else}}<p class="quiet">{{if .Now}}{{t "week_empty"}}{{else}}{{t "week_free"}}{{end}}</p>
+{{end}}{{if or .Older .Newer}}<p class="actions">{{with .Older}}<a class="button" href="/progress?week={{.}}#learned">{{t "earlier"}}</a>{{end}}{{with .Newer}}<a class="button" href="/progress?week={{.}}#learned">{{t "newer"}}</a>{{end}}</p>
+{{end}}</section>{{end}}
+
+{{define "weekday"}}{{if eq . 1}}{{t "mon"}}{{else if eq . 2}}{{t "tue"}}{{else if eq . 3}}{{t "wed"}}{{else if eq . 4}}{{t "thu"}}{{else if eq . 5}}{{t "fri"}}{{else if eq . 6}}{{t "sat"}}{{else}}{{t "sun"}}{{end}}{{end}}

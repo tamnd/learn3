@@ -12,7 +12,7 @@
 <script type="module" src="{{asset "learn3.js"}}"></script>
 {{block "head" .}}{{end}}
 </head>
-<body{{with .Live}} data-live="{{.}}"{{end}}>
+<body{{with .Live}} data-live="{{.}}"{{end}}{{if and .Viewer.SignedIn (not .Viewer.Zone)}} data-asks-zone{{end}}>
 <a class="skip" href="#main">{{t "skip"}}</a>
 <header class="top">
 <a class="name" href="/">{{.Site}}</a>

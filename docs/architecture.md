@@ -6,11 +6,11 @@
 cmd/learn3     the binary
 full           all features joined
 features       account  post  tag  moderate  library  note  blog  path  practice
-               progress  review  discuss  search  notify  group  chat  direct
-               shelf  meet
+               progress  rhythm  review  discuss  search  notify  group  chat
+               direct  shelf  meet
 learn3         App and the contract of a feature
 kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx
-               cover  ui  mail  webpush
+               day  cover  ui  mail  webpush
 ```
 
 An import goes down. It never goes up, and it never goes from one feature to another feature. The test in `arch` reads the import graph and fails on a wrong import. This is why there is no `internal/` folder. The border is a rule that a test checks, and you can still import each part.

@@ -104,6 +104,9 @@ func (s *Service) Name() string { return "progress" }
 // Migrations returns the tables.
 func (s *Service) Migrations() fs.FS { return files }
 
+// Now returns the time on the clock of the service.
+func (s *Service) Now() time.Time { return s.opt.Now() }
+
 func (s *Service) now() time.Time { return s.opt.Now().UTC().Truncate(time.Millisecond) }
 
 var errSignIn = errs.New(errs.SignIn, "sign in to keep your progress")
@@ -386,7 +389,8 @@ type Evidence struct {
 type Concept struct {
 	Ref   ref.Ref   `json:"ref"`
 	State State     `json:"state"`
-	Since time.Time `json:"since,omitzero"`
+	Since time.Time `json:"since,omitzero"` // the state is this one
+	First time.Time `json:"first,omitzero"` // the first evidence that is not a wrong answer
 
 	Evidence []Evidence `json:"evidence,omitempty"` // the newest first
 }
@@ -496,6 +500,9 @@ func judge(list []row, names map[ref.Ref]ref.Ref) map[ref.Ref]Concept {
 		facts := make([]Fact, len(c.Evidence))
 		for i, e := range c.Evidence {
 			facts[i] = e.Fact
+			if e.Score > Wrong && (c.First.IsZero() || e.At.Before(c.First)) {
+				c.First = e.At
+			}
 		}
 		c.State, c.Since = Judge(facts)
 		out[r] = c

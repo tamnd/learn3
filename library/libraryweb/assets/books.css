@@ -22,7 +22,8 @@
 .chapters .entry-of { gap: .25rem; }
 .chapters .ways { margin: 0 0 1.25rem 2.5rem; font-size: .875rem; }
 .chapters > h2 + .ways { margin-left: 0; }
-.chapters .ways a { color: var(--ink-2); }
+.chapters .ways a { margin-right: .75rem; color: var(--ink-2); }
+.now h2 a { color: inherit; }
 .state-of { flex: none; display: flex; align-items: center; gap: .6rem; margin-left: auto; color: var(--ink-2); font-size: .8125rem; }
 .state-of b { color: var(--ink); font-weight: 600; }
 @media (max-width: 43.99rem) {

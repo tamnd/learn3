@@ -84,6 +84,9 @@ import (
 	"github.com/tamnd/learn3/review"
 	"github.com/tamnd/learn3/review/reviewapi"
 	"github.com/tamnd/learn3/review/reviewweb"
+	"github.com/tamnd/learn3/rhythm"
+	"github.com/tamnd/learn3/rhythm/rhythmapi"
+	"github.com/tamnd/learn3/rhythm/rhythmweb"
 	"github.com/tamnd/learn3/search"
 	"github.com/tamnd/learn3/search/searchapi"
 	"github.com/tamnd/learn3/search/searchweb"
@@ -157,11 +160,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "review", "path", "note", "blog", "discuss", "group", "meet", "shelf", "direct", "chat", "search", "notify", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "practice", "progress", "rhythm", "review", "path", "note", "blog", "discuss", "group", "meet", "shelf", "direct", "chat", "search", "notify", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"chat": {"group", "direct"}, "direct": {"chat"}, "shelf": {"group"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
+var needs = map[string][]string{"chat": {"group", "direct"}, "direct": {"chat"}, "shelf": {"group"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "practice": {"library"}, "progress": {"library"}, "rhythm": {"progress"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -192,7 +195,7 @@ func New(opt Options) (*Site, error) {
 	}
 	if opt.Single && len(opt.Features) == 0 {
 		// One person has nobody to write to.
-		opt.Features = []string{"account", "library", "practice", "progress", "review", "path", "note", "search"}
+		opt.Features = []string{"account", "library", "practice", "progress", "rhythm", "review", "path", "note", "search"}
 	}
 	has := func(name string) bool { return len(opt.Features) == 0 || slices.Contains(opt.Features, name) }
 	if opt.Log == nil {
@@ -341,6 +344,13 @@ func New(opt Options) (*Site, error) {
 			o.Note = sides(notes)
 		}
 		if deck, err = review.New(opt.DB, o); err != nil {
+			return nil, err
+		}
+	}
+	did := doings{known: known, exercises: exercises, deck: deck, notes: notes}
+	var days *rhythm.Service
+	if has("rhythm") {
+		if days, err = rhythm.New(opt.DB, rhythm.Options{Viewer: accounts.ViewerOf, Acts: did.acts, Kinds: workKinds, Pace: speed}); err != nil {
 			return nil, err
 		}
 	}
@@ -591,6 +601,9 @@ func New(opt Options) (*Site, error) {
 		Name: opt.Name, People: accounts.People, Insecure: opt.Insecure, Log: opt.Log, Single: opt.Single,
 		SaveLang: func(ctx context.Context, person id.ID, lang string) error {
 			return accounts.Edit(ctx, person, account.Edit{Lang: &lang})
+		},
+		SaveZone: func(ctx context.Context, person id.ID, zone string) error {
+			return accounts.Edit(ctx, person, account.Edit{Zone: &zone})
 		},
 	}
 	if !opt.Single {
@@ -894,6 +907,8 @@ func New(opt Options) (*Site, error) {
 		features = append(features, paths, pathapi.New(paths), pathWeb)
 	}
 	if has("library") {
+		var contentWeb *libraryweb.Web
+		reading := func(r *http.Request) (template.HTML, error) { return contentWeb.Reading(r) }
 		on := libraryweb.Options{Note: newNote, Path: newPath, Posts: postsAbout}
 		if postsAbout != nil {
 			on.Write = newPost
@@ -927,7 +942,19 @@ func New(opt Options) (*Site, error) {
 			features = append(features, exercises, practiceapi.New(exercises), practiceWeb)
 		}
 		if has("progress") {
-			progressWeb, err := progressweb.New(known, shell, progressweb.Options{Cards: cards, Volumes: volumes(content)})
+			o := progressweb.Options{Cards: cards, Volumes: volumes(content), Books: reading, Work: did.diary}
+			if exercises != nil {
+				o.Tried = exercises.Tried
+			}
+			if days != nil {
+				daysWeb, err := rhythmweb.New(days, shell)
+				if err != nil {
+					return nil, err
+				}
+				o.Days = daysWeb.Part
+				features = append(features, days, rhythmapi.New(days), daysWeb)
+			}
+			progressWeb, err := progressweb.New(known, shell, o)
 			if err != nil {
 				return nil, err
 			}
@@ -938,8 +965,7 @@ func New(opt Options) (*Site, error) {
 			}
 			features = append(features, known, progressapi.New(known), progressWeb)
 		}
-		contentWeb, err := libraryweb.New(content, shell, on)
-		if err != nil {
+		if contentWeb, err = libraryweb.New(content, shell, on); err != nil {
 			return nil, err
 		}
 		features = append(features, content, contentWeb)

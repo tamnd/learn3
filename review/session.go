@@ -349,6 +349,25 @@ func (s *Service) answer(tx *db.Tx, x row, a Answer) (row, error) {
 	return x, tell(tx, x)
 }
 
+// Given is an answer that a person gave to a card.
+type Given struct {
+	Card  id.ID     `json:"card"`
+	Grade Grade     `json:"grade"`
+	At    time.Time `json:"at"`
+}
+
+// Given returns the answers that a person gave in a time, the oldest first. The end of the time is not in it. An answer that they took back is not there.
+func (s *Service) Given(ctx context.Context, v access.Viewer, from, to time.Time) (list []Given, err error) {
+	if !v.SignedIn() {
+		return nil, errSignIn
+	}
+	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		list, err = tx.All[Given]("SELECT card, grade, at FROM review_log WHERE person = ? AND at >= ? AND at < ? ORDER BY at, id", v.User, from, to)
+		return err
+	})
+	return list, err
+}
+
 type logged struct {
 	ID     id.ID
 	Card   id.ID

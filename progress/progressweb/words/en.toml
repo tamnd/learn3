@@ -1,10 +1,27 @@
 progress = "Progress"
-books = "Books"
-how_far = "How far you are"
+title = "What you know"
+only_you = "Only you can see this page."
+your_concepts = "Your concepts"
+learned = "Learned"
+week_now = "This week"
+week_of = "{0} to {1}"
+week_empty = "Nothing in this week yet. What you read, solve and write comes here."
+week_free = "Nothing in this week."
+earlier = "Earlier"
+newer = "Next week"
+met_new = "New:"
+solved = "{0} right."
+kept = "You remembered {0}."
+a_note = "A note"
+mon = "Mon"
+tue = "Tue"
+wed = "Wed"
+thu = "Thu"
+fri = "Fri"
+sat = "Sat"
+sun = "Sun"
 count = "Sections: {0} of {1}"
-go_on = "Go on with {0}"
 read_on = "Read on"
-concepts = "Concepts"
 how = "This comes from what you read and solve. Open a concept to see the reasons."
 nothing = "What you read and what you know stands here. Mark a section as read at its end, and solve some exercises."
 to_books = "Choose a book"
@@ -41,6 +58,34 @@ peer_check = "you checked a proof, and others agree with you"
 remove = "Remove"
 rules = "Two exercises that you solve on two different days show that you can use it. One more after three weeks shows that you still know it."
 
+[and_others]
+one = "and {0} more"
+other = "and {0} more"
+
 [the_rest]
 one = "{0} more"
 other = "{0} more"
+
+[new]
+one = "{0} new this week"
+other = "{0} new this week"
+
+[of_concepts]
+one = "concept"
+other = "concepts"
+
+[of_sections]
+one = "section"
+other = "sections"
+
+[of_exercises]
+one = "exercise"
+other = "exercises"
+
+[tried]
+one = "{0} exercise."
+other = "{0} exercises."
+
+[answered]
+one = "{0} card."
+other = "{0} cards."

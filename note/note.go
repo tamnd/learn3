@@ -291,6 +291,31 @@ func (s *Service) Pinned(ctx context.Context, v access.Viewer) ([]Note, error) {
 	return l.Notes, err
 }
 
+// Written is a note that a person made or changed in some time.
+type Written struct {
+	ID      id.ID
+	Kind    Kind
+	Title   string
+	Start   string // the first words, as HTML
+	Letters int    // the length of the text
+	Saved   id.ID  // it has the time of the last save
+}
+
+// At returns when the person saved the note the last time.
+func (w Written) At() time.Time { return w.Saved.Time() }
+
+// Between returns the notes that a person saved the last time in some time, the oldest first. The end of the time is not in it.
+func (s *Service) Between(ctx context.Context, v access.Viewer, from, to time.Time) (list []Written, err error) {
+	if !v.SignedIn() {
+		return nil, errs.New(errs.SignIn, "sign in to see your notes")
+	}
+	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		list, err = tx.All[Written]("SELECT id, kind, title, start, LENGTH(body) AS letters, saved FROM note_note WHERE author = ? AND deleted = 0 AND saved >= ? AND saved < ? ORDER BY saved", v.User, id.At(from), id.At(to))
+		return err
+	})
+	return list, err
+}
+
 // Bin returns the deleted notes. A note stays there for 30 days.
 func (s *Service) Bin(ctx context.Context, v access.Viewer, before id.ID) (List, error) {
 	return s.list(ctx, v, before, "t.deleted > 0")

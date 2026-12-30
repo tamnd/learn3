@@ -388,13 +388,14 @@ func (s *Service) Open(ctx context.Context, token string) (v access.Viewer, err 
 	type row struct {
 		Person  id.ID
 		Lang    string
+		Zone    string
 		Role    Role
 		Session id.ID
 		Seen    time.Time
 	}
 	var r row
 	err = s.view(ctx, &v, func(tx *db.Tx) error {
-		list, err := tx.All[row]("SELECT u.id AS person, u.lang, u.role, t.id AS session, t.seen FROM account_session t JOIN account_user u ON u.id = t.person WHERE t.hash = ? AND t.seen > ? AND "+visible, tokenHash(token), s.now().Add(-keepSession))
+		list, err := tx.All[row]("SELECT u.id AS person, u.lang, u.zone, u.role, t.id AS session, t.seen FROM account_session t JOIN account_user u ON u.id = t.person WHERE t.hash = ? AND t.seen > ? AND "+visible, tokenHash(token), s.now().Add(-keepSession))
 		if err != nil {
 			return err
 		}
@@ -402,7 +403,7 @@ func (s *Service) Open(ctx context.Context, token string) (v access.Viewer, err 
 			return errs.New(errs.SignIn, "sign in again")
 		}
 		r = list[0]
-		v = access.Viewer{User: r.Person, Staff: r.Role.staff(), Editor: r.Role.edits(), Session: r.Session, Lang: r.Lang}
+		v = access.Viewer{User: r.Person, Staff: r.Role.staff(), Editor: r.Role.edits(), Session: r.Session, Lang: r.Lang, Zone: r.Zone}
 		v.Spaces, err = circles(tx, r.Person)
 		return err
 	})
@@ -422,10 +423,11 @@ func (s *Service) Sole(ctx context.Context) (v access.Viewer, err error) {
 	type row struct {
 		ID   id.ID
 		Lang string
+		Zone string
 		Role Role
 	}
 	err = s.view(ctx, &v, func(tx *db.Tx) error {
-		list, err := tx.All[row]("SELECT id, lang, role FROM account_user WHERE " + visible + " ORDER BY id LIMIT 2")
+		list, err := tx.All[row]("SELECT id, lang, zone, role FROM account_user WHERE " + visible + " ORDER BY id LIMIT 2")
 		if err != nil {
 			return err
 		}
@@ -435,7 +437,7 @@ func (s *Service) Sole(ctx context.Context) (v access.Viewer, err error) {
 		case 2:
 			return errs.New(errs.Conflict, "this site has accounts of more than one person")
 		}
-		v = access.Viewer{User: list[0].ID, Staff: list[0].Role.staff(), Editor: list[0].Role.edits(), Lang: list[0].Lang}
+		v = access.Viewer{User: list[0].ID, Staff: list[0].Role.staff(), Editor: list[0].Role.edits(), Lang: list[0].Lang, Zone: list[0].Zone}
 		v.Spaces, err = circles(tx, v.User)
 		return err
 	})
@@ -446,17 +448,18 @@ func (s *Service) Sole(ctx context.Context) (v access.Viewer, err error) {
 func (s *Service) ViewerOf(ctx context.Context, person id.ID) (v access.Viewer, err error) {
 	type row struct {
 		Lang string
+		Zone string
 		Role Role
 	}
 	err = s.view(ctx, &v, func(tx *db.Tx) error {
-		list, err := tx.All[row]("SELECT lang, role FROM account_user WHERE id = ? AND "+visible, person)
+		list, err := tx.All[row]("SELECT lang, zone, role FROM account_user WHERE id = ? AND "+visible, person)
 		if err != nil {
 			return err
 		}
 		if len(list) == 0 {
 			return errs.New(errs.NotFound, "there is no such person")
 		}
-		v = access.Viewer{User: person, Staff: list[0].Role.staff(), Editor: list[0].Role.edits(), Lang: list[0].Lang}
+		v = access.Viewer{User: person, Staff: list[0].Role.staff(), Editor: list[0].Role.edits(), Lang: list[0].Lang, Zone: list[0].Zone}
 		v.Spaces, err = circles(tx, person)
 		return err
 	})
