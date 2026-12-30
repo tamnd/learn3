@@ -1,0 +1,23 @@
+{{define "head"}}{{template "papers"}}{{end}}
+{{define "title"}}{{t "make_summary"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "make_summary"}}</h1>
+{{if $d.Notes}}<nav class="tabs parts" aria-label="{{t "choose_sentences"}}"><ul>
+{{range $d.Books}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{.Title}}{{template "many" .Notes}}</a></li>
+{{end}}{{range $d.Months}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{month .First}}{{template "many" .Notes}}</a></li>
+{{end}}</ul></nav>
+<form class="area summary" method="post" action="/notes/summary">
+{{template "problem" .}}
+{{with $d.Book}}<input type="hidden" name="book" value="{{.}}">{{end}}{{with $d.Key}}<input type="hidden" name="month" value="{{.}}">{{end}}
+<input class="title" name="title" maxlength="200" autocomplete="off" aria-label="{{t "title"}}" value="{{if $d.Title}}{{$d.Title}}{{else if $d.In}}{{t "understood_in" $d.In}}{{else}}{{t "understood_in" (month $d.Month)}}{{end}}" {{wrong . "title"}}>
+{{range $d.Chapters}}{{if gt (len $d.Chapters) 1}}<h2>{{with .Title}}{{.}}{{else}}{{t "no_book"}}{{end}}</h2>
+{{end}}<ul>
+{{range .Sentences}}<li><input type="checkbox" id="s-{{.ID}}" name="take" value="{{.ID}}"{{if .Take}} checked{{end}}><div><label for="s-{{.ID}}">{{with .Spot.Number}}{{.}} {{end}}{{with .Spot.Section}}{{.}}{{else}}{{t "no_section"}}{{end}}</label>
+<div class="text">{{doc .HTML}}</div></div></li>
+{{end}}</ul>
+{{end}}<p class="hint">{{t "summary_hint"}}</p>
+<p class="actions">{{if $d.Article}}<button class="main" name="to" value="article">{{t "make_article"}}</button> <button name="to" value="note">{{t "make_note"}}</button>{{else}}<button class="main" name="to" value="note">{{t "make_note"}}</button>{{end}}</p>
+</form>
+{{else}}<div class="area"><p>{{t "no_sentences"}}</p>
+<p class="actions"><a class="button" href="/notes">{{t "notes"}}</a></p></div>{{end}}
+{{end}}

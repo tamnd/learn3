@@ -1,8 +1,8 @@
 {{define "head"}}{{template "papers"}}{{end}}
 {{define "title"}}{{t "files"}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<h1 class="hide">{{t "files"}}</h1>
-<div class="row places">{{template "places" "files"}}</div>
+{{template "to_notes"}}
+<h1>{{t "files"}}</h1>
 {{template "problem" .}}
 {{with $d.Result}}<div class="done" role="status"><p>{{t "came_in" .Added}}{{if .There}} {{t "were_there" .There}}{{end}}{{if .Other}} {{t "left_out" .Other}}{{end}}</p>
 {{if $d.Skipped}}<p>{{t "not_in" (len .Skipped)}}</p>

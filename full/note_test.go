@@ -226,7 +226,7 @@ func TestNotesInTheBook(t *testing.T) {
 		// The page of the theorem has it too, and a form for a note about all of it.
 		kim.Open("/math/item/thm:one-point").Sees("Your notes", "Not when they are parallel.").Misses("On the section.")
 		kim.Click("Write a note about it").Is(200).Sees("On Two lines meet in one point").Press("Done", "text", "A whole note.").Is(200)
-		kim.Sees("Two lines meet in one point", "A whole note.").Click("Two lines meet in one point").Is(200).Sees("A whole note.")
+		kim.Sees("Two lines meet in one point", "A whole note.").ClickOn("Two lines meet in one point").Is(200).Sees("A whole note.")
 		kim.Open("/math/concepts/line").Click("Write a note about it").Press("Done", "title", "My lines", "text", "Straight.").Is(200)
 		kim.Open("/math/concepts/line").Sees("My lines", "Straight.")
 		kim.Open("/notes/new?ref=stmt:math/thm:nothing").Is(422)

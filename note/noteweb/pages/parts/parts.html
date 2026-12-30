@@ -6,11 +6,14 @@
 
 {{define "row"}}<li><a class="thing" href="/notes/{{.ID}}"><b>{{template "name" .}}</b> <span class="quiet when">{{if .Pinned}}<span class="mark">{{t "pinned"}}</span> {{end}}{{short .Saved}}</span>{{with .Start}} <span class="quiet start">{{doc .}}</span>{{end}}</a></li>{{end}}
 
-{{define "places"}}<nav class="tabs" aria-label="{{t "notes"}}"><ul>
-<li><a href="/notes"{{if eq . "notes"}} aria-current="page"{{end}}>{{t "notes"}}</a></li>
-<li><a href="/notes/bin"{{if eq . "bin"}} aria-current="page"{{end}}>{{t "bin"}}</a></li>
-<li><a href="/notes/files"{{if eq . "files"}} aria-current="page"{{end}}>{{t "files"}}</a></li>
-</ul></nav>{{end}}
+{{define "to_notes"}}<p class="tools"><a class="quiet back" href="/notes">{{icon "back"}}{{t "notes"}}</a></p>{{end}}
+
+{{define "many"}}{{if .}} <span class="many">{{number .}}</span>{{end}}{{end}}
+
+{{define "sheet"}}<li><a class="sheet" href="/notes/{{.ID}}">{{if .Named}}<b>{{template "name" .}}</b>
+{{end}}{{with .Quote}}<span class="words"><mark>{{doc .}}</mark></span>
+{{end}}{{if .Words}}<span class="words{{if .Big}} own{{end}}">{{doc .Words}}</span>
+{{end}}<span class="from">{{with .Spot}}{{template "cover" .Cover}}<span class="where">{{with .Number}}{{.}} {{end}}{{if .Section}}{{.Section}}{{else}}{{.Title}}{{end}}</span>{{end}}{{if .Pinned}}{{icon "pin"}}<span class="hide">{{t "pinned"}}</span>{{end}}{{short .Saved}}</span></a></li>{{end}}
 
 {{define "inspect"}}<div class="text">{{doc .}}</div>{{end}}
 

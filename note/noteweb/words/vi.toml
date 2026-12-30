@@ -1,7 +1,6 @@
 notes = "Ghi chú"
 note = "Ghi chú"
 bin = "Thùng rác"
-today = "Hôm nay"
 new_note = "Ghi chú mới"
 nothing = "Bạn chưa có ghi chú nào. Chỉ mình bạn đọc được những gì bạn viết ở đây."
 no_more = "Không còn ghi chú nào cũ hơn."
@@ -86,6 +85,30 @@ own_words = "Một câu bằng lời của bạn"
 only_me = "Chỉ bạn thấy điều này."
 share_it = "Chia sẻ"
 in_this_chapter = "Bạn đã viết trong chương này"
+all = "Tất cả"
+understood = "Đã hiểu"
+marked = "Đánh dấu"
+written = "Đã viết"
+page_today = "Trang hôm nay"
+older_notes = "Ghi chú cũ hơn"
+nothing_here = "Ở đây chưa có ghi chú nào."
+quick_hint = "Viết ghi chú. $x^2$ thành công thức, [[ thành liên kết."
+quick_saved = "Đã lưu."
+undo = "Hoàn tác"
+sentences_text = "Ghép chúng thành một bài theo thứ tự của sách. Bạn giữ cho riêng mình hoặc chia sẻ."
+make_summary = "Viết bản tóm tắt"
+choose_sentences = "Sách và tháng"
+understood_in = "Điều tôi đã hiểu trong {0}"
+no_book = "Các mục khác"
+no_section = "Một mục không còn trong sách"
+no_sentences = "Ở cuối mỗi mục, bạn có thể viết một câu về điều bạn đã hiểu. Trang này ghép các câu của bạn thành một bài."
+summary_hint = "Hãy bỏ những câu bạn không cần. Sau bước này bạn vẫn sửa được."
+make_note = "Tạo ghi chú"
+in_book = "Trong sách"
+ask_about = "Hỏi về đoạn này"
+who_sees = "Ai xem được"
+seen_by_you = "Chỉ mình bạn."
+seen_in_group = "Người trong một nhóm, vì ghi chú nằm trên kệ của nhóm."
 
 [link_days]
 other = "trong {0} ngày"
@@ -104,6 +127,12 @@ other = "{0} tệp không đưa vào được:"
 
 [not_named]
 other = "Và {0} tệp nữa."
+
+[sentences]
+other = "Bạn đã viết {0} câu về điều mình hiểu"
+
+[seen_with_link]
+other = "Ai có một trong {0} liên kết."
 
 [errors]
 "sign in to see your notes" = "hãy đăng nhập để xem ghi chú của bạn"
@@ -136,3 +165,4 @@ other = "Và {0} tệp nữa."
 "a new note can have the kind understood, or none" = "một ghi chú mới có loại understood, hoặc không có loại"
 "say which section you understood" = "hãy cho biết bạn đã hiểu mục nào"
 "write what you understood" = "hãy viết điều bạn đã hiểu"
+"choose at least one sentence" = "hãy chọn ít nhất một câu"

@@ -33,6 +33,29 @@ func TestNote(t *testing.T) {
 	p.open("/notes").check()
 	p.open("/notes/new").check().fill("Title", "My lines").fill("Write...", "A [[line]] with $x^2$").press("Done").sees("My lines").check()
 	p.open("/notes").sees("My lines").check()
+
+	// A quick note stays on the page, and the person can take it back.
+	run[int](p, `window.same = 1`)
+	p.fill("Write a note", "Two lines meet once.").touch("Save").sees("Saved.", "Two lines meet once.").check()
+	p.touch("Undo")
+	run[int](p, `new Promise(done => { const wait = setInterval(() => document.querySelector('.sheets').innerText.includes('meet once') || (clearInterval(wait), done(1)), 50) })`)
+	if got := run[string](p, `document.querySelector('.quick textarea').value`); got != "Two lines meet once." {
+		t.Errorf("after Undo the field has %q", got)
+	}
+	p.touch("Save").sees("Two lines meet once.").fill("Write a note", "A second one.").touch("Save").sees("A second one.", "All 3")
+	if run[int](p, `window.same || 0`) != 1 {
+		t.Error("the page is a new one")
+	}
+
+	// A click in the text begins to write at this place.
+	p.follow("My lines").check()
+	if _, err := chromedp.RunResponse(p.ctx, chromedp.Click(chromedp.CSS("article .text.paper"))); err != nil {
+		t.Fatal(err)
+	}
+	p.sees("Done")
+	if got := run[string](p, `document.activeElement.name`); got != "text" {
+		t.Errorf("the field with the cursor is %q", got)
+	}
 }
 
 func TestAsk(t *testing.T) {

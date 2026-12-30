@@ -120,7 +120,7 @@ Do not give the password on the command line, because other users of the compute
 | `learn3 backup` | Writes a backup now. With `--verify` it reads the backup again and checks all of it |
 | `learn3 restore` | Brings a backup into a data folder without a database |
 | `learn3 pack` | Installs the content of a subject, goes back to the edition before, or checks a pack. See [Content](#content) |
-| `learn3 note sync` | Makes a folder of Markdown files and your notes equal. It runs on your own computer. See [Notes as files](notes.md) |
+| `learn3 note sync` | Makes a folder of Markdown files and your notes equal. It runs on your own computer. See [Notes](notes.md) |
 | `learn3 review` | Shows your cards in the terminal and sends your answers to the site. It runs on your own computer, with an API token that has `study:read` and `study:write` |
 | `learn3 reindex` | Empties the index of [the search](search.md), and the server makes it again. The server can run at the same time |
 | `learn3 doctor` | Looks for problems and says how to correct them. With `--quiet` it shows only the problems |

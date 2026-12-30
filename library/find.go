@@ -1,6 +1,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"maps"
@@ -20,6 +21,9 @@ type Found struct {
 	ref.Card
 	Name string // the current name, as "thm:rank-nullity" or "A1/02-systems"
 	Kind NameKind
+
+	// Section is the path of the section that has it. A volume has none, and a concept that no book defines has the section that uses it first.
+	Section string
 
 	// Gone is the last edition that had it, or empty when it is still there.
 	Gone string
@@ -335,7 +339,9 @@ func (f *finder) card(n name) (Found, bool) {
 			if home, ok := f.e.Section(c.Home); ok {
 				volume = f.e.Text(home.Volume.Title, f.lang)
 			}
-			return f.found(n, c.Term, volume, "concepts/"+url.PathEscape(c.ID)), true
+			out := f.found(n, c.Term, volume, "concepts/"+url.PathEscape(c.ID))
+			out.Section = cmp.Or(c.Home, c.FirstMet)
+			return out, true
 		}
 	case SectionName, LabelName:
 		// A path is not a label, and a label is not a path.
@@ -347,7 +353,9 @@ func (f *finder) card(n name) (Found, bool) {
 					number = strings.TrimSpace(number + " " + f.e.Text(c.Title, f.lang))
 				}
 			}
-			return f.found(n, p.Section.Title, join(number, f.e.Text(p.Volume.Title, f.lang)), p.Section.Path), true
+			out := f.found(n, p.Section.Title, join(number, f.e.Text(p.Volume.Title, f.lang)), p.Section.Path)
+			out.Section = p.Section.Path
+			return out, true
 		}
 		if i := f.items[n.name]; n.kind == LabelName && i != nil {
 			p, _ := f.e.Section(i.Section)
@@ -359,7 +367,9 @@ func (f *finder) card(n name) (Found, bool) {
 			if len(i.Title) > 0 {
 				first = called(&f.e.Info, i, f.lang)
 			}
-			return f.found(n, itemTitle(&f.e.Info, i), join(first, volume), i.Section+"#"+i.Label), true
+			out := f.found(n, itemTitle(&f.e.Info, i), join(first, volume), i.Section+"#"+i.Label)
+			out.Section = i.Section
+			return out, true
 		}
 	}
 	return Found{}, false

@@ -1,4 +1,16 @@
-# Notes as files
+# Notes
+
+There are three kinds of notes, and all of them are on the page `/notes`. Only you see a note, until you share it.
+
+- **Understood** is one sentence that you write at the end of a section.
+- **Marked** is the words that you select in a section, with or without a note of your own.
+- **Written** is all other notes, and the pages of days.
+
+The tabs of the page show one kind or one book. The field at the top takes a quick note without a new page. When its first line has only words and at most 80 characters, the line becomes the title.
+
+## Make one text from many sentences
+
+The button "Make a summary" shows your sentences of one book, in the order of the book, or the sentences of one month. Take out what you do not need. You get a note with the title of the section over each sentence, or an article that begins with this note.
 
 Your notes are Markdown, and you can have them as files at any time.
 

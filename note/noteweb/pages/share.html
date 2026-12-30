@@ -1,7 +1,7 @@
 {{define "head"}}{{template "papers"}}{{end}}
 {{define "title"}}{{t "share"}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<p class="quiet"><a href="/notes/{{$d.ID}}">{{t "back"}}</a></p>
+<p class="tools"><a class="quiet back" href="/notes/{{$d.ID}}">{{icon "back"}}{{t "back"}}</a></p>
 <h1>{{t "share"}}</h1>
 {{template "problem" .}}
 {{with $d.New}}<div class="done" role="status"><p>{{t "link_made"}}</p>

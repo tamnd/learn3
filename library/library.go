@@ -136,6 +136,9 @@ type Place struct {
 	at      int // the index in the order
 }
 
+// At is the place of the section in the order of all books of the subject.
+func (p Place) At() int { return p.at }
+
 // Volume returns a volume by its code, as "A1", or nil.
 func (e *Edition) Volume(code string) *pack.Volume { return e.volumes[code] }
 

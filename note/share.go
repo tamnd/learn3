@@ -92,6 +92,29 @@ func (s *Service) Links(ctx context.Context, v access.Viewer, note id.ID) ([]Lin
 	return out, err
 }
 
+// Readers says who can read a note, other than its author.
+type Readers struct {
+	Links int  // everybody with one of these links
+	Lent  bool // people who need no link, as the ones of a group with the note on its shelf
+}
+
+// Readers returns who can read a note of the viewer. A note in the bin, and one that a moderator closed, has no readers.
+func (s *Service) Readers(ctx context.Context, v access.Viewer, note id.ID) (out Readers, err error) {
+	n, err := s.one(ctx, v, note)
+	if err != nil || n.Closed || !n.Deleted.IsZero() {
+		return out, err
+	}
+	links, err := s.Links(ctx, v, note)
+	if err != nil {
+		return out, err
+	}
+	out.Links = len(links)
+	if s.opt.Lent != nil {
+		out.Lent, err = s.opt.Lent(ctx, ref.Of(ref.Note, note))
+	}
+	return out, err
+}
+
 // Unshare deletes a link. It stops at once.
 func (s *Service) Unshare(ctx context.Context, v access.Viewer, note id.ID, link string) error {
 	links, err := s.Links(ctx, v, note)

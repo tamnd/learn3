@@ -1,5 +1,6 @@
 {{define "head"}}{{template "papers"}}
-<script type="module" src="{{asset "write.js"}}"></script>{{end}}
+<script type="module" src="{{asset "write.js"}}"></script>
+<script type="module" src="{{asset "notes.js"}}"></script>{{end}}
 {{define "title"}}{{if .Data.ID}}{{t "edit"}}{{else}}{{t "new_note"}}{{end}}{{end}}
 {{define "main"}}{{$d := .Data}}
 <h1 class="hide">{{if $d.ID}}{{t "edit"}}{{else}}{{t "new_note"}}{{end}}</h1>

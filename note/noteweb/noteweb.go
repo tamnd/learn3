@@ -8,7 +8,6 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -60,6 +59,9 @@ type Options struct {
 	// Card is the address that makes a card from the "source" of a form, as "/review/cards". A person who selects words of a definition or a theorem then sees a button for it. Without it, there is no button.
 	Card string
 
+	// Books returns the places of things in the books. Then the notes have the cover of their book and tabs for the books. A thing that is in no book is absent.
+	Books func(r *http.Request, things []ref.Ref) (map[ref.Ref]Spot, error)
+
 	// Report shows the button that reports a note to the moderators.
 	Report bool
 }
@@ -85,6 +87,8 @@ func (a *Web) Routes(m *httpx.Mux) {
 	member, large := httpx.Member(), httpx.MaxBody(maxBody)
 	m.Page("GET /notes", a.list, member)
 	m.Page("GET /notes/new", a.newPage, member)
+	m.Page("GET /notes/summary", a.summaryPage, member)
+	m.Page("POST /notes/summary", a.summary, large)
 	m.Page("POST /notes", a.create, large)
 	m.Page("POST /notes/preview", a.preview, large)
 	m.Page("POST /notes/margin", a.scribble)
@@ -138,16 +142,13 @@ func to(w http.ResponseWriter, r *http.Request, address string) error {
 
 // rows is a list of notes.
 type rows struct {
-	Pinned []note.Note
-	Notes  []note.Note
-	Before bool // this is not the first page
-	Next   string
-	Today  string
+	Notes []note.Note
+	Next  string
 }
 
 func (a *Web) rows(r *http.Request) (d rows, before id.ID, err error) {
 	before, err = number(r.URL.Query().Get("before"))
-	return rows{Before: before != 0, Today: time.Now().UTC().Format(time.DateOnly)}, before, err
+	return d, before, err
 }
 
 func (d *rows) add(l note.List) {
@@ -155,27 +156,6 @@ func (d *rows) add(l note.List) {
 	if l.Next != 0 {
 		d.Next = l.Next.String()
 	}
-}
-
-func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
-	d, before, err := a.rows(r)
-	if err != nil {
-		return err
-	}
-	l, err := a.s.Notes(r.Context(), viewer(r), before)
-	if err != nil {
-		return err
-	}
-	d.add(l)
-	if !d.Before {
-		if d.Pinned, err = a.s.Pinned(r.Context(), viewer(r)); err != nil {
-			return err
-		}
-		d.Notes = slices.DeleteFunc(d.Notes, func(n note.Note) bool {
-			return slices.ContainsFunc(d.Pinned, func(p note.Note) bool { return p.ID == n.ID })
-		})
-	}
-	return a.web.Show(w, r, "notes", d)
 }
 
 func (a *Web) bin(w http.ResponseWriter, r *http.Request) error {
@@ -210,7 +190,17 @@ type one struct {
 	Earlier bool   // this page has only the rest of them
 	Last    string // the day before a page of a day, and the day after it
 	Next    string
+	Spot    *Spot // where the thing of the note is, or nil
+	Readers note.Readers
 	Opt     Options
+}
+
+// Ask is the address of the form for a question about a mark, with its words, or empty.
+func (n one) Ask() string {
+	if n.Opt.Ask == "" || n.Kind != note.Margin || n.Place.URL == "" {
+		return ""
+	}
+	return n.Opt.Ask + "?" + url.Values{"about": {n.Place.Ref.String()}, "quote": {n.Place.Quote}}.Encode()
 }
 
 // Post is the address of the form for a post with the text of the note. The post is about the same thing.
@@ -252,6 +242,18 @@ func (a *Web) note(w http.ResponseWriter, r *http.Request) error {
 	d := one{Opt: a.opt, Note: n, Back: back.Notes, Earlier: before != 0}
 	if back.Next != 0 {
 		d.More = back.Next.String()
+	}
+	if d.Readers, err = a.s.Readers(r.Context(), viewer(r), n.ID); err != nil {
+		return err
+	}
+	if n.Place != nil {
+		spots, err := a.spots(r, []ref.Ref{n.Place.Ref})
+		if err != nil {
+			return err
+		}
+		if s, ok := spots[n.Place.Ref]; ok {
+			d.Spot = &s
+		}
 	}
 	if day := n.Day(); !day.IsZero() {
 		d.Last, d.Next = day.AddDate(0, 0, -1).Format(time.DateOnly), day.AddDate(0, 0, 1).Format(time.DateOnly)
@@ -335,11 +337,32 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if r.PostForm.Has("quick") {
+		return a.jot(w, r, d.Text)
+	}
 	if err := a.about(r, &d, r.PostForm.Get("ref")); err != nil {
 		return err
 	}
 	n, err := a.s.Create(r.Context(), viewer(r), note.Draft{Title: d.Title, Text: d.Text, Place: d.Place})
 	return a.answer(w, r, d, n, err)
+}
+
+// jot makes a quick note, and the person stays on the list.
+func (a *Web) jot(w http.ResponseWriter, r *http.Request, text string) error {
+	title, rest := quick(text)
+	n, err := a.s.Create(r.Context(), viewer(r), note.Draft{Title: title, Text: rest})
+	if r.Header.Get("X-Part") != "" {
+		return a.tell(w, r, n, err)
+	}
+	if err == nil {
+		return to(w, r, "/notes")
+	}
+	d, other := a.papers(r)
+	if other != nil {
+		return other
+	}
+	d.Text = text
+	return a.web.Fail(w, r, "notes", d, err)
 }
 
 func (a *Web) save(w http.ResponseWriter, r *http.Request) error {

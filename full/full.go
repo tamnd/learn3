@@ -742,6 +742,7 @@ func New(opt Options) (*Site, error) {
 	}
 	var discussWeb *discussweb.Web // the pages of the articles and the notes have a part of it
 	var shelfWeb *shelfweb.Web     // the page to share a note has a part of it
+	var contentWeb *libraryweb.Web // the notes have the covers of the books
 	if has("blog") {
 		o := blogweb.Options{URL: opt.URL, React: reactor, Write: newPost, Begin: begin, Opened: opened, Report: report}
 		if has("discuss") {
@@ -774,6 +775,16 @@ func New(opt Options) (*Site, error) {
 		}
 		if deck != nil {
 			o.Card = "/review/cards"
+		}
+		if content != nil {
+			o.Books = func(r *http.Request, things []ref.Ref) (map[ref.Ref]noteweb.Spot, error) {
+				spots, err := contentWeb.Spots(r, things)
+				out := make(map[ref.Ref]noteweb.Spot, len(spots))
+				for x, s := range spots {
+					out[x] = noteweb.Spot(s)
+				}
+				return out, err
+			}
 		}
 		if noteWeb, err = noteweb.New(notes, shell, o); err != nil {
 			return nil, err
@@ -928,7 +939,6 @@ func New(opt Options) (*Site, error) {
 		features = append(features, paths, pathapi.New(paths), pathWeb)
 	}
 	if has("library") {
-		var contentWeb *libraryweb.Web
 		reading := func(r *http.Request) (template.HTML, error) { return contentWeb.Reading(r) }
 		on := libraryweb.Options{Note: newNote, Path: newPath, Posts: postsAbout}
 		if postsAbout != nil {

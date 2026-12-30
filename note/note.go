@@ -294,6 +294,51 @@ func (s *Service) Notes(ctx context.Context, v access.Viewer, before id.ID) (Lis
 	return s.list(ctx, v, before, "t.deleted = 0")
 }
 
+// Filter says which notes a list has. The zero value has all of them.
+type Filter struct {
+	Kinds []Kind    // any of these
+	About []ref.Ref // about any of these, with the names from Counts. An empty list that is not nil has no notes
+}
+
+// Find returns the notes of the viewer that a filter lets through.
+func (s *Service) Find(ctx context.Context, v access.Viewer, f Filter, before id.ID) (List, error) {
+	where, args := "t.deleted = 0", []any(nil)
+	if len(f.Kinds) > 0 {
+		kinds := make([]string, len(f.Kinds))
+		for i, k := range f.Kinds {
+			kinds[i] = string(k)
+		}
+		where, args = where+" AND t.kind {{in texts}}", append(args, db.List(kinds))
+	}
+	if f.About != nil {
+		about := make([]string, len(f.About))
+		for i, r := range f.About {
+			about[i] = r.String()
+		}
+		where, args = where+" AND t.about {{in texts}}", append(args, db.List(about))
+	}
+	return s.list(ctx, v, before, where, args...)
+}
+
+// Count is the number of notes of one kind about one thing.
+type Count struct {
+	Kind  Kind
+	About ref.Ref // zero for the notes about nothing
+	Notes int
+}
+
+// Counts returns how many notes the viewer has, without the bin. A thing has the name that it had when the person wrote about it.
+func (s *Service) Counts(ctx context.Context, v access.Viewer) (list []Count, err error) {
+	if !v.SignedIn() {
+		return nil, errs.New(errs.SignIn, "sign in to see your notes")
+	}
+	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		list, err = tx.All[Count]("SELECT kind, about, COUNT(*) AS notes FROM note_note WHERE author = ? AND deleted = 0 GROUP BY kind, about ORDER BY kind, about", v.User)
+		return err
+	})
+	return list, err
+}
+
 // Pinned returns the notes that the viewer pinned, at most PageSize of them.
 func (s *Service) Pinned(ctx context.Context, v access.Viewer) ([]Note, error) {
 	l, err := s.list(ctx, v, 0, "t.deleted = 0 AND t.pinned = 1")
