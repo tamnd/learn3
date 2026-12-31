@@ -2,6 +2,11 @@
 ::highlight(notes) { background-color: var(--marker); }
 
 .margin { margin: 2.5rem 0; }
+.area > .margin { margin: 0; }
+
+/* The page has nothing to show here until there is a note. The parts for a new note are in the same place, so it stays on the page. */
+.area:has(> .margin[hidden]) { margin: 0; padding: 0; }
+
 .margin ul { margin: 0; padding: 0; list-style: none; }
 .margin li + li { margin-top: 1.75rem; }
 .margin h2, .margin .scrap { scroll-margin-top: 4.5rem; }

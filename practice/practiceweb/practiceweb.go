@@ -7,6 +7,7 @@ import (
 	"html"
 	"html/template"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/tamnd/learn3/access"
@@ -33,8 +34,17 @@ type Options struct {
 	// Page returns the address of the page of an exercise, which shows the part from Work. It is necessary.
 	Page func(exercise ref.Ref) string
 
+	// Starts returns the first words of exercises, as HTML with no link in it. The lists show them, because a title such as "Exercise 1.6" says little.
+	Starts func(ctx context.Context, exercises []ref.Ref, lang string) (map[ref.Ref]string, error)
+
 	// After returns HTML for the end of a finished work, as a link to ask other people for a check of it. The attempt is zero when the work has no text of the person, or when the person looked at the solution first.
 	After func(r *http.Request, exercise ref.Ref, attempt id.ID) (template.HTML, error)
+
+	// Next chooses an exercise for the viewer, and returns the address of its page. With some concepts, the exercise is about one of them. It does not take the ones from the second list. The address is empty when there is no exercise. Without this function, the pages do not offer one.
+	Next func(r *http.Request, concepts, not []ref.Ref) (string, error)
+
+	// Changed returns HTML that says what a result changed for the concepts of the exercise.
+	Changed func(r *http.Request, attempt practice.Attempt) (template.HTML, error)
 }
 
 // Web is the feature with the pages.
@@ -63,6 +73,9 @@ func (a *Web) Name() string { return "practice.web" }
 // Routes adds the pages.
 func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /practice", a.list, httpx.Member())
+	if a.opt.Next != nil {
+		m.Page("GET /practice/next", a.next, httpx.Member())
+	}
 	m.Page("POST /practice", a.do, httpx.Member(), httpx.MaxBody(maxBody))
 	m.Page("POST /practice/{id}", a.judge, httpx.Member())
 	m.Page("GET /practice/{id}/delete", a.sure, httpx.Member())
@@ -142,8 +155,10 @@ type work struct {
 	Hint     template.HTML
 	Now      *try // the last attempt, when the person cannot write in it
 	Solution template.HTML
+	Changed  template.HTML
 	After    template.HTML
 	Older    []try
+	Another  string // the address that gives another exercise
 }
 
 // Work returns the place where the viewer works on an exercise, as HTML for the page of the exercise. The hint and the solution are HTML, and they are empty when the content does not have them. The place shows them at the right moment. For a visitor the result is empty.
@@ -192,6 +207,16 @@ func (a *Web) Work(r *http.Request, exercise ref.Ref, hint, solution template.HT
 		}
 		if d.After, err = a.opt.After(r, exercise, mine); err != nil {
 			return "", err
+		}
+	}
+	if d.Now != nil && !d.Now.Ended.IsZero() {
+		if a.opt.Next != nil {
+			d.Another = next + "?" + url.Values{"not": {exercise.String()}}.Encode()
+		}
+		if a.opt.Changed != nil && !d.Now.Looked {
+			if d.Changed, err = a.opt.Changed(r, d.Now.Attempt); err != nil {
+				return "", err
+			}
 		}
 	}
 	return a.web.Form(r, "work", d)
@@ -277,20 +302,55 @@ func (a *Web) judge(w http.ResponseWriter, r *http.Request) error {
 	return a.back(w, r, t.Exercise)
 }
 
+// next is the address that leads to an exercise.
+const next = "/practice/next"
+
+// next leads to an exercise for the viewer. The address can name concepts with "about", and exercises that the viewer does not want now with "not".
+func (a *Web) next(w http.ResponseWriter, r *http.Request) error {
+	things := map[string][]ref.Ref{}
+	for name, kind := range map[string]ref.Kind{"about": ref.Concept, "not": ref.Exercise} {
+		for _, text := range r.URL.Query()[name] {
+			if x, err := ref.Parse(text); err == nil && x.Kind == kind && len(things[name]) < mostNamed {
+				things[name] = append(things[name], x)
+			}
+		}
+	}
+	to, err := a.opt.Next(r, things["about"], things["not"])
+	if err != nil {
+		return err
+	}
+	if to == "" {
+		return a.lists(w, r, true)
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
+	return nil
+}
+
+// mostNamed is how many things of one kind the address of the next exercise can name.
+const mostNamed = 10
+
 // line is an attempt on a list.
 type line struct {
 	practice.Attempt
-	Card ref.Card
+	Card  ref.Card
+	Start string // the first words of the exercise, as HTML
 }
 
 type listData struct {
 	Open, Again, Recent []line
 	Next                id.ID
-	Older               bool // this is not the first page
+	Older               bool   // this is not the first page
+	Give                string // the address that gives an exercise
+	None                bool   // the viewer asked for an exercise, and there is none
 }
 
-func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
-	ctx, v, d := r.Context(), viewer(r), listData{Older: r.URL.Query().Has("before")}
+func (a *Web) list(w http.ResponseWriter, r *http.Request) error { return a.lists(w, r, false) }
+
+func (a *Web) lists(w http.ResponseWriter, r *http.Request, none bool) error {
+	ctx, v, d := r.Context(), viewer(r), listData{Older: r.URL.Query().Has("before"), None: none}
+	if a.opt.Next != nil && !d.Older {
+		d.Give = next
+	}
 	before, err := id.Parse(r.URL.Query().Get("before"))
 	if d.Older && err != nil {
 		return errs.New(errs.NotFound, "this page does not exist")
@@ -319,6 +379,12 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	var starts map[ref.Ref]string
+	if a.opt.Starts != nil && len(refs) > 0 {
+		if starts, err = a.opt.Starts(ctx, refs, a.u.Lang(r)); err != nil {
+			return err
+		}
+	}
 	for _, x := range []struct {
 		from []practice.Attempt
 		to   *[]line
@@ -327,7 +393,7 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 			if x.to == &d.Recent && t.Ended.IsZero() {
 				continue // it is on the first list
 			}
-			*x.to = append(*x.to, line{t, cards[t.Exercise]})
+			*x.to = append(*x.to, line{t, cards[t.Exercise], starts[t.Exercise]})
 		}
 	}
 	return a.web.Show(w, r, "practice", d)
@@ -350,7 +416,7 @@ func (a *Web) sure(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "delete", line{t, cards[t.Exercise]})
+	return a.web.Show(w, r, "delete", line{Attempt: t, Card: cards[t.Exercise]})
 }
 
 func (a *Web) delete(w http.ResponseWriter, r *http.Request) error {

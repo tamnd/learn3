@@ -1,6 +1,8 @@
 {{define "try"}}{{if not .}}{{t "try"}}{{else if eq (printf "%s" .) "started"}}{{t "go_on"}}{{else if eq . "right"}}{{t "solved"}}{{else if eq . "part"}}{{t "in_part"}}{{else}}{{t "try_again"}}{{end}}{{end}}
 
-{{define "result"}}{{if .Ended.IsZero}}{{t "started"}}{{else if .Looked}}{{t "looked"}}{{else if eq .Verdict "right"}}{{t "right"}}{{else if eq .Verdict "part"}}{{t "part"}}{{else}}{{t "wrong"}}{{end}}{{end}}
+{{define "result"}}{{if .Ended.IsZero}}{{t "started"}}{{else if .Looked}}{{t "looked"}}{{else if eq .Verdict "right"}}{{template "is_right" .}}{{else if eq .Verdict "part"}}{{t "part"}}{{else}}{{t "wrong"}}{{end}}{{end}}
+
+{{define "is_right"}}{{if .Hint}}{{t "right_hint"}}{{else}}{{t "right"}}{{end}}{{end}}
 
 {{define "write"}}{{$f := .Data.Form}}<form method="post" action="/practice" autocomplete="off">
 <input type="hidden" name="exercise" value="{{$f.Exercise}}"><input type="hidden" name="version" value="{{$f.Version}}">
@@ -15,7 +17,7 @@
 {{define "text"}}{{if .HTML}}<div class="text">{{doc .HTML}}</div>{{else if .Paper}}<p class="quiet">{{t "was_on_paper"}}</p>{{else}}<p class="quiet">{{t "no_text"}}</p>{{end}}{{end}}
 
 {{define "verdicts"}}<form class="actions" method="post" action="/practice/{{.ID}}">
-<button name="verdict" value="right"{{if eq .Verdict "right"}} aria-pressed="true"{{end}}>{{t "right"}}</button>
+<button name="verdict" value="right"{{if eq .Verdict "right"}} aria-pressed="true"{{end}}>{{template "is_right" .}}</button>
 <button name="verdict" value="part"{{if eq .Verdict "part"}} aria-pressed="true"{{end}}>{{t "part"}}</button>
 <button name="verdict" value="wrong"{{if eq .Verdict "wrong"}} aria-pressed="true"{{end}}>{{t "wrong"}}</button>
 </form>{{end}}
@@ -33,12 +35,14 @@
 <h2>{{t "how"}}</h2>
 {{template "verdicts" .}}
 <p class="hint">{{t "how_hint"}}</p>
-{{else}}<div class="row title"><h2>{{template "result" .}} <span class="quiet">{{short .Ended}}</span></h2> <a class="button" href="?again#work">{{t "try_again"}}</a></div>
+{{else}}<div class="row title"><h2>{{template "result" .}}</h2><span class="quiet">{{short .Ended}}</span></div>
+{{$d.Changed}}
 {{if not .Looked}}{{template "text" .}}{{end}}
 {{with $d.Solution}}<details class="behind"{{if $d.Now.Looked}} open{{end}}><summary>{{t "solution"}}</summary>
 {{.}}</details>{{end}}
 {{if not .Looked}}<details class="told"><summary>{{t "change"}}</summary>
 {{template "verdicts" .}}</details>{{end}}
+<p class="actions">{{with $d.Another}}<a class="button main" href="{{.}}">{{t "another"}}</a> {{end}}<a class="button" href="?again#work">{{t "try_again"}}</a></p>
 {{$d.After}}{{end}}
 {{end}}{{end}}
 {{with $d.Older}}<details class="told older-tries"><summary>{{t "earlier" (len .)}}</summary>
@@ -48,7 +52,7 @@
 {{end}}</ul></details>{{end}}
 </section>{{end}}
 
-{{define "lines"}}<ul class="rows">
-{{range .}}<li>{{if .Card.URL}}<a class="thing" href="{{.Card.URL}}#work"><b>{{.Card.Heading}}</b>{{else}}<div class="thing"><b>{{t "gone"}}</b>{{end}} <span class="quiet">{{with .Card.Subtitle}}{{.}} · {{end}}{{template "result" .}} · {{short .At}}</span>{{if .Card.URL}}</a>{{else}}</div>{{end}}</li>
+{{define "lines"}}<ul class="rows asks">
+{{range .}}<li>{{if .Card.URL}}<a class="thing" href="{{.Card.URL}}#work"><b>{{.Card.Heading}}</b>{{else}}<div class="thing"><b>{{t "gone"}}</b>{{end}} <span class="quiet">{{with .Card.Subtitle}}{{.}} · {{end}}{{template "result" .}} · {{short .At}}</span>{{if .Card.URL}}{{with .Start}}<span class="start">{{doc .}}</span>{{end}}</a>{{else}}</div>{{end}}</li>
 {{end}}</ul>{{end}}
 

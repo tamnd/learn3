@@ -463,6 +463,24 @@ func (s *Service) Trains(ctx context.Context, e *Edition, limit int, concepts ..
 	return list, err
 }
 
+// Exercises returns the labels of the exercises and the check questions in some sections, at most limit of them. They are in the order of the sections in the call.
+func (s *Service) Exercises(ctx context.Context, e *Edition, limit int, sections ...string) (list []string, err error) {
+	if len(sections) == 0 {
+		return nil, nil
+	}
+	type item struct{ Label, Section string }
+	var items []item
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		items, err = tx.All[item]("SELECT label, section FROM library_item WHERE edition = ? AND section {{in texts}} AND (label LIKE 'exr:%' OR label LIKE 'chk:%') ORDER BY place", e.ID, db.List(sections))
+		return err
+	})
+	slices.SortStableFunc(items, func(a, b item) int { return slices.Index(sections, a.Section) - slices.Index(sections, b.Section) })
+	for _, i := range items[:min(len(items), limit)] {
+		list = append(list, i.Label)
+	}
+	return list, err
+}
+
 // Uses says which exercises train a concept, and which other items name it. Both lists have labels in the order of the book, and each one has at most limit of them.
 func (s *Service) Uses(ctx context.Context, e *Edition, concept string, limit int) (train, name []string, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) error {

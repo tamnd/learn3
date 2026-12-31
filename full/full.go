@@ -966,7 +966,10 @@ func New(opt Options) (*Site, error) {
 			on.Questions, on.Talks, on.Errors = discussWeb.Box, discussWeb.Prompts, discussWeb.Errors
 		}
 		if has("practice") {
-			o := practiceweb.Options{Cards: cards, Page: libraryweb.Item}
+			o := practiceweb.Options{Cards: cards, Page: libraryweb.Item, Starts: starts, Next: func(r *http.Request, concepts, not []ref.Ref) (string, error) { return day.give(r, concepts, not) }}
+			if known != nil {
+				o.Changed = day.changed(content)
+			}
 			if has("discuss") {
 				o.After = discussWeb.Proofs
 			}

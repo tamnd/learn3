@@ -8,6 +8,13 @@
 {{- else}}{{if eq .Step "section"}}{{t "read_it"}} {{end}}{{with .Number}}{{.}} {{end}}{{.Name}}{{end}}{{end}}
 
 {{define "got"}}<div class="got"><h2>{{t "new_in_head"}}</h2>
-<p class="pills">{{range .}}<a href="{{.URL}}"><i class="t{{.Tile}}"></i>{{.Heading}}</a>{{end}}</p></div>{{end}}
+{{template "heads" .}}</div>{{end}}
 
 {{define "next"}}{{range .}}<a class="button main" href="{{.URL}}">{{template "what" .}}</a>{{else}}<a class="button main" href="/today">{{t "to_today"}}</a>{{end}}{{end}}
+
+{{define "changed"}}<div class="changed">{{if .Wrong}}<p>{{t "look_again"}}</p>
+{{template "heads" .All}}{{else if .New}}<p>{{t (print "now_" .State)}}</p>
+{{template "heads" .New}}{{else}}<p class="quiet">{{t "was_about"}}</p>
+{{template "heads" .All}}{{end}}</div>{{end}}
+
+{{define "heads"}}<p class="pills">{{range .}}<a href="{{.URL}}"><i class="t{{.Tile}}"></i>{{.Heading}}</a>{{end}}</p>{{end}}
