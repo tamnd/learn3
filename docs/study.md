@@ -67,7 +67,7 @@ A session has an end. The last page says how many cards you did today and how ma
 
 ## The page Learn
 
-The page "My shelf" shows what you learn now, what you want to learn, and what you learned. Nobody else can see it.
+The page "My shelf" shows what you learn now, what you want to learn, and what you learned. Nobody else can see it, until you choose at the end of the page that your followers or everybody can see your books. They then see the books that you read now, how many sections you read, and the books that you learned. They never see the list "To learn", your concepts, your cards or your answers.
 
 At the top are the books that you read now, each with one square for each section, the time that is left, and a button for the next section. A book comes here when you read its first section. Under them are your paths that are not finished.
 
@@ -147,6 +147,8 @@ Questions and articles are between the posts, in the order of time. A question s
 If nobody whom you follow wrote something, the tab "Following" shows at most five people who write in public about the books that you read. They do not see that you read these books.
 
 The heart below a post says "Well done". It is one touch, and the smile next to it has the other reactions. The number says how many people did it.
+
+Your page, with the address `/@` and your name, has what you understood, your books, posts, articles and public paths. Each of them has a tab, which is there only when it has something. The books are there only for the people whom you choose on the page "My shelf". When you read the same book as another person and may see their books, their page says how far each of you is.
 
 ## Near your study
 

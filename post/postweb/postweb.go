@@ -294,6 +294,7 @@ type feed struct {
 	Form   draft
 	Today  []Read // the sections that the form offers
 	Apart  bool   // each post is an area of its own
+	Show   string // the parameter "show" of the page, which the address of the next part keeps
 	Meet   template.HTML
 }
 
@@ -432,10 +433,17 @@ func (a *Web) near(w http.ResponseWriter, r *http.Request) error {
 	return a.web.Show(w, r, "feed", d)
 }
 
-// Of returns the posts of one person as HTML, for the page of the person. The page is at the address of the request, which can have the parameter "before".
-func (a *Web) Of(r *http.Request, person id.ID) (template.HTML, error) {
-	return a.part(r, func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error) {
-		return a.s.Of(ctx, v, person, before)
+// Sentences returns what one person understood as HTML, for the page of the person. Each sentence is an area of its own. The page is at the address of the request, which can have the parameter "before".
+func (a *Web) Sentences(r *http.Request, person id.ID) (template.HTML, error) {
+	return a.apart(r, func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error) {
+		return a.s.Sentences(ctx, v, person, before)
+	})
+}
+
+// Others returns the other posts of the person, as Sentences does.
+func (a *Web) Others(r *http.Request, person id.ID) (template.HTML, error) {
+	return a.apart(r, func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error) {
+		return a.s.Others(ctx, v, person, before)
 	})
 }
 
@@ -477,7 +485,18 @@ func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error) {
 	return a.web.Part(r, "post", item{Post: p, Lone: true, Only: true})
 }
 
-func (a *Web) part(r *http.Request, list func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error), here ...ref.Ref) (template.HTML, error) {
+// lister returns the part of a list before a post.
+type lister = func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error)
+
+func (a *Web) part(r *http.Request, list lister, here ...ref.Ref) (template.HTML, error) {
+	return a.show(r, list, feed{}, here)
+}
+
+func (a *Web) apart(r *http.Request, list lister) (template.HTML, error) {
+	return a.show(r, list, feed{Apart: true}, nil)
+}
+
+func (a *Web) show(r *http.Request, list lister, d feed, here []ref.Ref) (template.HTML, error) {
 	before, err := number(r.URL.Query().Get("before"))
 	if err != nil {
 		return "", err
@@ -486,7 +505,7 @@ func (a *Web) part(r *http.Request, list func(ctx context.Context, v access.View
 	if err != nil {
 		return "", err
 	}
-	d := feed{Before: before != 0}
+	d.Before, d.Show = before != 0, r.URL.Query().Get("show")
 	if d.Posts, err = a.items(r, page.Posts); err != nil {
 		return "", err
 	}

@@ -134,14 +134,54 @@ func (s *Service) Found(ctx context.Context, v access.Viewer, find Find, before 
 
 // Of returns the posts of one person that the viewer can read, without replies.
 func (s *Service) Of(ctx context.Context, v access.Viewer, person, before id.ID) (Page, error) {
-	if v.SignedIn() && v.User != person {
-		// A mute hides a person in the timelines, and not on their own page.
-		blocks, err := s.opt.People.Blocks(ctx, v.User, person)
-		if err != nil || blocks {
-			return Page{}, err
-		}
+	return s.of(ctx, v, person, func(tx *db.Tx) ([]row, error) { return newest(tx, v, []id.ID{person}, top(before)) })
+}
+
+// Sentences returns what one person understood, as far as the viewer can read it. Others returns the other posts of the person.
+func (s *Service) Sentences(ctx context.Context, v access.Viewer, person, before id.ID) (Page, error) {
+	return s.of(ctx, v, person, func(tx *db.Tx) ([]row, error) { return kind(tx, v, sentences, person, before) })
+}
+
+// Others returns the posts of one person without the ones that Sentences returns.
+func (s *Service) Others(ctx context.Context, v access.Viewer, person, before id.ID) (Page, error) {
+	return s.of(ctx, v, person, func(tx *db.Tx) ([]row, error) { return kind(tx, v, "p.kind <> 'understood'", person, before) })
+}
+
+// sentences has the same words as the index, so that the databases use it.
+const sentences = "p.kind = 'understood'"
+
+func kind(tx *db.Tx, v access.Viewer, which string, person, before id.ID) ([]row, error) {
+	filter, more := v.Where("p")
+	return tx.All[row]("SELECT "+columns+" FROM post_post p WHERE p.author = ? AND p.root = 0 AND p.channel = 0 AND p.deleted = 0 AND "+which+" AND p.id < ? AND "+filter+" ORDER BY p.id DESC LIMIT ?",
+		slices.Concat([]any{person, top(before)}, more, []any{pageSize + 1})...)
+}
+
+// Count returns how many sentences a person has that the viewer can read.
+func (s *Service) Count(ctx context.Context, v access.Viewer, person id.ID) (n int, err error) {
+	if away, err := s.away(ctx, v, person); err != nil || away {
+		return 0, err
 	}
-	return s.page(ctx, v, []id.ID{}, func(tx *db.Tx) ([]row, error) { return newest(tx, v, []id.ID{person}, top(before)) })
+	filter, more := v.Where("p")
+	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		n, err = tx.One[int]("SELECT COUNT(*) FROM post_post p WHERE p.author = ? AND p.root = 0 AND p.channel = 0 AND p.deleted = 0 AND "+sentences+" AND "+filter, append([]any{person}, more...)...)
+		return err
+	})
+	return n, err
+}
+
+// away says that one of two people blocked the other. A mute hides a person in the timelines, and not on their own page.
+func (s *Service) away(ctx context.Context, v access.Viewer, person id.ID) (bool, error) {
+	if !v.SignedIn() || v.User == person {
+		return false, nil
+	}
+	return s.opt.People.Blocks(ctx, v.User, person)
+}
+
+func (s *Service) of(ctx context.Context, v access.Viewer, person id.ID, query func(tx *db.Tx) ([]row, error)) (Page, error) {
+	if away, err := s.away(ctx, v, person); err != nil || away {
+		return Page{}, err
+	}
+	return s.page(ctx, v, []id.ID{}, query)
 }
 
 // hidden returns the people whose posts a viewer does not see. It is never nil.

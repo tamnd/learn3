@@ -304,6 +304,25 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 	return a.web.Show(w, r, "paths", d)
 }
 
+// Of returns the public paths of one person as HTML, for the page of the person. It is empty when there is none. The address of the request can have the parameter "before", and its parameter "show" stays in the address of the next part.
+func (a *Web) Of(r *http.Request, person id.ID) (template.HTML, error) {
+	before, _ := id.Parse(r.URL.Query().Get("before"))
+	list, err := a.s.Public(r.Context(), viewer(r), person, before)
+	if err != nil || len(list.Paths) == 0 {
+		return "", err
+	}
+	d := listData{}
+	for _, p := range list.Paths {
+		d.Others = append(d.Others, row{one: one{p}})
+	}
+	if list.Next != 0 {
+		q := r.URL.Query()
+		q.Set("before", list.Next.String())
+		d.Next = "?" + q.Encode()
+	}
+	return a.web.Part(r, "of", d)
+}
+
 // Learning returns the paths that the viewer goes now, with how far they are. It is empty when there is none.
 func (a *Web) Learning(r *http.Request) (template.HTML, error) {
 	list, err := a.s.Active(r.Context(), viewer(r))

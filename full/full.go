@@ -879,21 +879,8 @@ func New(opt Options) (*Site, error) {
 	if letters != nil {
 		accountOptions.Message = "/direct/new?to="
 	}
-	if has("post") || has("blog") {
-		accountOptions.More = func(r *http.Request, person id.ID) (template.HTML, error) {
-			var t tabs
-			if has("post") {
-				t = append(t, tab{key: "posts", show: func() (template.HTML, error) { return postWeb.Of(r, person) }})
-			}
-			if has("blog") {
-				t = append(t, tab{key: "articles", show: func() (template.HTML, error) { return blogWeb.Of(r, person) }, has: func() (bool, error) {
-					list, err := articles.By(r.Context(), access.From(r.Context()), person, 0)
-					return len(list.Articles) > 0, err
-				}})
-			}
-			return t.show(r, pages)
-		}
-	}
+	whose := &persona{web: pages, posts: posts, articles: articles, paths: paths, wanted: wanted, known: known, content: content, postWeb: postWeb, blogWeb: blogWeb}
+	accountOptions.Person = whose.page
 	accountWeb, err := accountweb.New(accounts, accountAPI, shell, accountOptions)
 	if err != nil {
 		return nil, err
@@ -971,7 +958,7 @@ func New(opt Options) (*Site, error) {
 		if err != nil {
 			return nil, err
 		}
-		newPath, show[ref.Path], onWay = "/paths/new", pathWeb.Inspect, pathWeb.Learning
+		newPath, show[ref.Path], onWay, whose.pathWeb = "/paths/new", pathWeb.Inspect, pathWeb.Learning, pathWeb
 		features = append(features, paths, pathapi.New(paths), pathWeb)
 	}
 	if has("library") {
@@ -1038,7 +1025,7 @@ func New(opt Options) (*Site, error) {
 		}
 		if wanted != nil {
 			o := wantweb.Options{
-				Cards: cards, Paths: onWay, Search: ways{content, known, exercises}.search, Books: "/library",
+				Alone: opt.Single, Cards: cards, Paths: onWay, Search: ways{content, known, exercises}.search, Books: "/library",
 				Covers: func(r *http.Request, things []ref.Ref) (map[ref.Ref]ui.Cover, error) {
 					return contentWeb.Covers(r, things)
 				},
@@ -1051,12 +1038,13 @@ func New(opt Options) (*Site, error) {
 			if wantWeb, err = wantweb.New(wanted, shell, o); err != nil {
 				return nil, err
 			}
-			on.Want, on.Learned = wish.button(wantWeb), wantWeb.Learned
+			on.Want, on.Learned, whose.wantWeb = wish.button(wantWeb), wantWeb.Learned, wantWeb
 			features = append(features, wanted, wantapi.New(wanted), wantWeb)
 		}
 		if contentWeb, err = libraryweb.New(content, shell, on); err != nil {
 			return nil, err
 		}
+		whose.books = contentWeb
 		features = append(features, content, contentWeb)
 	}
 	if study {
@@ -1155,19 +1143,28 @@ func New(opt Options) (*Site, error) {
 // tab is a list of the texts of a person, or of the texts with a tag.
 type tab struct {
 	key  string                        // its name in the address: posts, articles or questions
-	has  func() (bool, error)          // whether it has something. The first tab does not need it
+	has  func() (bool, error)          // whether it has something. A tab without it is always there
 	show func() (template.HTML, error) // the list
+	area bool                          // the list needs an area around it, because the page has no white sheet
 }
 
-// tabs joins such lists. Each list has pages, so a page shows only one of them. The first tab is always there, and the others when they have something. One tab alone has no bar.
+func (x tab) list() (template.HTML, error) {
+	list, err := x.show()
+	if err != nil || !x.area {
+		return list, err
+	}
+	return `<div class="area">` + list + `</div>`, nil
+}
+
+// tabs joins such lists. Each list has pages, so a page shows only one of them. A tab is there when it has something. One tab alone has no bar.
 type tabs []tab
 
 func (t tabs) show(r *http.Request, web *ui.Web) (template.HTML, error) {
 	show := r.URL.Query().Get("show")
 	at := 0
 	var shown tabs
-	for i, x := range t {
-		has := i == 0 || x.key == show
+	for _, x := range t {
+		has := x.has == nil || x.key == show
 		if !has {
 			var err error
 			if has, err = x.has(); err != nil {
@@ -1185,9 +1182,9 @@ func (t tabs) show(r *http.Request, web *ui.Web) (template.HTML, error) {
 		return "", nil
 	}
 	if len(shown) == 1 {
-		return shown[0].show()
+		return shown[0].list()
 	}
-	list, err := shown[at].show()
+	list, err := shown[at].list()
 	if err != nil {
 		return "", err
 	}
@@ -1195,7 +1192,7 @@ func (t tabs) show(r *http.Request, web *ui.Web) (template.HTML, error) {
 	if list == "" && show == "" && !r.URL.Query().Has("before") {
 		// A person who writes only articles has them on the page at once.
 		at = 1
-		if list, err = shown[at].show(); err != nil {
+		if list, err = shown[at].list(); err != nil {
 			return "", err
 		}
 	}
@@ -1203,7 +1200,9 @@ func (t tabs) show(r *http.Request, web *ui.Web) (template.HTML, error) {
 		Keys []string
 		Here string
 		List template.HTML
-	}{Here: shown[at].key, List: list}
+
+		Parts bool // the tabs are between the areas of a page
+	}{Here: shown[at].key, List: list, Parts: slices.ContainsFunc(t, func(x tab) bool { return x.area })}
 	for _, x := range shown {
 		d.Keys = append(d.Keys, x.key)
 	}

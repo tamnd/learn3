@@ -147,6 +147,9 @@ func TestSingle(t *testing.T) {
 		me.Open("/notes/new").Press("Done", "title", "Mine", "text", "Only for me. #rank").Is(200).Sees("Only for me.").Misses("Report", "Make a post", "Make an article")
 		me.Open("/settings").Is(200).Sees("API tokens").Misses("Invites", "Security", "Leave").Press("Save", "name", "Kim Le").Is(200).Sees("Kim Le")
 		me.Open("/settings/tokens").Is(200)
+		// Nobody has to choose who can see the books.
+		me.Open("/learn").Is(200).Misses("Only you see")
+		me.Open("/@kim").Is(200).Sees("There are no books here yet").Misses("Only you see")
 		for _, path := range []string{"/settings/security", "/settings/invites", "/settings/leave", "/settings/people"} {
 			me.Open(path).Is(404)
 		}

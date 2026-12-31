@@ -3,6 +3,7 @@ package want
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"io"
 	"strings"
@@ -263,5 +264,35 @@ func TestEvents(t *testing.T) {
 			t.Error("the learned book is still there")
 		}
 		w.has(lan, two.Key)
+	})
+}
+
+// A person chooses who sees the shelf, and only the person sees it before that.
+func TestShelf(t *testing.T) {
+	each(t, func(w *world) {
+		w.ok(w.Learn(w.ctx, kim, lines))
+		friend, visitor := access.Viewer{User: 3, Spaces: []id.ID{3, kim.User}}, access.Viewer{}
+		for _, c := range []struct {
+			to                   Readers
+			lan, friend, visitor bool
+		}{{"", false, false, false}, {Followers, false, true, false}, {Everybody, true, true, true}, {Me, false, false, false}} {
+			if c.to != "" {
+				w.ok(w.Show(w.ctx, kim, c.to))
+			}
+			for v, want := range map[*access.Viewer]bool{&kim: true, &lan: c.lan, &friend: c.friend, &visitor: c.visitor} {
+				list, open, err := w.Shelf(w.ctx, *v, kim.User)
+				w.ok(err)
+				if open != want || len(list) == 1 != want {
+					t.Errorf("with %q, person %v sees %v, %v", c.to, v.User, open, list)
+				}
+			}
+			if got, err := w.Readers(w.ctx, kim); err != nil || got != cmp.Or(c.to, Me) {
+				t.Errorf("the choice is %q, %v", got, err)
+			}
+		}
+		w.fails(w.Show(w.ctx, kim, "friends"), errs.Invalid)
+		w.fails(w.Show(w.ctx, visitor, Everybody), errs.SignIn)
+		_, err := w.Readers(w.ctx, visitor)
+		w.fails(err, errs.SignIn)
 	})
 }
