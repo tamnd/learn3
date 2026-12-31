@@ -38,6 +38,7 @@ const (
 type Face struct {
 	Source ref.Ref `json:"source"` // with the name that it has now
 	Title  string  `json:"title,omitzero"`
+	Place  string  `json:"place,omitzero"` // where the thing is, in short words
 	URL    string  `json:"url,omitzero"`
 	Front  string  `json:"front"`
 	Back   string  `json:"back"`

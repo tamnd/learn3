@@ -1,8 +1,9 @@
 // The script of the cards. Without it, each answer loads the page again.
 
+const session = document.querySelector(".session");
 const deck = document.querySelector(".deck");
 const undo = document.querySelector(".undo");
-const store = `answers-${deck?.dataset.person}`;
+const store = `answers-${session.dataset.person}`;
 
 // The answers wait here until the server has them. So a person can go on without a network.
 const waiting = () => {
@@ -47,7 +48,8 @@ const send = () => (sending ??= (async () => {
 
 const start = () => {
   const cards = [...deck.children];
-  const left = document.querySelector("[data-left]");
+  const meter = document.querySelector(".way progress");
+  const count = document.querySelector(".count");
   const number = new Intl.NumberFormat(document.documentElement.lang);
   let shown = 0;
 
@@ -63,25 +65,28 @@ const start = () => {
   };
 
   const answer = async (card, grade) => {
-    const { card: { value: id }, count } = card.elements;
-    const list = [...waiting(), { card: id, grade, count: count.value, at: Date.now(), took: Math.round(performance.now() - shown) }];
+    const { card: { value: id }, count: times } = card.elements;
+    const list = [...waiting(), { card: id, grade, count: times.value, at: Date.now(), took: Math.round(performance.now() - shown) }];
     if (!keep(list)) return false;
-    count.value = Number(count.value) + 1;
+    times.value = Number(times.value) + 1;
     cards.shift();
     // A card that the person did not know comes once more at the end.
     if (grade === "again" || (grade === "hard" && card.dataset.state !== "review")) {
       card.dataset.state = "learning";
+      // The times on its buttons were for the first answer.
+      for (const time of card.querySelectorAll(".grades span")) time.remove();
       cards.push(card);
     } else {
-      left.dataset.left -= 1;
-      const text = left.textContent.replace(/[\d.,\s]*\d/, number.format(left.dataset.left));
-      left.textContent = text;
+      meter.value += 1;
+      const at = Math.min(meter.value + 1, meter.max);
+      count.textContent = count.textContent.replace(/\d[\d.,]*/, number.format(at));
     }
     undo.hidden = false;
     if (cards.length) show();
     const sent = await send();
     if (cards.length) return true;
-    if (sent) location.assign(deck.hasAttribute("data-more") && left.dataset.left > 0 ? "/review?more" : "/review");
+    const { more } = session.dataset;
+    if (sent) location.assign(more ? `/review?more=${more}` : "/review");
     else deck.hidden = true;
     return true;
   };
@@ -99,12 +104,20 @@ const start = () => {
     });
   });
 
-  // Space shows the answer, and 1 to 4 are the buttons.
+  // A click on the card shows the answer too, but not the click that ends a selection.
+  deck.addEventListener("click", (e) => {
+    const sheet = e.target.closest(".sheet");
+    if (sheet && !e.target.closest("a, summary") && getSelection().isCollapsed) sheet.querySelector("details").open = true;
+  });
+
+  // Space shows the answer, 1 to 4 are the buttons, and z takes the last answer back.
   document.addEventListener("keydown", (e) => {
     const card = cards[0];
     if (!card || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest("input, textarea, select, .menu")) return;
     const details = card.querySelector("details");
-    if (!details.open && e.key === " " && !e.target.closest("a, button, summary")) {
+    if (e.key === "z" && !undo.hidden) {
+      undo.requestSubmit();
+    } else if (!details.open && e.key === " " && !e.target.closest("a, button, summary")) {
       e.preventDefault();
       details.open = true;
       card.querySelector('[value="good"]').focus({ preventScroll: true });
@@ -117,7 +130,7 @@ const start = () => {
   show();
 };
 
-undo?.addEventListener("submit", async (e) => {
+undo.addEventListener("submit", async (e) => {
   if (!waiting().length) return;
   // The last answer must be there before the server can take it back.
   e.preventDefault();
@@ -125,13 +138,6 @@ undo?.addEventListener("submit", async (e) => {
 });
 addEventListener("online", send);
 
-if (deck) {
-  // The day of a person starts in their time zone.
-  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
-  if (timeZone && timeZone !== deck.dataset.zone) {
-    fetch("/review/settings", { method: "POST", headers: { "X-Part": "1" }, body: new URLSearchParams({ zone: timeZone }) }).catch(() => {});
-  }
-  // Answers from the last time go first, and then the page has the cards after them.
-  if (waiting().length) send().then((ok) => (ok ? location.reload() : start()));
-  else start();
-}
+// Answers from the last time go first, and then the page has the cards after them.
+if (waiting().length) send().then((ok) => (ok ? location.reload() : start()));
+else start();

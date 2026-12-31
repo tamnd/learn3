@@ -5,20 +5,12 @@ what_is = "What is this?"
 what_says = "What does it say?"
 in_note = "In your note {0}"
 in_book = "In the book"
-knew = "Did you know it?"
-again = "No"
-hard = "Hardly"
-good = "Yes"
-easy = "Easily"
-keys = "Press space to see the answer, and 1, 2, 3 or 4 to say how well you knew it."
 lost = "There is no connection. Your answers are on this device, and they go to the site later."
 undo = "Undo the last answer"
 no_cards = "You have no cards yet. Mark a section as read, and make cards from it at its end. You can also write a card in a note."
 to_books = "Choose a book"
-enough = "That is enough for today."
-go_on = "Go on"
-done = "There are no more cards for now."
 next = "The next one comes back on"
+back_in = "The next one comes back in {0}."
 per_day = "Minutes for a day"
 per_day_hint = "The page stops when this time is over. The cards that you forget first come first, and the others wait."
 save = "Save"
@@ -30,18 +22,60 @@ make_one = "Make a card"
 offer_text = "Make cards from this section. They come back from time to time, before you forget them."
 make = "Make these cards"
 to_cards = "Go to your cards"
+again = "Again"
+hard = "Hard"
+good = "Good"
+easy = "Easy"
+knew = "How well did you know it?"
+keys = "Space shows the answer. The keys 1 to 4 say how well you knew it. z takes your last answer back."
+stop = "Stop for now"
+finish = "Finish"
+so_far = "Cards that you did"
+at_card = "{0} of {1}"
+to_note = "In your note"
+begin = "Review"
+done = "No cards wait now."
+ended_right = "You remembered {0} of {1}."
 
-[count]
-one = "{0} card"
-other = "{0} cards"
+[ready]
+one = "{0} card for today"
+other = "{0} cards for today"
+
+[ended]
+one = "{0} card done today"
+other = "{0} cards done today"
+
+[wait]
+one = "{0} more card waits. It can wait."
+other = "{0} more cards wait. They can wait."
+
+[go_on]
+one = "{0} minute more"
+other = "{0} minutes more"
+
+[in_minutes]
+one = "{0} min"
+other = "{0} min"
+
+[in_hours]
+one = "{0} hour"
+other = "{0} hours"
+
+[in_days]
+one = "{0} day"
+other = "{0} days"
+
+[in_months]
+one = "{0} month"
+other = "{0} months"
+
+[in_years]
+one = "{0} year"
+other = "{0} years"
 
 [takes]
 one = "about {0} minute"
 other = "about {0} minutes"
-
-[wait]
-one = "{0} card waits for another day."
-other = "{0} cards wait for another day."
 
 [has]
 one = "You have {0} card from this section."

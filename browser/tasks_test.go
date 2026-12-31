@@ -102,7 +102,7 @@ func TestReview(t *testing.T) {
 	p := newSite(t).enter(t, "kim", "Kim", account.Owner)
 	p.open("/review").check()
 	p.open("/math/concepts/line").press("Make a card").sees("You have a card of this")
-	p.open("/review").check().touch("Show the answer").sees("Yes").check().press("Yes").sees("no more cards").check()
+	p.open("/review").check().touch("Show the answer").sees("Good").check().press("Good").sees("1 card done today").check()
 	p.open("/review/cards").sees("comes back").check()
 }
 

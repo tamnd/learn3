@@ -906,6 +906,9 @@ func New(opt Options) (*Site, error) {
 	var deckWeb *reviewweb.Web
 	if has("review") {
 		o := reviewweb.Options{}
+		if study {
+			o.Home, o.End = "/today", func(r *http.Request) (got, next template.HTML, err error) { return day.after(r) }
+		}
 		if content != nil {
 			o.Questions, o.Reader = asks(content), "reader.css"
 		}

@@ -1,6 +1,7 @@
 package review
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"slices"
@@ -31,7 +32,7 @@ const (
 // Settings has the choices of a person.
 type Settings struct {
 	Minutes int    `json:"minutes"`       // for the cards of a day
-	Zone    string `json:"zone,omitzero"` // the time zone of the person, as Asia/Ho_Chi_Minh. It says when a day begins. Without it, the zone is UTC
+	Zone    string `json:"zone,omitzero"` // the time zone of the person, as Asia/Ho_Chi_Minh. It says when a day begins, when the account of the person has no time zone. Without both, the zone is UTC
 }
 
 func settings(tx *db.Tx, person id.ID) (Settings, error) {
@@ -118,10 +119,12 @@ type Plan struct {
 	Rest    int       `json:"rest"`          // the cards that wait, because the time of the day is over with the others
 	Next    time.Time `json:"next,omitzero"` // when the next card comes back that is not in the plan
 	Undo    bool      `json:"undo"`          // there is an answer that Undo can take back
+	Done    int       `json:"done"`          // the cards with an answer of today that are not in the plan
+	Right   int       `json:"right"`         // the cards of Done that the person knew each time
 }
 
-// Plan chooses the cards for now. First come the cards that the person learns at this moment. Then come the ones that they forget first, with a new card after every three. The minutes of the day, less the time that the person used already, say how many there are. With more, the plan begins a new measure of time.
-func (s *Service) Plan(ctx context.Context, v access.Viewer, more bool) (Plan, error) {
+// Plan chooses the cards for now. First come the cards that the person learns at this moment. Then come the ones that they forget first, with a new card after every three. The minutes of the day, less the time that the person used already, say how many there are. A person who wants more gives the time when they said so. Then only what they used after it counts, so the plan has the minutes of one more day. The zero time means the start of the day.
+func (s *Service) Plan(ctx context.Context, v access.Viewer, more time.Time) (Plan, error) {
 	if !v.SignedIn() {
 		return Plan{}, errSignIn
 	}
@@ -131,10 +134,12 @@ func (s *Service) Plan(ctx context.Context, v access.Viewer, more bool) (Plan, e
 	var undo bool
 	var set Settings
 	var next time.Time
+	var given []Given
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		if set, err = settings(tx, v.User); err != nil {
 			return err
 		}
+		set.Zone = cmp.Or(v.Zone, set.Zone)
 		start, end := set.day(now)
 		if due, err = tx.All[row]("SELECT "+columns+" FROM review_card WHERE person = ? AND off = 0 AND state > 0 AND due < ? ORDER BY due, id LIMIT ?", v.User, end, mostDue); err != nil {
 			return err
@@ -145,11 +150,14 @@ func (s *Service) Plan(ctx context.Context, v access.Viewer, more bool) (Plan, e
 		if next, err = tx.One[time.Time]("SELECT COALESCE(MIN(due), 0) FROM review_card WHERE person = ? AND off = 0 AND state > 0 AND due >= ?", v.User, end); err != nil {
 			return err
 		}
-		ms, err := tx.One[int64]("SELECT CAST(COALESCE(SUM(took), 0) AS BIGINT) FROM review_log WHERE person = ? AND at >= ?", v.User, start)
+		ms, err := tx.One[int64]("SELECT CAST(COALESCE(SUM(took), 0) AS BIGINT) FROM review_log WHERE person = ? AND at >= ?", v.User, later(start, more))
 		if err != nil {
 			return err
 		}
 		used = time.Duration(ms) * time.Millisecond
+		if given, err = tx.All[Given]("SELECT card, MIN(grade) AS grade, MAX(at) AS at FROM review_log WHERE person = ? AND at >= ? GROUP BY card", v.User, start); err != nil {
+			return err
+		}
 		switch _, err := lastAnswer(tx, v.User, now); {
 		case err == nil:
 			undo = true
@@ -166,7 +174,7 @@ func (s *Service) Plan(ctx context.Context, v access.Viewer, more bool) (Plan, e
 		return Plan{}, err
 	}
 
-	var now1, later, back []row // in learning and due, in learning and soon due, and after days
+	var now1, near, back []row // in learning and due, in learning and soon due, and after days
 	recall := map[id.ID]float64{}
 	for _, x := range due {
 		switch {
@@ -176,7 +184,7 @@ func (s *Service) Plan(ctx context.Context, v access.Viewer, more bool) (Plan, e
 		case !x.Due.After(now):
 			now1 = append(now1, x)
 		case !x.Due.After(now.Add(soon)):
-			later = append(later, x)
+			near = append(near, x)
 		case next.IsZero() || x.Due.Before(next):
 			next = x.Due
 		}
@@ -191,10 +199,7 @@ func (s *Service) Plan(ctx context.Context, v access.Viewer, more bool) (Plan, e
 		return 0
 	})
 
-	left := time.Duration(set.Minutes) * time.Minute
-	if !more {
-		left -= used
-	}
+	left := time.Duration(set.Minutes)*time.Minute - used
 	p := Plan{Undo: undo}
 	put := func(x row) { p.Cards = append(p.Cards, x.card()) }
 	for _, x := range now1 {
@@ -214,16 +219,32 @@ func (s *Service) Plan(ctx context.Context, v access.Viewer, more bool) (Plan, e
 		}
 		p.Rest--
 	}
-	for _, x := range later {
+	for _, x := range near {
 		put(x)
 	}
 	p.Next = next
+	for _, g := range given {
+		if slices.ContainsFunc(p.Cards, func(c Card) bool { return c.ID == g.Card }) {
+			continue
+		}
+		p.Done++
+		if g.Grade > Again {
+			p.Right++
+		}
+	}
 	if len(p.Cards) == 0 {
 		p.Cards = []Card{}
 		return p, nil
 	}
 	p.Minutes = max(1, int((time.Duration(len(p.Cards))*each+time.Minute/2)/time.Minute))
 	return p, nil
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }
 
 // present takes out the cards of things that are not in the books any more.
@@ -261,6 +282,21 @@ func usual(tx *db.Tx, person id.ID) (time.Duration, error) {
 		sum += ms
 	}
 	return max(2*time.Second, time.Duration(sum/int64(len(list)))*time.Millisecond), nil
+}
+
+// Ahead returns the time until a card comes back after each of the four grades, the one of Again first. A better grade never has a shorter time. Next can move the day a little, so the real time can be a bit different.
+func (s *Service) Ahead(c Card) (out [Easy]time.Duration, err error) {
+	now := s.now()
+	for g := Again; g <= Easy; g++ {
+		m, err := s.opt.Scheduler.Next(c.Memory, now, g)
+		if err != nil {
+			return out, err
+		}
+		if out[g-1] = m.Due.Sub(now); g > Again {
+			out[g-1] = max(out[g-1], out[g-2])
+		}
+	}
+	return out, nil
 }
 
 // Answer is the answer to a card.

@@ -5,20 +5,12 @@ what_is = "Đây là gì?"
 what_says = "Nội dung là gì?"
 in_note = "Trong ghi chú {0} của bạn"
 in_book = "Trong sách"
-knew = "Bạn có nhớ không?"
-again = "Không"
-hard = "Khá khó"
-good = "Có"
-easy = "Rất dễ"
-keys = "Nhấn phím cách để xem câu trả lời, và nhấn 1, 2, 3 hoặc 4 để cho biết bạn nhớ đến đâu."
 lost = "Đang mất kết nối. Câu trả lời của bạn nằm trên thiết bị này và sẽ được gửi sau."
 undo = "Bỏ câu trả lời vừa rồi"
 no_cards = "Bạn chưa có thẻ nào. Hãy đánh dấu một mục là đã đọc rồi tạo thẻ ở cuối mục đó. Bạn cũng có thể viết thẻ trong ghi chú."
 to_books = "Chọn một cuốn sách"
-enough = "Hôm nay thế là đủ."
-go_on = "Học tiếp"
-done = "Lúc này không còn thẻ nào."
 next = "Thẻ tiếp theo sẽ quay lại vào"
+back_in = "Thẻ tiếp theo sẽ quay lại sau {0}."
 per_day = "Số phút mỗi ngày"
 per_day_hint = "Hết thời gian này thì trang dừng lại. Thẻ nào bạn sắp quên nhất sẽ đến trước, các thẻ khác đợi."
 save = "Lưu"
@@ -30,15 +22,50 @@ make_one = "Tạo thẻ nhớ"
 offer_text = "Hãy tạo thẻ từ mục này. Thẻ sẽ quay lại vào từng lúc, trước khi bạn quên."
 make = "Tạo các thẻ nhớ này"
 to_cards = "Đến thẻ nhớ của bạn"
+again = "Lại"
+hard = "Khó"
+good = "Được"
+easy = "Dễ"
+knew = "Bạn nhớ đến đâu?"
+keys = "Phím cách để xem câu trả lời. Phím 1 đến 4 để cho biết bạn nhớ đến đâu. Phím z để bỏ câu trả lời vừa rồi."
+stop = "Tạm dừng"
+finish = "Xong"
+so_far = "Số thẻ đã ôn"
+at_card = "{0} trên {1}"
+to_note = "Trong ghi chú của bạn"
+begin = "Ôn thẻ"
+done = "Lúc này không có thẻ nào đợi."
+ended_right = "Bạn nhớ được {0} trên {1}."
 
-[count]
-other = "{0} thẻ nhớ"
+[ready]
+other = "{0} thẻ cho hôm nay"
+
+[ended]
+other = "Hôm nay đã ôn {0} thẻ"
+
+[wait]
+other = "Còn {0} thẻ nữa. Để sau cũng được."
+
+[go_on]
+other = "Thêm {0} phút"
+
+[in_minutes]
+other = "{0} phút"
+
+[in_hours]
+other = "{0} giờ"
+
+[in_days]
+other = "{0} ngày"
+
+[in_months]
+other = "{0} tháng"
+
+[in_years]
+other = "{0} năm"
 
 [takes]
 other = "khoảng {0} phút"
-
-[wait]
-other = "{0} thẻ đợi đến ngày khác."
 
 [has]
 other = "Bạn có {0} thẻ nhớ từ mục này."

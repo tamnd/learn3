@@ -148,7 +148,7 @@ func faces(content *library.Service) func(ctx context.Context, lang string, sour
 		list, err := content.Faces(ctx, lang, sources...)
 		out := make(map[ref.Ref]review.Face, len(list))
 		for x, f := range list {
-			out[x] = review.Face{Source: f.Ref, Title: f.Title, URL: f.URL, Front: f.Front, Back: f.Back, Lang: f.Lang}
+			out[x] = review.Face{Source: f.Ref, Title: f.Title, Place: f.Place, URL: f.URL, Front: f.Front, Back: f.Back, Lang: f.Lang}
 		}
 		return out, err
 	}

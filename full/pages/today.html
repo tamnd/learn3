@@ -45,11 +45,6 @@
 
 {{define "why"}}{{if eq .Why "begun"}}{{t "why_begun"}}{{else if eq .Why "path"}}{{if .Path.Place}}{{t "why_plan" .Path.Place.Above.Title}}{{else}}{{t "why_path" .Path.Title}}{{end}}{{else if eq .Why "list"}}{{t "why_list"}}{{else}}{{t "why_book"}}{{end}}{{end}}
 
-{{define "task"}}{{if eq .Kind "cards"}}<b>{{if .Done}}{{t "cards_done" .N}}{{else if .More}}{{t "cards_more" .N}}{{else}}{{t "cards_do" .N}}{{end}}</b>{{if .Done}}<span class="quiet">{{t "remembered" .Right .N}}</span>{{end}}
-{{- else if eq .Kind "tries"}}<b>{{if .Done}}{{t "tries_done" .N}}{{else if .More}}{{t "tries_more" .N}}{{else}}{{t "tries_do" .N}}{{end}}</b><span class="quiet">{{if .Done}}{{t "right_of" .Right .N}}{{else}}{{.Under}}{{end}}</span>
-{{- else if eq .Kind "step"}}<b>{{if eq .Step "section"}}{{t "read_it"}} {{end}}{{with .Number}}{{.}} {{end}}{{.Name}}</b><span class="quiet">{{.Under}}{{if gt .N 1}}, {{t "sections_today" .N}}{{end}}</span>
-{{- else}}<b>{{if .URL}}<a href="{{.URL}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</b><span class="quiet"><a href="{{.PathURL}}">{{.Path.Title}}</a></span>{{end}}{{end}}
-
 {{define "weekday"}}{{if eq . 0}}{{t "monday"}}{{else if eq . 1}}{{t "tuesday"}}{{else if eq . 2}}{{t "wednesday"}}{{else if eq . 3}}{{t "thursday"}}{{else if eq . 4}}{{t "friday"}}{{else if eq . 5}}{{t "saturday"}}{{else}}{{t "sunday"}}{{end}}{{end}}
 
 {{define "letter"}}{{if eq . 0}}{{t "mon"}}{{else if eq . 1}}{{t "tue"}}{{else if eq . 2}}{{t "wed"}}{{else if eq . 3}}{{t "thu"}}{{else if eq . 4}}{{t "fri"}}{{else if eq . 5}}{{t "sat"}}{{else}}{{t "sun"}}{{end}}{{end}}

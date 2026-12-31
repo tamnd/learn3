@@ -1,28 +1,57 @@
-/* The cards. One card is on the page, with much space, and nothing else asks for attention. */
-.deck { margin: 1rem 0; }
-.flash { padding: 1.75rem 1.5rem; border-radius: var(--round); background: var(--fill); scroll-margin-top: 5rem; }
+/* The cards. In a session, one card fills the page and nothing else asks for attention: the bar, the search and the side are away. */
+body:has(.session) { display: block; padding: 0; }
+body:has(.session) :is(.top, .ups, .side) { display: none; }
+body:has(.session) .page { max-width: 42rem; margin: 0 auto; padding: 1rem var(--gutter) 1.5rem; }
+.body:has(> .session) { margin: 0 !important; padding: 0; background: none; }
+.way { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+.way .button { flex: none; width: 2.5rem; height: 2.5rem; background: var(--paper); }
+.way progress { flex: 1; min-width: 0; margin: 0; background: var(--fill-2); }
+.way progress::-webkit-progress-bar { background: var(--fill-2); }
+.way progress::-webkit-progress-value { transition: inline-size .25s; }
+.count { flex: none; font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.flash { display: grid; grid-template-rows: 1fr auto; gap: 1rem; min-height: min(34rem, calc(100vh - 11rem)); min-height: min(34rem, calc(100dvh - 11rem)); }
 .flash:focus { outline: none; }
-.flash .text { font-size: 1.125rem; }
-.flash .text > :first-child { margin-top: 0; }
-.flash .text > :last-child { margin-bottom: 0; }
-.flash .text.book .block { margin: 0; padding: 0; background: none; }
-.flash .asks { margin: 0 0 .35rem; color: var(--ink-2); }
-.flash details { margin-top: 1.75rem; }
-.flash summary { list-style: none; }
-.flash summary::-webkit-details-marker { display: none; }
-.flash details[open] > summary { display: none; }
-.flash details[open] { margin-top: 1.25rem; padding-top: 1.25rem; }
-.flash details > .quiet { margin: 1rem 0 0; font-size: .875rem; }
-.flash fieldset { margin: 1.75rem 0 0; padding: 0; border: 0; }
-.flash legend { padding: 0; margin-bottom: .6rem; font-weight: 600; }
-.grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
-.grades button { min-height: 2.75rem; padding: .35rem .5rem; background: var(--paper); }
+.sheet { position: relative; display: grid; grid-template-columns: minmax(0, max-content); place-content: center; padding: 2.5rem var(--in); background: var(--paper); border-radius: 20px; }
+.sheet p.of, .asks, .from { margin: 0; color: var(--ink-2); font-size: .9375rem; text-align: center; }
+.sheet p.of { margin-bottom: 1rem; font-weight: 600; }
+.asks { margin-top: .5rem; }
+.from { margin-top: 1.25rem; }
+.sheet .text { font-size: 1.1875rem; line-height: 1.6; }
+.sheet .front { justify-self: center; font-size: 1.5rem; line-height: 1.4; }
+.sheet .front:has(> :nth-child(3), > div) { font-size: 1.25rem; }
+.sheet .text > :first-child { margin-top: 0; }
+.sheet .text > :last-child { margin-bottom: 0; }
+.sheet .text .block { margin: 0; padding: 0; background: none; }
+.sheet details[open] { margin-top: 2rem; }
+.sheet summary { list-style: none; }
+.sheet summary::-webkit-details-marker { display: none; }
+/* The button stands where the grades come, so the hand stays in one place. */
+.sheet summary { position: absolute; inset: calc(100% + 1rem) 0 auto; min-height: 4rem; border-radius: 18px; font-size: 1.0625rem; }
+.sheet details[open] > summary { visibility: hidden; }
+.grades { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .625rem; }
+.flash:not(:has(details[open])) .grades { visibility: hidden; }
+.grades button { flex-direction: column; gap: .1rem; min-height: 4rem; padding: .35rem .25rem; background: var(--paper); border-radius: 18px; }
 .grades button:hover { background: var(--fill-2); }
-.keys, .lost { text-align: center; }
-.undo { margin-top: 1rem; text-align: center; }
-.pace { display: flex; align-items: center; gap: .6rem; margin: 1rem 0 .4rem; }
-.pace input { width: 5.5rem; }
-#cards { margin-top: 1.25rem; }
+.grades button.main { background: var(--strong); }
+.grades button.main:hover { background: var(--strong-2); }
+.grades span { font-size: .8125rem; font-weight: 400; opacity: .8; }
+.keys, .lost { margin-top: 1rem; text-align: center; }
+.undo { margin-top: .5rem; text-align: center; }
+.undo button { background: none; color: var(--ink-2); font-weight: 500; }
+.ended { padding: 1.5rem 0; text-align: center; }
+.ended > * { margin: 0 0 .5rem; }
+.round-off { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; margin-bottom: 1rem; border-radius: 50%; background: var(--knows); color: var(--paper); }
+.round-off .icon { width: 1.75rem; height: 1.75rem; stroke-width: 2.6; }
+.ended h2 { margin: 1.75rem 0 .75rem; }
+.ended .pills { justify-content: center; }
+.ended .actions { justify-content: center; margin: 1.5rem 0 .75rem; }
+.ended .actions .button { min-height: 2.75rem; }
+.due { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.due h1, .due p { margin: 0; }
+.due .button { min-height: 2.75rem; }
+.pace { display: flex; align-items: center; gap: .6rem; margin: 0; }
+.pace input { width: 5.5rem !important; }
+#cards { margin: 0; }
 #cards .row { align-items: flex-start; }
 #cards .row .text { font-size: 1rem; }
 #cards .row .text > * { margin: 0; }

@@ -140,12 +140,9 @@ func (c task) PathURL() string { return place(c.Path) }
 func (c task) Tick() string { return path.URL(c.Path.ID) + "/tick" }
 
 func (t today) show(w http.ResponseWriter, r *http.Request) error {
-	v := access.From(r.Context())
-	x := daily{today: t, r: r, v: v, now: time.Now()}
-	x.d.Now = x.now.In(v.Location())
+	x := t.begin(r)
 	x.d.Weekday, x.d.Path = (int(x.d.Now.Weekday())+6)%7, t.paths != nil
-	x.start = day.Of(x.d.Now).Start(v.Location())
-	if v.Zone != "" {
+	if x.v.Zone != "" {
 		x.d.Hello = partOfDay(x.d.Now.Hour())
 	}
 	for _, part := range []func() error{x.steps, x.review, x.read, x.try, x.own, x.rhythm, x.heads, x.side} {
@@ -161,6 +158,42 @@ func (t today) show(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	return t.web.Show(w, r, "today", x.d)
+}
+
+// begin starts the work for the page.
+func (t today) begin(r *http.Request) *daily {
+	x := &daily{today: t, r: r, v: access.From(r.Context()), now: time.Now()}
+	x.d.Now = x.now.In(x.v.Location())
+	x.start = day.Of(x.d.Now).Start(x.v.Location())
+	return x
+}
+
+// after says what a person got today, and gives the button for the next line of their plan. A session of cards ends with it.
+func (t today) after(r *http.Request) (got, next template.HTML, err error) {
+	x := t.begin(r)
+	for _, part := range []func() error{x.steps, x.review, x.read, x.try} {
+		if err := part(); err != nil {
+			return "", "", err
+		}
+	}
+	if t.known != nil {
+		if _, err := x.changed(x.start); err != nil {
+			return "", "", err
+		}
+	}
+	if len(x.d.Heads) > 0 {
+		if got, err = t.web.Part(r, "got", x.d.Heads); err != nil {
+			return "", "", err
+		}
+	}
+	var open []task
+	for _, c := range x.d.Plan {
+		if !c.Done && c.Kind != "cards" {
+			open = append(open, c)
+		}
+	}
+	next, err = t.web.Part(r, "next", open[:min(len(open), 1)])
+	return got, next, err
 }
 
 func partOfDay(hour int) string {
@@ -342,31 +375,16 @@ func (x *daily) review() error {
 	if x.deck == nil {
 		return nil
 	}
-	ctx := x.r.Context()
-	plan, err := x.deck.Plan(ctx, x.v, false)
+	plan, err := x.deck.Plan(x.r.Context(), x.v, time.Time{})
 	if err != nil {
 		return err
 	}
-	given, err := x.deck.Given(ctx, x.v, x.start, x.now.Add(time.Second))
-	if err != nil {
-		return err
-	}
-	good := map[id.ID]bool{} // each card of today, and whether the person knew it each time
-	for _, g := range given {
-		before, seen := good[g.Card]
-		good[g.Card] = g.Grade > review.Again && (before || !seen)
-	}
-	switch c := (task{Kind: "cards", URL: "/review", More: len(good) > 0}); {
+	switch c := (task{Kind: "cards", URL: "/review", More: plan.Done > 0}); {
 	case len(plan.Cards) > 0:
 		c.N, c.Minutes = len(plan.Cards), plan.Minutes
 		x.d.Plan = append(x.d.Plan, c)
-	case len(good) > 0:
-		c.N, c.Done = len(good), true
-		for _, ok := range good {
-			if ok {
-				c.Right++
-			}
-		}
+	case plan.Done > 0:
+		c.N, c.Right, c.Done = plan.Done, plan.Right, true
 		x.d.Plan = append(x.d.Plan, c)
 	}
 	return nil
@@ -507,11 +525,31 @@ func (x *daily) heads() error {
 		return nil
 	}
 	ctx, since := x.r.Context(), x.now.Add(-lately)
-	all, err := x.known.All(ctx, x.v)
+	all, err := x.changed(since)
 	if err != nil {
 		return err
 	}
-	x.d.All = len(all)
+	x.d.All = all
+	wrong, err := x.wrong(ctx, since)
+	if err != nil {
+		return err
+	}
+	cards, err := x.cards(ctx, wrong)
+	for _, c := range wrong {
+		if card := cards[c]; card.URL != "" {
+			x.d.Wrong = append(x.d.Wrong, card)
+		}
+	}
+	return err
+}
+
+// changed adds the concepts whose state changed after a time, and returns how many the person knows something of.
+func (x *daily) changed(since time.Time) (int, error) {
+	ctx := x.r.Context()
+	all, err := x.known.All(ctx, x.v)
+	if err != nil {
+		return 0, err
+	}
 	var refs []ref.Ref
 	tiles := map[ref.Ref]int{}
 	for _, c := range all {
@@ -519,22 +557,13 @@ func (x *daily) heads() error {
 			refs, tiles[c.Ref] = append(refs, c.Ref), int(min(c.State, progress.Known))
 		}
 	}
-	wrong, err := x.wrong(ctx, since)
-	if err != nil {
-		return err
-	}
-	cards, err := x.cards(ctx, append(slices.Clone(refs), wrong...))
+	cards, err := x.cards(ctx, refs)
 	for _, c := range refs {
 		if card := cards[c]; card.URL != "" {
 			x.d.Heads = append(x.d.Heads, head{card, tiles[c]})
 		}
 	}
-	for _, c := range wrong {
-		if card := cards[c]; card.URL != "" {
-			x.d.Wrong = append(x.d.Wrong, card)
-		}
-	}
-	return err
+	return len(all), err
 }
 
 // wrong returns the concepts whose last result was wrong.

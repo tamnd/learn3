@@ -2271,6 +2271,7 @@ library: type Face struct
 library: type Face.Back string
 library: type Face.Front string
 library: type Face.Lang string
+library: type Face.Place string
 library: type Face.Ref ref.Ref
 library: type Face.Title string
 library: type Face.URL string
@@ -3807,6 +3808,8 @@ review/reviewweb: func (a *Web) Offer(r *http.Request, section ref.Ref) (templat
 review/reviewweb: func (a *Web) Routes(m *httpx.Mux)
 review/reviewweb: func New(s *review.Service, u *ui.UI, opt Options) (*Web, error)
 review/reviewweb: type Options struct
+review/reviewweb: type Options.End (r *http.Request) (got, next template.HTML, err error)
+review/reviewweb: type Options.Home string
 review/reviewweb: type Options.Questions (r *http.Request, section ref.Ref) ([]ref.Ref, error)
 review/reviewweb: type Options.Reader string
 review/reviewweb: type Web struct
@@ -3822,6 +3825,7 @@ review: func (g *Grade) UnmarshalJSON(b []byte) error
 review: func (g Grade) MarshalJSON() ([]byte, error)
 review: func (g Grade) String() string
 review: func (s *Service) Add(ctx context.Context, v access.Viewer, sources ...ref.Ref) (int, error)
+review: func (s *Service) Ahead(c Card) (out [Easy]time.Duration, err error)
 review: func (s *Service) Answer(ctx context.Context, v access.Viewer, answers ...Answer) ([]Card, error)
 review: func (s *Service) Can(ctx context.Context, v access.Viewer, sources ...ref.Ref) ([]Face, error)
 review: func (s *Service) Erase(tx *db.Tx, person id.ID) error
@@ -3834,7 +3838,7 @@ review: func (s *Service) Jobs() []job.Job
 review: func (s *Service) List(ctx context.Context, v access.Viewer, before id.ID) (List, error)
 review: func (s *Service) Migrations() fs.FS
 review: func (s *Service) Name() string
-review: func (s *Service) Plan(ctx context.Context, v access.Viewer, more bool) (Plan, error)
+review: func (s *Service) Plan(ctx context.Context, v access.Viewer, more time.Time) (Plan, error)
 review: func (s *Service) Remove(ctx context.Context, v access.Viewer, card id.ID) error
 review: func (s *Service) Set(ctx context.Context, v access.Viewer, c Change) (x Settings, err error)
 review: func (s *Service) Settings(ctx context.Context, v access.Viewer) (x Settings, err error)
@@ -3866,6 +3870,7 @@ review: type Face struct
 review: type Face.Back string
 review: type Face.Front string
 review: type Face.Lang string
+review: type Face.Place string
 review: type Face.Source ref.Ref
 review: type Face.Title string
 review: type Face.URL string
@@ -3901,9 +3906,11 @@ review: type Options.Scheduler Scheduler
 review: type Options.Subject string
 review: type Plan struct
 review: type Plan.Cards []Card
+review: type Plan.Done int
 review: type Plan.Minutes int
 review: type Plan.Next time.Time
 review: type Plan.Rest int
+review: type Plan.Right int
 review: type Plan.Undo bool
 review: type Scheduler interface
 review: type Scheduler.Next (m Memory, at time.Time, g Grade) (Memory, error)

@@ -17,6 +17,7 @@ import (
 type Face struct {
 	Ref   ref.Ref // with the current name
 	Title string
+	Place string // where it is, as "Theorem 1.2 · Lines in the plane"
 	URL   string // of its place in the text
 	Front string
 	Back  string
@@ -39,7 +40,7 @@ func (s *Service) Faces(ctx context.Context, lang string, refs ...ref.Ref) (map[
 		if m.e, err = s.Current(ctx, f.Ref.Subject()); err != nil {
 			return nil, err
 		}
-		x := Face{Ref: f.Ref, Title: f.Title, URL: f.URL}
+		x := Face{Ref: f.Ref, Title: f.Title, Place: f.Subtitle, URL: f.URL}
 		switch f.Ref.Kind {
 		case ref.Concept:
 			err = m.concept(&x, f.Name)

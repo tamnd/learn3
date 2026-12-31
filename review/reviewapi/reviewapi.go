@@ -77,6 +77,8 @@ type plan struct {
 	Rest    int       `json:"rest"`          // the cards that wait
 	Next    time.Time `json:"next,omitzero"` // when the next card comes back that is not here
 	Undo    bool      `json:"undo"`          // there is an answer that you can take back
+	Done    int       `json:"done"`          // the cards with an answer of today that are not here
+	Right   int       `json:"right"`         // the cards of done that you knew each time
 }
 
 // faces adds the two sides. A card whose source went away in this moment is absent.
@@ -92,12 +94,16 @@ func (a *API) faces(ctx context.Context, cards []review.Card) ([]card, error) {
 }
 
 func (a *API) plan(ctx context.Context, r planReq) (plan, error) {
-	p, err := a.s.Plan(ctx, access.From(ctx), r.More == "true")
+	var more time.Time
+	if r.More == "true" {
+		more = time.Now()
+	}
+	p, err := a.s.Plan(ctx, access.From(ctx), more)
 	if err != nil {
 		return plan{}, err
 	}
 	items, err := a.faces(ctx, p.Cards)
-	return plan{items, p.Minutes, p.Rest, p.Next, p.Undo}, err
+	return plan{items, p.Minutes, p.Rest, p.Next, p.Undo, p.Done, p.Right}, err
 }
 
 func (a *API) answers(ctx context.Context, r answersReq) (out httpx.List[review.Card], err error) {

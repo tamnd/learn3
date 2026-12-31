@@ -34,6 +34,12 @@ type Options struct {
 
 	// Reader is the name of a style sheet for the texts of books, as "reader.css". It can be empty.
 	Reader string
+
+	// Home is the page where a session begins and ends, as "/today". The default is the page with all cards.
+	Home string
+
+	// End says what the person got from the cards of the day, and what comes next. Both can be empty.
+	End func(r *http.Request) (got, next template.HTML, err error)
 }
 
 // Web is the feature with the pages.
@@ -46,7 +52,10 @@ type Web struct {
 
 // New reads the files of the pages.
 func New(s *review.Service, u *ui.UI, opt Options) (*Web, error) {
-	web, err := u.Web("review", files, ui.Link{URL: "/review", Word: "cards", Icon: "cards", Order: 13, Member: true, Group: "learn"})
+	if opt.Home == "" {
+		opt.Home = "/review/cards"
+	}
+	web, err := u.Web("review", files, ui.Link{URL: "/review/cards", Also: []string{"/review"}, Word: "cards", Icon: "cards", Order: 13, Member: true, Group: "learn"})
 	if err != nil {
 		return nil, err
 	}
@@ -71,15 +80,24 @@ func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
 
 type card struct {
 	review.Card
-	Title string
-	URL   string
-	Lang  string
-	Front template.HTML
-	Back  template.HTML
+	Title  string
+	Place  string
+	URL    string
+	Lang   string
+	Front  template.HTML
+	Back   template.HTML
+	Grades []grade
+}
+
+// grade is a button of a card, with the time until the card comes back.
+type grade struct {
+	Name string
+	N    int
+	Unit string // minutes, hours, days, months or years
 }
 
 func show(c review.Card, f review.Face) card {
-	return card{c, f.Title, f.URL, f.Lang, template.HTML(f.Front), template.HTML(f.Back)} //nolint:gosec // the library and doc make this HTML
+	return card{Card: c, Title: f.Title, Place: f.Place, URL: f.URL, Lang: f.Lang, Front: template.HTML(f.Front), Back: template.HTML(f.Back)} //nolint:gosec // the library and doc make this HTML
 }
 
 func (a *Web) cards(r *http.Request, list []review.Card) ([]card, error) {
@@ -87,28 +105,80 @@ func (a *Web) cards(r *http.Request, list []review.Card) ([]card, error) {
 	out := make([]card, 0, len(list))
 	for _, c := range list {
 		if f, ok := faces[c.ID]; ok {
+			c.Due = c.Due.In(viewer(r).Location())
 			out = append(out, show(c, f))
 		}
 	}
 	return out, err
 }
 
+// grades gives the four buttons of a card.
+func (a *Web) grades(c review.Card) ([]grade, error) {
+	ahead, err := a.s.Ahead(c)
+	out := make([]grade, len(ahead))
+	for i, d := range ahead {
+		out[i].Name = review.Grade(i + 1).String()
+		out[i].N, out[i].Unit = short(d)
+	}
+	return out, err
+}
+
+// short says a time with one number.
+func short(d time.Duration) (n int, unit string) {
+	const day = 24 * time.Hour
+	of := func(unit time.Duration) int { return int((d + unit/2) / unit) }
+	switch {
+	case d < time.Hour-time.Minute/2:
+		return max(1, of(time.Minute)), "minutes"
+	case d < day-time.Hour/2:
+		return of(time.Hour), "hours"
+	case of(day) < 45:
+		return of(day), "days"
+	case of(day) < 700:
+		return of(day * 365 / 12), "months"
+	}
+	return of(365 * day), "years"
+}
+
 type sessionData struct {
 	review.Plan
-	Cards  []card
-	All    int // the cards in the plan
-	More   bool
-	None   bool // the person has no cards at all
-	Zone   string
-	Person id.ID
-	Reader string
+	Cards   []card
+	At      int   // the place of the first card in the session, from 1
+	All     int   // the cards of the session, with the ones that are done
+	More    int64 // when the person asked for more, in milliseconds, or 0
+	None    bool  // the person has no cards at all
+	Minutes int   // that the person gave for one day
+	Back    grade // the time until the next card, when it comes today
+	Got     template.HTML
+	Next    template.HTML
+	Home    string
+	Person  id.ID
+	Reader  string
+}
+
+// plan returns the plan with its time on the clock of the viewer.
+func (a *Web) plan(r *http.Request, more time.Time) (review.Plan, error) {
+	v := viewer(r)
+	p, err := a.s.Plan(r.Context(), v, more)
+	p.Next = p.Next.In(v.Location())
+	return p, err
 }
 
 func (a *Web) session(w http.ResponseWriter, r *http.Request) error {
 	ctx, v, q := r.Context(), viewer(r), r.URL.Query()
-	d := sessionData{More: q.Has("more"), Person: v.User, Reader: a.opt.Reader}
+	d := sessionData{Person: v.User, Reader: a.opt.Reader, Home: a.opt.Home}
+	var more time.Time
+	if q.Has("more") {
+		ms, _ := strconv.ParseInt(q.Get("more"), 10, 64)
+		if ms <= 0 {
+			// The address keeps the time of the first page, so that the session has an end.
+			http.Redirect(w, r, "/review?more="+strconv.FormatInt(time.Now().UnixMilli(), 10), http.StatusSeeOther)
+			return nil
+		}
+		d.More, more = ms, time.UnixMilli(ms)
+	}
 	var err error
-	if d.Plan, err = a.s.Plan(ctx, v, d.More); err != nil {
+	if d.Plan, err = a.plan(r, more); err != nil {
 		return err
 	}
 	list := d.Plan.Cards
@@ -128,16 +198,29 @@ func (a *Web) session(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 	}
-	d.All = len(list)
+	d.At, d.All = d.Done+1, d.Done+len(list)
 	if d.Cards, err = a.cards(r, list[:min(len(list), atOnce)]); err != nil {
 		return err
+	}
+	for i := range d.Cards {
+		if d.Cards[i].Grades, err = a.grades(d.Cards[i].Card); err != nil {
+			return err
+		}
 	}
 	set, err := a.s.Settings(ctx, v)
 	if err != nil {
 		return err
 	}
-	d.Zone = set.Zone
-	if d.All == 0 && d.Rest == 0 && d.Next.IsZero() {
+	d.Minutes = set.Minutes
+	if wait := time.Until(d.Plan.Next); wait > 0 && wait < 12*time.Hour {
+		d.Back.N, d.Back.Unit = short(wait)
+	}
+	if len(list) == 0 && a.opt.End != nil {
+		if d.Got, d.Next, err = a.opt.End(r); err != nil {
+			return err
+		}
+	}
+	if d.All == 0 && d.Rest == 0 && d.Plan.Next.IsZero() {
 		all, err := a.s.List(ctx, v, 0)
 		if err != nil {
 			return err
@@ -182,23 +265,32 @@ func (a *Web) answer(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	to := "/review"
-	if f.Has("more") {
-		to += "?more"
+	if more := f.Get("more"); more != "" {
+		to += "?" + url.Values{"more": {more}}.Encode()
 	}
 	http.Redirect(w, r, to, http.StatusSeeOther)
 	return nil
 }
 
 func (a *Web) undo(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
 	c, err := a.s.Undo(r.Context(), viewer(r))
 	if err != nil {
 		return err
 	}
-	http.Redirect(w, r, "/review?card="+c.ID.String(), http.StatusSeeOther)
+	q := url.Values{"card": {c.ID.String()}}
+	if more := f.Get("more"); more != "" {
+		q.Set("more", more)
+	}
+	http.Redirect(w, r, "/review?"+q.Encode(), http.StatusSeeOther)
 	return nil
 }
 
 type listData struct {
+	Plan     review.Plan
 	Cards    []card
 	Next     string
 	Settings review.Settings
@@ -218,6 +310,9 @@ func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	d := listData{Reader: a.opt.Reader}
+	if d.Plan, err = a.plan(r, time.Time{}); err != nil {
+		return err
+	}
 	if list.Next != 0 {
 		d.Next = "?before=" + list.Next.String()
 	}
@@ -282,15 +377,8 @@ func (a *Web) settings(w http.ResponseWriter, r *http.Request) error {
 		}
 		c.Minutes = &n
 	}
-	if f.Has("zone") {
-		c.Zone = new(f.Get("zone"))
-	}
 	if _, err := a.s.Set(r.Context(), viewer(r), c); err != nil {
 		return err
-	}
-	if r.Header.Get("X-Part") != "" {
-		w.WriteHeader(http.StatusNoContent)
-		return nil
 	}
 	back(w, r, f)
 	return nil
