@@ -1,25 +1,25 @@
 {{define "title"}}{{with .Data.Question}}{{if .Title}}{{.Title}}{{else}}{{t "question"}}{{end}}{{end}}{{end}}
 {{define "main"}}{{$d := .Data}}{{$q := $d.Question}}
 {{template "said" .}}
+<div class="area opens">
 {{with $f := $d.In}}<header class="who"><div class="names"><h1{{with $q.Lang}} lang="{{.}}"{{end}}>{{if $q.Heading}}{{doc $q.Heading}}{{else}}{{t "removed_thread"}}{{end}}</h1>
 <p class="quiet facts"><a href="{{$f.URL}}">{{$f.Name}}</a> <a href="{{$f.Above.URL}}">{{$f.Above.Title}}</a>{{if $q.Closed}} <span class="mark">{{t "shut"}}</span>{{end}}</p></div>
 {{if $q.May.Close}}<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
 <li><form method="post" action="{{$q.URL}}/close">{{if $q.Closed}}<button>{{icon "history"}} {{t "open_thread"}}</button>{{else}}<button name="closed" value="1">{{icon "check"}} {{t "close_thread"}}</button>{{end}}</form></li>
 </ul></details>{{end}}</header>
 {{else}}<h1{{with $q.Lang}} lang="{{.}}"{{end}}>{{if $q.Heading}}{{doc $q.Heading}}{{else}}{{t "question"}}{{end}}</h1>
-{{end}}{{with $q.Card}}{{template "card" .}}{{end}}
-{{template "question" $q}}
-{{if or $d.Answers $q.Answers}}<h2 id="answers">{{if eq $q.Kind "discussion"}}{{t "comments_n" $q.Answers}}{{else}}{{t "answers" $q.Answers}}{{end}}</h2>{{end}}
+{{end}}{{template "question" $q}}
+{{with $q.Card}}{{template "card" .}}{{end}}</div>
+{{if or $d.Answers $q.Answers}}<section class="area" aria-labelledby="answers"><h2 id="answers">{{if eq $q.Kind "discussion"}}{{t "comments_n" $q.Answers}}{{else}}{{t "answers" $q.Answers}}{{end}}</h2>
 {{with $d.Prev}}<nav class="older"><a href="{{.}}#answers">{{if eq $q.Kind "discussion"}}{{t "comments_before"}}{{else}}{{t "page_before"}}{{end}}</a></nav>{{end}}
 {{if $d.Answers}}<ol class="entries">
 {{range $d.Answers}}<li id="c{{.ID}}">{{if .Closed}}<details class="told"{{if .Open}} open{{end}}><summary>{{if .Author.Handle}}{{t "closed" .Author.Name}}{{else}}{{t "closed_nobody"}}{{end}}</summary>
 {{template "answer" .}}</details>{{else}}{{template "answer" .}}{{end}}</li>
 {{end}}</ol>{{end}}
-{{with $d.Next}}<nav class="older"><a href="{{.}}#answers">{{if eq $q.Kind "discussion"}}{{t "more_comments"}}{{else}}{{t "page_after"}}{{end}}</a></nav>{{end}}
-{{if $d.Form}}<h2>{{if eq $q.Kind "discussion"}}{{t "your_comment"}}{{else}}{{t "your_answer"}}{{end}}</h2>
-{{template "compose" .}}
-{{else if and $d.In $q.Closed}}<p class="quiet">{{t "closed_thread"}}</p>
-{{else if and $d.In (not $d.In.Joined)}}{{template "join" $d.In}}
-{{else if $d.In}}{{if not $d.In.Rights.Write}}<p class="quiet">{{t "cannot_write"}}</p>{{end}}
-{{else if not .Viewer.SignedIn}}<p class="actions"><a class="button" href="{{.SignIn}}">{{t "sign_in_answer"}}</a></p>{{end}}
+{{with $d.Next}}<nav class="older"><a href="{{.}}#answers">{{if eq $q.Kind "discussion"}}{{t "more_comments"}}{{else}}{{t "page_after"}}{{end}}</a></nav>{{end}}</section>{{end}}
+{{if $d.Form}}<div class="area dock">{{template "compose" .}}</div>
+{{else if and $d.In $q.Closed}}<div class="area"><p class="quiet">{{t "closed_thread"}}</p></div>
+{{else if and $d.In (not $d.In.Joined)}}<div class="area">{{template "join" $d.In}}</div>
+{{else if $d.In}}{{if not $d.In.Rights.Write}}<div class="area"><p class="quiet">{{t "cannot_write"}}</p></div>{{end}}
+{{else if not .Viewer.SignedIn}}<div class="area"><p class="actions"><a class="button" href="{{.SignIn}}">{{t "sign_in_answer"}}</a></p></div>{{end}}
 {{end}}

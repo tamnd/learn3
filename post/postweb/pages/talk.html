@@ -3,14 +3,15 @@
 <h1 class="hide">{{t "talk"}}</h1>
 {{template "said" .}}
 {{template "sheet"}}
-{{template "post" $d.Post}}
-{{if or $d.Post.Removed $d.Post.Hidden}}{{else if and $d.Post.In (not $d.Post.In.Joined)}}{{template "join" $d.Post.In}}
-{{else if $d.Post.Member}}{{template "form" .}}
-{{else if .Viewer.SignedIn}}<p class="quiet">{{t "cannot_reply"}}</p>
-{{else}}<p class="actions"><a class="button" href="{{.SignIn}}">{{t "sign_in_reply"}}</a></p>{{end}}
+<div class="area opens">{{template "post" $d.Post}}</div>
+{{if $d.Replies}}<section class="area" aria-labelledby="replies"><h2 id="replies">{{t "answers_n" $d.Post.Replies}}</h2>
 {{if $d.Earlier}}<nav class="older"><a href="/posts/{{$d.Post.ID}}">{{t "earlier"}}</a></nav>{{end}}
-{{if $d.Replies}}<ol class="entries">
+<ol class="entries">
 {{range $d.Replies}}<li>{{template "post" .}}</li>
-{{end}}</ol>{{end}}
-{{with $d.Next}}<nav class="older"><a href="/posts/{{$d.Post.ID}}?from={{.}}">{{t "more_replies"}}</a></nav>{{end}}
+{{end}}</ol>
+{{with $d.Next}}<nav class="older"><a href="/posts/{{$d.Post.ID}}?from={{.}}">{{t "more_replies"}}</a></nav>{{end}}</section>{{end}}
+{{if or $d.Post.Removed $d.Post.Hidden}}{{else if and $d.Post.In (not $d.Post.In.Joined)}}<div class="area">{{template "join" $d.Post.In}}</div>
+{{else if $d.Post.Member}}<div class="area dock">{{template "form" .}}</div>
+{{else if .Viewer.SignedIn}}<div class="area"><p class="quiet">{{t "cannot_reply"}}</p></div>
+{{else}}<div class="area"><p class="actions"><a class="button" href="{{.SignIn}}">{{t "sign_in_reply"}}</a></p></div>{{end}}
 {{end}}

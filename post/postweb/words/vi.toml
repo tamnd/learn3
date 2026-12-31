@@ -45,6 +45,7 @@ delete_title = "Xóa bài này?"
 delete_text = "Nội dung và lịch sử của bài sẽ mất với mọi người. Câu trả lời của người khác vẫn còn."
 whole = "Xem toàn bộ"
 answers = "Trả lời"
+answer_all = "Trả lời tất cả"
 removed = "Bài này đã bị xóa."
 hidden = "Người kiểm duyệt đã ẩn bài này."
 hidden_mine = "Người kiểm duyệt đã ẩn bài này, nên chỉ bạn thấy bài."
@@ -109,6 +110,9 @@ other = "Còn {0} giờ"
 
 [minutes_left]
 other = "Còn {0} phút"
+
+[answers_n]
+other = "{0} câu trả lời"
 
 [replies]
 other = "Trả lời, {0} câu trả lời"

@@ -50,7 +50,8 @@
 {{end}}</ul></details>{{end}}</header>
 {{if and .In (not .Inside) (not .Root)}}<p class="quiet facts"><a href="{{.In.URL}}">{{.In.Name}}</a> <a href="{{.In.Above.URL}}">{{.In.Above.Title}}</a></p>{{end}}
 {{if .Hidden}}<p class="quiet">{{t "hidden_mine"}} <a href="/moderation">{{t "why_hidden"}}</a></p>{{end}}
-{{if and .Answers (or .Lone (ne .ReplyTo .Root))}}<p class="answers quiet">{{t "answers"}} <a href="/posts/{{.ReplyTo}}#p{{.ReplyTo}}">@{{.Answers.Handle}}</a></p>{{end}}
+{{if and .Answers .Lone}}<p class="answers quiet">{{t "answers"}} <a href="/posts/{{.ReplyTo}}#p{{.ReplyTo}}">@{{.Answers.Handle}}</a></p>
+{{else if and .Answers (ne .ReplyTo .Root)}}<p class="to"><span class="hide">{{t "answers"}}</span> <a href="/posts/{{.ReplyTo}}#p{{.ReplyTo}}">@{{.Answers.Handle}}</a></p>{{end}}
 {{if .Slim}}<p class="facts quiet"><a href="{{.Card.URL}}">{{template "whole_of" .}}</a></p>{{end}}
 {{if .Closed}}<details class="told veil"><summary>{{t "covered"}}</summary>
 {{template "words" .}}</details>{{else if .Long}}<div class="cut">{{template "words" .}}</div>
@@ -60,7 +61,7 @@
 {{if and .Card (not .Slim)}}{{template "about" .}}{{end}}
 {{with .Quoted}}{{template "quoted" .}}{{end}}
 {{if not .Only}}<ul class="acts">
-<li><a href="{{if .Root}}{{if .Member}}/posts/new?reply={{.ID}}{{else}}/posts/{{.ID}}#p{{.ID}}{{end}}{{else}}/posts/{{.ID}}{{if .Member}}#text{{end}}{{end}}" aria-label="{{t "replies" .Replies}}" title="{{t "reply"}}">{{icon "reply"}}{{if .Replies}}{{number .Replies}}{{end}}</a></li>
+<li><a href="{{if .Root}}{{if .Member}}/posts/{{.ID}}?reply=1#text{{else}}/posts/{{.ID}}#p{{.ID}}{{end}}{{else}}/posts/{{.ID}}{{if .Member}}#text{{end}}{{end}}" aria-label="{{t "replies" .Replies}}" title="{{t "reply"}}">{{icon "reply"}}{{if .Replies}}{{number .Replies}}{{end}}</a></li>
 {{if and .Member (not .In)}}<li><a href="/posts/new?quote={{.ID}}" aria-label="{{t "quote"}}" title="{{t "quote"}}">{{icon "quote"}}</a></li>{{end}}
 {{.Reactions}}</ul>{{end}}{{end}}
 </article>{{end}}
@@ -88,7 +89,8 @@
 <div class="paper">
 {{template "problem" .}}
 {{with $d.Edit}}<input type="hidden" name="version" value="{{$d.Version}}">{{end}}
-{{with $d.Reply}}<input type="hidden" name="reply" value="{{.ID}}">{{end}}
+{{with $d.Reply}}<input type="hidden" name="reply" value="{{.ID}}">
+{{if $d.Named}}<p class="named quiet"><span>{{t "answers"}} <b>@{{.Author.Handle}}</b></span> <a href="/posts/{{.ID}}#p{{.ID}}" aria-label="{{t "answer_all"}}" title="{{t "answer_all"}}">{{icon "close"}}</a></p>{{end}}{{end}}
 {{with $d.Quote}}<input type="hidden" name="quote" value="{{.ID}}">{{end}}
 {{with $d.In}}<input type="hidden" name="channel" value="{{.ID}}">{{end}}
 {{if not $d.About.IsZero}}<input type="hidden" name="about" value="{{$d.About}}">{{end}}

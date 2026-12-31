@@ -56,7 +56,7 @@
 <header class="head">{{template "by" .Author}} <a class="quiet" href="/comments/{{.ID}}{{.Key}}">{{short .At}}</a>
 {{- if not .Edited.IsZero}} <a class="quiet" href="/comments/{{.ID}}/history{{.Key}}">{{t "edited"}}</a>{{end}}
 {{- with .Check}} <span class="mark{{if eq .Verdict "correct"}} best{{end}}">{{template "verdict" .Verdict}}</span>{{if .Confirmed}} <span class="mark">{{t "confirmed"}}</span>{{end}}{{end}}
-{{- if and .Marked (not .Marks)}} <span class="mark best">{{if .Check}}{{t "agreed"}}{{else}}{{t "the_answer"}}{{end}}</span>{{end}}
+{{- if .Marked}} <span class="chosen">{{icon "check"}}{{if .Check}}{{t "agreed"}}{{else}}{{t "the_answer"}}{{end}}</span>{{end}}
 {{- if .Asker}} <span class="mark">{{if .Error}}{{t "reporter"}}{{else}}{{t "asker"}}{{end}}</span>{{else if .Writer}} <span class="mark">{{t "writer"}}</span>{{end}}
 {{- if eq .Gives "hint"}} <span class="mark">{{t "hint"}}</span>{{else if eq .Gives "solution"}} <span class="mark">{{t "solution"}}</span>{{end}}
 {{template "menu" .Menu}}</header>

@@ -45,6 +45,7 @@ delete_title = "Delete this post?"
 delete_text = "The text and its history go away for everybody. The answers of other people stay."
 whole = "Show all of it"
 answers = "Answer to"
+answer_all = "Answer to all"
 removed = "This post was deleted."
 hidden = "A moderator hid this post."
 hidden_mine = "A moderator hid this post, so only you see it."
@@ -118,6 +119,10 @@ other = "{0} hours left"
 [minutes_left]
 one = "{0} minute left"
 other = "{0} minutes left"
+
+[answers_n]
+one = "{0} reply"
+other = "{0} replies"
 
 [replies]
 one = "Reply, {0} reply"

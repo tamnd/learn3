@@ -2,6 +2,7 @@ package browser
 
 import (
 	"path"
+	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
@@ -223,6 +224,32 @@ func TestPost(t *testing.T) {
 	p.sees("Your post is here.").check()
 	p.open("/@kim").sees("What is").check()
 	p.open("/tags/line").sees("What is").check()
+}
+
+// Three people talk. The field for an answer stays in the window, and an answer can go to one of them.
+func TestTalk(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	kim, lan := s.enter(t, "kim", "Kim", account.Owner), s.enter(t, "lan", "Lan", account.Member)
+	kim.open("/feed").fill("What did you understand today?", strings.Repeat("A line has many points.\n\n", 30)).press("Post").sees("Your post is here.")
+	kim.follow("Show all of it").check()
+	at := kim.address()
+	inside := func(p *page) {
+		t.Helper()
+		if !run[bool](p, `(b => b.top >= 0 && b.bottom <= innerHeight)(document.querySelector(".dock").getBoundingClientRect())`) {
+			t.Error("the field for an answer is not in the window")
+		}
+	}
+	lan.open(at).sees("many points")
+	inside(lan)
+	lan.fill("Write a reply...", "How many?").press("Reply").sees("1 reply", "How many?").check()
+	kim.open(at).follow("Reply, 0 replies").sees("Answer to @lan").check()
+	if got := run[string](kim, `document.activeElement.id`); got != "text" {
+		t.Errorf("the cursor is in %q", got)
+	}
+	inside(kim)
+	kim.fill("Write a reply...", "More than you can count.").press("Reply").sees("2 replies", "@lan More than you can count.").check()
+	s.visitor(t).open(at).sees("Sign in to reply").check()
 }
 
 // A person tells what they understood and what they finished, and a friend says well done.
