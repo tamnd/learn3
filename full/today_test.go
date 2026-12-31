@@ -14,7 +14,7 @@ func TestToday(t *testing.T) {
 		uitest.NewBrowser(t, url).Open("/today").Sees("Password")
 		kim := enter(t, site, url, "kim", "Kim")
 		kim.Open("/").Is(200).Sees("What do you want to learn?").Misses("This week", "Your plan for today", "New in your head")
-		kim.Click("Go to the library").Is(200)
+		kim.Click("Look at all books").Is(200)
 
 		// The next section of the last book is the step, and it is in the plan until the person read a section.
 		kim.Open("/math/L1/01-lines/01-equations").Press("Mark as read").Is(200)

@@ -259,6 +259,13 @@ func TestSay(t *testing.T) {
 		w.bad(w.Say(w.ctx, kim, height, "perhaps"), errs.Invalid)
 		w.bad(w.Say(w.ctx, access.Viewer{}, height, Can), errs.SignIn)
 		w.bad(w.Say(w.ctx, kim, ways, Can), errs.NotFound)
+
+		w.ok(w.SayAll(w.ctx, kim, []ref.Ref{height, line}, Can))
+		w.state(kim, height, Practised, 1)
+		w.state(kim, line, Practised, 1)
+		w.bad(w.SayAll(w.ctx, kim, []ref.Ref{height, ways}, Nothing), errs.NotFound)
+		w.state(kim, height, Practised, 1)
+		w.ok(w.SayAll(w.ctx, kim, nil, Can))
 	})
 }
 

@@ -1,0 +1,25 @@
+/* The first page for a person without an account: what the site is, with one small real piece for each thing that a person does here. */
+.front { margin: 1.5rem 0 2.5rem; }
+.front h1 { margin: 0 0 .75rem; font-size: 2.25rem; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+.front > p { max-width: 34rem; margin: 0; color: var(--ink-2); font-size: 1.125rem; text-wrap: pretty; }
+.front > .actions { margin-top: 1.5rem; }
+.front .button { min-height: 2.75rem; }
+.way { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1rem 1.5rem; }
+.way h2, .way p { margin: 0; }
+.way h2 { margin-bottom: .25rem; }
+.way > div > p { color: var(--ink-2); }
+.shown { display: block; margin: 0; padding: 1rem 1.125rem; border-radius: var(--round); background: var(--fill); }
+.shown figcaption { margin-bottom: .4rem; color: var(--ink-2); font-size: .8125rem; }
+a.shown { display: flex; color: inherit; }
+a.shown:hover { background: var(--fill-2); text-decoration: none; }
+.shown .tiles { max-width: 14rem; }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .75rem 0 0; padding: 0; font-size: .8125rem; list-style: none; }
+.legend li { display: flex; align-items: center; gap: .4rem; }
+.said p { width: fit-content; max-width: 90%; padding: .5rem .875rem; border-radius: 1.125rem; background: var(--paper); }
+.said p + p { margin: .5rem 0 0 auto; background: var(--strong); color: var(--on-strong); }
+@media (max-width: 43.99rem) {
+  .front { margin: .5rem 0 1.75rem; }
+  .front h1 { font-size: 1.75rem; }
+  .front > p { font-size: 1.0625rem; }
+  .way { grid-template-columns: minmax(0, 1fr); }
+}

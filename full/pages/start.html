@@ -1,0 +1,5 @@
+{{define "head"}}<link rel="stylesheet" href="{{asset "start.css"}}">{{end}}
+{{define "title"}}{{t "today_new"}}{{end}}
+{{define "main"}}<header class="opening"><h1>{{t "today_new"}}</h1>
+<p class="quiet">{{t "start_text"}}</p></header>
+{{template "beginnings" .Data}}{{end}}

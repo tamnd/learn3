@@ -1947,9 +1947,27 @@ library/libraryweb: func (a *Web) Spots(r *http.Request, things []ref.Ref) (map[
 library/libraryweb: func (x Reader) About(concepts []ref.Ref) (list []ref.Ref, err error)
 library/libraryweb: func (x Reader) Books() (list []ref.Ref)
 library/libraryweb: func (x Reader) Exercises(sections []ref.Ref) (list []ref.Ref, err error)
+library/libraryweb: func (x Reader) First() (books []Book, school []Group, err error)
+library/libraryweb: func (x Reader) Start(subject, code string) (d Start, err error)
 library/libraryweb: func (x Reader) Steps(things []ref.Ref) ([]Step, error)
 library/libraryweb: func Item(item ref.Ref) string
 library/libraryweb: func New(s *library.Service, u *ui.UI, opt Options) (*Web, error)
+library/libraryweb: type Book struct
+library/libraryweb: type Book.All int
+library/libraryweb: type Book.Cover ui.Cover
+library/libraryweb: type Book.Level string
+library/libraryweb: type Book.Name Name
+library/libraryweb: type Book.Read int
+library/libraryweb: type Book.Ref ref.Ref
+library/libraryweb: type Book.URL string
+library/libraryweb: type Book.Year int
+library/libraryweb: type Chapter struct
+library/libraryweb: type Chapter.All []ref.Ref
+library/libraryweb: type Chapter.Known bool
+library/libraryweb: type Chapter.More bool
+library/libraryweb: type Chapter.Name Name
+library/libraryweb: type Chapter.Number string
+library/libraryweb: type Chapter.Terms []Name
 library/libraryweb: type End has Part
 library/libraryweb: type End struct
 library/libraryweb: type End.Chapter string
@@ -1958,6 +1976,9 @@ library/libraryweb: type End.Number string
 library/libraryweb: type End.Read int
 library/libraryweb: type End.Steps []Part
 library/libraryweb: type End.Tiles string
+library/libraryweb: type Group struct
+library/libraryweb: type Group.Books []Book
+library/libraryweb: type Group.Level string
 library/libraryweb: type Learner struct
 library/libraryweb: type Learner.Knows map[ref.Ref]bool
 library/libraryweb: type Learner.Read []ref.Ref
@@ -2010,6 +2031,10 @@ library/libraryweb: type Spot.Number string
 library/libraryweb: type Spot.Plain string
 library/libraryweb: type Spot.Section string
 library/libraryweb: type Spot.Title template.HTML
+library/libraryweb: type Start struct
+library/libraryweb: type Start.Book Book
+library/libraryweb: type Start.Chapters []Chapter
+library/libraryweb: type Start.Needs []Book
 library/libraryweb: type Step struct
 library/libraryweb: type Step.All int
 library/libraryweb: type Step.BookURL string
@@ -3655,6 +3680,7 @@ progress: func (s *Service) Name() string
 progress: func (s *Service) Now() time.Time
 progress: func (s *Service) Remove(ctx context.Context, v access.Viewer, evidence id.ID) error
 progress: func (s *Service) Say(ctx context.Context, v access.Viewer, concept ref.Ref, answer Answer) error
+progress: func (s *Service) SayAll(ctx context.Context, v access.Viewer, concepts []ref.Ref, answer Answer) error
 progress: func (s *Service) Sections(ctx context.Context, v access.Viewer) ([]Done, error)
 progress: func (s *Service) Some(ctx context.Context, v access.Viewer, concepts ...ref.Ref) (map[ref.Ref]Concept, error)
 progress: func (s *Service) States(ctx context.Context, v access.Viewer, concepts ...ref.Ref) (map[ref.Ref]State, error)
@@ -3672,6 +3698,7 @@ progress: type Answer string
 progress: type Concept struct
 progress: type Concept.Evidence []Evidence
 progress: type Concept.First time.Time
+progress: type Concept.OnlySaid bool
 progress: type Concept.Ref ref.Ref
 progress: type Concept.Since time.Time
 progress: type Concept.State State

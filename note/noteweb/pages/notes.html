@@ -24,7 +24,8 @@
 {{if or $d.Pinned $d.Notes}}<ul>
 {{range $d.Pinned}}{{template "sheet" .}}
 {{end}}{{range $d.Notes}}{{template "sheet" .}}
-{{end}}</ul>{{else}}<p class="end">{{if $d.Before}}{{t "no_more"}}{{else if $d.All.Here}}{{t "nothing"}}{{else}}{{t "nothing_here"}}{{end}}</p>{{end}}
+{{end}}</ul>{{else if and $d.All.Here (not $d.Before)}}<div class="blank">{{icon "notes"}}<p>{{t "nothing"}}</p></div>
+{{else}}<p class="end">{{if $d.Before}}{{t "no_more"}}{{else}}{{t "nothing_here"}}{{end}}</p>{{end}}
 {{with $d.Older}}<nav class="older"><a href="{{.}}">{{t "older_notes"}}</a></nav>{{end}}
 </div>
 {{end}}

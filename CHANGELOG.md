@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The page Today is new. It shows one next step with the reason for it, how long it takes and a button to continue, and a short list with other steps. Under it is a plan for the day with the cards, a section and two exercises. The plan shows what you did, and it has an end. The page also shows your days of this week and the concepts that are new to you.
 - A session with cards is new. It fills the page and shows how many cards are left. The four buttons say when the card comes back. At the end you see how many cards you knew, which concepts are new to you, and the next line of your plan for today.
 - The page "Exercises" has a button that gives you an exercise for what you read. The lists on this page show the first words of each exercise. After an exercise you see which concepts are new to you or which ones to look at again, and a button gives the next one. `practiceweb.Options` has the functions `Next`, `Starts` and `Changed`, and `library.Service.Exercises` is new.
+- The first page for a person without an account is new. It shows a section to read now, what a person does here, and the first books.
+- Empty pages say what comes there, and have a button for the next thing to do.
+- The first day is new. A new person chooses a book by its cover, ticks the chapters that they can explain already, and says on how many days in a week they want to learn. Then the page Today has their first step. The page is at `/start`. `progress.Service.SayAll` is new, and a concept has the field `only_said` when only the words of the person show it.
 - The page Learn is new. It shows the books that you read now, your paths, a list of what you want to learn in your own order, and the books that you learned. The list takes a book, a section, a concept, an exercise, or your own words with an address of the web. Each thing says if you are ready for it, or which book comes first. The new feature `want` does this, and it has an API.
 - The pages of a book, a section, a concept and an exercise have the button "To learn". A book leaves the list when you begin it. When you read a book to the end and practised half of its concepts, its page asks if you learned it.
 - The end of a section is new. It shows how far you are in the chapter, asks what you understood in one sentence, asks which concepts you can explain, and offers cards, an exercise and the next section. The sentence is a note that only you see, and it is at the top of the section when you come back. At the end of a chapter you see all sentences that you wrote in it.
@@ -26,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Changed
 
+- A book that you did not begin opens at the first chapter with a concept that you do not know.
 - A section counts as read when you reach its end and the page was open for a quarter of its minutes. The button does the same, and "Undo" takes it back.
 - `review.Service.Plan` takes the time when a person asked for more cards, and says how many cards are done and how many were right. `review.Service.Ahead` is new. The API has the numbers `done` and `right` in the plan of the cards.
 - The day of the cards follows the time zone of the account. The time zone in the settings of the cards counts only when the account has none.

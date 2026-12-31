@@ -2,8 +2,8 @@
 {{define "title"}}{{t "title"}}{{end}}
 {{define "main"}}{{$d := .Data}}
 <h1>{{t "title"}}</h1>
-{{if $d.None}}<div class="area empty"><p>{{t "nothing"}}</p>
-<p class="actions"><a class="button main" href="/library">{{t "to_books"}}</a></p></div>
+{{if $d.None}}<div class="area"><div class="blank">{{icon "progress"}}<p>{{t "nothing"}}</p>
+<p class="actions"><a class="button main" href="/library">{{t "to_books"}}</a></p></div></div>
 {{else}}<ul class="numbers">
 <li><a href="/progress/concepts"><b>{{number $d.Concepts.All}}</b> <span>{{t "of_concepts" $d.Concepts.All}}</span> {{template "new" $d.Concepts.New}}</a></li>
 <li><a href="#learned"><b>{{number $d.Sections.All}}</b> <span>{{t "of_sections" $d.Sections.All}}</span> {{template "new" $d.Sections.New}}</a></li>

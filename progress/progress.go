@@ -219,6 +219,11 @@ const (
 
 // Say stores what a person says about a concept.
 func (s *Service) Say(ctx context.Context, v access.Viewer, concept ref.Ref, answer Answer) error {
+	return s.SayAll(ctx, v, []ref.Ref{concept}, answer)
+}
+
+// SayAll stores the same answer about some concepts, as the ones of a chapter. When one of them does not exist, it stores nothing.
+func (s *Service) SayAll(ctx context.Context, v access.Viewer, concepts []ref.Ref, answer Answer) error {
 	score, ok := map[Answer]float64{Can: Right, Seen: InPart, Nothing: Wrong}[answer]
 	if !ok {
 		return errs.Field("answer", "choose one of these: can, seen, new")
@@ -226,11 +231,11 @@ func (s *Service) Say(ctx context.Context, v access.Viewer, concept ref.Ref, ans
 	if err := s.may(v); err != nil {
 		return err
 	}
-	c, err := s.concept(ctx, concept)
-	if err != nil {
+	list, err := s.concepts(ctx, concepts)
+	if err != nil || len(list) == 0 {
 		return err
 	}
-	_, names, err := s.keys(ctx, c)
+	_, names, err := s.keys(ctx, list...)
 	if err != nil {
 		return err
 	}
@@ -238,20 +243,31 @@ func (s *Service) Say(ctx context.Context, v access.Viewer, concept ref.Ref, ans
 		if _, err := tx.Exec("DELETE FROM progress_evidence WHERE person = ? AND concept {{in texts}} AND kind = ?", v.User, db.List(names), string(Said)); err != nil || answer == Nothing {
 			return err
 		}
-		return s.put(tx, v.User, c, Fact{Said, c, ref.Ref{}, score, Direct, s.now()})
+		at := s.now()
+		for _, c := range list {
+			if err := s.put(tx, v.User, c, Fact{Said, c, ref.Ref{}, score, Direct, at}); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
-func (s *Service) concept(ctx context.Context, concept ref.Ref) (ref.Ref, error) {
-	now, err := s.opt.Current(ctx, concept)
+// concepts returns the names that some concepts have now.
+func (s *Service) concepts(ctx context.Context, list []ref.Ref) ([]ref.Ref, error) {
+	now, err := s.opt.Current(ctx, list...)
 	if err != nil {
-		return ref.Ref{}, err
+		return nil, err
 	}
-	c, ok := now[concept]
-	if !ok || concept.Kind != ref.Concept {
-		return ref.Ref{}, errs.New(errs.NotFound, "there is no such concept")
+	out := make([]ref.Ref, len(list))
+	for i, x := range list {
+		c, ok := now[x]
+		if !ok || x.Kind != ref.Concept {
+			return nil, errs.New(errs.NotFound, "there is no such concept")
+		}
+		out[i] = c
 	}
-	return c, nil
+	return out, nil
 }
 
 // Remove takes one piece of evidence away. The section stays in the list of what the person read, and the attempt stays too.
@@ -392,6 +408,7 @@ type Concept struct {
 	Since time.Time `json:"since,omitzero"` // the state is this one
 	First time.Time `json:"first,omitzero"` // the first evidence that is not a wrong answer
 
+	OnlySaid bool       `json:"only_said,omitzero"` // nothing but the words of the person shows it, so they knew it before
 	Evidence []Evidence `json:"evidence,omitempty"` // the newest first
 }
 
@@ -400,10 +417,11 @@ func (s *Service) Get(ctx context.Context, v access.Viewer, concept ref.Ref) (Co
 	if !v.SignedIn() {
 		return Concept{}, errSignIn
 	}
-	c, err := s.concept(ctx, concept)
+	list, err := s.concepts(ctx, []ref.Ref{concept})
 	if err != nil {
 		return Concept{}, err
 	}
+	c := list[0]
 	all, err := s.Some(ctx, v, c)
 	out := all[c]
 	out.Ref = c
@@ -505,6 +523,7 @@ func judge(list []row, names map[ref.Ref]ref.Ref) map[ref.Ref]Concept {
 			}
 		}
 		c.State, c.Since = Judge(facts)
+		c.OnlySaid = !slices.ContainsFunc(facts, func(f Fact) bool { return f.Kind != Said })
 		out[r] = c
 	}
 	return out

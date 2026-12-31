@@ -44,10 +44,6 @@
 .on-shelf > .actions { grid-column: 1 / -1; margin: 1.125rem 0 0; }
 .wall { display: flex; flex-wrap: wrap; gap: .5rem .75rem; }
 .wall .tiles i { width: .75rem; height: .75rem; border-radius: 3px; }
-.small-cover { display: flex; align-items: center; gap: .875rem; }
-.small-cover .cover { flex: none; width: 2.75rem; border-radius: 7px; }
-.small-cover .cover > b { display: none; }
-.small-cover .quiet { display: block; font-size: .875rem; }
 @media (min-width: 44rem) {
   .on-shelf { grid-template-columns: 6.5rem minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 0 1.5rem; }
   .on-shelf > a { grid-row: span 2; }

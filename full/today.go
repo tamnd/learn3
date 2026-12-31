@@ -59,7 +59,12 @@ type today struct {
 
 func (today) Name() string { return "today" }
 
-func (t today) Routes(m *httpx.Mux) { m.Page("GET /today", t.show, httpx.Member()) }
+func (t today) Routes(m *httpx.Mux) {
+	m.Page("GET /today", t.show, httpx.Member())
+	m.Page("GET /start", t.choose, httpx.Member())
+	m.Page("GET /start/{subject}/{path}", t.where, httpx.Member())
+	m.Page("POST /start/{subject}/{path}", t.start, httpx.Member())
+}
 
 // todayData is what the page shows.
 type todayData struct {
@@ -70,7 +75,8 @@ type todayData struct {
 	First  *choice
 	Others []choice
 	Path   bool          // the site has paths
-	Next   template.HTML // books to begin with, for a person without a next step
+	Next   template.HTML // books to go on with, for a person without a next step
+	Start  *firstBooks   // instead of Next, for a person who did nothing yet
 
 	Plan []task
 	Did  int // the tasks that are done
@@ -107,7 +113,7 @@ func (d todayData) Done() bool { return len(d.Plan) > 0 && d.Did == len(d.Plan) 
 // choice is a next step with the reason for it.
 type choice struct {
 	libraryweb.Step
-	Why  string // begun, path, book or list
+	Why  string // begun, path, book, list or chosen
 	Path *path.Path
 }
 
@@ -171,6 +177,11 @@ func (t today) show(w http.ResponseWriter, r *http.Request) error {
 			x.d.Left += c.Minutes
 		}
 	}
+	if x.d.First == nil {
+		if err := x.offer(); err != nil {
+			return err
+		}
+	}
 	return t.web.Show(w, r, "today", x.d)
 }
 
@@ -208,6 +219,17 @@ func (t today) after(r *http.Request) (got, next template.HTML, err error) {
 	}
 	next, err = t.web.Part(r, "next", open[:min(len(open), 1)])
 	return got, next, err
+}
+
+// offer adds books for a person who has no next step.
+func (x *daily) offer() (err error) {
+	if len(x.d.Plan) > 0 || x.d.All > 0 {
+		x.d.Next, err = x.books.Next(x.r)
+		return err
+	}
+	d, err := startWith(x.reader)
+	x.d.Start = &d
+	return err
 }
 
 func partOfDay(hour int) string {
@@ -270,11 +292,13 @@ func (x *daily) steps() (err error) {
 	}
 	add("book", nil, x.reader.Books()...)
 	if x.wanted != nil {
-		ready, err := x.ready(ctx)
+		list, can, err := x.ready(ctx)
 		if err != nil {
 			return err
 		}
-		add("list", nil, ready...)
+		if add("list", nil, can...); len(all) == 0 {
+			add("chosen", nil, list...) // they chose these things, so it is no reason to show nothing
+		}
 	}
 	var things []ref.Ref
 	for _, c := range all {
@@ -317,29 +341,29 @@ func (x *daily) steps() (err error) {
 		x.d.First, x.d.Others = &can[0], can[1:min(len(can), 1+otherSteps)]
 		return nil
 	}
-	x.d.Next, err = x.books.Next(x.r)
-	return err
+	return nil
 }
 
-// ready returns the things on the list of the person that they know enough for.
-func (x *daily) ready(ctx context.Context) (out []ref.Ref, err error) {
+// ready returns the first things on the list of the person, and the ones of them that they know enough for.
+func (x *daily) ready(ctx context.Context) (all, can []ref.Ref, err error) {
 	list, err := x.wanted.List(ctx, x.v)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, i := range list {
-		if len(out) < mostWanted && i.Object.Kind != "" {
-			out = append(out, i.Object)
+		if len(all) < mostWanted && i.Object.Kind != "" {
+			all = append(all, i.Object)
 		}
 	}
-	if x.needs == nil || len(out) == 0 {
-		return out, nil
+	if x.needs == nil || len(all) == 0 {
+		return all, all, nil
 	}
-	needs, err := x.needs(ctx, out)
-	return slices.DeleteFunc(out, func(thing ref.Ref) bool {
+	needs, err := x.needs(ctx, all)
+	can = slices.DeleteFunc(slices.Clone(all), func(thing ref.Ref) bool {
 		n, ok := needs[thing]
 		return ok && !n.Is()
-	}), err
+	})
+	return all, can, err
 }
 
 // byHand adds a step of a path that has a thing, and that only the person can say that they did.
@@ -565,7 +589,7 @@ func (x *daily) moved(since time.Time) (int, error) {
 	var refs []ref.Ref
 	tiles := map[ref.Ref]int{}
 	for _, c := range all {
-		if len(refs) < newConcepts && c.Since.After(since) && c.State > progress.Fresh {
+		if len(refs) < newConcepts && c.Since.After(since) && c.State > progress.Fresh && !c.OnlySaid {
 			refs, tiles[c.Ref] = append(refs, c.Ref), int(min(c.State, progress.Known))
 		}
 	}

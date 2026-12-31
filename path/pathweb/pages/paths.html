@@ -4,7 +4,8 @@
 <div class="row title"><h1>{{if $d.First}}{{t "paths"}}{{else}}<a href="/paths">{{t "paths"}}</a>{{end}}</h1>{{if .Viewer.SignedIn}}<a class="button" href="/paths/new">{{t "new"}}</a>{{end}}</div>
 {{if and .Viewer.SignedIn $d.First}}{{if $d.Mine}}<ul class="rows">
 {{range $d.Mine}}<li>{{template "mine" .}}</li>
-{{end}}</ul>{{else}}<p class="empty">{{t "nothing"}}</p>{{end}}
+{{end}}</ul>{{else}}<div class="blank">{{icon "path"}}<p>{{t "nothing"}}</p>
+<p class="actions"><a class="button main" href="/paths/new">{{t "new"}}</a></p></div>{{end}}
 {{with $d.Away}}<details class="told"><summary>{{t "away" (len .)}}</summary>
 <ul class="rows">
 {{range .}}<li><a class="thing" href="{{.URL}}"><b>{{.Title}}</b> <span class="quiet">{{t "count" .Done .Size}}</span></a></li>

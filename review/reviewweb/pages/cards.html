@@ -16,8 +16,8 @@
 {{if not .Note}}<form method="post" action="/review/cards/{{.ID}}/delete"><button>{{t "remove"}}</button></form>{{end}}</li>
 {{end}}</ul>
 {{template "older" $d.Next}}{{else}}<h1>{{t "cards"}}</h1>
-<p>{{t "no_cards"}}</p>
-<p class="actions"><a class="button main" href="/library">{{t "to_books"}}</a></p>{{end}}
+<div class="blank">{{icon "cards"}}<p>{{t "no_cards"}}</p>
+<p class="actions"><a class="button main" href="/library">{{t "to_books"}}</a></p></div>{{end}}
 </section>
 <section class="area">
 {{template "problem" .}}

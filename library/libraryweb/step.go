@@ -91,7 +91,7 @@ func (x Reader) Steps(things []ref.Ref) ([]Step, error) {
 		}
 		path := f.Section
 		if f.Ref.Kind == ref.Volume {
-			path = b.next(b.Volume(f.Name), x.p.begun[f.Ref])
+			path = b.next(b.Volume(f.Name), x.p)
 		}
 		at, ok := b.Section(path)
 		if !ok {
@@ -163,24 +163,43 @@ func (x Reader) step(b *book, f library.Found, at library.Place, read bool) (Ste
 	return s, err
 }
 
-// next returns the path of the section to go on with in a book. It is empty when the person read all. A book that nobody began starts with the first page of its first chapter with numbers.
-func (b *book) next(v *pack.Volume, read library.Reading) string {
-	if !read.Volume.IsZero() || v == nil {
+// next returns the path of the section to go on with in a book. It is empty when the person read all. A book that they did not begin starts with the first page of its first chapter.
+func (b *book) next(v *pack.Volume, p reader) string {
+	if v == nil {
+		return ""
+	}
+	if read := p.begun[b.ref(ref.Volume, v.Code)]; !read.Volume.IsZero() {
 		_, path, _ := strings.Cut(read.Next.Key, "/")
 		return path
 	}
+	at := b.first(v, p)
+	if at < 0 {
+		return ""
+	}
+	c := &v.Chapters[at]
+	if i := slices.IndexFunc(c.Sections, func(s pack.Section) bool { return s.Kind == "opening" }); i >= 0 {
+		return c.Sections[i].Path
+	}
+	return library.Steps(c)[0].Path
+}
+
+// first returns the place of the chapter where a person begins a book: the first one with numbers, without the ones whose concepts they know already. A person who knows all begins at the front. It is -1 when no chapter has numbers.
+func (b *book) first(v *pack.Volume, p reader) int {
+	front := -1
 	for i := range v.Chapters {
 		c := &v.Chapters[i]
-		steps := library.Steps(c)
-		if len(steps) == 0 {
+		if len(library.Steps(c)) == 0 {
 			continue
 		}
-		if i := slices.IndexFunc(c.Sections, func(s pack.Section) bool { return s.Kind == "opening" }); i >= 0 {
-			return c.Sections[i].Path
+		if front < 0 {
+			front = i
 		}
-		return steps[0].Path
+		list := b.defines(c)
+		if len(list) == 0 || slices.ContainsFunc(list, func(id string) bool { return !p.Knows[b.ref(ref.Concept, id)] }) {
+			return i
+		}
 	}
-	return ""
+	return front
 }
 
 // mostExercises is how many exercises of one book Exercises and About look at.

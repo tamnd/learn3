@@ -46,7 +46,7 @@ type readingData struct {
 	contents
 	URL    string
 	Name   Name
-	Others []bookLink
+	Others []Book
 }
 
 // Reading returns the book that the viewer reads now, with its chapters, and the other books that they began. It is empty for a person who reads nothing. A learned book is not there.
@@ -73,7 +73,7 @@ func (a *Web) Reading(r *http.Request) (template.HTML, error) {
 			d.Others = append(d.Others, link)
 			continue
 		}
-		if d.contents, err = a.contents(r, b, v, x); err != nil {
+		if d.contents, err = a.contents(r, b, v, p); err != nil {
 			return "", err
 		}
 		d.Chapters = slices.DeleteFunc(d.Chapters, func(p part) bool { return len(p.Steps) == 0 })
@@ -103,7 +103,7 @@ func (a *Web) Learning(r *http.Request) (template.HTML, error) {
 	}
 	var d struct {
 		Open   []openBook
-		Others []bookLink
+		Others []Book
 	}
 	all := a.books(r)
 	for _, x := range p.open() {
@@ -120,7 +120,7 @@ func (a *Web) Learning(r *http.Request) (template.HTML, error) {
 		}
 		link.Cover.Part = 0 // the tiles say it
 		o := openBook{URL: link.URL, Name: link.Name, Cover: link.Cover}
-		if o.contents, err = a.contents(r, b, v, x); err != nil {
+		if o.contents, err = a.contents(r, b, v, p); err != nil {
 			return "", err
 		}
 		o.Hours, o.Min = hours(o.Left)
@@ -145,7 +145,7 @@ func (a *Web) Next(r *http.Request) (template.HTML, error) {
 	}
 	var d struct {
 		New   bool
-		Books []bookLink
+		Books []Book
 	}
 	d.New = p.new()
 	all := a.books(r)
