@@ -15,3 +15,8 @@
 <ul class="rows">
 {{range .}}{{template "row" .}}
 {{end}}</ul></section>{{end}}
+
+{{define "first"}}{{$m := .}}<section aria-labelledby="meeting"><h2 id="meeting">{{t "next_meeting"}}</h2>
+<p><a class="thing" href="{{$m.URL}}"><b>{{$m.Title}}</b><br>
+<span class="quiet">{{template "hours" $m}}</span></a></p>
+{{with $m.Link}}<p><a class="button" href="{{.}}" rel="noopener noreferrer nofollow">{{t "open_link"}}</a></p>{{end}}</section>{{end}}

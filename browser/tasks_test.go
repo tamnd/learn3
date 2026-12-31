@@ -191,6 +191,12 @@ func TestJoin(t *testing.T) {
 	code := path.Base(kim.link("/join/"))
 	lan.open("/join/" + code).sees("Topology").check().press("Join").sees("2 members").check()
 	lan.open(group+"/members").sees("Kim", "Lan").check()
+
+	// Both see what is new on the page of the group, and the channels are tabs.
+	lan.open("/posts/new?kind=understood&about=section:math/L1/01-lines/01-equations").fill("What did you understand", "A line is an equation.").press("Post")
+	lan.open(group).follow("Talk").sees("Topology").fill("Write a message", "Who reads on Saturday?").press("Send")
+	kim.open(group).sees("Last messages", "Who reads on Saturday?", "What people understood", "A line is an equation.").check()
+	kim.follow("Talk").sees("Who reads on Saturday?").check().follow("Home").sees("Last messages")
 }
 
 func TestChat(t *testing.T) {

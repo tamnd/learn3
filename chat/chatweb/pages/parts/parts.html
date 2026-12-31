@@ -19,12 +19,19 @@
 <div class="text">{{doc .HTML}}</div></div>{{end}}
 
 {{define "topics"}}{{if .Topics}}<ul class="news">
-{{range .Topics}}<li><a href="{{.URL}}#new">{{with .Last}}{{template "avatar" .Author}}{{end}}
-<span class="says"><b class="title">{{template "heading" .}}</b> {{if not .Resolved.IsZero}}<span class="mark">{{t "resolved"}}</span> {{end}}{{with .Last}}<span class="quiet title">{{if or .Removed .Hidden (and .Held (not .Text))}}{{template "absent" .}}{{else}}{{template "author" .Author}}: {{.Text}}{{end}}</span>{{end}}</span>
-<span class="aside quiet">{{with .Last}}{{short .At}}{{end}}{{template "badge" .Unread}}</span></a></li>
+{{range .Topics}}{{template "topic_row" .}}
 {{end}}</ul>
 {{else}}<p class="empty">{{t "no_messages"}}</p>{{end}}
 {{template "older" .Next}}{{end}}
+
+{{define "latest"}}<section class="area"><h2>{{t "latest"}}</h2>
+<ul class="news">
+{{range .Topics}}{{template "topic_row" .}}
+{{end}}</ul></section>{{end}}
+
+{{define "topic_row"}}<li><a href="{{.URL}}#new">{{with .Last}}{{template "avatar" .Author}}{{end}}
+<span class="says"><b class="title">{{template "heading" .}}{{with .In}} · {{.}}{{end}}</b> {{if not .Resolved.IsZero}}<span class="mark">{{t "resolved"}}</span> {{end}}{{with .Last}}<span class="quiet title">{{if or .Removed .Hidden (and .Held (not .Text))}}{{template "absent" .}}{{else}}{{template "author" .Author}}: {{.Text}}{{end}}</span>{{end}}</span>
+<span class="aside quiet">{{with .Last}}{{short .At}}{{end}}{{template "badge" .Unread}}</span></a></li>{{end}}
 
 {{define "messages"}}{{range .}}{{if .New}}<li class="seen" id="new">{{t "new_messages"}}</li>
 {{end}}{{with .Under}}<li class="under"><h2><a href="{{.URL}}#new">{{template "heading" .}}</a></h2></li>

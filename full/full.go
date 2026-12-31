@@ -634,6 +634,10 @@ func New(opt Options) (*Site, error) {
 	if !opt.Single {
 		look.Live = learn3.Stream
 	}
+	var groupWeb *groupweb.Web
+	if has("group") {
+		look.Around = func(r *http.Request, address string) ([]ui.NavItem, error) { return groupWeb.Tabs(r, address) }
+	}
 	if has("moderate") {
 		look.Notice = func(r *http.Request) (template.HTML, error) { return moderateWeb.Notice(r) }
 	}
@@ -881,6 +885,7 @@ func New(opt Options) (*Site, error) {
 	}
 	whose := &persona{web: pages, posts: posts, articles: articles, paths: paths, wanted: wanted, known: known, content: content, postWeb: postWeb, blogWeb: blogWeb}
 	accountOptions.Person = whose.page
+	around := &circle{posts: postWeb, questions: discussWeb}
 	accountWeb, err := accountweb.New(accounts, accountAPI, shell, accountOptions)
 	if err != nil {
 		return nil, err
@@ -952,6 +957,7 @@ func New(opt Options) (*Site, error) {
 				return nil, err
 			}
 			o.Meetings, o.Next, day.meetings = meetweb.URL, meetWeb.Next, meetWeb.Today
+			around.meetings = meetWeb
 			features = append(features, meetings, meetapi.New(meetings), meetWeb)
 		}
 		pathWeb, err := pathweb.New(paths, shell, o)
@@ -1069,8 +1075,8 @@ func New(opt Options) (*Site, error) {
 		if paths != nil {
 			o.Places = placed(o.Places, schedules.Name, path.PlanURL)
 		}
-		groupWeb, err := groupweb.New(groups, shell, o)
-		if err != nil {
+		o.News = around.news
+		if groupWeb, err = groupweb.New(groups, shell, o); err != nil {
 			return nil, err
 		}
 		features = append(features, groups, groupapi.New(groups, accounts.Find), groupWeb)
@@ -1100,6 +1106,7 @@ func New(opt Options) (*Site, error) {
 		if err != nil {
 			return nil, err
 		}
+		around.talks = chatWeb
 		features = append(features, talk, chatapi.New(talk), chatWeb)
 	}
 	if has("search") {

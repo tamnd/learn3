@@ -1,8 +1,11 @@
 package discussweb
 
 import (
+	"cmp"
+	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 
 	"github.com/tamnd/learn3/discuss"
 	"github.com/tamnd/learn3/errs"
@@ -149,4 +152,25 @@ func (a *Web) shut(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return to(w, r, "/threads/"+x.String()+"?"+url.Values{"done": {done}}.Encode())
+}
+
+// Open returns the newest questions without a marked answer in some channels as HTML, for the page of a group. It is empty without questions.
+func (a *Web) Open(r *http.Request, n int, channels ...id.ID) (template.HTML, error) {
+	var all []discuss.Thread
+	for _, c := range channels {
+		l, err := a.s.List(r.Context(), viewer(r), discuss.Query{Channel: c, Open: true})
+		if err != nil {
+			return "", err
+		}
+		all = append(all, l.Threads...)
+	}
+	if len(all) == 0 {
+		return "", nil
+	}
+	slices.SortFunc(all, func(a, b discuss.Thread) int { return cmp.Compare(b.Active, a.Active) })
+	list, err := a.finish(r, all[:min(len(all), n)])
+	if err != nil {
+		return "", err
+	}
+	return a.web.Part(r, "unanswered", list)
 }

@@ -503,6 +503,42 @@ func TestUnread(t *testing.T) {
 	})
 }
 
+// The page of a group shows the topics with the newest messages of all its channels that the person can see.
+func TestLatest(t *testing.T) {
+	each(t, func(w *world) {
+		sees := func(p id.ID, n int, want ...string) {
+			t.Helper()
+			list, err := w.Latest(w.ctx, as(p), n, talk, other)
+			w.ok(err)
+			got := []string{}
+			for _, x := range list {
+				got = append(got, fmt.Sprintf("%s %d %s", x.Name, x.Unread, short(x.Last)))
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("%s sees %q, want %q", handles[p], got, want)
+			}
+		}
+		sees(kim, 3)
+		w.say(lan, "Rank", "one")
+		_, err := w.Send(w.ctx, as(lan), other, Draft{Name: "Books", Text: "two"})
+		w.ok(err)
+		w.say(lan, "Trace", "three")
+		sees(kim, 3, "Trace 1 lan: three", "Books 1 lan: two", "Rank 1 lan: one")
+		w.say(lan, "Rank", "four")
+		sees(kim, 2, "Rank 2 lan: four", "Trace 1 lan: three")
+
+		// A closed channel is not in the list, and a person who reads from the day of joining does not see what was before.
+		delete(w.places, [2]id.ID{talk, minh})
+		sees(minh, 3, "Books 1 lan: two")
+		p := w.places[[2]id.ID{talk, kim}]
+		p.Rights.History, p.Since = false, w.opt.IDs.Next()
+		w.places[[2]id.ID{talk, kim}] = p
+		sees(kim, 3, "Books 1 lan: two")
+		w.say(lan, "Trace", "five")
+		sees(kim, 3, "Trace 1 lan: five", "Books 1 lan: two")
+	})
+}
+
 // TestPages walks through a long topic in both directions.
 func TestPages(t *testing.T) {
 	each(t, func(w *world) {

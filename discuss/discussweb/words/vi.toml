@@ -1,6 +1,7 @@
 questions = "Hỏi đáp"
 question = "Câu hỏi"
 all = "Mới nhất"
+open_here = "Câu hỏi chưa có lời giải đáp"
 open = "Chưa có lời giải đáp"
 near = "Dành cho bạn"
 yours = "Của bạn"

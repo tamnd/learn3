@@ -76,6 +76,9 @@
 {{- else if .Spot}}<div class="place"><a href="{{.Card.URL}}">{{template "cover" .Spot.Cover}}<span class="thing"><b>{{with .Spot.Section}}{{.}} {{end}}{{.Card.Heading}}</b> <span class="quiet">{{if and .Card.Subtitle (not .Spot.Section)}}{{.Card.Subtitle}}{{else}}{{.Spot.Book}}{{end}}</span></span></a>{{.Want}}{{if and .Start (not .Kind)}}<p class="start">{{.Start}}</p>{{end}}</div>
 {{- else}}<a class="card" href="{{.Card.URL}}"><b>{{.Card.Heading}}</b>{{with .Card.Subtitle}} <span class="quiet">{{.}}</span>{{end}}{{with .Start}} <span class="start">{{.}}</span>{{end}}</a>{{end}}{{end}}
 
+{{define "understood"}}<section class="area"><h2>{{t "understood_here"}}</h2>
+{{.}}</section>{{end}}
+
 {{define "posts"}}{{if .Posts}}{{template "sheet"}}
 <ol class="entries{{if .Apart}} cards{{end}}">
 {{range .Posts}}{{if .Seen}}<li class="seen">{{t "seen"}}</li>

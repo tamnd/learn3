@@ -1,30 +1,27 @@
 {{define "title"}}{{.Data.Name}}{{end}}
 {{define "main"}}{{$g := .Data}}
+<section class="area">
 <header class="who">
 <div class="names"><h1>{{$g.Name}}</h1>
 <p class="quiet facts"><span>{{t "people" $g.Members}}</span> <span>{{template "door" $g.Door}}</span></p></div>
-{{if $g.Member}}{{if $g.MayInvite}}<a class="button main" href="{{$g.URL}}/invites">{{t "invite"}}</a>{{end}}
-<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+{{if $g.Member}}<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
 <li><a href="{{$g.URL}}/members">{{icon "person"}}{{t "members"}}</a></li>
+{{if $g.Makes}}<li><a href="{{$g.URL}}/channels/new">{{icon "new"}}{{t "new_channel"}}</a></li>{{end}}
 {{if $g.MayRoles}}<li><a href="{{$g.URL}}/roles">{{icon "tags"}}{{t "roles"}}</a></li>
 <li><a href="{{$g.URL}}/record">{{icon "history"}}{{t "record"}}</a></li>{{end}}
 {{if not $g.Runs}}<li><a href="{{$g.URL}}/members/{{.Me.Handle}}">{{icon "check"}}{{t "my_rights"}}</a></li>{{end}}
 {{if $g.Runs}}<li><a href="{{$g.URL}}/edit">{{icon "edit"}}{{t "edit"}}</a></li>{{end}}
-{{if $g.Mine}}<li><a class="bad" href="{{$g.URL}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>{{else}}<li><a class="bad" href="{{$g.URL}}/leave">{{icon "leave"}}{{t "leave"}}</a></li>{{end}}
-</ul></details>{{end}}
+{{if $g.Mine}}<li><a class="bad" href="{{$g.URL}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>{{else}}{{if $g.Report}}<li><a class="bad" href="/report?object=group:{{$g.ID}}&amp;back={{$g.URL}}">{{icon "report"}}{{t "report"}}</a></li>{{end}}
+<li><a class="bad" href="{{$g.URL}}/leave">{{icon "leave"}}{{t "leave"}}</a></li>{{end}}
+</ul></details>
+{{if $g.MayInvite}}<a class="button main" href="{{$g.URL}}/invites">{{t "invite"}}</a>{{end}}{{end}}
 </header>
 {{template "problem" .}}
 {{if $g.Shut}}<p class="problem">{{t "shut"}}</p>{{end}}
 {{with $g.About}}<p>{{.}}</p>{{end}}
 {{if not $g.Member}}<p>{{template "person" $g.Owner}}</p>{{end}}
 {{if $g.Waiting}}<p class="done"><a href="{{$g.URL}}/members?list=waiting">{{t "waits" $g.Waiting}}</a></p>{{end}}
-{{if $g.Makes}}<div class="row title"><h2>{{t "channels"}}</h2> <a class="button" href="{{$g.URL}}/channels/new">{{t "new_channel"}}</a></div>
-{{else if $g.Parts}}<h2>{{t "channels"}}</h2>
-{{end}}{{if $g.Parts}}{{range $g.Parts}}{{with .Name}}<h3>{{.}}</h3>
-{{end}}<ul class="rows">
-{{range .Channels}}<li class="row"><a class="thing" href="{{.URL}}"><b>{{.Name}}</b>{{if .Closed}} <span class="mark">{{t "closed"}}</span>{{end}}{{with .About}} <span class="quiet">{{.}}</span>{{end}}</a>{{template "badge" .News}}</li>
-{{end}}</ul>
-{{end}}{{end}}{{template "rules" $g}}
+{{if not $g.Member}}{{template "rules" $g}}{{end}}
 {{if $g.Asked}}<div class="state"><p>{{t "you_asked"}}</p>
 <form class="actions tight" method="post" action="{{$g.URL}}/leave"><button>{{t "take_back"}}</button></form></div>
 {{else if and (not $g.Member) .Viewer.SignedIn}}<form class="stack" method="post" action="{{$g.URL}}/join">
@@ -34,8 +31,20 @@
 <p class="actions"><button class="main">{{if eq $g.Door "listed"}}{{t "ask"}}{{else}}{{t "join"}}{{end}}</button></p>
 </form>
 {{else if not $g.Member}}<p class="actions"><a class="button main" href="{{.SignIn}}">{{t "sign_in_join"}}</a></p>{{end}}
-{{if $g.Member}}<h2>{{t "members"}}</h2>
-{{template "member_rows" $g}}
-{{if $g.More}}<nav class="older"><a href="{{$g.URL}}/members">{{t "all_members"}}</a></nav>{{end}}{{end}}
-{{if $g.Report}}<p class="quiet"><a href="/report?object=group:{{$g.ID}}&amp;back={{$g.URL}}">{{t "report"}}</a></p>{{end}}
+{{if and $g.Report (not $g.Member)}}<p class="quiet"><a href="/report?object=group:{{$g.ID}}&amp;back={{$g.URL}}">{{t "report"}}</a></p>{{end}}
+</section>
+{{if $g.Member}}{{with $g.News.Main}}{{.}}{{else}}<section class="area"><div class="blank">{{icon "groups"}}<p>{{t "nothing_new"}}</p></div></section>
+{{end}}{{end}}{{if $g.Parts}}<section class="area"><h2>{{t "channels"}}</h2>
+{{range $g.Parts}}{{with .Name}}<h3>{{.}}</h3>
+{{end}}<ul class="rows">
+{{range .Channels}}<li class="row"><a class="thing" href="{{.URL}}"><b>{{.Name}}</b>{{if .Closed}} <span class="mark">{{t "closed"}}</span>{{end}}{{with .About}} <span class="quiet">{{.}}</span>{{end}}</a>{{template "badge" .News}}</li>
+{{end}}</ul>
+{{end}}</section>{{end}}
+{{if and $g.Member $g.Rules}}<section class="area">{{template "rules" $g}}</section>{{end}}
 {{end}}
+{{define "side"}}{{$g := .Data}}{{if $g.Member}}{{$g.News.Side}}
+<section aria-labelledby="members"><h2 id="members">{{t "members"}}</h2>
+<ul class="rows">
+{{range $g.People}}<li class="row">{{template "person" .Person}} {{template "marks" .}}</li>
+{{end}}</ul>
+{{if $g.More}}<p><a class="onward" href="{{$g.URL}}/members">{{t "all_members"}}</a></p>{{end}}</section>{{end}}{{end}}

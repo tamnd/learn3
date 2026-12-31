@@ -271,6 +271,7 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 .tabs a { display: block; padding: .45rem .9rem; border-radius: 999px; color: var(--ink-2); font-weight: 600; white-space: nowrap; }
 .tabs a:hover { color: var(--ink); background: var(--fill); text-decoration: none; }
 .tabs a[aria-current] { color: var(--ink); background: var(--fill-2); scroll-initial-target: nearest; }
+.tabs .badge { display: inline-block; width: .5rem; height: .5rem; margin-left: .15rem; outline: 0; vertical-align: .1rem; }
 .tabs.small { font-size: .8125rem; }
 /* The tabs of a part of the site stand on the page, above the areas. */
 .tabs.parts { margin: 0 0 .75rem; }

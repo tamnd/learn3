@@ -7,8 +7,11 @@ import (
 	"context"
 	"crypto/rand"
 	"embed"
+	"html/template"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/tamnd/learn3/access"
@@ -122,14 +125,17 @@ func to(w http.ResponseWriter, r *http.Request, address string) error {
 }
 
 // topic is a topic with its day as a time, for the name of a topic without a name.
-type topic struct{ chat.Topic }
+type topic struct {
+	chat.Topic
+	In string // the name of the channel, in a list with the topics of more than one
+}
 
 // called returns a topic with its name on a page. The one of a conversation has the names of the people.
 func called(p chat.Place, t chat.Topic) topic {
 	if p.Direct() {
 		t.Name = p.Name
 	}
-	return topic{t}
+	return topic{Topic: t}
 }
 
 func (t topic) URL() string { return chat.TopicURL(t.ID) }
@@ -214,7 +220,7 @@ func (a *Web) list(r *http.Request, d *channelData) error {
 		return err
 	}
 	for _, t := range p.Topics {
-		d.Topics = append(d.Topics, topic{t})
+		d.Topics = append(d.Topics, topic{Topic: t})
 	}
 	d.Before, d.Next = before != 0, p.Next
 	return nil
@@ -305,7 +311,7 @@ func (a *Web) all(w http.ResponseWriter, r *http.Request) error {
 	for i := range d.Items {
 		m := &d.Items[i]
 		if t, ok := names[m.Topic]; ok && m.Topic != last {
-			m.Under, m.Joined = &topic{t}, false
+			m.Under, m.Joined = &topic{Topic: t}, false
 		}
 		last = m.Topic
 	}
@@ -613,4 +619,21 @@ func (a *Web) send(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	return a.show(w, r, "topic", d, d.Form, f, err)
+}
+
+// Latest returns the topics with the newest messages in some channels as HTML, for the page of a group. The map has the names of the channels. It is empty without messages.
+func (a *Web) Latest(r *http.Request, n int, channels map[id.ID]string) (template.HTML, error) {
+	list, err := a.s.Latest(r.Context(), viewer(r), n, slices.Sorted(maps.Keys(channels))...)
+	if err != nil || len(list) == 0 {
+		return "", err
+	}
+	d := channelData{}
+	for _, t := range list {
+		x := topic{Topic: t}
+		if len(channels) > 1 {
+			x.In = channels[t.Channel]
+		}
+		d.Topics = append(d.Topics, x)
+	}
+	return a.web.Part(r, "latest", d)
 }

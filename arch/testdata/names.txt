@@ -548,6 +548,7 @@ chat/chatapi: type Unread struct
 chat/chatapi: type Unread.Channel id.ID
 chat/chatapi: type Unread.Unread int
 chat/chatweb: const SettingsPage
+chat/chatweb: func (a *Web) Latest(r *http.Request, n int, channels map[id.ID]string) (template.HTML, error)
 chat/chatweb: func (a *Web) Name() string
 chat/chatweb: func (a *Web) Routes(m *httpx.Mux)
 chat/chatweb: func HooksURL(channel id.ID) string
@@ -594,6 +595,7 @@ chat: func (s *Service) Here(ctx context.Context, v access.Viewer, space, topic 
 chat: func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error
 chat: func (s *Service) Hooks(ctx context.Context, v access.Viewer, channel id.ID) ([]Hook, error)
 chat: func (s *Service) Kinds() []ref.Kind
+chat: func (s *Service) Latest(ctx context.Context, v access.Viewer, n int, spaces ...id.ID) ([]Topic, error)
 chat: func (s *Service) Messages(ctx context.Context, v access.Viewer, topic id.ID, r Range) (Talk, error)
 chat: func (s *Service) Migrations() fs.FS
 chat: func (s *Service) Move(ctx context.Context, v access.Viewer, x id.ID, mv Move) (Message, error)
@@ -962,6 +964,7 @@ discuss/discussweb: func (a *Web) Each(r *http.Request, list []discuss.Thread) (
 discuss/discussweb: func (a *Web) Errors(r *http.Request, about ref.Ref, lang string) (template.HTML, error)
 discuss/discussweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
 discuss/discussweb: func (a *Web) Name() string
+discuss/discussweb: func (a *Web) Open(r *http.Request, n int, channels ...id.ID) (template.HTML, error)
 discuss/discussweb: func (a *Web) Prompts(r *http.Request, page ref.Ref) (func(n int) (template.HTML, error), error)
 discuss/discussweb: func (a *Web) Proofs(r *http.Request, exercise ref.Ref, attempt id.ID) (template.HTML, error)
 discuss/discussweb: func (a *Web) Routes(m *httpx.Mux)
@@ -1518,11 +1521,16 @@ group/groupapi: type API struct
 group/groupapi: type Find func(ctx context.Context, handle string) (id.ID, error)
 group/groupweb: func (a *Web) Name() string
 group/groupweb: func (a *Web) Routes(m *httpx.Mux)
+group/groupweb: func (a *Web) Tabs(r *http.Request, address string) ([]ui.NavItem, error)
 group/groupweb: func AboutChannel(channel id.ID) string
 group/groupweb: func New(s *group.Service, u *ui.UI, opt Options) (*Web, error)
+group/groupweb: type News struct
+group/groupweb: type News.Main template.HTML
+group/groupweb: type News.Side template.HTML
 group/groupweb: type Options struct
 group/groupweb: type Options.Find (ctx context.Context, handle string) (id.ID, error)
 group/groupweb: type Options.Hooks (c group.Channel) string
+group/groupweb: type Options.News (r *http.Request, people []id.ID, channels []group.Channel) (News, error)
 group/groupweb: type Options.Places (ctx context.Context, v access.Viewer, channels []group.Channel) (map[id.ID]Place, error)
 group/groupweb: type Options.Report bool
 group/groupweb: type Options.Settings map[string]string
@@ -2471,6 +2479,7 @@ meet/meetapi: func (a *API) Routes(m *httpx.Mux)
 meet/meetapi: func New(s *meet.Service) *API
 meet/meetapi: type API struct
 meet/meetweb: const Page
+meet/meetweb: func (a *Web) First(r *http.Request, channels ...id.ID) (template.HTML, error)
 meet/meetweb: func (a *Web) Name() string
 meet/meetweb: func (a *Web) Next(r *http.Request, channel id.ID) (template.HTML, error)
 meet/meetweb: func (a *Web) Routes(m *httpx.Mux)
@@ -3327,6 +3336,7 @@ post/postweb: func (a *Web) Others(r *http.Request, person id.ID) (template.HTML
 post/postweb: func (a *Web) Places(r *http.Request, cards []ref.Card) (map[ref.Ref]template.HTML, error)
 post/postweb: func (a *Web) Routes(m *httpx.Mux)
 post/postweb: func (a *Web) Sentences(r *http.Request, person id.ID) (template.HTML, error)
+post/postweb: func (a *Web) Understood(r *http.Request, people []id.ID, n int) (template.HTML, error)
 post/postweb: func (d Read) URL() string
 post/postweb: func New(s *post.Service, u *ui.UI, opt Options) (*Web, error)
 post/postweb: func NewsURL(channel id.ID) string
@@ -3415,6 +3425,7 @@ post: func (s *Service) Shift(tx *db.Tx, channel id.ID, to access.Audience) erro
 post: func (s *Service) Subscribe(b *event.Bus)
 post: func (s *Service) Talk(ctx context.Context, v access.Viewer, post, from id.ID) (t Talk, err error)
 post: func (s *Service) Texts(ctx context.Context, from, to id.ID, limit int) ([]access.Text, error)
+post: func (s *Service) Understood(ctx context.Context, v access.Viewer, people []id.ID, n int) (Page, error)
 post: func (s *Service) Versions(ctx context.Context, v access.Viewer, post id.ID) (list []Version, err error)
 post: func (s *Service) Visit(ctx context.Context, person, newest id.ID) (id.ID, error)
 post: func (s *Service) Vote(ctx context.Context, v access.Viewer, post id.ID, n int) (Post, error)
@@ -4346,6 +4357,7 @@ ui: type NavItem.Text string
 ui: type NavItem.Top bool
 ui: type NavItem.URL string
 ui: type Options struct
+ui: type Options.Around (r *http.Request, address string) ([]NavItem, error)
 ui: type Options.Concepts string
 ui: type Options.Insecure bool
 ui: type Options.Live string

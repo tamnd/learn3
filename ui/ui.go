@@ -78,6 +78,9 @@ type Options struct {
 	// Notice returns a message for the start of each page, as moderateweb.Web.Notice does. It is empty for most requests.
 	Notice func(r *http.Request) (template.HTML, error)
 
+	// Around returns the tabs of a thing that has more pages, as a group with its channels. The address is the one of the thing, and the request is for the thing or for a page that belongs to it. A page that has no tab gets nothing.
+	Around func(r *http.Request, address string) ([]NavItem, error)
+
 	// Concepts is the address of the JSON route that finds the concepts of the books by their names, as tagapi has it. Then a field for a text offers the concept while a person writes its name after "[[" or "#". Without it, there is no offer.
 	Concepts string
 
@@ -524,7 +527,7 @@ type View struct {
 	Single  bool   // the site has one person and no sign-in
 	Live    string // the address of the live stream
 	Nav     []NavItem
-	Tabs    []NavItem // the entries of the group that this page belongs to
+	Tabs    []NavItem // the entries of the group that this page belongs to, or the pages around it
 	Menu    []NavItem
 	New     []NavItem // the forms for new things
 	Writes  bool      // this page is a place to write
@@ -728,6 +731,11 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 			if len(tabs) > 1 && slices.ContainsFunc(tabs, func(t NavItem) bool { return t.URL == path }) {
 				v.Tabs = tabs
 			}
+		}
+	}
+	if u.opt.Around != nil && v.Tabs == nil {
+		if v.Tabs, err = u.opt.Around(r, path); err != nil {
+			return err
 		}
 	}
 	if u.opt.Notice != nil {

@@ -219,7 +219,7 @@ func (a *Web) moves(r *http.Request) (tend, error) {
 	d.Move = &move{To: "/messages/" + d.Message.ID.String() + "/move", What: chat.One}
 	for _, t := range page.Topics {
 		if t.ID != d.Topic.ID {
-			d.Move.Topics = append(d.Move.Topics, topic{t})
+			d.Move.Topics = append(d.Move.Topics, topic{Topic: t})
 		}
 	}
 	return d, nil
