@@ -22,6 +22,9 @@ texts = "Mọi người viết gì"
 posts = "Bài đăng"
 articles = "Bài viết"
 questions = "Câu hỏi"
+readers = "Người viết về các sách của bạn"
+writes_about = "Viết về {0}"
+follow = "Theo dõi"
 close_to = "Gần với khái niệm này"
 about_one = "Về {0}"
 nothing_here = "Ở đây chưa có gì."
@@ -110,6 +113,7 @@ near_wrong = "Về {0}, mà bạn đã sai trong một bài tập hoặc một t
 
 [errors]
 "there is no such exercise" = "không có bài tập này"
+"this page does not exist" = "trang này không tồn tại"
 "there is no such section" = "không có mục này"
 "there is no such note" = "không có ghi chú này"
 "all goals of a path are from one subject" = "mọi mục tiêu của một lộ trình phải cùng một môn"

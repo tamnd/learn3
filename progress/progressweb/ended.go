@@ -18,6 +18,7 @@ type Ended struct {
 	All     int    // the numbered sections of the chapter
 	New     int    // the concepts that the chapter defines
 	Tiles   string // one for each numbered section, for the template function "tiles"
+	Tell    string // the address where the viewer tells others that they finished the chapter, or empty
 	Minutes int    // the time for the section. Without it, the script does not mark the section as read
 }
 

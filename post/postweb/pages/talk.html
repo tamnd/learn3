@@ -2,6 +2,7 @@
 {{define "main"}}{{$d := .Data}}
 <h1 class="hide">{{t "talk"}}</h1>
 {{template "said" .}}
+{{template "sheet"}}
 {{template "post" $d.Post}}
 {{if or $d.Post.Removed $d.Post.Hidden}}{{else if and $d.Post.In (not $d.Post.In.Joined)}}{{template "join" $d.Post.In}}
 {{else if $d.Post.Member}}{{template "form" .}}

@@ -189,6 +189,7 @@ type Article struct {
 	Published time.Time     `json:"published"`
 	Edited    time.Time     `json:"edited,omitzero"` // the last change, when there is one
 	Hidden    bool          `json:"hidden,omitzero"` // a moderator hid it, and only the author sees it
+	Order     id.ID         `json:"-"`               // the id of the time when it became public. A list is in this order, and Next of a list is one of them
 
 	// Only one article has these, and not a list.
 	Corrections  []Correction `json:"corrections,omitzero"`
@@ -333,7 +334,7 @@ const (
 )
 
 func (a public) article(author access.Person) Article {
-	out := Article{ID: a.ID, Author: author, URL: address(author.Handle, a.Name), Slug: a.Name, Title: a.Title, Heading: a.Heading, Summary: a.Summary, Start: a.Start, Text: a.Body, HTML: a.HTML, Lang: a.Lang, Licence: Licence(a.Licence), Canonical: a.Canonical, About: a.about(), Published: a.Published.Time(), Hidden: a.Hidden}
+	out := Article{ID: a.ID, Author: author, URL: address(author.Handle, a.Name), Slug: a.Name, Title: a.Title, Heading: a.Heading, Summary: a.Summary, Start: a.Start, Text: a.Body, HTML: a.HTML, Lang: a.Lang, Licence: Licence(a.Licence), Canonical: a.Canonical, About: a.about(), Published: a.Published.Time(), Hidden: a.Hidden, Order: a.Published}
 	if a.N > 1 {
 		out.Edited = a.At
 	}

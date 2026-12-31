@@ -18,7 +18,7 @@ func TestNewsPages(t *testing.T) {
 		lan.Open(group).Press("Join").Is(200)
 
 		// The template made the channel, and only the owner and the moderators write there.
-		kim.Open(group).Click("Announcements").Is(200).Sees("Topology", "There is no post here yet.", "The readers of Announcements can read it")
+		kim.Open(group).Click("Announcements").Is(200).Sees("Topology", "There is nothing here yet.", "The readers of Announcements can read it")
 		channel, _, _ := strings.Cut(kim.URL, "?")
 		if !strings.Contains(channel, "/news/") {
 			t.Fatalf("the channel is at %s", channel)

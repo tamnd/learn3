@@ -53,6 +53,9 @@ type Options struct {
 	// Wishes is the address of the page where a person can ask for one such question a day. It is empty when the site does not have it.
 	Wishes string
 
+	// Places shows the things that the questions in a feed are about, as HTML. A thing without an entry is a link.
+	Places func(r *http.Request, cards []ref.Card) (map[ref.Ref]template.HTML, error)
+
 	// Above returns the name and the address of the group that a channel belongs to. With it, there are pages for the threads in channels, and the options of the service need Forums then.
 	Above func(ctx context.Context, v access.Viewer, f discuss.Forum) (ref.Card, error)
 
@@ -338,6 +341,56 @@ func (a *Web) Tagged(r *http.Request, find func(ctx context.Context, v access.Vi
 		d.Next = "?" + more.Encode()
 	}
 	return a.web.Part(r, "tagged", d)
+}
+
+// single is a question in a list with things of other features.
+type single struct {
+	discuss.Thread
+	Report bool
+	Back   string
+	Place  template.HTML // the thing that the question is about
+	Tries  bool          // the text is what the person tried
+	Body   string
+}
+
+// Each returns questions as HTML, each one alone, for a list with things of other features.
+func (a *Web) Each(r *http.Request, list []discuss.Thread) (map[id.ID]template.HTML, error) {
+	all := make([]*discuss.Thread, len(list))
+	for i := range list {
+		all[i] = &list[i]
+	}
+	if err := a.s.Finish(r.Context(), a.view(r), all); err != nil {
+		return nil, err
+	}
+	var cards []ref.Card
+	for _, t := range list {
+		if t.Card != nil && !slices.ContainsFunc(cards, func(c ref.Card) bool { return c.Ref == t.Card.Ref }) {
+			cards = append(cards, *t.Card)
+		}
+	}
+	var places map[ref.Ref]template.HTML
+	if a.opt.Places != nil && len(cards) > 0 {
+		var err error
+		if places, err = a.opt.Places(r, cards); err != nil {
+			return nil, err
+		}
+	}
+	out := map[id.ID]template.HTML{}
+	for _, t := range list {
+		d := single{Thread: t, Report: a.text(r, t.Author.ID).Report, Back: r.URL.RequestURI(), Body: t.HTML}
+		if t.Card != nil {
+			d.Place = places[t.Card.Ref]
+		}
+		// The work on an exercise stays on the page of the question, where a person opens it.
+		if t.TriedHTML != "" && t.About.Kind != ref.Exercise {
+			d.Tries, d.Body = true, t.TriedHTML
+		}
+		var err error
+		if out[t.ID], err = a.web.Part(r, "single", d); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // named returns the newest questions about a thing. Only the ones that name it in their text have a card, because the page is about the thing.

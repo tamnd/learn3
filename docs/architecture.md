@@ -156,11 +156,21 @@ A poll is a part of a post, and its question is the text of the post. It has 2 t
 
 A vote is secret and final. The author cannot vote. A person sees the votes after an own vote, and everybody sees them at the end. The author sees them at any time, but not who gave them. A vote makes no event, because an event would name the person.
 
+## Kinds of posts
+
+A post has one of three kinds: an ordinary post, "understood" or "finished". The two last kinds are about a thing of the library, and `post` does not know the library. For a finished chapter or book, `post` asks `post.Options.Done`, and `full` gives a function that looks if the person read all sections. It returns the numbers, and `post` keeps them in the row of the post. So a person cannot write their own numbers, and a new edition of a book does not change an old post.
+
+The feed gets the covers, the places in the books and the button "To learn" through the options `Spots` and `Want` of `postweb`, and the sections of today through `Today`. Without them the posts have no covers, and the rest of the page is the same.
+
+Questions and articles come into the feed through the option `Others`, and the people to follow through `Meet`. Each source gives its things before an id and the place where its page ends. `postweb` puts them together in the order of the ids, and ends the page at the first of these places, so no thing is lost between two pages.
+
 ## Reactions
 
 `react` knows a thing only by its reference. It asks the app for the card of the thing, and the card says who wrote it and whether it is an answer. A viewer who gets no card cannot react. So `react` works with posts, and with the things of any other feature that gives cards with an author.
 
 A page shows the reactions through a slot: `postweb.Options.React` takes a `ui.Reactor`, and `reactweb` has one. Without it, a post has no reactions, and the rest of the page is the same.
+
+"Well done" has its own button, because one touch must be enough. It is for posts and articles, and not for answers, which have "This helped me". Nobody can give either of them to their own text.
 
 The mark "This helped me" is only for answers. Everybody sees the number, and only the author sees the people. There is no total for a person. The answers to a question are in the order of the people whom they helped, and no other list is in the order of reactions.
 

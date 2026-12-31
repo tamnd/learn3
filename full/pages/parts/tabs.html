@@ -9,3 +9,9 @@
 <ul class="rows">
 {{range .}}<li><a class="thing" href="{{.Card.URL}}"><b>{{.Card.Heading}}</b> <span class="quiet facts"><span>{{t "about_one" .About.Title}}</span> <span>{{.By.Name}}</span> <span>{{short .At}}</span></span></a></li>
 {{end}}</ul></section>{{end}}
+
+{{define "readers"}}<section class="area" aria-labelledby="readers"><h2 id="readers">{{t "readers"}}</h2>
+<ul class="rows readers">
+{{range .Data}}<li>{{template "avatar" .Person}}<span class="thing"><b><a href="/@{{.Handle}}">{{.Name}}</a></b> <span class="quiet">{{t "writes_about" .Book.Title}}</span></span>
+<form method="post" action="/people/{{.Handle}}"><input type="hidden" name="back" value="/feed"><button name="do" value="follow">{{t "follow"}}</button></form></li>
+{{end}}</ul></section>{{end}}

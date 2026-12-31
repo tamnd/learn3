@@ -308,11 +308,18 @@ func New(opt Options) (*Site, error) {
 			return nil, err
 		}
 	}
+	// The posts say what a person finished. The notes come later, because they are of a later layer.
+	far := reached{content: content, known: known, exercises: exercises, cards: cards}
 	var posts *post.Service
 	if has("post") {
 		o := post.Options{
 			Pictures: pictures, People: accounts, Follows: accounts.Following, Cards: cards, Subject: subject, Math: math, IDs: ids, Pace: speed, Newcomers: newcomers,
 			MayWrite: mayWrite, Looks: looks,
+		}
+		if known != nil {
+			o.Done = func(ctx context.Context, v access.Viewer, thing ref.Ref) (*post.Facts, error) {
+				return far.finished(ctx, v, thing)
+			}
 		}
 		if has("group") {
 			o.Channels = func(ctx context.Context, v access.Viewer, channel id.ID) (post.Channel, error) {
@@ -335,6 +342,7 @@ func New(opt Options) (*Site, error) {
 		if notes, err = note.New(opt.DB, o); err != nil {
 			return nil, err
 		}
+		far.notes = notes
 		things[ref.Note], things[note.SharedKind], tagged = notes, notes, append(tagged, ref.Note)
 	}
 	var deck *review.Service
@@ -693,12 +701,13 @@ func New(opt Options) (*Site, error) {
 			return exercises.Opened(ctx, access.From(ctx), x...)
 		}
 	}
-	// The timeline Near your study. The pages of the articles come later than this function, and before the first request.
+	// The timeline Near your study. The pages of the articles and the questions come later than this function, and before the first request.
 	var blogWeb *blogweb.Web
+	var discussWeb *discussweb.Web // the pages of the articles and the notes have a part of it
 	var nearby func(r *http.Request, before id.ID) (postweb.Near, error)
 	if has("tag") && has("library") && (has("path") || has("progress")) {
 		nearby = func(r *http.Request, before id.ID) (postweb.Near, error) {
-			return near{ways{content, known, exercises}, pages, tags, cards, paths, blogWeb, time.Now}.find(r, before)
+			return near{ways{content, known, exercises}, pages, tags, cards, paths, blogWeb, questions, discussWeb, time.Now}.find(r, before)
 		}
 	}
 
@@ -715,10 +724,31 @@ func New(opt Options) (*Site, error) {
 	about := func(thing ref.Ref) post.Find { return uses(thing, ref.Post) }
 	var postsAbout func(r *http.Request, thing ref.Ref) (template.HTML, error)
 	var postWeb *postweb.Web
+	var contentWeb *libraryweb.Web // the posts and the notes have the covers of the books
+	var wantWeb *wantweb.Web       // the posts have its small buttons
 	if has("post") {
 		o := postweb.Options{React: reactor, Starts: starts, Begin: begin, Opened: opened, Near: nearby, Report: report}
 		if has("group") {
 			o.Aside = groupweb.AboutChannel
+		}
+		if known != nil {
+			o.Today = far.today // with the notes, which are there now
+		}
+		if content != nil {
+			o.Spots = far.spots(func() *libraryweb.Web { return contentWeb })
+		}
+		if has("discuss") || has("blog") {
+			o.Others = func(r *http.Request, following bool, before id.ID) ([]postweb.Thing, id.ID, error) {
+				return between{accounts.Following, questions, discussWeb, articles, blogWeb}.find(r, following, before)
+			}
+		}
+		if has("tag") && known != nil && content != nil {
+			o.Meet = readers{far, pages, tags, accounts, []ref.Kind{ref.Post, ref.Article, ref.Thread}}.find
+		}
+		if has("want") {
+			o.Want = func(r *http.Request, things []ui.Thing) (map[ref.Ref]template.HTML, error) {
+				return wantWeb.Wants(r, things)
+			}
 		}
 		if postWeb, err = postweb.New(posts, shell, o); err != nil {
 			return nil, err
@@ -740,9 +770,7 @@ func New(opt Options) (*Site, error) {
 		}
 		features = append(features, posts, postapi.New(posts, api), postWeb)
 	}
-	var discussWeb *discussweb.Web // the pages of the articles and the notes have a part of it
-	var shelfWeb *shelfweb.Web     // the page to share a note has a part of it
-	var contentWeb *libraryweb.Web // the notes have the covers of the books
+	var shelfWeb *shelfweb.Web // the page to share a note has a part of it
 	if has("blog") {
 		o := blogweb.Options{URL: opt.URL, React: reactor, Write: newPost, Begin: begin, Opened: opened, Report: report}
 		if has("discuss") {
@@ -781,7 +809,7 @@ func New(opt Options) (*Site, error) {
 				spots, err := contentWeb.Spots(r, things)
 				out := make(map[ref.Ref]noteweb.Spot, len(spots))
 				for x, s := range spots {
-					out[x] = noteweb.Spot(s)
+					out[x] = noteweb.Spot{Book: s.Book, Title: s.Title, Plain: s.Plain, Cover: s.Cover, Number: s.Number, Section: s.Section, At: s.At}
 				}
 				return out, err
 			}
@@ -798,6 +826,9 @@ func New(opt Options) (*Site, error) {
 			about = inside(content)
 		}
 		o := discussweb.Options{React: reactor, Names: about, Opened: opened, Report: report, URL: opt.URL, Talks: content != nil}
+		if postWeb != nil {
+			o.Places = postWeb.Places
+		}
 		if content != nil {
 			o.Source = source(content)
 		}
@@ -997,7 +1028,11 @@ func New(opt Options) (*Site, error) {
 			if err != nil {
 				return nil, err
 			}
-			on.Finish, on.Finished, on.State = ends{progressWeb, noteWeb, deckWeb}.finish, progressWeb.Finished, progressWeb.State
+			finish := ends{known: progressWeb, notes: noteWeb, cards: deckWeb}
+			if posts != nil {
+				finish.books = content
+			}
+			on.Finish, on.Finished, on.State = finish.finish, progressWeb.Finished, progressWeb.State
 			on.Tiles, on.Learner = tiles(known), learner(known)
 			features = append(features, known, progressapi.New(known), progressWeb)
 		}
@@ -1013,8 +1048,7 @@ func New(opt Options) (*Site, error) {
 				o.Learning = func(r *http.Request) (template.HTML, error) { return contentWeb.Learning(r) }
 				o.Ready = wish.ready
 			}
-			wantWeb, err := wantweb.New(wanted, shell, o)
-			if err != nil {
+			if wantWeb, err = wantweb.New(wanted, shell, o); err != nil {
 				return nil, err
 			}
 			on.Want, on.Learned = wish.button(wantWeb), wantWeb.Learned

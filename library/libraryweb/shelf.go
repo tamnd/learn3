@@ -184,6 +184,8 @@ type Spot struct {
 	Cover   ui.Cover
 	Number  string // of the section, as "6.3", or empty
 	Section string // the title of the section without HTML, empty for a book
+	Chapter string // the number of its chapter, or empty
+	In      string // the title of its chapter without HTML
 	At      int    // the place of the section in the order of all books of the subject, or -1 for a book
 }
 
@@ -217,6 +219,7 @@ func (a *Web) Spots(r *http.Request, things []ref.Ref) (map[ref.Ref]Spot, error)
 			}
 			v, s.Number, s.At = at.Volume, at.Section.Number, at.At()
 			s.Section = a.s.Plain(b.Text(at.Section.Title, b.lang))
+			s.Chapter, s.In = at.Chapter.Number, a.s.Plain(b.Text(at.Chapter.Title, b.lang))
 		}
 		if v == nil {
 			continue

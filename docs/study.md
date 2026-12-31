@@ -129,15 +129,34 @@ Under it is the plan for the day: the cards that wait, one section, and at most 
 
 When all is done, the page says "Done for today" and does not ask for more. There are no points. The page also shows the days with work in this week, the concepts that are new to you in the last 7 days, the concepts whose last answer was wrong, the [meetings](groups.md#meetings) of the next 24 hours, and one sentence that you wrote before.
 
+## Tell others
+
+The page People has the posts of the people whom you follow. The field at the top asks "What did you understand today?", and under it are the sections that you read today. A post does not need a section.
+
+Two kinds of posts tell what you learned:
+
+- **Understood.** One sentence about a section, at most 500 characters. The button for a section on the page People begins such a post, and so does the button to share at your sentence at the end of the section. The post begins with the sentence that you wrote there, and you can change it.
+- **Finished.** A chapter or a book that you read to the end. The end of its last section has the button "Tell your followers". The post shows one square for each section, and says how many sections you read, how many exercises you tried, how many concepts are in it, and in how many days you did it. These numbers stay as they were on that day.
+
+learn3 never sends such a post by itself. It does not show wrong answers, or which concepts you know.
+
+If a person writes about a section that you read later in a book that you began, the sentence is closed, and "Show it" opens it. Each post about a section or a book has the button "To learn" for your own list. When a person finishes more than one chapter on a day, the feed shows the last one in full, and one line for each of the others.
+
+Questions and articles are between the posts, in the order of time. A question shows what the person tried, and you can answer it from there.
+
+If nobody whom you follow wrote something, the tab "Following" shows at most five people who write in public about the books that you read. They do not see that you read these books.
+
+The heart below a post says "Well done". It is one touch, and the smile next to it has the other reactions. The number says how many people did it.
+
 ## Near your study
 
-This part of the feed has the public posts and articles about what you study now. The rule is short, and nothing else decides:
+This part of the feed has the public posts, questions and articles about what you study now. The rule is short, and nothing else decides:
 
 1. The next step of each path is what you study. If you have no path, it is the next section of the book that you read last.
-2. The posts are about these steps, about the concepts that they need directly, and about the concepts that you had wrong in an exercise or on a card in the last 14 days.
+2. The posts, questions and articles are about these steps, about the concepts that they need directly, and about the concepts that you had wrong in an exercise or on a card in the last 14 days.
 3. The newest is first. Each person has at most two on a page, and your own are not there.
 
-Each post says why it is there, for example "About kernel, in Linear Algebra".
+Each thing says why it is there, for example "About kernel, in Linear Algebra".
 
 ## Keys
 

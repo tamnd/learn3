@@ -215,7 +215,7 @@ func TestPost(t *testing.T) {
 	t.Parallel()
 	p := newSite(t).enter(t, "kim", "Kim", account.Owner)
 	p.open("/feed").check()
-	p.tab("field", "Write a post...").do(chromedp.KeyEvent("What is $x^2$ for a #line?"))
+	p.tab("field", "What did you understand today?").do(chromedp.KeyEvent("What is $x^2$ for a #line?"))
 	p.tab("button", "Post")
 	if _, err := chromedp.RunResponse(p.ctx, chromedp.KeyEvent(kb.Enter)); err != nil {
 		t.Fatal(err)
@@ -223,6 +223,18 @@ func TestPost(t *testing.T) {
 	p.sees("Your post is here.").check()
 	p.open("/@kim").sees("What is").check()
 	p.open("/tags/line").sees("What is").check()
+}
+
+// A person tells what they understood and what they finished, and a friend says well done.
+func TestTell(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	kim, lan := s.enter(t, "kim", "Kim", account.Owner), s.enter(t, "lan", "Lan", account.Member)
+	kim.open("/math/L1/01-lines/01-equations").touch("Mark as read").sees("What did you understand?")
+	kim.open("/feed").sees("You read today:").check().follow("1.1").check().fill("What did you understand", "A line is an equation.").press("Post").sees("A line is an equation.")
+	kim.open("/math/L1/01-lines/02-two-lines").touch("Mark as read").sees("Chapter 1 is finished").follow("Tell your followers").sees("Chapter 1, Lines").check().press("Post")
+	lan.open("/feed/all").sees("A line is an equation.", "finished a chapter").check().touch("Well done")
+	kim.open("/feed").check()
 }
 
 func TestPublish(t *testing.T) {

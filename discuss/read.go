@@ -157,6 +157,27 @@ func (s *Service) Some(ctx context.Context, v access.Viewer, ids []id.ID) ([]Thr
 	return s.threads(ctx, v, list)
 }
 
+// Newest returns the questions in the order in which people asked them, the newest first, for a list with things of other features. People has the ones who asked, and it is nil for the questions of everybody. A page starts after the question Before, and Next is the last question of the page.
+func (s *Service) Newest(ctx context.Context, v access.Viewer, people []id.ID, before id.ID) (List, error) {
+	if before <= 0 {
+		before = math.MaxInt64
+	}
+	where, args := "t.id < ?", []any{before}
+	if people != nil {
+		where, args = where+" AND t.author {{in ids}}", append(args, db.List(people))
+	}
+	list, err := s.list(ctx, v, "= 'question'", where+" ORDER BY t.id DESC LIMIT ?", append(args, pageSize+1)...)
+	if err != nil {
+		return List{}, err
+	}
+	var next id.ID
+	if len(list) > pageSize {
+		list, next = list[:pageSize], list[pageSize-1].ID
+	}
+	out, err := s.threads(ctx, v, list)
+	return List{out, next}, err
+}
+
 func words(refs []ref.Ref) []string {
 	out := make([]string, len(refs))
 	for i, r := range refs {

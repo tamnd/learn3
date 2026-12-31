@@ -135,8 +135,8 @@ body { display: grid; grid-template: "name ups me" auto "page page page" auto "s
 main { max-width: var(--measure); margin: 0 auto; }
 .side { grid-area: side; width: 100%; max-width: calc(var(--measure) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter) 2rem; }
 /* An area is white and has space around it. A page without areas is one area. */
-.area, .body:not(:has(> .area, > form > .area)) { padding: var(--in); background: var(--paper); border-radius: 20px; }
-.area + .area, .area + link + .area { margin-top: 1rem; }
+.area, .body:not(:has(> .area, > .cards, > form > .area)) { padding: var(--in); background: var(--paper); border-radius: 20px; }
+.area + .area, .area + link + .area, .cards + .area { margin-top: 1rem; }
 .body { isolation: isolate; }
 .body > :first-child, .area > :first-child { margin-top: 0; }
 .body > :last-child, .area > :last-child { margin-bottom: 0; }
@@ -147,7 +147,7 @@ main { max-width: var(--measure); margin: 0 auto; }
 .foot p { margin: 0; }
 
 @media (max-width: 43.99rem) {
-  .body:not(:has(> .area, > form > .area)) { margin: 0 calc(-1 * var(--gutter)); }
+  .body:not(:has(> .area, > .cards, > form > .area)) { margin: 0 calc(-1 * var(--gutter)); }
   .bar { position: fixed; inset: auto 0 0; z-index: 4; background: var(--paper); padding-bottom: env(safe-area-inset-bottom); }
   .bar ul { display: flex; justify-content: space-around; }
   .bar li { flex: 1; min-width: 0; }
@@ -240,6 +240,7 @@ select { max-width: 100%; min-height: 2.125rem; background: var(--fill); border:
 fieldset { border: 0; padding: 0; margin: 0; }
 button, .button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.25rem; padding: .35rem 1rem; background: var(--fill); border: 0; border-radius: 999px; color: var(--ink); font-weight: 600; font-size: .9375rem; line-height: 1.25; cursor: pointer; }
 button:hover, .button:hover { background: var(--fill-2); text-decoration: none; }
+.body:has(> .area) > :is(header, .actions) :is(button, .button):not(.main) { background: var(--paper); }
 button.main, .button.main { min-height: 2.75rem; padding: .35rem 1.375rem; background: var(--strong); color: var(--on-strong); }
 button.main:hover, .button.main:hover { background: var(--strong-2); }
 button.bad, .button.bad, .menu li button.bad { color: var(--bad); }

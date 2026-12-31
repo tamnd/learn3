@@ -14,6 +14,8 @@ import (
 	"github.com/tamnd/learn3/library/pack"
 	"github.com/tamnd/learn3/note"
 	"github.com/tamnd/learn3/note/noteweb"
+	"github.com/tamnd/learn3/post"
+	"github.com/tamnd/learn3/post/postweb"
 	"github.com/tamnd/learn3/practice"
 	"github.com/tamnd/learn3/progress"
 	"github.com/tamnd/learn3/progress/progressweb"
@@ -189,6 +191,9 @@ type ends struct {
 	known *progressweb.Web
 	notes *noteweb.Web
 	cards *reviewweb.Web
+
+	// books is there when a person can post that they finished a chapter.
+	books *library.Service
 }
 
 // finish joins the end of a section: the person says that they read it, writes what they understood, says which concepts they can explain, and can make cards.
@@ -201,6 +206,13 @@ func (x ends) finish(r *http.Request, e libraryweb.End) (top, html template.HTML
 	if at.Whole() {
 		for _, s := range e.Steps {
 			chapter = append(chapter, s.Section)
+		}
+		if x.books != nil {
+			first, err := opening(r.Context(), x.books, e.Section)
+			if err != nil {
+				return "", "", err
+			}
+			at.Tell = postweb.Write(post.Finished, first, "")
 		}
 	}
 	html, read, err := x.known.Finish(r, at)

@@ -49,6 +49,8 @@ type row struct {
 	Set     []react.Count
 	Counts  []react.Count // the emoji that somebody gave
 	Helped  react.Count
+	Well    react.Count
+	Praise  bool // the viewer can say that it is well done
 }
 
 // React shows the reactions to things. It is a ui.Reactor for the pages of other features.
@@ -65,6 +67,7 @@ func (a *Web) React(r *http.Request, things []ui.Thing) (map[ref.Ref]template.HT
 	out := make(map[ref.Ref]template.HTML, len(things))
 	for _, t := range things {
 		d := row{Thing: t, Member: v.SignedIn(), Helpful: t.Helps && v.SignedIn() && t.Author != v.User}
+		d.Praise = v.SignedIn() && t.Author != v.User && react.Mark(t.Ref, t.Helps) == react.Well
 		if d.Member {
 			for _, what := range a.s.Emoji() {
 				d.Set = append(d.Set, react.Count{What: what})
@@ -75,6 +78,10 @@ func (a *Web) React(r *http.Request, things []ui.Thing) (map[ref.Ref]template.HT
 				d.Helped = c
 				continue
 			}
+			if c.What == react.Well {
+				d.Well = c
+				continue
+			}
 			d.Counts = append(d.Counts, c)
 			for i := range d.Set {
 				if d.Set[i].What == c.What {
@@ -82,7 +89,7 @@ func (a *Web) React(r *http.Request, things []ui.Thing) (map[ref.Ref]template.HT
 				}
 			}
 		}
-		if !d.Member && d.Counts == nil && d.Helped.N == 0 {
+		if !d.Member && d.Counts == nil && d.Helped.N == 0 && d.Well.N == 0 {
 			continue
 		}
 		if out[t.Ref], err = a.web.Part(r, "react", d); err != nil {
@@ -140,7 +147,8 @@ func (a *Web) change(w http.ResponseWriter, r *http.Request) error {
 
 type who struct {
 	Card   ref.Card
-	Helped string // the name of the mark, to show it as an icon
+	Helped string // the names of the marks, to show them as icons
+	Well   string
 	People []react.Who
 }
 
@@ -149,7 +157,7 @@ func (a *Web) who(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	v, d := access.From(r.Context()), who{Helped: react.Helped}
+	v, d := access.From(r.Context()), who{Helped: react.Helped, Well: react.Well}
 	if d.Card, err = a.s.Thing(r.Context(), v, o); err != nil {
 		return err
 	}

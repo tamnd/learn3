@@ -27,11 +27,12 @@ const (
 	minh
 )
 
-// Kim wrote the question, and Lan wrote the answer. Nobody but Kim can see the secret. The tag has no author.
+// Kim wrote the question and the post, and Lan wrote the answer. Nobody but Kim can see the secret. The tag has no author.
 var (
 	question = ref.Of(ref.Thread, 100)
 	reply    = ref.Of(ref.Comment, 101)
 	secret   = ref.Of(ref.Note, 102)
+	told     = ref.Of(ref.Post, 103)
 	tag      = ref.Ref{Kind: ref.Tag, Key: "groups"}
 )
 
@@ -64,7 +65,7 @@ func each(t *testing.T, fn func(w *world)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := &world{t: t, d: d, ctx: t.Context()}
 		s, err := New(d, Options{People: w, Cards: func(ctx context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
-			all := map[ref.Ref]ref.Card{question: {Author: kim}, reply: {Author: lan, Helps: true}, tag: {Title: "groups"}}
+			all := map[ref.Ref]ref.Card{question: {Author: kim}, reply: {Author: lan, Helps: true}, told: {Author: kim}, tag: {Title: "groups"}}
 			if access.From(ctx).User == kim {
 				all[secret] = ref.Card{Author: kim}
 			}
@@ -184,6 +185,21 @@ func TestHelped(t *testing.T) {
 		w.who(lan, reply, "minh helped, kim helped👍")
 		w.who(minh, reply, "kim 👍")
 		w.who(0, reply, "kim 👍")
+	})
+}
+
+func TestWellDone(t *testing.T) {
+	each(t, func(w *world) {
+		w.kind(errs.Invalid, w.Add(w.ctx, as(kim), reply, Well)) // an answer has another mark
+		w.kind(errs.Invalid, w.Add(w.ctx, as(lan), question, Well))
+		w.kind(errs.Denied, w.Add(w.ctx, as(kim), told, Well)) // Kim wrote it
+		w.ok(w.Add(w.ctx, as(lan), told, "👍"))
+		w.ok(w.Add(w.ctx, as(lan), told, Well))
+		w.ok(w.Add(w.ctx, as(minh), told, Well))
+		w.has(lan, told, "well2* 👍1*")
+
+		// Everybody sees who said it.
+		w.who(0, told, "minh well, lan well👍")
 	})
 }
 

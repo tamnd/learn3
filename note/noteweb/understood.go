@@ -25,7 +25,7 @@ type understood struct {
 
 // Share is the address of a new post with the sentence.
 func (d understood) Share() string {
-	return d.Post + "?" + url.Values{"about": {d.Section.String()}, "text": {d.Mine.Text}}.Encode()
+	return d.Post + "?" + url.Values{"kind": {"understood"}, "about": {d.Section.String()}, "text": {d.Mine.Text}}.Encode()
 }
 
 // Understood returns what the viewer wrote about a section, for the top of the page, and the form for the end of it. The chapter has the sections whose sentences are at the end too. A visitor has none.

@@ -25,7 +25,7 @@ func TestNearYourStudy(t *testing.T) {
 		minh.Open("/feed").Press("Post", "text", hidden).Is(200)
 		heard()
 
-		lan.Open("/feed").Click("Near your study").Is(200).Sees("There is no post here yet", "each person has at most two on a page").Misses("is an area")
+		lan.Open("/feed").Click("Near your study").Is(200).Sees("There is nothing here yet", "each person has at most two on a page").Misses("is an area")
 
 		// The first step is the section about lines, and the next one is the section about two lines.
 		lan.Open("/paths/new?goal=concept:math/determinant").Press("Make the path").Is(200)

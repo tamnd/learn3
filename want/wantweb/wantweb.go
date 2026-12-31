@@ -391,6 +391,35 @@ func (a *Web) Button(r *http.Request, thing ref.Ref, begun, end bool) (h, more t
 	return h, more, err
 }
 
+// Wants returns a small button for each of these things, which puts it on the list of the viewer. For a visitor there is none.
+func (a *Web) Wants(r *http.Request, things []ui.Thing) (map[ref.Ref]template.HTML, error) {
+	v := viewer(r)
+	if !v.SignedIn() || len(things) == 0 {
+		return nil, nil
+	}
+	list, err := a.s.List(r.Context(), v)
+	if err != nil {
+		return nil, err
+	}
+	on := map[ref.Ref]bool{}
+	for _, i := range list {
+		on[i.Object] = true
+	}
+	out := make(map[ref.Ref]template.HTML, len(things))
+	for _, t := range things {
+		if out[t.Ref], err = a.web.Part(r, "small", small{Thing: t.Ref, On: on[t.Ref], Back: t.Back}); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+type small struct {
+	Thing ref.Ref
+	On    bool
+	Back  string
+}
+
 // Learned returns the books that the viewer learned and does not learn again.
 func (a *Web) Learned(r *http.Request) (map[ref.Ref]bool, error) {
 	v := viewer(r)

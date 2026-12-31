@@ -62,6 +62,9 @@ type Options struct {
 	// Looks says that a viewer is a moderator with a report about a post, as moderate.Service.Looks does. Then the viewer can see its pictures.
 	Looks func(ctx context.Context, v access.Viewer, object ref.Ref) (bool, error)
 
+	// Done returns the numbers of a chapter or a book that a person read to its end, and nil when the person did not. Without it, there are no posts of the kind Finished.
+	Done func(ctx context.Context, v access.Viewer, thing ref.Ref) (*Facts, error)
+
 	// IDs makes the ids. All features of one app share it.
 	IDs *id.Source
 
@@ -99,6 +102,18 @@ func New(d *db.DB, opt Options) (*Service, error) {
 	return &Service{db: d, opt: opt, profile: doc.Post.In(opt.Subject), html: doc.Renderer{Math: opt.Math}}, nil
 }
 
+// Done returns the numbers of a chapter or a book that the viewer read to its end. When they did not, the result is an error with the text for them.
+func (s *Service) Done(ctx context.Context, v access.Viewer, thing ref.Ref) (*Facts, error) {
+	if s.opt.Done == nil {
+		return nil, errs.Field("kind", "this site does not know what you finished")
+	}
+	f, err := s.opt.Done(ctx, v, thing)
+	if err == nil && f == nil {
+		err = errs.Field("about", "you did not read all of this yet")
+	}
+	return f, err
+}
+
 // Name returns "post".
 func (s *Service) Name() string { return "post" }
 
@@ -131,6 +146,8 @@ func (p row) audience(a access.Audience) Audience {
 // Post is a post as one viewer sees it.
 type Post struct {
 	ID       id.ID         `json:"id"`
+	Kind     Kind          `json:"kind,omitzero"`  // what the post is about says which section or book
+	Facts    *Facts        `json:"facts,omitzero"` // for the kind Finished
 	Author   access.Person `json:"author,omitzero"`
 	Audience Audience      `json:"audience"`
 	Text     string        `json:"text"`
@@ -196,11 +213,13 @@ type row struct {
 	Version      int
 	Edited       time.Time
 	Deleted      time.Time
+	Kind         Kind
+	Facts        string
 
 	place *Channel // the channel for the viewer, after readable
 }
 
-const columns = "p.id, p.author, p.aud, p.aud_id, p.body, p.html, p.html_v, p.about, p.quote, p.quote_version, p.reply_to, p.root, p.channel, p.lang, p.replies, p.version, p.edited, p.deleted"
+const columns = "p.id, p.author, p.aud, p.aud_id, p.body, p.html, p.html_v, p.about, p.quote, p.quote_version, p.reply_to, p.root, p.channel, p.lang, p.replies, p.version, p.edited, p.deleted, p.kind, p.facts"
 
 var (
 	errGone  = errs.New(errs.NotFound, "this post does not exist, or you cannot see it")
@@ -237,6 +256,7 @@ func (s *Service) fresh(body, html string, version int) string {
 // Draft is a new post.
 type Draft struct {
 	Text     string   `json:"text"`
+	Kind     Kind     `json:"kind"`     // understood, with a section in about, or finished, with a chapter or a book in about
 	Audience Audience `json:"audience"` // everybody when it is empty. A reply has the audience of its talk, and a post in a channel the one of the channel
 	Channel  id.ID    `json:"channel"`  // a channel for news. A reply is in the channel of its talk
 	ReplyTo  id.ID    `json:"reply_to"`
@@ -277,7 +297,11 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 	if err != nil {
 		return Post{}, err
 	}
-	if text == "" && n.Quote == 0 && len(pictures) == 0 {
+	facts, err := s.sort(ctx, v, n, text)
+	if err != nil {
+		return Post{}, err
+	}
+	if text == "" && n.Quote == 0 && len(pictures) == 0 && n.Kind != Finished {
 		return Post{}, errs.Field("text", "the post is empty")
 	}
 	if len(n.Lang) > 8 {
@@ -286,7 +310,7 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 	if n.Lang == "" {
 		n.Lang = v.Lang
 	}
-	p := row{ID: s.opt.IDs.Next(), Author: v.User, Body: text, HTML: html, HTMLVersion: doc.Version, About: n.About, Lang: n.Lang, Version: 1}
+	p := row{ID: s.opt.IDs.Next(), Author: v.User, Body: text, HTML: html, HTMLVersion: doc.Version, About: n.About, Lang: n.Lang, Version: 1, Kind: n.Kind, Facts: facts}
 	var det Details
 	switch n.Audience {
 	case Everybody, "":
@@ -364,8 +388,8 @@ func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, e
 				}
 			}
 		}
-		_, err := tx.Exec("INSERT INTO post_post (id, author, aud, aud_id, body, html, html_v, about, quote, quote_version, reply_to, root, channel, lang, replies, version, edited, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, 0, 0)",
-			p.ID, p.Author, p.Level, p.Space, p.Body, p.HTML, p.HTMLVersion, p.About, p.Quote, p.QuoteVersion, p.ReplyTo, p.Root, p.Channel, p.Lang)
+		_, err := tx.Exec("INSERT INTO post_post (id, author, aud, aud_id, body, html, html_v, about, quote, quote_version, reply_to, root, channel, lang, replies, version, edited, deleted, kind, facts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, 0, 0, ?, ?)",
+			p.ID, p.Author, p.Level, p.Space, p.Body, p.HTML, p.HTMLVersion, p.About, p.Quote, p.QuoteVersion, p.ReplyTo, p.Root, p.Channel, p.Lang, p.Kind, p.Facts)
 		if err != nil {
 			return err
 		}
@@ -507,12 +531,17 @@ func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit)
 		return Post{}, err
 	}
 	switch {
-	case text == "" && p.Quote == 0 && len(pictures) == 0, text == "" && polls[p.ID] != nil:
+	case text == "" && p.Quote == 0 && len(pictures) == 0 && p.Kind != Finished, text == "" && polls[p.ID] != nil:
 		return Post{}, errs.Field("text", "the post is empty")
 	case text == p.Body && alts == nil:
 		return s.show(ctx, v, p)
 	case e.Version != p.Version:
 		return Post{}, errs.New(errs.Conflict, "the post changed after you opened it. Look at the new text and try again")
+	}
+	if p.Kind == Understood {
+		if err := sentence(text); err != nil {
+			return Post{}, err
+		}
 	}
 	det := Details{Root: p.Root, ReplyTo: p.ReplyTo, Quote: p.Quote}
 	if det.Mentions, err = s.mentions(ctx, v.User, d); err != nil {
@@ -802,6 +831,7 @@ func (s *Service) posts(ctx context.Context, v access.Viewer, rows []row, hidden
 		}
 		if person, ok := persons[p.Author]; ok && p.Deleted.IsZero() && (!p.hidden() || p.Author == v.User) && (p.Channel == 0 || p.place != nil) {
 			o.Author, o.Text, o.HTML, o.Lang, o.About, o.Version, o.Edited = person, p.Body, s.fresh(p.Body, p.HTML, p.HTMLVersion), p.Lang, p.About, p.Version, p.Edited
+			o.Kind, o.Facts = p.Kind, p.facts()
 			o.Pictures, o.Poll = pictures[p.ID], polls[p.ID]
 			if p.Quote != 0 {
 				if o.Quote, err = s.quote(ctx, p, quoted[p.Quote], persons, hidden); err != nil {

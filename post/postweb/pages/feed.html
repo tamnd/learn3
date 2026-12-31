@@ -2,14 +2,18 @@
 {{define "main"}}{{$d := .Data}}
 <h1 class="hide">{{t "feed"}}</h1>
 {{template "said" .}}
-{{if .Viewer.SignedIn}}<nav class="tabs" aria-label="{{t "feed"}}"><ul>
-<li><a href="/feed"{{if eq $d.Tab "following"}} aria-current="page"{{end}}>{{t "following"}}</a></li>
-{{if $d.Near}}<li><a href="/feed/near"{{if eq $d.Tab "near"}} aria-current="page"{{end}}>{{t "near"}}</a></li>
-{{end}}<li><a href="/feed/all"{{if eq $d.Tab "everybody"}} aria-current="page"{{end}}>{{t "everybody"}}</a></li>
-</ul></nav>
-{{if not $d.Before}}{{template "form" .}}{{end}}{{end}}
+{{if .Viewer.SignedIn}}<nav class="pills timelines" aria-label="{{t "feed"}}">
+<a href="/feed"{{if eq $d.Tab "following"}} aria-current="page"{{end}}>{{t "following"}}</a>
+{{if $d.Near}}<a href="/feed/near"{{if eq $d.Tab "near"}} aria-current="page"{{end}}>{{t "near"}}</a>
+{{end}}<a href="/feed/all"{{if eq $d.Tab "everybody"}} aria-current="page"{{end}}>{{t "everybody"}}</a>
+</nav>
+{{if not $d.Before}}<div class="area say">{{template "form" .}}
+{{with $d.Today}}<p class="hint" id="read_today">{{t "read_today"}}</p>
+<ul class="pills today" aria-labelledby="read_today">{{range .}}<li><a href="{{.URL}}">{{with .Number}}{{.}} {{end}}{{.Card.Heading}}</a></li>{{end}}</ul>{{end}}</div>{{end}}{{end}}
 {{template "posts" $d}}
-{{if not (or $d.Posts $d.Before)}}<div class="area"><div class="blank">{{icon "people"}}<p>{{if eq $d.Tab "following"}}{{t "nothing_following"}}{{else}}{{t "nothing"}}{{end}}</p>{{if eq $d.Tab "following"}}
+{{if $d.Meet}}{{$d.Meet}}
+<p class="end"><a href="/feed/all">{{t "see_all"}}</a></p>
+{{else if not (or $d.Posts $d.Before)}}<div class="area"><div class="blank">{{icon "people"}}<p>{{if eq $d.Tab "following"}}{{t "nothing_following"}}{{else}}{{t "nothing"}}{{end}}</p>{{if eq $d.Tab "following"}}
 <p class="actions"><a class="button main" href="/feed/all">{{t "see_all"}}</a></p>{{end}}</div></div>
 {{else if not $d.Next}}<p class="end">{{t "end"}}</p>{{end}}
 {{if eq $d.Tab "near"}}<p class="hint">{{t "near_rule"}}</p>{{end}}

@@ -1,8 +1,13 @@
 react = "React"
 helped_me = "This helped me"
 helped_them = "It helped"
+well = "Well done"
 who = "Who reacted"
 nobody_reacted = "There is no reaction that you can see."
+
+[well_given]
+one = "{0} person says it"
+other = "{0} people say it"
 
 [helped]
 one = "Helped {0} person"
