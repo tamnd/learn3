@@ -66,6 +66,12 @@ The page "What happened" shows what the people who run the group did: who accept
 
 For a member, the page of the group shows what is new in all its channels, with at most three things of each kind: the last messages, the questions that have no marked answer, and the sentences that members wrote about what they understood. The sentences are there only in a group with at most 50 members, and you see only the ones that you can read. At the side are the next meeting and the members. A person who is not a member sees what the group is about, its rules and its channels, and not what is new.
 
+## Read a chapter together
+
+A person who can change the plan of the group chooses a chapter of a book, and a last day if the group wants one. In a study circle this is each member. The page of the group then begins with this goal, with one field for each section of the chapter. The button below the fields leads to your next section. When the time is over, the goal stays until somebody ends it or chooses another chapter.
+
+You see your own place in the chapter, and nobody else sees it. When you press "Show my place", the other members see the last section that you read in this chapter, and the days of this week on which you worked. They do not see which day had how much work, your answers or your cards. "Hide my place" stops this at once, and it also stops when you leave the group. People are in the order of their names, and there is no ranking. The line "2 of 6 sections" counts only the people who show their place.
+
 ## Channels and topics
 
 The channels of a group are tabs at the top of its page, and the first tab "Home" leads back to it. A group with more than seven channels, or with headings, also has a list of all channels on this page. A new study circle has the channels "Plan", "Talk" and "Notes". A new class and a new community have "Announcements", "Questions" and "Talk". A class has "Plan" too, and a community has "Off topic". A red dot next to a channel says that it has messages that you did not read. A channel can be closed for some members. They do not see it, and the others see the mark "Closed" next to it.
@@ -233,10 +239,14 @@ A person who can read a message can report it. The moderator of the site then se
 | Weeks in one series of meetings | 52 |
 | Length of a meeting | 24 hours |
 | Time from now to a new meeting | 2 years |
+| Time from now to the last day of a goal | 1 year |
+| People who show their place at the same time on the page | 50 |
 
 ## For programs
 
 The routes begin with `/api/v1/groups`, and the file `/api/v1/openapi.json` of a site has all of them. A token needs `groups:read` to read, and `groups:write` to make and change groups and to join them. [run.md](run.md) shows how to leave this feature out.
+
+`GET /api/v1/groups/{id}/goal` has the chapter that a group reads together, `PUT` chooses it, and `DELETE` ends it. `PUT /api/v1/groups/{id}/place` with the body `{"show": true}` shows the place of the person to the other members, and `false` hides it.
 
 A program can also use the channels of a group and write in them. The routes for channels begin with `/api/v1/groups/{id}/channels` and `/api/v1/channels`. The routes for messages begin with `/api/v1/chat`, `/api/v1/topics` and `/api/v1/messages`, and a token needs `chat:read` and `chat:write` for them. The [conversations between people](messages.md#for-a-program) use the same routes for messages, with two more scopes. Send a `nonce` with each message: when the network breaks and you send the message again, it is there only one time. To change a message, send the `version` that you read: when the message has another one now, the answer is 409. An API token cannot use the live stream of the pages. To get the new messages, ask again with `after` and the id of the last message that you have.
 

@@ -1,0 +1,31 @@
+{{define "sheet"}}<link rel="stylesheet" href="{{asset "group.css"}}">{{end}}
+
+{{define "faces"}}{{if .People}}<span class="faces">{{range .People}}<span title="{{.Name}}">{{template "avatar" .}}<span class="hide">{{.Name}}</span></span> {{end}}{{if .More}}<span class="quiet">{{t "and_more" .More}}</span>{{end}}</span>{{end}}{{end}}
+
+{{define "aim"}}{{if .Set}}<section class="area" aria-labelledby="goal">
+<header class="who"><div class="names"><h2 id="goal">{{if .Over}}{{t "goal_over" .Number (day .Day)}}{{else if .Weekday}}{{t "goal_by" .Number (t .Weekday)}}{{else if .Until}}{{t "goal_by" .Number (day .Day)}}{{else}}{{t "goal_open" .Number}}{{end}}</h2>
+<p class="quiet facts"><span>{{.Name}}</span> <a href="{{.Book.URL}}">{{.Book.Name}}</a>{{if .All}} <span>{{t "goal_read" .Read .All}}</span>{{end}}</p></div>
+{{if .Plans}}<details class="menu round"><summary aria-label="{{t "goal_change"}}">{{icon "more"}}</summary><ul>
+<li><a href="{{.Group}}/goal">{{icon "edit"}}{{t "goal_change"}}</a></li>
+<li><form method="post" action="{{.Group}}/goal"><button name="do" value="end">{{icon "close"}}{{t "goal_end"}}</button></form></li>
+</ul></details>{{end}}</header>
+{{if .Ready}}<p class="done">{{t "goal_ready"}}{{if .Plans}} <a href="{{.Group}}/goal">{{t "goal_next"}}</a>{{end}}</p>{{end}}
+<ol class="course">
+{{if .Before.People}}<li><span class="stop"><b>{{t "goal_start"}}</b> {{template "faces" .Before}}</span></li>
+{{end}}{{range .Fields}}<li><a class="stop" href="{{.URL}}" title="{{.Title}}"><b>{{.Number}}</b> <span class="hide">{{.Title}}</span> {{template "faces" .}}</a></li>
+{{end}}</ol>
+<div class="mine">{{with .Next}}<a class="button main" href="{{.URL}}">{{t "goal_go" .Number}}</a> {{end}}<form method="post" action="{{.Group}}/place">{{if .Shows}}<p class="hint">{{t "place_shown"}}</p> <button name="show" value="no">{{t "place_stop"}}</button>{{else}}<p class="hint">{{t "place_own"}}</p> <button name="show" value="yes">{{t "place_show"}}</button>{{end}}</form></div>
+</section>
+{{else if .Plans}}<section class="area offered"><p><b>{{t "goal_offer"}}</b><br><span class="quiet">{{t "goal_offer_text"}}</span></p> <a class="button" href="{{.Group}}/goal">{{t "goal_choose"}}</a></section>
+{{end}}{{end}}
+
+{{define "week"}}{{if .Week}}<section aria-labelledby="week"><h2 id="week">{{t "week"}}</h2>
+<ul class="rows seven">
+{{range .Week}}<li><span class="whose">{{template "avatar" .Person}}<span>{{.Name}}</span></span> <span class="tiles" aria-hidden="true">{{range .Days}}<i{{if .}} class="t2"{{end}}></i>{{end}}</span> <span class="hide">{{t "week_days" .Sum}}</span></li>
+{{end}}</ul>
+<p class="hint">{{t "week_text"}}</p>
+{{if and .Shows (not .Set)}}<form method="post" action="{{.Group}}/place"><button name="show" value="no">{{t "place_stop"}}</button></form>{{end}}</section>{{end}}{{end}}
+
+{{define "fronts"}}<ul class="covers">
+{{range .}}<li><a class="book-of" href="?book={{.Ref}}">{{template "cover" .Cover}}</a></li>
+{{end}}</ul>{{end}}

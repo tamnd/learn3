@@ -37,6 +37,9 @@ DELETE /groups/{id}/co-owners/{handle} gives 204 nothing
 DELETE /groups/{id}/co-owners/{handle} takes path handle: string
 DELETE /groups/{id}/co-owners/{handle} takes path id: string
 DELETE /groups/{id}/co-owners/{handle} token groups:write
+DELETE /groups/{id}/goal gives 204 nothing
+DELETE /groups/{id}/goal takes path id: string
+DELETE /groups/{id}/goal token groups:write
 DELETE /groups/{id}/invites/{code} gives 204 nothing
 DELETE /groups/{id}/invites/{code} takes path code: string
 DELETE /groups/{id}/invites/{code} takes path id: string
@@ -226,6 +229,9 @@ GET /groups/{id} token groups:read
 GET /groups/{id}/channels gives 200 List_group_Channel
 GET /groups/{id}/channels takes path id: string
 GET /groups/{id}/channels token groups:read
+GET /groups/{id}/goal gives 200 group_Goal
+GET /groups/{id}/goal takes path id: string
+GET /groups/{id}/goal token groups:read
 GET /groups/{id}/invites gives 200 List_group_Link
 GET /groups/{id}/invites takes path id: string
 GET /groups/{id}/invites token groups:read
@@ -1051,6 +1057,11 @@ PUT /groups/{id}/co-owners/{handle} gives 204 nothing
 PUT /groups/{id}/co-owners/{handle} takes path handle: string
 PUT /groups/{id}/co-owners/{handle} takes path id: string
 PUT /groups/{id}/co-owners/{handle} token groups:write
+PUT /groups/{id}/goal gives 204 nothing
+PUT /groups/{id}/goal takes body thing: string
+PUT /groups/{id}/goal takes body until: string
+PUT /groups/{id}/goal takes path id: string
+PUT /groups/{id}/goal token groups:write
 PUT /groups/{id}/members/{handle}/roles/{role} gives 204 nothing
 PUT /groups/{id}/members/{handle}/roles/{role} takes path handle: string
 PUT /groups/{id}/members/{handle}/roles/{role} takes path id: string
@@ -1060,6 +1071,10 @@ PUT /groups/{id}/owner gives 204 nothing
 PUT /groups/{id}/owner takes body handle: string
 PUT /groups/{id}/owner takes path id: string
 PUT /groups/{id}/owner token groups:write
+PUT /groups/{id}/place gives 204 nothing
+PUT /groups/{id}/place takes body show: boolean
+PUT /groups/{id}/place takes path id: string
+PUT /groups/{id}/place token groups:write
 PUT /groups/{id}/rights gives 204 nothing
 PUT /groups/{id}/rights takes body rights: integer
 PUT /groups/{id}/rights takes path id: string
@@ -1487,6 +1502,10 @@ group_Channel.id: string, always
 group_Channel.kind: string, always
 group_Channel.name: string, always
 group_Channel.rights: integer, always
+group_Goal.people: list of access_Person, always
+group_Goal.shows: boolean, always
+group_Goal.thing: string
+group_Goal.until: string
 group_Group.about: string
 group_Group.asked: boolean
 group_Group.door: string, always

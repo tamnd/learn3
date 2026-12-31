@@ -103,6 +103,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Group
 		Joined time.Time `json:"joined,omitzero"`
 		Roles  []string  `json:"roles"`
+		Shows  bool      `json:"shows,omitzero"` // the group sees how far the person is
 	}
 	out := struct {
 		Groups []place `json:"groups"`
@@ -113,7 +114,11 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		if err != nil {
 			return err
 		}
-		p := place{g, m.Joined, []string{}}
+		goal, err := s.Goal(ctx, access.Viewer{User: person}, g.ID)
+		if err != nil {
+			return err
+		}
+		p := place{g, m.Joined, []string{}, goal.Shows}
 		for _, r := range m.Roles {
 			p.Roles = append(p.Roles, r.Name)
 		}

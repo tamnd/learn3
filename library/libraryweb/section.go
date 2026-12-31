@@ -28,10 +28,10 @@ func (a *Web) finished(r *http.Request, c *chapter) error {
 	}
 	links := map[ref.Ref]*Link{}
 	if c.URL != "" {
-		links[c.ref()] = &c.Link
+		links[c.Ref()] = &c.Link
 	}
 	for i := range c.Links {
-		links[c.Links[i].ref()] = &c.Links[i]
+		links[c.Links[i].Ref()] = &c.Links[i]
 	}
 	read, err := a.opt.Finished(r, slices.Collect(maps.Keys(links))...)
 	for x, l := range links {
@@ -41,7 +41,8 @@ func (a *Web) finished(r *http.Request, c *chapter) error {
 }
 
 // ref returns the section of a link.
-func (l Link) ref() ref.Ref { return ref.Ref{Kind: ref.Section, Key: strings.TrimPrefix(l.URL, "/")} }
+// Ref returns the section of a link to a section.
+func (l Link) Ref() ref.Ref { return ref.Ref{Kind: ref.Section, Key: strings.TrimPrefix(l.URL, "/")} }
 
 func (b *book) chapter(c *pack.Chapter, here string) chapter {
 	out := chapter{Link: Link{Number: c.Number, Name: b.name(c.Title)}}
@@ -177,7 +178,7 @@ func (a *Web) end(r *http.Request, b *book, p library.Place, d *sectionData) err
 		}
 		for _, s := range e.Steps {
 			e.Tiles += string(byte('0' + tiles[s.Section])) //nolint:gosec // a tile is at most 3
-			if i := slices.IndexFunc(d.Chapter.Links, func(l Link) bool { return l.ref() == s.Section }); i >= 0 {
+			if i := slices.IndexFunc(d.Chapter.Links, func(l Link) bool { return l.Ref() == s.Section }); i >= 0 {
 				l := &d.Chapter.Links[i]
 				l.Tile, l.Step = tiles[s.Section], true
 				if l.Done {

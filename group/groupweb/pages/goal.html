@@ -1,0 +1,27 @@
+{{define "head"}}{{template "sheet"}}{{end}}
+{{define "title"}}{{t "goal_title"}}{{end}}
+{{define "main"}}{{$c := .Data}}
+{{if $c.Chosen}}<section class="area">
+<h1>{{t "goal_title"}}</h1>
+<p class="small-cover">{{template "cover" $c.Chosen.Cover}}<span><b>{{$c.Chosen.Name}}</b> <a class="quiet" href="{{$c.URL}}/goal">{{t "goal_other"}}</a></span></p>
+{{template "problem" .}}
+<form class="stack" method="post" action="{{$c.URL}}/goal"><input type="hidden" name="book" value="{{$c.Chosen.Ref}}">
+<fieldset><legend>{{t "goal_chapter"}}</legend>
+{{range $c.Chapters}}<label class="check"><input type="radio" name="thing" value="{{.Thing}}" required{{if eq .Thing $c.Thing}} checked{{end}} {{wrong $ "thing"}}> <span><b>{{.Number}}</b> {{.Name}} <span class="quiet">{{t "goal_sections" (len .Steps)}}</span></span></label>
+{{end}}</fieldset>
+<label for="until">{{t "goal_until"}}</label>
+<input id="until" name="until" type="date" value="{{$c.Until}}" min="{{$c.First}}" max="{{$c.Last}}" {{wrong . "until"}}>
+<label class="check"><input type="checkbox" name="show"{{if $c.Show}} checked{{end}}> <span>{{t "place_show"}}<br><span class="quiet">{{t "place_text"}}</span></span></label>
+<div class="actions"><button class="main">{{t "save"}}</button> <a class="button" href="{{$c.URL}}">{{t "goal_back"}}</a></div>
+</form></section>
+{{else}}<section class="area">
+<h1>{{t "goal_title"}}</h1>
+{{template "problem" .}}
+<p class="quiet">{{t "goal_text"}}</p>
+{{with $c.Now}}<h2>{{t "goal_mine"}}</h2>
+{{template "fronts" .}}{{end}}</section>
+{{if $c.All}}<section class="area shelves"><h2>{{t "goal_all"}}</h2>
+{{range $c.All}}<details class="offer"><summary>{{.Name}}{{icon "down"}}</summary>
+{{template "fronts" .Books}}</details>
+{{end}}</section>{{end}}{{end}}
+{{end}}

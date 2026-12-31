@@ -20,6 +20,7 @@ import (
 	"github.com/tamnd/learn3/group/groupapi"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
 )
 
 // crowd has the people p1, p2, p3 and p4.
@@ -61,7 +62,7 @@ type item struct {
 
 func TestAPI(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
-		s, err := group.New(d, group.Options{People: crowd{}, Kinds: []group.Kind{{Name: "test", Rights: group.View | group.Write}}})
+		s, err := group.New(d, group.Options{People: crowd{}, Kinds: []group.Kind{{Name: "test", Rights: group.View | group.Write}}, Goal: func(_ context.Context, section ref.Ref) (ref.Ref, error) { return section, nil }})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -186,6 +187,14 @@ func TestAPI(t *testing.T) {
 		has(1, "GET "+at+"/channels", "Exam Talk")
 		do(1, "DELETE "+ch, "", 204)
 		do(1, "GET "+ch, "", 404)
+
+		do(1, "PUT "+at+"/goal", `{"until":"2001-01-01"}`, 422)
+		do(1, "PUT "+at+"/goal", `{"thing":"section:math/L1/01-lines"}`, 204)
+		do(3, "PUT "+at+"/goal", `{"thing":"section:math/L1/01-lines"}`, 403)
+		do(3, "PUT "+at+"/place", `{"show":true}`, 204)
+		do(0, "GET "+at+"/goal", "", 401)
+		do(1, "GET "+at+"/goal", "", 200)
+		do(1, "DELETE "+at+"/goal", "", 204)
 
 		do(1, "PUT "+at+"/co-owners/p2", "", 204)
 		do(1, "DELETE "+at+"/members/p3", "", 204)

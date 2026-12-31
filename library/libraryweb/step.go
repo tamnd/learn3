@@ -143,7 +143,7 @@ func (x Reader) Steps(things []ref.Ref) ([]Step, error) {
 // step returns the step for a thing that was found in a section.
 func (x Reader) step(b *book, f library.Found, at library.Place, read bool) (Step, error) {
 	link, book := b.section(at.Section, ""), b.link(at.Volume, x.p)
-	s := Step{Kind: ref.Section, URL: link.URL, Number: link.Number, Name: link.Name, Section: link.ref(), Done: read, BookURL: book.URL, Cover: book.Cover, Chapter: at.Chapter.Number}
+	s := Step{Kind: ref.Section, URL: link.URL, Number: link.Number, Name: link.Name, Section: link.Ref(), Done: read, BookURL: book.URL, Cover: book.Cover, Chapter: at.Chapter.Number}
 	if s.Cover.Part = 0; at.Section.Kind == "opening" {
 		s.Name = b.name(at.Chapter.Title)
 	}

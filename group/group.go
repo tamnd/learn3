@@ -72,6 +72,9 @@ type Options struct {
 	// Shift gives all texts of a channel another audience. The service calls it in the transaction that opens, closes or deletes the channel. After a deletion the audience is empty, and only the author of a text can still read it.
 	Shift func(tx *db.Tx, channel id.ID, to access.Audience) error
 
+	// Goal returns the first page of the chapter of a section, which stands for the chapter in the goal of a group. The error has the kind NotFound when there is no such section. Without it, a group has no goal.
+	Goal func(ctx context.Context, section ref.Ref) (ref.Ref, error)
+
 	// Pace is the speed of a person. Each change uses 1. The default is 30 in a minute, and 60 at once.
 	Pace *pace.Limiter
 
@@ -577,7 +580,7 @@ func (s *Service) drop(tx *db.Tx, group, actor id.ID) error {
 			return err
 		}
 	}
-	for _, t := range []string{"group_member", "group_role", "group_member_role", "group_ask", "group_out", "group_invite", "group_audit"} {
+	for _, t := range []string{"group_member", "group_role", "group_member_role", "group_ask", "group_out", "group_invite", "group_audit", "group_goal"} {
 		if _, err := tx.Exec("DELETE FROM "+t+" WHERE grp = ?", group); err != nil {
 			return err
 		}

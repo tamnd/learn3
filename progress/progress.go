@@ -568,6 +568,32 @@ func (s *Service) WhenRead(ctx context.Context, v access.Viewer, sections ...ref
 	return out, err
 }
 
+// Reached is a section that one of some people read.
+type Reached struct {
+	Person  id.ID
+	Section ref.Ref
+	At      time.Time
+}
+
+// Together returns which of some sections some people read, the last one first. It asks nobody, so the caller gives only people who let the viewer see it.
+func (s *Service) Together(ctx context.Context, people []id.ID, sections ...ref.Ref) (list []Reached, err error) {
+	if len(people) == 0 || len(sections) == 0 {
+		return nil, nil
+	}
+	names, keys, err := s.keys(ctx, sections...)
+	if err != nil {
+		return nil, err
+	}
+	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		list, err = tx.All[Reached]("SELECT person, section, at FROM progress_read WHERE person {{in ids}} AND section {{in texts}} ORDER BY at DESC, section DESC", db.List(people), db.List(keys))
+		return err
+	})
+	for i := range list {
+		list[i].Section = names[list[i].Section]
+	}
+	return list, err
+}
+
 func (s *Service) done(ctx context.Context, where string, args ...any) (list []Done, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
 		list, err = tx.All[Done]("SELECT section, at FROM progress_read WHERE "+where+" ORDER BY at DESC, section", args...)

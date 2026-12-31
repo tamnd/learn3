@@ -281,6 +281,8 @@ func (s *things) fill(box *mailtest.Box, me string) {
 	group := id(s.do("kim", "POST /groups", fields{"name": "Topology", "template": "circle"}))
 	s.do("lan", "POST /groups/"+group+"/join", fields{"code": s.do("kim", "POST /groups/"+group+"/invites", fields{"uses": 5})["code"]})
 	s.do("kim", "POST /groups/"+group+"/roles", fields{"name": "Helper", "rights": []string{"pin"}})
+	s.do("kim", "PUT /groups/"+group+"/goal", fields{"thing": "section:math/L1/01-lines"})
+	s.do("lan", "PUT /groups/"+group+"/place", fields{"show": true})
 	channel := map[string]string{}
 	for _, kind := range []string{"chat", "forum", "news", "plan", "shelf"} {
 		channel[kind] = id(s.do("kim", "POST /groups/"+group+"/channels", fields{"name": "My " + kind, "kind": kind}))

@@ -1524,6 +1524,20 @@ group/groupweb: func (a *Web) Routes(m *httpx.Mux)
 group/groupweb: func (a *Web) Tabs(r *http.Request, address string) ([]ui.NavItem, error)
 group/groupweb: func AboutChannel(channel id.ID) string
 group/groupweb: func New(s *group.Service, u *ui.UI, opt Options) (*Web, error)
+group/groupweb: type Book struct
+group/groupweb: type Book.Cover ui.Cover
+group/groupweb: type Book.Name template.HTML
+group/groupweb: type Book.Ref ref.Ref
+group/groupweb: type Book.URL string
+group/groupweb: type Chapter struct
+group/groupweb: type Chapter.Book Book
+group/groupweb: type Chapter.Name template.HTML
+group/groupweb: type Chapter.Number string
+group/groupweb: type Chapter.Steps []Step
+group/groupweb: type Chapter.Thing ref.Ref
+group/groupweb: type Mark struct
+group/groupweb: type Mark.Person id.ID
+group/groupweb: type Mark.Section ref.Ref
 group/groupweb: type News struct
 group/groupweb: type News.Main template.HTML
 group/groupweb: type News.Side template.HTML
@@ -1532,12 +1546,27 @@ group/groupweb: type Options.Find (ctx context.Context, handle string) (id.ID, e
 group/groupweb: type Options.Hooks (c group.Channel) string
 group/groupweb: type Options.News (r *http.Request, people []id.ID, channels []group.Channel) (News, error)
 group/groupweb: type Options.Places (ctx context.Context, v access.Viewer, channels []group.Channel) (map[id.ID]Place, error)
+group/groupweb: type Options.Reading Reading
 group/groupweb: type Options.Report bool
 group/groupweb: type Options.Settings map[string]string
 group/groupweb: type Options.URL string
 group/groupweb: type Place struct
 group/groupweb: type Place.News int
 group/groupweb: type Place.URL string
+group/groupweb: type Reading interface
+group/groupweb: type Reading.Chapter (r *http.Request, section ref.Ref) (Chapter, bool, error)
+group/groupweb: type Reading.Chapters (r *http.Request, book ref.Ref) ([]Chapter, error)
+group/groupweb: type Reading.Days (ctx context.Context, people []id.ID, first, last day.Day) (map[id.ID][]day.Day, error)
+group/groupweb: type Reading.Read (ctx context.Context, people []id.ID, sections []ref.Ref) ([]Mark, error)
+group/groupweb: type Reading.Shelves (r *http.Request) (now []Book, all []Shelf, err error)
+group/groupweb: type Shelf struct
+group/groupweb: type Shelf.Books []Book
+group/groupweb: type Shelf.Name template.HTML
+group/groupweb: type Step struct
+group/groupweb: type Step.Number string
+group/groupweb: type Step.Ref ref.Ref
+group/groupweb: type Step.Title string
+group/groupweb: type Step.URL string
 group/groupweb: type Web struct
 group: const Accept
 group: const AddFiles
@@ -1563,6 +1592,7 @@ group: const Listed Door
 group: const ManageChannels
 group: const ManageRoles
 group: const MaxAbout
+group: const MaxAhead
 group: const MaxAsks
 group: const MaxChannels
 group: const MaxDays
@@ -1575,6 +1605,7 @@ group: const MaxPeople
 group: const MaxRoleName
 group: const MaxRoles
 group: const MaxRules
+group: const MaxShown
 group: const MaxUses
 group: const MaxWords
 group: const MentionAll
@@ -1615,6 +1646,7 @@ group: func (s *Service) Create(ctx context.Context, v access.Viewer, d Draft) (
 group: func (s *Service) Delete(ctx context.Context, v access.Viewer, group id.ID) error
 group: func (s *Service) DeleteChannel(ctx context.Context, v access.Viewer, ch id.ID) error
 group: func (s *Service) DeleteRole(ctx context.Context, v access.Viewer, group, role id.ID) error
+group: func (s *Service) EndGoal(ctx context.Context, v access.Viewer, group id.ID) error
 group: func (s *Service) EndInvite(ctx context.Context, v access.Viewer, group id.ID, code string) error
 group: func (s *Service) Erase(tx *db.Tx, person id.ID) error
 group: func (s *Service) Explain(ctx context.Context, v access.Viewer, group, person id.ID) (out []Reason, err error)
@@ -1622,6 +1654,8 @@ group: func (s *Service) ExplainIn(ctx context.Context, v access.Viewer, ch, per
 group: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
 group: func (s *Service) Get(ctx context.Context, v access.Viewer, group id.ID) (g Group, err error)
 group: func (s *Service) Give(ctx context.Context, v access.Viewer, group, person, role id.ID, has bool) error
+group: func (s *Service) Goal(ctx context.Context, v access.Viewer, group id.ID) (g Goal, err error)
+group: func (s *Service) Goals() bool
 group: func (s *Service) Hand(ctx context.Context, v access.Viewer, group, person id.ID) error
 group: func (s *Service) HasChannels() bool
 group: func (s *Service) Hide(tx *db.Tx, o ref.Ref, hide bool) error
@@ -1649,8 +1683,10 @@ group: func (s *Service) Return(ctx context.Context, v access.Viewer, group, per
 group: func (s *Service) Roles(ctx context.Context, v access.Viewer, group id.ID) (out []Role, err error)
 group: func (s *Service) Ruled(ctx context.Context, v access.Viewer, ch id.ID) (out []Ruled, err error)
 group: func (s *Service) Rules(ctx context.Context, v access.Viewer, ch id.ID) (out []Rule, err error)
+group: func (s *Service) SetGoal(ctx context.Context, v access.Viewer, group id.ID, a Aim) error
 group: func (s *Service) SetRights(ctx context.Context, v access.Viewer, group id.ID, r Rights) error
 group: func (s *Service) SetRules(ctx context.Context, v access.Viewer, ch id.ID, rules []Rule) error
+group: func (s *Service) ShowPlace(ctx context.Context, v access.Viewer, group id.ID, show bool) error
 group: func (s *Service) Spaces(ctx context.Context, person id.ID) (out []id.ID, err error)
 group: func (s *Service) Together(ctx context.Context, a, b id.ID) (yes bool, err error)
 group: func (s *Service) Used() Rights
@@ -1669,6 +1705,9 @@ group: type Act.ID id.ID
 group: type Act.Name string
 group: type Act.Person *access.Person
 group: type Act.What string
+group: type Aim struct
+group: type Aim.Thing ref.Ref
+group: type Aim.Until day.Day
 group: type Ask has access.Person
 group: type Ask struct
 group: type Ask.At time.Time
@@ -1704,6 +1743,11 @@ group: type Entry struct
 group: type Entry.Agree bool
 group: type Entry.Code string
 group: type Entry.Words string
+group: type Goal has Aim
+group: type Goal struct
+group: type Goal.Me access.Person
+group: type Goal.People []access.Person
+group: type Goal.Shows bool
 group: type Group struct
 group: type Group.About string
 group: type Group.Asked bool
@@ -1753,6 +1797,7 @@ group: type NewRole struct
 group: type NewRole.Name string
 group: type NewRole.Rights Rights
 group: type Options struct
+group: type Options.Goal (ctx context.Context, section ref.Ref) (ref.Ref, error)
 group: type Options.IDs *id.Source
 group: type Options.Kinds []Kind
 group: type Options.MayWrite (ctx context.Context, v access.Viewer) error
@@ -1961,10 +2006,14 @@ library/libraryweb: func (a *Web) Reader(r *http.Request) (Reader, error)
 library/libraryweb: func (a *Web) Reading(r *http.Request) (template.HTML, error)
 library/libraryweb: func (a *Web) Routes(m *httpx.Mux)
 library/libraryweb: func (a *Web) Spots(r *http.Request, things []ref.Ref) (map[ref.Ref]Spot, error)
+library/libraryweb: func (l Link) Ref() ref.Ref
 library/libraryweb: func (x Reader) About(concepts []ref.Ref) (list []ref.Ref, err error)
 library/libraryweb: func (x Reader) Books() (list []ref.Ref)
+library/libraryweb: func (x Reader) Chapter(section ref.Ref) (Contents, bool, error)
+library/libraryweb: func (x Reader) Chapters(book ref.Ref) (list []Contents, err error)
 library/libraryweb: func (x Reader) Exercises(sections []ref.Ref) (list []ref.Ref, err error)
 library/libraryweb: func (x Reader) First() (books []Book, school []Group, err error)
+library/libraryweb: func (x Reader) Shelves() (now []Book, all []Shelf, err error)
 library/libraryweb: func (x Reader) Start(subject, code string) (d Start, err error)
 library/libraryweb: func (x Reader) Steps(things []ref.Ref) ([]Step, error)
 library/libraryweb: func Item(item ref.Ref) string
@@ -1985,6 +2034,13 @@ library/libraryweb: type Chapter.More bool
 library/libraryweb: type Chapter.Name Name
 library/libraryweb: type Chapter.Number string
 library/libraryweb: type Chapter.Terms []Name
+library/libraryweb: type Contents struct
+library/libraryweb: type Contents.Book Book
+library/libraryweb: type Contents.First ref.Ref
+library/libraryweb: type Contents.Name Name
+library/libraryweb: type Contents.Number string
+library/libraryweb: type Contents.Steps []Link
+library/libraryweb: type Contents.URL string
 library/libraryweb: type End has Part
 library/libraryweb: type End struct
 library/libraryweb: type End.Chapter string
@@ -2040,6 +2096,9 @@ library/libraryweb: type Reader struct
 library/libraryweb: type Rights has pack.License
 library/libraryweb: type Rights struct
 library/libraryweb: type Rights.Edition string
+library/libraryweb: type Shelf struct
+library/libraryweb: type Shelf.Books []Book
+library/libraryweb: type Shelf.Name Name
 library/libraryweb: type Spot struct
 library/libraryweb: type Spot.At int
 library/libraryweb: type Spot.Book ref.Ref
@@ -3752,6 +3811,7 @@ progress: func (s *Service) Some(ctx context.Context, v access.Viewer, concepts 
 progress: func (s *Service) States(ctx context.Context, v access.Viewer, concepts ...ref.Ref) (map[ref.Ref]State, error)
 progress: func (s *Service) Subscribe(b *event.Bus)
 progress: func (s *Service) Tiles(ctx context.Context, v access.Viewer, sections ...Section) (map[ref.Ref]Tile, error)
+progress: func (s *Service) Together(ctx context.Context, people []id.ID, sections ...ref.Ref) (list []Reached, err error)
 progress: func (s *Service) Undo(ctx context.Context, v access.Viewer, section ref.Ref) error
 progress: func (s *Service) WhenRead(ctx context.Context, v access.Viewer, sections ...ref.Ref) (map[ref.Ref]time.Time, error)
 progress: func (s *Service) Wrong(ctx context.Context, v access.Viewer, since time.Time) ([]ref.Ref, error)
@@ -3791,6 +3851,10 @@ progress: type Options.Now () time.Time
 progress: type Options.Pace *pace.Limiter
 progress: type Options.Section (ctx context.Context, section ref.Ref) (Section, error)
 progress: type Options.Ties (ctx context.Context, exercise ref.Ref) ([]Tie, error)
+progress: type Reached struct
+progress: type Reached.At time.Time
+progress: type Reached.Person id.ID
+progress: type Reached.Section ref.Ref
 progress: type Section struct
 progress: type Section.Concepts []ref.Ref
 progress: type Section.Ref ref.Ref
@@ -4050,6 +4114,7 @@ rhythm: func (s *Service) Pause(ctx context.Context, v access.Viewer, from day.D
 rhythm: func (s *Service) Resume(ctx context.Context, v access.Viewer, in day.Day) (State, error)
 rhythm: func (s *Service) SetGoal(ctx context.Context, v access.Viewer, days int) (State, error)
 rhythm: func (s *Service) Subscribe(b *event.Bus)
+rhythm: func (s *Service) Together(ctx context.Context, people []id.ID, first, last day.Day) (map[id.ID][]day.Day, error)
 rhythm: func New(d *db.DB, opt Options) (*Service, error)
 rhythm: type Act struct
 rhythm: type Act.At time.Time

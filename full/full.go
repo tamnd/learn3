@@ -478,6 +478,9 @@ func New(opt Options) (*Site, error) {
 			moves = append(moves, meetings.Shift)
 		}
 		o.Shift = shifts(moves...)
+		if content != nil && known != nil {
+			o.Goal = func(ctx context.Context, section ref.Ref) (ref.Ref, error) { return opening(ctx, content, section) }
+		}
 		if groups, err = group.New(opt.DB, o); err != nil {
 			return nil, err
 		}
@@ -1076,6 +1079,9 @@ func New(opt Options) (*Site, error) {
 			o.Places = placed(o.Places, schedules.Name, path.PlanURL)
 		}
 		o.News = around.news
+		if groups.Goals() {
+			o.Reading = together{contentWeb, known, days}
+		}
 		if groupWeb, err = groupweb.New(groups, shell, o); err != nil {
 			return nil, err
 		}
