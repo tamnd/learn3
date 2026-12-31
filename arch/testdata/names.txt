@@ -4267,6 +4267,7 @@ ui: type Link.Count (r *http.Request) (int, error)
 ui: type Link.Foot bool
 ui: type Link.Group string
 ui: type Link.Icon string
+ui: type Link.Key string
 ui: type Link.Live string
 ui: type Link.Member bool
 ui: type Link.Menu bool
@@ -4281,6 +4282,7 @@ ui: type NavItem struct
 ui: type NavItem.Count int
 ui: type NavItem.Here bool
 ui: type NavItem.Icon string
+ui: type NavItem.Key string
 ui: type NavItem.Live string
 ui: type NavItem.Rest bool
 ui: type NavItem.Text string

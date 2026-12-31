@@ -60,7 +60,7 @@ func New(s *group.Service, u *ui.UI, opt Options) (*Web, error) {
 	if opt.Find == nil {
 		return nil, errs.New(errs.Internal, "groupweb: the options need Find")
 	}
-	web, err := u.Web("group", files, ui.Link{URL: "/groups", Word: "groups", Icon: "groups", Order: 31, Group: "people", Writes: true, Also: []string{"/join", "/channels"}},
+	web, err := u.Web("group", files, ui.Link{URL: "/groups", Key: "g p", Word: "groups", Icon: "groups", Order: 31, Group: "people", Writes: true, Also: []string{"/join", "/channels"}},
 		ui.Link{URL: "/groups/new", Word: "group", Icon: "groups", Order: 86, New: true})
 	if err != nil {
 		return nil, err

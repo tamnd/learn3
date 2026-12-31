@@ -29,7 +29,7 @@ type Web struct {
 
 // New reads the files of the page.
 func New(s *search.Service, u *ui.UI) (*Web, error) {
-	web, err := u.Web("search", files, ui.Link{URL: "/search", Word: "search", Icon: "search", Order: 1, Top: true, Group: "find"})
+	web, err := u.Web("search", files, ui.Link{URL: "/search", Key: "/", Word: "search", Icon: "search", Order: 1, Top: true, Group: "find"})
 	if err != nil {
 		return nil, err
 	}

@@ -88,7 +88,7 @@ func New(s *want.Service, u *ui.UI, opt Options) (*Web, error) {
 	if opt.Cards == nil || opt.Covers == nil {
 		return nil, errs.New(errs.Internal, "wantweb: the options need Cards and Covers")
 	}
-	web, err := u.Web("want", files, ui.Link{URL: page, Word: "shelf", Icon: "learn", Order: 9, Group: "learn", Member: true})
+	web, err := u.Web("want", files, ui.Link{URL: page, Key: "g l", Word: "shelf", Icon: "learn", Order: 9, Group: "learn", Member: true})
 	if err != nil {
 		return nil, err
 	}

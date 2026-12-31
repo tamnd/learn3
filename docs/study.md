@@ -138,3 +138,9 @@ This part of the feed has the public posts and articles about what you study now
 3. The newest is first. Each person has at most two on a page, and your own are not there.
 
 Each post says why it is there, for example "About kernel, in Linear Algebra".
+
+## Keys
+
+The main pages open with keys. Press `g` and then a letter: `t` for Today, `l` for Learn, `n` for Notes, `p` for People and `o` for Progress. `n` begins a note, `/` opens the search, and `j` and `k` go to the next post and the post before. `?` shows all keys, and so does the menu of your account.
+
+The keys do nothing while you write in a field. You can switch them off in the list of the keys, for this browser.
