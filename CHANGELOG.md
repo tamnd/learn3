@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.8.0 (2026-12-31)
+
+All pages are new, and they are made for one person who learns each day.
+
+The page Today shows the next step and a short plan with an end. Learn shows your books, your list and what you learned. A square for each section says if you read it, practised it or know it. At the end of a section you write one sentence about what you understood, and all these sentences are in Notes. Progress shows what is new this week and what you did on each day. A new person chooses a book by its cover, and then has a first step.
+
+The addresses of the books, sections, notes and posts are the same as before. An update from 0.7.0 adds five tables and one column, and the program does this at the start. If your settings have a list of features, add `want` for the list "To learn" and `rhythm` for the days in a week.
+
 ### Added
 
 - Each book has a cover that the program draws from its subject and its name.
