@@ -25,7 +25,7 @@ import (
 	"github.com/tamnd/learn3/ui"
 )
 
-//go:embed pages words
+//go:embed assets pages words
 var files embed.FS
 
 // Options connects the pages with other features.
@@ -35,6 +35,15 @@ type Options struct {
 
 	// Starts returns the first words of the things that posts name, as HTML with no link in it. A card shows them below the title. Without it, or for a thing that has none, a card has only the title.
 	Starts func(ctx context.Context, things []ref.Ref, lang string) (map[ref.Ref]string, error)
+
+	// Spots returns the places of things in the books. A card then has the cover of the book, and what a person understood of a section that the viewer reads later is closed. A thing that is in no book is absent.
+	Spots func(r *http.Request, things []ref.Ref) (map[ref.Ref]Spot, error)
+
+	// Want returns the buttons that put things on the list of what the viewer wants to learn, as HTML.
+	Want func(r *http.Request, things []ui.Thing) (map[ref.Ref]template.HTML, error)
+
+	// Today returns the sections that the viewer read today. The form of the feed offers them.
+	Today func(ctx context.Context, v access.Viewer) ([]Read, error)
 
 	// Begin returns the first text of a new post from another thing, as a note of the viewer. The address of the form names the thing in "from". Without it, a new post is empty.
 	Begin func(r *http.Request, from string) (title, text string, err error)
@@ -48,9 +57,18 @@ type Options struct {
 	// Aside returns the address of the page about a channel. Without it, the page with the news of a channel has no such link.
 	Aside func(channel id.ID) string
 
+	// Others gives the questions and the articles that are between the posts. Without it, there are only posts.
+	Others Others
+
+	// Meet shows people whom the viewer can follow, when nobody but the viewer wrote something in Following. It is empty when there are none.
+	Meet func(r *http.Request) (template.HTML, error)
+
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool
 }
+
+// Others gives the things of other features for the timelines, the newest first. Next is the time of the last one when there are more of them, and zero at the end.
+type Others func(r *http.Request, following bool, before id.ID) (list []Thing, next id.ID, err error)
 
 // Near is a page of the timeline Near your study, the newest thing first.
 type Near struct {
@@ -63,6 +81,8 @@ type Thing struct {
 	Post  id.ID
 	Other template.HTML
 	Why   template.HTML // why it is there, in one line
+	Order id.ID         // the id of its time, for a thing in Others
+	By    id.ID         // the author, for a thing in Others
 }
 
 // Web is the feature with the pages.
@@ -148,6 +168,10 @@ type item struct {
 	Seen   bool          // the first one that the viewer saw on the last visit
 	Back   string        // the page and the place in it, for a form in the post
 	Start  template.HTML // the first words of the thing on the card
+	Spot   *Spot         // the place of the thing on the card, or nil
+	Want   template.HTML // the button that puts this thing on the list of the viewer
+	Closed bool          // the text is about a section that the viewer reads later, so it waits for a click
+	Slim   bool          // it takes one line
 	Why    template.HTML // why the post is in the timeline Near your study
 	Other  template.HTML // a thing of another feature in this place. Then there is no post
 
@@ -190,7 +214,10 @@ func (a *Web) items(r *http.Request, posts []post.Post) ([]item, error) {
 	if err := a.starts(r, list); err != nil {
 		return nil, err
 	}
-	return list, a.react(r, list)
+	if err := a.react(r, list); err != nil {
+		return nil, err
+	}
+	return list, a.places(r, list)
 }
 
 // starts adds the first words of the things on the cards.
@@ -265,6 +292,9 @@ type feed struct {
 	Before bool // this is not the first page
 	Next   string
 	Form   draft
+	Today  []Read // the sections that the form offers
+	Apart  bool   // each post is an area of its own
+	Meet   template.HTML
 }
 
 func (a *Web) feed(w http.ResponseWriter, r *http.Request, following bool, list func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error)) error {
@@ -276,15 +306,33 @@ func (a *Web) feed(w http.ResponseWriter, r *http.Request, following bool, list 
 	if err != nil {
 		return err
 	}
-	d := feed{Tab: "everybody", Near: a.opt.Near != nil, Before: before != 0, Form: a.blank()}
+	d := feed{Tab: "everybody", Near: a.opt.Near != nil, Before: before != 0, Form: a.blank(), Apart: true}
 	if following {
 		d.Tab = "following"
+	}
+	if err := a.offer(r, &d); err != nil {
+		return err
 	}
 	if d.Posts, err = a.items(r, page.Posts); err != nil {
 		return err
 	}
-	if page.Next != 0 {
-		d.Next = page.Next.String()
+	shorten(r, d.Posts)
+	next := page.Next
+	if a.opt.Others != nil {
+		more, end, err := a.opt.Others(r, following, before)
+		if err != nil {
+			return err
+		}
+		d.Posts, next = merge(d.Posts, next, more, end)
+	}
+	if next != 0 {
+		d.Next = next.String()
+	}
+	others := func(p item) bool { return p.Author.ID != viewer(r).User }
+	if following && before == 0 && a.opt.Meet != nil && !slices.ContainsFunc(d.Posts, others) {
+		if d.Meet, err = a.opt.Meet(r); err != nil {
+			return err
+		}
 	}
 	if following && len(d.Posts) > 0 {
 		var newest id.ID
@@ -301,6 +349,33 @@ func (a *Web) feed(w http.ResponseWriter, r *http.Request, following bool, list 
 		}
 	}
 	return a.web.Show(w, r, "feed", d)
+}
+
+// mostThings is the largest number of things on a page of a timeline.
+const mostThings = 30
+
+// merge puts the things of other features between the posts, in the order of time. Each list knows only its things from its own end, so the page ends where the first of the lists does.
+func merge(posts []item, next id.ID, more []Thing, last id.ID) ([]item, id.ID) {
+	for _, t := range more {
+		posts = append(posts, item{Post: post.Post{ID: t.Order, Author: access.Person{ID: t.By}}, Other: t.Other, Why: t.Why})
+	}
+	slices.SortStableFunc(posts, func(a, b item) int { return cmp.Compare(b.ID, a.ID) })
+	next = max(next, last)
+	posts = slices.DeleteFunc(posts, func(p item) bool { return p.ID < next })
+	if len(posts) > mostThings {
+		posts = posts[:mostThings]
+		next = posts[mostThings-1].ID
+	}
+	return posts, next
+}
+
+// offer adds the sections of today to the form on the first page.
+func (a *Web) offer(r *http.Request, d *feed) (err error) {
+	if a.opt.Today != nil && !d.Before && viewer(r).SignedIn() {
+		d.Form.Daily = true
+		d.Today, err = a.opt.Today(r.Context(), viewer(r))
+	}
+	return err
 }
 
 // following shows the posts of the people whom a member follows. A visitor follows nobody and gets the posts for everybody.
@@ -339,7 +414,10 @@ func (a *Web) near(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := feed{Tab: "near", Near: true, Before: before != 0, Form: a.blank()}
+	d := feed{Tab: "near", Near: true, Before: before != 0, Form: a.blank(), Apart: true}
+	if err := a.offer(r, &d); err != nil {
+		return err
+	}
 	for _, t := range found.Things {
 		if t.Other != "" {
 			d.Posts = append(d.Posts, item{Other: t.Other, Why: t.Why})
@@ -451,7 +529,7 @@ func (a *Web) talk(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	for i := range list {
-		list[i].Long = false
+		list[i].Long, list[i].Closed = false, false // the person came to read it
 		list[i].Here = i > 0 && list[i].ID == x
 	}
 	d := talk{Title: title(t.Post.Text), Post: list[0], Replies: list[1:], Earlier: t.Earlier, Form: a.blank()}
@@ -481,8 +559,12 @@ type draft struct {
 	Reply    *item
 	Quote    *item
 	About    ref.Ref
+	Kind     post.Kind
 	Card     *ref.Card
 	Start    template.HTML
+	Spot     *Spot
+	Facts    *post.Facts // of a finished chapter
+	Daily    bool        // the form asks what the person understood today
 	Preview  string
 	In       *place // the channel for a new post, or nil
 
@@ -506,7 +588,11 @@ func (draft) Most() int { return post.MaxPictures }
 
 // Editor describes the field.
 func (d draft) Editor() ui.Editor {
-	return ui.Editor{Name: "text", Text: d.Text, Profile: "post", Max: post.MaxText, Preview: d.Preview}
+	e := ui.Editor{Name: "text", Text: d.Text, Profile: "post", Max: post.MaxText, Preview: d.Preview}
+	if d.Sentence() {
+		e.Max = post.MaxSentence
+	}
+	return e
 }
 
 // Quoted is the box with the post that the text quotes.
@@ -551,7 +637,13 @@ func (a *Web) draft(r *http.Request, f url.Values) (d draft, err error) {
 		if err := a.starts(r, about); err != nil {
 			return d, err
 		}
-		d.Start = about[0].Start
+		if err := a.places(r, about); err != nil {
+			return d, err
+		}
+		d.Start, d.Spot = about[0].Start, about[0].Spot
+		if err := a.kind(r, &d, f.Get("kind")); err != nil {
+			return d, err
+		}
 	}
 	d.Text = strings.ReplaceAll(f.Get("text"), "\r\n", "\n") // a browser sends each new line as two characters
 	d.Audience = post.Audience(f.Get("audience"))
@@ -598,7 +690,7 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 	case d.Added || f.Has("remove") || f.Has("do"):
 		return a.web.Show(w, r, "write", write{d})
 	}
-	n := post.Draft{Text: d.Text, Audience: d.Audience, About: d.About, Lang: a.u.Lang(r), Poll: d.question()}
+	n := post.Draft{Kind: d.Kind, Text: d.Text, Audience: d.Audience, About: d.About, Lang: a.u.Lang(r), Poll: d.question()}
 	if d.Reply != nil {
 		n.ReplyTo = d.Reply.ID
 	}
@@ -686,7 +778,7 @@ func (a *Web) editPage(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "write", write{draft{Text: p.Text, Edit: p, Version: p.Version, Pictures: described(p, nil)}})
+	return a.web.Show(w, r, "write", write{draft{Kind: p.Kind, Text: p.Text, Edit: p, Version: p.Version, Pictures: described(p, nil)}})
 }
 
 func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
@@ -698,7 +790,7 @@ func (a *Web) edit(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := draft{Text: strings.ReplaceAll(f.Get("text"), "\r\n", "\n"), Edit: p, Pictures: described(p, f["alt"])}
+	d := draft{Text: strings.ReplaceAll(f.Get("text"), "\r\n", "\n"), Kind: p.Kind, Edit: p, Pictures: described(p, f["alt"])}
 	d.Version, _ = strconv.Atoi(f.Get("version")) // zero is an old version, and the service says so
 	if f.Get("do") == "preview" {
 		return a.preview(w, r, d)

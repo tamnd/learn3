@@ -1,8 +1,12 @@
 react = "Bày tỏ cảm xúc"
 helped_me = "Bài này giúp được tôi"
 helped_them = "Bài này có ích"
+well = "Làm tốt lắm"
 who = "Ai đã bày tỏ cảm xúc"
 nobody_reacted = "Không có cảm xúc nào mà bạn xem được."
+
+[well_given]
+other = "{0} người đã nói vậy"
 
 [helped]
 other = "Giúp được {0} người"
@@ -14,3 +18,5 @@ other = "Giúp được {0} người"
 "this thing does not exist, or you cannot see it" = "nội dung này không tồn tại, hoặc bạn không xem được"
 "only an answer can have the mark that it helped" = "chỉ câu trả lời mới có thể được đánh dấu là có ích"
 "you wrote this text, so you cannot say that it helped you" = "đây là bài của bạn, nên bạn không thể tự nói là nó giúp được bạn"
+"only a post or an article can have the mark that it is well done" = "chỉ bài đăng và bài viết mới có thể được khen là làm tốt"
+"you wrote this text, so other people say that it is well done" = "đây là bài của bạn, nên lời khen là của người khác"

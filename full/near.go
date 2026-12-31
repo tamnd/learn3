@@ -4,12 +4,15 @@ import (
 	"context"
 	"html"
 	"html/template"
+	"maps"
 	"net/http"
 	"slices"
 	"time"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/blog/blogweb"
+	"github.com/tamnd/learn3/discuss"
+	"github.com/tamnd/learn3/discuss/discussweb"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/library"
@@ -20,7 +23,7 @@ import (
 	"github.com/tamnd/learn3/ui"
 )
 
-// near finds the posts and the articles about what a person studies now. The rule is short, and the page tells it to the person: each thing has a reason, and nothing else decides.
+// near finds the posts, the questions and the articles about what a person studies now. The rule is short, and the page tells it to the person: each thing has a reason, and nothing else decides.
 type near struct {
 	ways
 	web      *ui.Web
@@ -28,6 +31,8 @@ type near struct {
 	cards    ref.Lookup
 	paths    *path.Service // nil when the site does not have it
 	articles *blogweb.Web  // the same
+	asked    *discuss.Service
+	asks     *discussweb.Web // nil when the site does not have questions
 	now      func() time.Time
 }
 
@@ -201,13 +206,16 @@ func (n near) find(r *http.Request, before id.ID) (postweb.Near, error) {
 	if n.articles != nil {
 		kinds = append(kinds, ref.Article)
 	}
+	if n.asks != nil {
+		kinds = append(kinds, ref.Thread)
+	}
 	list, next, err := n.tags.Public(ctx, v, about, kinds, before)
 	if err != nil {
 		return out, err
 	}
 	out.Next = next
 
-	var articles []id.ID
+	var articles, asked []id.ID
 	var names []ref.Ref
 	first := make([]reason, len(list))
 	for i, u := range list {
@@ -220,8 +228,12 @@ func (n near) find(r *http.Request, before id.ID) (postweb.Near, error) {
 		if !first[i].In.IsZero() {
 			names = append(names, first[i].In)
 		}
-		if x, ok := u.Thing.ID(); ok && u.Thing.Kind == ref.Article {
+		x, _ := u.Thing.ID()
+		switch u.Thing.Kind {
+		case ref.Article:
 			articles = append(articles, x)
+		case ref.Thread:
+			asked = append(asked, x)
 		}
 	}
 	cards, err := n.cards(ctx, names)
@@ -233,6 +245,18 @@ func (n near) find(r *http.Request, before id.ID) (postweb.Near, error) {
 		if others, err = n.articles.Some(r, articles); err != nil {
 			return out, err
 		}
+	}
+	if len(asked) > 0 {
+		threads, err := n.asked.Some(ctx, v, asked)
+		if err != nil {
+			return out, err
+		}
+		threads = slices.DeleteFunc(threads, func(t discuss.Thread) bool { return t.Kind != discuss.Question })
+		shown, err := n.asks.Each(r, threads)
+		if err != nil {
+			return out, err
+		}
+		maps.Copy(others, shown)
 	}
 	for i, u := range list {
 		why, err := n.web.Part(r, "why", struct {

@@ -331,6 +331,7 @@ blog/blogapi: func (a *API) Routes(m *httpx.Mux)
 blog/blogapi: func New(s *blog.Service) *API
 blog/blogapi: type API struct
 blog/blogweb: func (a *Web) About(r *http.Request, thing ref.Ref) (template.HTML, error)
+blog/blogweb: func (a *Web) Each(r *http.Request, list []blog.Article) (map[id.ID]template.HTML, error)
 blog/blogweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
 blog/blogweb: func (a *Web) Name() string
 blog/blogweb: func (a *Web) Of(r *http.Request, person id.ID) (template.HTML, error)
@@ -424,6 +425,7 @@ blog: type Article.Hidden bool
 blog: type Article.ID id.ID
 blog: type Article.Lang string
 blog: type Article.Licence Licence
+blog: type Article.Order id.ID
 blog: type Article.Part *Part
 blog: type Article.Published time.Time
 blog: type Article.Slug string
@@ -952,6 +954,7 @@ discuss/discussapi: type Options.Find (ctx context.Context, handle string) (id.I
 discuss/discussapi: type Options.Names (ctx context.Context, thing ref.Ref) ([]ref.Ref, error)
 discuss/discussweb: func (a *Web) Box(r *http.Request, about ref.Ref) (template.HTML, error)
 discuss/discussweb: func (a *Web) Comments(r *http.Request, about ref.Ref, secret string) (template.HTML, error)
+discuss/discussweb: func (a *Web) Each(r *http.Request, list []discuss.Thread) (map[id.ID]template.HTML, error)
 discuss/discussweb: func (a *Web) Errors(r *http.Request, about ref.Ref, lang string) (template.HTML, error)
 discuss/discussweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
 discuss/discussweb: func (a *Web) Name() string
@@ -967,6 +970,7 @@ discuss/discussweb: type Options.Aside (f discuss.Forum) string
 discuss/discussweb: type Options.Names (ctx context.Context, thing ref.Ref) ([]ref.Ref, error)
 discuss/discussweb: type Options.Near bool
 discuss/discussweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+discuss/discussweb: type Options.Places (r *http.Request, cards []ref.Card) (map[ref.Ref]template.HTML, error)
 discuss/discussweb: type Options.Proofs bool
 discuss/discussweb: type Options.React ui.Reactor
 discuss/discussweb: type Options.Report bool
@@ -1041,6 +1045,7 @@ discuss: func (s *Service) Migrations() fs.FS
 discuss: func (s *Service) MyCheck(ctx context.Context, v access.Viewer, x id.ID) (*Comment, error)
 discuss: func (s *Service) Name() string
 discuss: func (s *Service) Named(ctx context.Context, v access.Viewer, things []ref.Ref, limit int) ([]Thread, error)
+discuss: func (s *Service) Newest(ctx context.Context, v access.Viewer, people []id.ID, before id.ID) (List, error)
 discuss: func (s *Service) Offer(ctx context.Context, v access.Viewer, had []id.ID) (*Thread, error)
 discuss: func (s *Service) Preview(ctx context.Context, view doc.View, body string) (string, error)
 discuss: func (s *Service) Quote(words string) string
@@ -2026,7 +2031,9 @@ library/libraryweb: type Rights.Edition string
 library/libraryweb: type Spot struct
 library/libraryweb: type Spot.At int
 library/libraryweb: type Spot.Book ref.Ref
+library/libraryweb: type Spot.Chapter string
 library/libraryweb: type Spot.Cover ui.Cover
+library/libraryweb: type Spot.In string
 library/libraryweb: type Spot.Number string
 library/libraryweb: type Spot.Plain string
 library/libraryweb: type Spot.Section string
@@ -3312,26 +3319,50 @@ post/postweb: func (a *Web) Found(r *http.Request, find post.Find) (template.HTM
 post/postweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
 post/postweb: func (a *Web) Name() string
 post/postweb: func (a *Web) Of(r *http.Request, person id.ID) (template.HTML, error)
+post/postweb: func (a *Web) Places(r *http.Request, cards []ref.Card) (map[ref.Ref]template.HTML, error)
 post/postweb: func (a *Web) Routes(m *httpx.Mux)
+post/postweb: func (d Read) URL() string
 post/postweb: func New(s *post.Service, u *ui.UI, opt Options) (*Web, error)
 post/postweb: func NewsURL(channel id.ID) string
+post/postweb: func Write(kind post.Kind, thing ref.Ref, text string) string
 post/postweb: type Near struct
 post/postweb: type Near.Next id.ID
 post/postweb: type Near.Things []Thing
 post/postweb: type Options struct
 post/postweb: type Options.Aside (channel id.ID) string
 post/postweb: type Options.Begin (r *http.Request, from string) (title, text string, err error)
+post/postweb: type Options.Meet (r *http.Request) (template.HTML, error)
 post/postweb: type Options.Near (r *http.Request, before id.ID) (Near, error)
 post/postweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
+post/postweb: type Options.Others Others
 post/postweb: type Options.React ui.Reactor
 post/postweb: type Options.Report bool
+post/postweb: type Options.Spots (r *http.Request, things []ref.Ref) (map[ref.Ref]Spot, error)
 post/postweb: type Options.Starts (ctx context.Context, things []ref.Ref, lang string) (map[ref.Ref]string, error)
+post/postweb: type Options.Today (ctx context.Context, v access.Viewer) ([]Read, error)
+post/postweb: type Options.Want (r *http.Request, things []ui.Thing) (map[ref.Ref]template.HTML, error)
+post/postweb: type Others func(r *http.Request, following bool, before id.ID) (list []Thing, next id.ID, err error)
+post/postweb: type Read struct
+post/postweb: type Read.Card ref.Card
+post/postweb: type Read.Number string
+post/postweb: type Read.Text string
+post/postweb: type Spot struct
+post/postweb: type Spot.Ahead bool
+post/postweb: type Spot.Book string
+post/postweb: type Spot.Chapter string
+post/postweb: type Spot.Cover ui.Cover
+post/postweb: type Spot.Number string
+post/postweb: type Spot.Read bool
+post/postweb: type Spot.Section string
 post/postweb: type Thing struct
+post/postweb: type Thing.By id.ID
+post/postweb: type Thing.Order id.ID
 post/postweb: type Thing.Other template.HTML
 post/postweb: type Thing.Post id.ID
 post/postweb: type Thing.Why template.HTML
 post/postweb: type Web struct
 post: const Everybody Audience
+post: const Finished Kind
 post: const Followers Audience
 post: const Group Audience
 post: const MaxAlt
@@ -3339,14 +3370,17 @@ post: const MaxChoice
 post: const MaxChoices
 post: const MaxDays
 post: const MaxPictures
+post: const MaxSentence
 post: const MaxText
 post: const MinChoices
+post: const Understood Kind
 post: func (s *Service) About(ctx context.Context, v access.Viewer, about ref.Ref) (*ref.Card, error)
 post: func (s *Service) By(ctx context.Context, v access.Viewer, people []id.ID, before id.ID) (Page, error)
 post: func (s *Service) Channel(ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
 post: func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
 post: func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, error)
 post: func (s *Service) Delete(ctx context.Context, v access.Viewer, post id.ID) error
+post: func (s *Service) Done(ctx context.Context, v access.Viewer, thing ref.Ref) (*Facts, error)
 post: func (s *Service) Edit(ctx context.Context, v access.Viewer, post id.ID, e Edit) (Post, error)
 post: func (s *Service) Erase(tx *db.Tx, person id.ID) error
 post: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
@@ -3411,6 +3445,7 @@ post: type Draft struct
 post: type Draft.About ref.Ref
 post: type Draft.Audience Audience
 post: type Draft.Channel id.ID
+post: type Draft.Kind Kind
 post: type Draft.Lang string
 post: type Draft.Pictures []Attach
 post: type Draft.Poll *Ask
@@ -3421,7 +3456,14 @@ post: type Edit struct
 post: type Edit.Alts []string
 post: type Edit.Text string
 post: type Edit.Version int
+post: type Facts struct
+post: type Facts.Concepts int
+post: type Facts.Days int
+post: type Facts.Exercises int
+post: type Facts.Sections int
+post: type Facts.Tiles string
 post: type Find func(ctx context.Context, v access.Viewer, before id.ID) (posts []id.ID, next id.ID, err error)
+post: type Kind string
 post: type May struct
 post: type May.Answer bool
 post: type May.Delete bool
@@ -3434,6 +3476,7 @@ post: type Newcomers.Stayed int
 post: type Options struct
 post: type Options.Cards ref.Lookup
 post: type Options.Channels (ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
+post: type Options.Done (ctx context.Context, v access.Viewer, thing ref.Ref) (*Facts, error)
 post: type Options.Follows (ctx context.Context, person id.ID) ([]id.ID, error)
 post: type Options.IDs *id.Source
 post: type Options.Looks (ctx context.Context, v access.Viewer, object ref.Ref) (bool, error)
@@ -3470,9 +3513,11 @@ post: type Post.Author access.Person
 post: type Post.Card *ref.Card
 post: type Post.Channel id.ID
 post: type Post.Edited time.Time
+post: type Post.Facts *Facts
 post: type Post.HTML string
 post: type Post.Hidden bool
 post: type Post.ID id.ID
+post: type Post.Kind Kind
 post: type Post.Lang string
 post: type Post.May *May
 post: type Post.Pictures []Picture
@@ -3625,6 +3670,7 @@ progress/progressweb: type Ended.New int
 progress/progressweb: type Ended.Number string
 progress/progressweb: type Ended.Read int
 progress/progressweb: type Ended.Section ref.Ref
+progress/progressweb: type Ended.Tell string
 progress/progressweb: type Ended.Tiles string
 progress/progressweb: type Kind int
 progress/progressweb: type Options struct
@@ -3746,6 +3792,7 @@ react/reactweb: func (a *Web) Routes(m *httpx.Mux)
 react/reactweb: func New(s *react.Service, u *ui.UI) (*Web, error)
 react/reactweb: type Web struct
 react: const Helped
+react: const Well
 react: func (s *Service) Add(ctx context.Context, v access.Viewer, object ref.Ref, what string) error
 react: func (s *Service) Counts(ctx context.Context, v access.Viewer, objects ...ref.Ref) (map[ref.Ref][]Count, error)
 react: func (s *Service) Emoji() []string
@@ -3757,6 +3804,7 @@ react: func (s *Service) Remove(ctx context.Context, v access.Viewer, object ref
 react: func (s *Service) Subscribe(b *event.Bus)
 react: func (s *Service) Thing(ctx context.Context, v access.Viewer, object ref.Ref) (ref.Card, error)
 react: func (s *Service) Who(ctx context.Context, v access.Viewer, object ref.Ref) ([]Who, error)
+react: func Mark(thing ref.Ref, helps bool) string
 react: func New(d *db.DB, opt Options) (*Service, error)
 react: type Count struct
 react: type Count.Mine bool
@@ -4348,6 +4396,7 @@ want/wantweb: func (a *Web) Button(r *http.Request, thing ref.Ref, begun, end bo
 want/wantweb: func (a *Web) Learned(r *http.Request) (map[ref.Ref]bool, error)
 want/wantweb: func (a *Web) Name() string
 want/wantweb: func (a *Web) Routes(m *httpx.Mux)
+want/wantweb: func (a *Web) Wants(r *http.Request, things []ui.Thing) (map[ref.Ref]template.HTML, error)
 want/wantweb: func (d Ready) Is() bool
 want/wantweb: func (d Ready) Near() bool
 want/wantweb: func New(s *want.Service, u *ui.UI, opt Options) (*Web, error)

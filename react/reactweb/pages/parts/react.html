@@ -1,9 +1,11 @@
 {{define "react"}}<li class="react"><form method="post" action="/react" data-part=".react">
 <input type="hidden" name="object" value="{{.Ref}}"><input type="hidden" name="back" value="{{.Back}}">
-{{if .Member}}<details class="menu"><summary aria-label="{{t "react"}}" title="{{t "react"}}">{{icon "react"}}</summary><ul>
+{{with .Well}}{{if $.Praise}}<button class="well" name="{{if .Mine}}remove{{else}}add{{end}}" value="well" aria-pressed="{{.Mine}}" aria-label="{{t "well"}}{{if .N}}, {{t "well_given" .N}}{{end}}" title="{{t "well"}}">{{icon "well"}}{{if .N}}{{number .N}}{{end}}</button>
+{{else if .N}}<span class="well">{{icon "well"}}<span class="hide">{{t "well_given" .N}}</span><span aria-hidden="true">{{number .N}}</span></span>
+{{end}}{{end}}{{if .Member}}<details class="menu"><summary aria-label="{{t "react"}}" title="{{t "react"}}">{{icon "react"}}</summary><ul>
 <li class="emoji">{{range .Set}}{{template "choice" .}}{{end}}</li>
 {{if and .Helpful (not .Helped.Mine)}}<li><button name="add" value="helped">{{icon "helped"}}{{t "helped_me"}}</button></li>{{end}}
-{{if or .Counts .Helped.N}}<li><a href="/reactions?object={{.Ref}}">{{icon "person"}}{{t "who"}}</a></li>{{end}}
+{{if or .Counts .Helped.N .Well.N}}<li><a href="/reactions?object={{.Ref}}">{{icon "person"}}{{t "who"}}</a></li>{{end}}
 </ul></details>{{end}}
 {{with .Helped}}{{if .N}}{{if $.Helpful}}<button class="count-of" name="{{if .Mine}}remove{{else}}add{{end}}" value="helped" aria-pressed="{{.Mine}}">{{icon "helped"}}{{t "helped" .N}}</button>
 {{else}}<span class="count-of">{{icon "helped"}}{{t "helped" .N}}</span>

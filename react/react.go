@@ -1,4 +1,4 @@
-// Package react has the reactions of people: an emoji on a text, and the mark "This helped me" on an answer.
+// Package react has the reactions of people: an emoji on a text, the mark "This helped me" on an answer, and "Well done" on what a person tells of their study.
 //
 // It works for the things of every feature. It knows a thing only by its reference, and it asks for the card of the thing to find out whether the viewer can see it. There is no total for a person. The answers to a question are in the order of the people whom they helped, and no other list uses a number of this package.
 package react
@@ -27,6 +27,20 @@ var files embed.FS
 
 // Helped is the mark "This helped me". Everybody sees how many people gave it, and only the author sees who.
 const Helped = "helped"
+
+// Well is the mark "Well done". It is the one reaction that takes one click, and it is for posts and articles.
+const Well = "well"
+
+// Mark returns the mark that a thing can have besides the emoji, or nothing. Helps says that the thing is an answer.
+func Mark(thing ref.Ref, helps bool) string {
+	switch {
+	case helps:
+		return Helped
+	case thing.Kind == ref.Post, thing.Kind == ref.Article:
+		return Well
+	}
+	return ""
+}
 
 // Emoji is the set when the options have none. It is small, so that a talk stays easy to read.
 var Emoji = []string{"👍", "❤️", "😄", "🎉", "💡", "🤔"}
@@ -103,7 +117,7 @@ func (s *Service) Subscribe(b *event.Bus) {
 
 // Count is how many people reacted to a thing in one way.
 type Count struct {
-	What string `json:"what"` // an emoji, or "helped"
+	What string `json:"what"` // an emoji, "helped" or "well"
 	N    int    `json:"count"`
 	Mine bool   `json:"mine,omitzero"` // the viewer is one of them
 }
@@ -126,20 +140,22 @@ func (s *Service) Add(ctx context.Context, v access.Viewer, object ref.Ref, what
 	if !v.SignedIn() {
 		return errs.New(errs.SignIn, "sign in to react")
 	}
-	if what != Helped && !slices.Contains(s.opt.Emoji, what) {
+	if what != Helped && what != Well && !slices.Contains(s.opt.Emoji, what) {
 		return errs.Field("what", "choose one of the reactions of this site: %s", strings.Join(s.opt.Emoji, " "))
 	}
 	c, err := s.Thing(ctx, v, object)
 	if err != nil {
 		return err
 	}
-	if what == Helped {
-		switch {
-		case !c.Helps:
-			return errs.Field("what", "only an answer can have the mark that it helped")
-		case c.Author == v.User:
-			return errs.New(errs.Denied, "you wrote this text, so you cannot say that it helped you")
-		}
+	switch mark := Mark(object, c.Helps); {
+	case what == Helped && mark != Helped:
+		return errs.Field("what", "only an answer can have the mark that it helped")
+	case what == Well && mark != Well:
+		return errs.Field("what", "only a post or an article can have the mark that it is well done")
+	case what == Helped && c.Author == v.User:
+		return errs.New(errs.Denied, "you wrote this text, so you cannot say that it helped you")
+	case what == Well && c.Author == v.User:
+		return errs.New(errs.Denied, "you wrote this text, so other people say that it is well done")
 	}
 	if err := s.opt.Pace.Person(v.User, 1); err != nil {
 		return err
@@ -220,10 +236,10 @@ func (s *Service) Counts(ctx context.Context, v access.Viewer, objects ...ref.Re
 	return out, err
 }
 
-// compare puts the mark "This helped me" first, then the set in its order, and then reactions that are not in the set any more.
+// compare puts the marks first, then the set in its order, and then reactions that are not in the set any more.
 func (s *Service) compare(a, b string) int {
 	place := func(what string) int {
-		if what == Helped {
+		if what == Helped || what == Well {
 			return -1
 		}
 		if i := slices.Index(s.opt.Emoji, what); i >= 0 {

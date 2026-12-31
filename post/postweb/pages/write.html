@@ -1,5 +1,5 @@
 {{define "title"}}{{template "what" .}}{{end}}
-{{define "what"}}{{with .Data.Form}}{{if .Edit}}{{t "edit_title"}}{{else if .Reply}}{{t "reply"}}{{else if .Quote}}{{t "quote"}}{{else}}{{t "publish"}}{{end}}{{end}}{{end}}
+{{define "what"}}{{with .Data.Form}}{{if .Edit}}{{t "edit_title"}}{{else if .Reply}}{{t "reply"}}{{else if .Quote}}{{t "quote"}}{{else if .Sentence}}{{t "title_understood"}}{{else if .Kind}}{{t "title_finished"}}{{else}}{{t "publish"}}{{end}}{{end}}{{end}}
 {{define "main"}}{{$d := .Data.Form}}
 <h1>{{template "what" .}}</h1>
 {{with $d.Reply}}{{template "post" .}}{{end}}

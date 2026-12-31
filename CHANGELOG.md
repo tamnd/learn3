@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- The feed has a new form, and two new kinds of posts. You can tell what you understood in a section, with its cover, and that you finished a chapter or a book, with a square for each section. The form offers the sections that you read today. A sentence about a section that you read later stays closed until you open it.
+- Questions and articles are in the feed and in "Near your study", between the posts. A question shows what the person tried. When nobody whom you follow wrote something, the feed shows people who write in public about your books. `discuss.Service.Newest`, and the options `Others` and `Meet` of `postweb`, are new.
+- Below a post is a heart for "Well done", which is one touch. A post about a section has the button "To learn".
+
 ## 0.8.0 (2026-12-31)
 
 All pages are new, and they are made for one person who learns each day.

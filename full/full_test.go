@@ -155,7 +155,7 @@ func TestPosts(t *testing.T) {
 	each(t, func(t *testing.T, site *full.Site, url string) {
 		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
 		visitor := uitest.NewBrowser(t, url)
-		visitor.Open("/feed").Is(200).Sees("There is no post here yet").Misses("Following")
+		visitor.Open("/feed").Is(200).Sees("There is nothing here yet").Misses("Following")
 		visitor.Open("/posts/new").Sees("Password")
 
 		// The preview does not publish, and an empty post stays in the form.

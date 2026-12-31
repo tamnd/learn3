@@ -168,12 +168,12 @@ func TestCardsInPosts(t *testing.T) {
 
 		kim.Open("/math/item/thm:one-point").Click("Write a post about it").Is(200).Sees("Theorem 1.2", "Two lines meet in one point", "have exactly one common point")
 		kim.Press("Post", "text", "Why must they cross?").Is(200).Sees("Why must they cross?", "Theorem 1.2")
-		visitor.Open("/feed").Sees("Two lines meet in one point Theorem 1.2 · Lines in the plane The lines", "have exactly one common point").Click("Two lines meet in one point").Is(200).Sees("1.2 Two lines")
+		visitor.Open("/feed").Sees("Two lines meet in one point Theorem 1.2 · Lines in the plane The lines", "have exactly one common point").ClickOn("Two lines meet in one point").Is(200).Sees("1.2 Two lines")
 		kim.Open("/math/concepts/plane").Click("Write a post about it").Is(200).Sees("Plane")
 
 		// The name of a concept is small in a sentence and has a capital letter in its card.
 		kim.Open("/feed").Press("Post", "text", "Hello @kim, the [[determinant]] of @exr:meet is not zero").Is(200).Sees("the determinant of", "Determinant Lines in the plane")
-		if got := kim.ClickIn("Hello", "Determinant Lines in the plane").URL; !strings.HasSuffix(got, "/math/concepts/determinant") {
+		if got := kim.ClickOn("Determinant Lines in the plane").URL; !strings.HasSuffix(got, "/math/concepts/determinant") {
 			t.Errorf("the card leads to %s", got)
 		}
 		kim.Open("/feed").Press("Post", "text", "I have it\n\n::: spoiler exr:meet\nUse the [[determinant]] here.\n:::").Is(200)
@@ -184,7 +184,7 @@ func TestCardsInPosts(t *testing.T) {
 
 		// A new name of the theorem changes the card and not the post.
 		install(t, site, "2026.12.27", "2027.1.5", `"labels": {"thm:lines-meet": "thm:one-point"}`, `"labels": {"thm:one-point": "thm:meet"}`, "thm:one-point", "thm:meet", "Two lines meet in one point", "Lines that cross")
-		visitor.Open("/feed").Sees("Why must they cross?").Click("Lines that cross").Is(200).Sees("1.2 Two lines")
+		visitor.Open("/feed").Sees("Why must they cross?").ClickOn("Lines that cross").Is(200).Sees("1.2 Two lines")
 		if !strings.HasSuffix(visitor.URL, "#thm:meet") {
 			t.Errorf("the card leads to %s", visitor.URL)
 		}
@@ -241,7 +241,7 @@ func TestPostsAboutContent(t *testing.T) {
 			kim.Open("/feed").Press("Post", "text", fmt.Sprintf("Question %d of @thm:meet", i)).Is(200)
 		}
 		drain()
-		visitor.Open("/math/item/thm:meet").Sees("Read it in").Misses("Why must they cross?").Click("Older").Is(200).Sees("Why must they cross?").Misses("Read it in").Click("Lines that cross").Is(200).Sees("Read it in")
+		visitor.Open("/math/item/thm:meet").Sees("Read it in").Misses("Why must they cross?").Click("Older").Is(200).Sees("Why must they cross?").Misses("Read it in").ClickOn("Lines that cross").Is(200).Sees("Read it in")
 	})
 }
 

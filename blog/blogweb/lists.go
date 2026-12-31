@@ -156,6 +156,11 @@ func (a *Web) Some(r *http.Request, articles []id.ID) (map[id.ID]template.HTML, 
 	if err != nil {
 		return nil, err
 	}
+	return a.Each(r, list)
+}
+
+// Each returns the articles of a list as HTML, each one alone.
+func (a *Web) Each(r *http.Request, list []blog.Article) (map[id.ID]template.HTML, error) {
 	all := make([]*blog.Article, len(list))
 	for i := range list {
 		all[i] = &list[i]
@@ -165,6 +170,7 @@ func (a *Web) Some(r *http.Request, articles []id.ID) (map[id.ID]template.HTML, 
 	}
 	out := map[id.ID]template.HTML{}
 	for _, x := range list {
+		var err error
 		if out[x.ID], err = a.web.Part(r, "single", x); err != nil {
 			return nil, err
 		}

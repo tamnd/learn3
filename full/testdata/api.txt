@@ -918,6 +918,7 @@ POST /posts gives 201 post_Post
 POST /posts takes body about: string
 POST /posts takes body audience: string
 POST /posts takes body channel: string
+POST /posts takes body kind: string
 POST /posts takes body lang: string
 POST /posts takes body pictures.alt: string
 POST /posts takes body pictures.id: string
@@ -1692,6 +1693,11 @@ post_Choice.html: string, always
 post_Choice.n: integer, always
 post_Choice.text: string, always
 post_Choice.votes: integer
+post_Facts.concepts: integer, always
+post_Facts.days: integer
+post_Facts.exercises: integer, always
+post_Facts.sections: integer, always
+post_Facts.tiles: string, always
 post_May.answer: boolean, always
 post_May.delete: boolean, always
 post_May.edit: boolean, always
@@ -1714,9 +1720,11 @@ post_Post.author: access_Person
 post_Post.card: ref_Card
 post_Post.channel: string
 post_Post.edited: date-time
+post_Post.facts: post_Facts
 post_Post.hidden: boolean
 post_Post.html: string, always
 post_Post.id: string, always
+post_Post.kind: string
 post_Post.lang: string
 post_Post.may: post_May
 post_Post.pictures: list of post_Picture

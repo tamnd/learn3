@@ -116,3 +116,13 @@
 {{define "inspect"}}<h2>{{if or .Question.Heading .Question.Error .Question.Proof}}{{template "called" .Question}}{{else}}{{t "comments"}}{{end}}</h2>
 {{with .Question.Card}}{{template "card" .}}{{end}}
 {{if .Answer}}{{template "answer" .Answer}}{{else}}{{template "question" .Question}}{{end}}{{end}}
+
+{{define "single"}}<article class="entry query">
+<header class="head">{{template "by" .Author}} <span class="quiet">{{t "asks"}}</span> <a class="quiet" href="{{.URL}}">{{short .At}}</a>
+{{if .Report}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
+<li><a href="/report?object=thread:{{.ID}}&amp;back={{.Back}}">{{icon "report"}}{{t "report"}}</a></li></ul></details>{{end}}</header>
+<h2><a href="{{.URL}}">{{template "called" .}}</a></h2>
+{{with .Body}}{{if $.Tries}}<p class="quiet">{{t "tried_so_far"}}</p>{{end}}<div class="text cut"{{with $.Lang}} lang="{{.}}"{{end}}>{{doc .}}</div>{{end}}
+{{if .Place}}{{.Place}}{{else}}{{with .Card}}<a class="card" href="{{.URL}}"><b>{{.Heading}}</b>{{with .Subtitle}} <span class="quiet">{{.}}</span>{{end}}</a>{{end}}{{end}}
+<ul class="acts"><li><a href="{{.URL}}">{{if .Marked}}<span class="solved">{{icon "check"}}<span class="hide">{{t "solved"}}</span></span>{{else}}{{icon "reply"}}{{end}}{{if .Answers}}{{t "answers" .Answers}}{{else}}{{t "give_answer"}}{{end}}</a></li></ul>
+</article>{{end}}

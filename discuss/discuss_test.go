@@ -564,6 +564,39 @@ func TestPages(t *testing.T) {
 	})
 }
 
+// The questions for a feed are in the order in which people asked them, and an answer changes nothing.
+func TestNewest(t *testing.T) {
+	each(t, func(w *world) {
+		ctx := w.t.Context()
+		old := w.ask(kim, "old", ref.Ref{})
+		w.ask(lan, "lan", ref.Ref{})
+		for i := range pageSize {
+			w.ask(minh, fmt.Sprint(i), ref.Ref{})
+		}
+		w.say(lan, old.ID, 0, "new", "")
+		first, err := w.Newest(ctx, as(thu), nil, 0)
+		w.ok(err)
+		if n := len(first.Threads); n != pageSize || first.Threads[0].Title != fmt.Sprint(pageSize-1) || first.Next != first.Threads[n-1].ID {
+			t.Errorf("the first page has %d questions, from %q to %s", n, first.Threads[0].Title, first.Next)
+		}
+		next, err := w.Newest(ctx, as(thu), nil, first.Next)
+		w.ok(err)
+		if titles(next.Threads) != "lan old" || next.Next != 0 {
+			t.Errorf("the second page is %q and then %s", titles(next.Threads), next.Next)
+		}
+		some, err := w.Newest(ctx, as(thu), []id.ID{kim, lan}, 0)
+		w.ok(err)
+		if titles(some.Threads) != "lan old" {
+			t.Errorf("the questions of two people are %q", titles(some.Threads))
+		}
+		none, err := w.Newest(ctx, as(thu), []id.ID{}, 0)
+		w.ok(err)
+		if len(none.Threads) != 0 {
+			t.Errorf("the questions of nobody are %q", titles(none.Threads))
+		}
+	})
+}
+
 func TestNamed(t *testing.T) {
 	each(t, func(w *world) {
 		ctx := w.t.Context()
