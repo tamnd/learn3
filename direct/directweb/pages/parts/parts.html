@@ -2,7 +2,7 @@
 <li><a href="/direct"{{if not $d.Asked}} aria-current="page"{{end}}>{{t "messages"}}{{with $d.Counts.New}} <span class="quiet">{{number .}}</span>{{end}}</a></li>
 <li><a href="/direct/requests"{{if $d.Asked}} aria-current="page"{{end}}>{{t "requests"}}{{with $d.Counts.Requests}} <span class="quiet">{{number .}}</span>{{end}}</a></li>
 </ul></nav>
-{{if not $d.List}}<p class="empty">{{if not $d.First}}{{t "no_more"}}{{else if $d.Asked}}{{t "no_requests"}}{{else}}{{t "no_messages"}}{{end}}</p>
+{{if not $d.List}}{{if and $d.First (not $d.Asked)}}<div class="blank">{{icon "messages"}}<p>{{t "no_messages"}}</p></div>{{else}}<p class="empty">{{if $d.First}}{{t "no_requests"}}{{else}}{{t "no_more"}}{{end}}</p>{{end}}
 {{else if $d.Asked}}<p class="quiet">{{t "requests_why"}}</p>
 <ul class="rows">
 {{range $d.List}}<li id="r{{.ID}}">{{with .Face}}{{if .Handle}}<b>{{.Name}}</b> <a href="/@{{.Handle}}">@{{.Handle}}</a>{{else}}{{t "nobody"}}{{end}}{{end}}{{with .Last}} <span class="quiet">{{short .At}}</span>{{end}}

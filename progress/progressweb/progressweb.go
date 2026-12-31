@@ -137,7 +137,7 @@ func (a *Web) page(w http.ResponseWriter, r *http.Request) error {
 			continue
 		}
 		d.Concepts.All++
-		if !c.First.Before(since) {
+		if !c.First.Before(since) && !c.OnlySaid {
 			d.Concepts.New++
 		}
 	}
@@ -241,6 +241,7 @@ func (a *Web) diary(r *http.Request, week day.Day, read []progress.Done, known [
 			return d, err
 		}
 	}
+	known = slices.DeleteFunc(slices.Clone(known), func(c progress.Concept) bool { return c.OnlySaid })
 	var refs []ref.Ref
 	for _, x := range read {
 		if at(x.At) != nil {

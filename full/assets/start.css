@@ -1,0 +1,27 @@
+/* The first day: the books to start with, and where a person begins in one of them. */
+.opening { margin-bottom: 1.25rem; }
+.opening > *, .opening > div > * { margin: 0; }
+.opening h1 { margin: .15rem 0; }
+.levels .offer + .offer { margin-top: .5rem; }
+.levels .covers { margin-top: 1rem; padding: 0; }
+.levels .offer > summary .quiet { font-weight: 400; }
+.where, .often { min-width: 0; margin-inline: 0; }
+.where legend, .often legend { float: left; width: 100%; padding: 0; }
+.where legend + *, .often legend + * { clear: both; }
+.where h2, .often h2 { margin: 0 0 .25rem; }
+.where > p, .often > p { margin: 0 0 .75rem; }
+.where .check { align-items: flex-start; margin: 0 -.75rem; padding: .6rem .75rem; border-radius: var(--round); cursor: pointer; }
+.where .check:hover { background: var(--fill); }
+.where .check > input { margin-top: .2rem; }
+.where .check b { font-weight: 600; }
+.where .check .quiet { display: block; font-size: .875rem; }
+.often > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.often label { position: relative; }
+.often input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.often span { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--fill); font-weight: 600; }
+.often label:hover span { background: var(--fill-2); }
+.often :checked + span { background: var(--strong); color: var(--on-strong); }
+.often :focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+form > .actions .main { min-height: 2.75rem; }
+.opening.small-cover { gap: 1.125rem; }
+.opening.small-cover .cover { width: 4.5rem; }

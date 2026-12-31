@@ -1111,7 +1111,7 @@ func New(opt Options) (*Site, error) {
 	app, err = learn3.New(learn3.Config{
 		DB: opt.DB, Log: opt.Log, Name: opt.Name, Version: opt.Version,
 		HTTP: httpx.Options{Authenticate: who(accountAPI, shell), ErrorPage: shell.ErrorPage, Proxies: opt.Proxies, Limit: opt.Limit},
-	}, append(features, home{pages, accounts, start})...)
+	}, append(features, home{web: pages, accounts: accounts, start: start, books: contentWeb, notes: notes != nil, talks: questions != nil || posts != nil})...)
 	if err != nil {
 		return nil, err
 	}
@@ -1181,26 +1181,6 @@ const subject = "math"
 
 // subjects has the subjects that a site can have.
 var subjects = []string{subject, "physics", "chemistry", "biology"}
-
-// home is the first page. A member goes to the page of the day, or to the timeline on a site without books. A site that is only a blog shows its articles to everybody.
-type home struct {
-	web      *ui.Web
-	accounts *account.Service
-	start    string // the first page of a member
-}
-
-func (home) Name() string { return "home" }
-
-func (h home) Routes(m *httpx.Mux) {
-	blog := h.start == "/articles"
-	m.Page("GET /{$}", func(w http.ResponseWriter, r *http.Request) error {
-		if blog || access.From(r.Context()).SignedIn() {
-			http.Redirect(w, r, h.start, http.StatusSeeOther)
-			return nil
-		}
-		return h.web.Show(w, r, "home", struct{ Open bool }{h.accounts.Mode() != account.Closed})
-	})
-}
 
 // who finds the person of a request. Someone who chose no language in the settings has the one that the browser asks for, so that the cards on a page are in the language of the page.
 func who(accounts *accountapi.API, shell *ui.UI) func(*http.Request) (access.Viewer, error) {

@@ -2,12 +2,12 @@
 {{define "main"}}{{$d := .Data}}
 <h1>{{t "practice"}}</h1>
 {{if or $d.Give (not (or $d.Open $d.Again $d.Recent $d.Older))}}<section class="area">
-{{if $d.None}}<p>{{t "none"}}</p>
-<p class="actions"><a class="button main" href="/library">{{t "to_library"}}</a></p>
+{{if $d.None}}<div class="blank">{{icon "practice"}}<p>{{t "none"}}</p>
+<p class="actions"><a class="button main" href="/library">{{t "to_library"}}</a></p></div>
 {{else if $d.Give}}<p>{{t "give_text"}}</p>
 <p class="actions"><a class="button main" href="{{$d.Give}}">{{t "give"}}</a></p>
-{{else}}<p>{{t "nothing"}}</p>
-<p class="actions"><a class="button main" href="/library">{{t "to_library"}}</a></p>
+{{else}}<div class="blank">{{icon "practice"}}<p>{{t "nothing"}}</p>
+<p class="actions"><a class="button main" href="/library">{{t "to_library"}}</a></p></div>
 {{end}}</section>{{end}}
 {{with $d.Open}}<section class="area"><h2>{{t "open"}}</h2>
 {{template "lines" .}}</section>{{end}}

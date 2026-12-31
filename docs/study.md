@@ -105,6 +105,17 @@ A step is done when its rule is true: you read the section, you worked with the 
 
 A group can have one path for all its members, see [the plan of a group](groups.md#plan).
 
+## The first day
+
+A person who did nothing yet sees the question "What do you want to learn?" on the page Today, with the books of the first year and the books for a school. When the books have no such level, the page shows the books that need nothing before them. The same page is at `/start`, for a later book.
+
+After the choice of a book there are two questions, and both can stay as they are:
+
+1. **Where do you begin?** The page lists the chapters with their first concepts. A tick at a chapter says that you can explain its concepts, as the button on the page of a concept does. You begin at the first chapter with a concept that you do not know. The page also names the books that this one builds on, and you can begin there.
+2. **On how many days in a week do you want to learn?** This is the goal for [your days](#days-of-work).
+
+The button "Start" puts the book on your list, and the page Today has its first step. Concepts that you know only by your own words are in your progress, but the pages do not call them new.
+
 ## Today
 
 The page Today says what to do now. It takes the first of these that fits, and "Choose another" has at most five of the others:
@@ -112,7 +123,7 @@ The page Today says what to do now. It takes the first of these that fits, and "
 1. A section that you marked or wrote about today, and did not read to the end.
 2. The next step of a path, or of the plan of one of your groups. The one with the nearest day is first.
 3. The next section of a book that you read. The last one that you read is first.
-4. A thing on your list "To learn", when you know what it needs.
+4. A thing on your list "To learn", when you know what it needs. If you have nothing else to do, the needs do not count.
 
 Under it is the plan for the day: the cards that wait, one section, and at most two exercises. The exercises are first the ones that you began, then the ones that were wrong, then new ones for the sections of the last 7 days. A step of a path in your own words is also there, and you tick it on this page. An exercise counts as 5 minutes. The day begins at 4 in the morning.
 

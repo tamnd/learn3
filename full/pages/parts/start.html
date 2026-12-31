@@ -1,0 +1,11 @@
+{{define "beginnings"}}{{with .Books}}<section class="area"><h2>{{if $.School}}{{t "first_year"}}{{else}}{{t "first_books"}}{{end}}</h2>
+{{template "beginners" .}}</section>
+{{end}}{{with .School}}<section class="area levels"><h2>{{t "for_school"}}</h2>
+{{range .}}<details class="offer"><summary>{{if eq .Level "elementary"}}{{t "elementary"}}{{else if eq .Level "middle"}}{{t "middle"}}{{else}}{{t "high"}}{{end}} <span class="quiet">{{t "books" (len .Books)}}</span>{{icon "down"}}</summary>
+{{template "beginners" .Books}}</details>
+{{end}}</section>
+{{end}}<p class="actions"><a class="button" href="/library">{{t "all_books"}}</a></p>{{end}}
+
+{{define "beginners"}}<ul class="covers all">
+{{range .}}<li><a class="book-of" href="/start/{{.Ref.Key}}">{{template "cover" .Cover}}{{if .Read}} <span class="quiet">{{t "part_of" .Read .All}}</span>{{end}}</a></li>
+{{end}}</ul>{{end}}

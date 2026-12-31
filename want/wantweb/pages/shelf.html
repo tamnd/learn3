@@ -20,7 +20,7 @@
 <details class="menu round"><summary aria-label="{{t "change"}}">{{icon "more"}}</summary><ul><li>{{template "moves" .ID}}{{if .Book}}<button name="do" value="learned:{{.Object}}">{{icon "check"}}{{t "i_learned"}}</button>{{end}}</li></ul></details></li>
 {{end}}</ul></form>
 {{if gt $d.All (len $d.List)}}<p class="actions"><a class="button" href="/learn?all#want">{{t "show_all"}}</a></p>{{end}}
-{{else}}<p class="quiet">{{t "none_wanted"}}</p>{{end}}
+{{else}}<div class="blank">{{icon "learn"}}<p>{{t "none_wanted"}}</p></div>{{end}}
 </section>
 {{if $d.Learned}}<section class="area" id="learned">
 <div class="row title"><h2>{{t "learned"}} <span class="quiet">{{number $d.Books}}</span></h2>{{if gt $d.Books (len $d.Learned)}}<a class="onward" href="/learn/learned">{{t "show_all"}}</a>{{end}}</div>

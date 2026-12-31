@@ -1,6 +1,24 @@
-{{define "title"}}{{t "home_title"}}{{end}}
-{{define "main"}}
-<h1>{{t "home_title"}}</h1>
-<div class="text"><p>{{t "home_text"}}</p></div>
-<p class="actions">{{if .Data.Open}}<a class="button main" href="/signup">{{t "home_sign_up"}}</a> {{end}}<a class="button" href="{{.SignIn}}">{{t "sign_in"}}</a></p>
+{{define "head"}}<link rel="stylesheet" href="{{asset "home.css"}}">{{end}}
+{{define "title"}}{{if .Data.Library}}{{t "home_title"}}{{else}}{{t "home_plain"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<header class="front"><h1>{{if $d.Library}}{{t "home_title"}}{{else}}{{t "home_plain"}}{{end}}</h1>
+<p>{{if $d.Library}}{{t "home_text"}}{{else}}{{t "home_plain_text"}}{{end}}</p>
+<p class="actions">{{if $d.Open}}<a class="button main" href="/signup">{{t "home_sign_up"}}</a>{{end}}{{if $d.Library}}<a class="button" href="/library">{{t "all_books"}}</a>{{end}}{{if not (and $d.Open $d.Library)}}<a class="button" href="{{.SignIn}}">{{t "sign_in"}}</a>{{end}}</p></header>
+{{if $d.Library}}{{with $d.First}}<section class="area way" aria-labelledby="way-read"><div><h2 id="way-read">{{t "way_read"}}</h2>
+<p>{{t "way_read_text"}}</p></div>
+<a class="shown small-cover" href="{{.URL}}">{{template "cover" .Cover}}<span><b>{{with .Number}}{{.}} {{end}}{{.Name.HTML}}</b> <span class="quiet">{{.Cover.Title}}{{if .Minutes}}, {{t "short_time" .Minutes}}{{end}}</span></span></a></section>
+{{end}}{{if $d.Notes}}<section class="area way" aria-labelledby="way-write"><div><h2 id="way-write">{{t "way_write"}}</h2>
+<p>{{t "way_write_text"}}</p></div>
+<figure class="shown"><figcaption>{{t "example"}}</figcaption><p class="written">{{t "example_sentence"}}</p></figure></section>
+{{end}}<section class="area way" aria-labelledby="way-see"><div><h2 id="way-see">{{t "way_see"}}</h2>
+<p>{{t "way_see_text"}}</p></div>
+<figure class="shown"><figcaption>{{t "example"}}</figcaption>{{tiles "333333323332232212111100000000000000"}}
+<ul class="legend"><li><i class="t1"></i>{{t "colour_read"}}</li><li><i class="t2"></i>{{t "colour_practised"}}</li><li><i class="t3"></i>{{t "colour_known"}}</li></ul></figure></section>
+{{if $d.Talks}}<section class="area way" aria-labelledby="way-talk"><div><h2 id="way-talk">{{t "way_talk"}}</h2>
+<p>{{t "way_talk_text"}}</p></div>
+<figure class="shown said"><figcaption>{{t "example"}}</figcaption><p>{{t "example_question"}}</p><p>{{t "example_answer"}}</p></figure></section>
+{{end}}{{with $d.Books}}<section class="area" aria-labelledby="way-books"><div class="row title"><h2 id="way-books">{{if $d.School}}{{t "first_year"}}{{else}}{{t "first_books"}}{{end}}</h2><a class="onward" href="/library">{{t "all_books"}}</a></div>
+<ul class="covers">
+{{range .}}<li><a class="book-of" href="{{.URL}}">{{template "cover" .Cover}}</a></li>
+{{end}}</ul></section>{{end}}{{end}}
 {{end}}

@@ -1759,6 +1759,7 @@ practice_Attempt.verdict: string
 practice_Attempt.version: integer, always
 progress_Concept.evidence: list of progress_Evidence
 progress_Concept.first: date-time
+progress_Concept.only_said: boolean
 progress_Concept.ref: string, always
 progress_Concept.since: date-time
 progress_Concept.state: integer, always

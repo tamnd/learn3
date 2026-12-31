@@ -20,8 +20,9 @@ const fewBooks = 12
 // enough of the concepts that a book needs is this part of ten.
 const enough = 9
 
-// bookLink is a book in a row of covers.
-type bookLink struct {
+// Book is a book in a row of covers.
+type Book struct {
+	Ref       ref.Ref
 	URL       string
 	Name      Name
 	Cover     ui.Cover
@@ -33,7 +34,7 @@ type bookLink struct {
 type shelf struct {
 	Code  string
 	Name  Name
-	Books []bookLink
+	Books []Book
 	All   int
 	Here  bool // the page shows only this one
 }
@@ -41,11 +42,11 @@ type shelf struct {
 type subjectData struct {
 	Name    Name
 	All     int
-	Ready   []bookLink // what the viewer can read now
-	New     bool       // the viewer read nothing yet, so these are the books to start with
-	More    bool       // there are more of them than the row has
-	Only    string     // "ready", or the code of a shelf, when the page has a filter
-	Names   []shelf    // for the filter
+	Ready   []Book  // what the viewer can read now
+	New     bool    // the viewer read nothing yet, so these are the books to start with
+	More    bool    // there are more of them than the row has
+	Only    string  // "ready", or the code of a shelf, when the page has a filter
+	Names   []shelf // for the filter
 	Shelves []shelf
 	Rights  Rights
 }
@@ -101,10 +102,10 @@ func (p reader) open() []library.Reading {
 }
 
 // link returns a book for a row of covers. The cover of a learned book has a tick.
-func (b *book) link(v *pack.Volume, p reader) bookLink {
+func (b *book) link(v *pack.Volume, p reader) Book {
 	x := b.ref(ref.Volume, v.Code)
 	read := p.begun[x]
-	out := bookLink{URL: b.url(v.Code), Name: b.name(v.Title), Cover: b.cover(v, read), Level: v.Level, Year: v.Year, Read: read.Read, All: read.All}
+	out := Book{Ref: x, URL: b.url(v.Code), Name: b.name(v.Title), Cover: b.cover(v, read), Level: v.Level, Year: v.Year, Read: read.Read, All: read.All}
 	if p.learned[x] {
 		out.Cover.Part = 100
 	}
@@ -112,7 +113,7 @@ func (b *book) link(v *pack.Volume, p reader) bookLink {
 }
 
 // ready returns the books that a person can read now and did not begin. The book that uses the most of what they know is the nearest one. A book that needs nothing is always possible, so it is last.
-func (b *book) ready(p reader) []bookLink {
+func (b *book) ready(p reader) []Book {
 	type near struct {
 		*pack.Volume
 		met int
@@ -136,7 +137,7 @@ func (b *book) ready(p reader) []bookLink {
 		}
 	}
 	slices.SortStableFunc(can, func(x, y near) int { return cmp.Compare(y.met, x.met) })
-	out := make([]bookLink, len(can))
+	out := make([]Book, len(can))
 	for i, x := range can {
 		out[i] = b.link(x.Volume, p)
 	}
@@ -253,7 +254,7 @@ func (a *Web) volume(w http.ResponseWriter, r *http.Request, b *book, v *pack.Vo
 			d.Needs = append(d.Needs, l)
 		}
 	}
-	c, err := a.contents(r, b, v, read)
+	c, err := a.contents(r, b, v, p)
 	if err != nil {
 		return err
 	}
@@ -290,7 +291,8 @@ type contents struct {
 	Defines  bool // the book defines a concept
 }
 
-func (a *Web) contents(r *http.Request, b *book, v *pack.Volume, read library.Reading) (d contents, err error) {
+func (a *Web) contents(r *http.Request, b *book, v *pack.Volume, x reader) (d contents, err error) {
+	read := x.begun[b.ref(ref.Volume, v.Code)]
 	d.Read, d.Begun = read.Read, !read.Volume.IsZero()
 	minutes, err := a.s.Minutes(r.Context(), b.Edition, v.Code)
 	if err != nil {
@@ -304,9 +306,9 @@ func (a *Web) contents(r *http.Request, b *book, v *pack.Volume, read library.Re
 		for j := range c.Sections {
 			s := &c.Sections[j]
 			if slices.Contains(steps, s) {
-				x := b.ref(ref.Section, s.Path)
-				p.Steps = append(p.Steps, step{Link: b.section(s, ""), Min: minutes[s.Path], Next: x == read.Next})
-				parts = append(parts, Part{x, b.concepts(s.Path)})
+				at := b.ref(ref.Section, s.Path)
+				p.Steps = append(p.Steps, step{Link: b.section(s, ""), Min: minutes[s.Path], Next: at == read.Next})
+				parts = append(parts, Part{at, b.concepts(s.Path)})
 				continue
 			}
 			p.Others = append(p.Others, other{b.section(s, ""), s.Kind == "opening"})
@@ -320,14 +322,10 @@ func (a *Web) contents(r *http.Request, b *book, v *pack.Volume, read library.Re
 			return d, err
 		}
 	}
-	first := -1
 	for i := range d.Chapters {
 		p := &d.Chapters[i]
 		if len(p.Steps) == 0 {
 			continue
-		}
-		if first < 0 {
-			first = i
 		}
 		for j := range p.Steps {
 			s := &p.Steps[j]
@@ -346,8 +344,7 @@ func (a *Web) contents(r *http.Request, b *book, v *pack.Volume, read library.Re
 			p.Tiles = ""
 		}
 	}
-	// A book that nobody began starts with the first page of its first chapter with numbers.
-	if !d.Begun && first >= 0 {
+	if first := b.first(v, x); !d.Begun && first >= 0 {
 		p := &d.Chapters[first]
 		p.Open, d.Go = true, &p.Steps[0].Link
 		if i := slices.IndexFunc(p.Others, func(o other) bool { return o.Opening }); i >= 0 {

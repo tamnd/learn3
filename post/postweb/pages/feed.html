@@ -9,6 +9,8 @@
 </ul></nav>
 {{if not $d.Before}}{{template "form" .}}{{end}}{{end}}
 {{template "posts" $d}}
-{{if not $d.Next}}<p class="end">{{if or $d.Posts $d.Before}}{{t "end"}}{{else if eq $d.Tab "following"}}{{t "nothing_following"}}{{else}}{{t "nothing"}}{{end}}</p>{{end}}
+{{if not (or $d.Posts $d.Before)}}<div class="area"><div class="blank">{{icon "people"}}<p>{{if eq $d.Tab "following"}}{{t "nothing_following"}}{{else}}{{t "nothing"}}{{end}}</p>{{if eq $d.Tab "following"}}
+<p class="actions"><a class="button main" href="/feed/all">{{t "see_all"}}</a></p>{{end}}</div></div>
+{{else if not $d.Next}}<p class="end">{{t "end"}}</p>{{end}}
 {{if eq $d.Tab "near"}}<p class="hint">{{t "near_rule"}}</p>{{end}}
 {{end}}

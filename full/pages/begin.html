@@ -1,0 +1,18 @@
+{{define "head"}}<link rel="stylesheet" href="{{asset "start.css"}}">{{end}}
+{{define "title"}}{{.Data.Book.Name.Plain}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<header class="opening small-cover">{{template "cover" $d.Book.Cover}}<div><p class="quiet"><a href="/start">{{t "other_book"}}</a></p>
+<h1>{{$d.Book.Name.HTML}}</h1>
+{{with $d.Needs}}<p class="quiet">{{t "builds_on"}} {{range $i, $b := .}}{{if $i}}, {{end}}<a href="/start/{{.Ref.Key}}">{{.Name.HTML}}</a>{{end}}. {{t "builds_on_text"}}</p>{{end}}</div></header>
+{{template "problem" .}}
+<form method="post" action="/start/{{$d.Book.Ref.Key}}">
+{{if $d.Ask}}<fieldset class="area where"><legend><h2>{{t "where_begin"}}</h2></legend>
+<p class="quiet">{{t "where_begin_text"}}</p>
+{{range $d.Chapters}}{{if .All}}<label class="check"><input type="checkbox" name="can" value="{{.Number}}"{{if $d.Ticked .}} checked{{end}}{{if .Known}} disabled{{end}}><span><b>{{.Number}} {{.Name.HTML}}</b> <span class="quiet">{{range $i, $c := .Terms}}{{if $i}}, {{end}}{{.HTML}}{{end}}{{if .More}}, …{{end}}</span></span></label>
+{{end}}{{end}}</fieldset>{{end}}
+{{with $d.Goals}}<fieldset class="area often"><legend><h2>{{t "how_often"}}</h2></legend>
+<p class="quiet">{{t "how_often_text"}}</p>
+<div>{{range .}}<label><input type="radio" name="days" value="{{.}}"{{if eq . $d.Goal}} checked{{end}}><span>{{.}}</span></label>{{end}}</div></fieldset>{{end}}
+<p class="actions"><button class="main">{{t "begin_book"}}</button></p>
+</form>
+{{end}}
