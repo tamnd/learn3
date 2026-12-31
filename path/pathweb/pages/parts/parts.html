@@ -37,3 +37,8 @@
 <p class="quiet">{{t "count" .Done .Size}}{{with .Go}}{{if .Named}} · {{t "next_is" .Card.Heading}}{{end}}{{end}}</p></div>
 {{with .Go}}{{if .Named}}<a class="button" href="{{.URL}}" aria-label="{{t "go_to" .Card.Heading}}">{{t "go"}}</a>{{end}}{{end}}</li>
 {{end}}</ul></section>{{end}}
+
+{{define "of"}}<ul class="rows">
+{{range .Others}}<li><a class="thing" href="{{.URL}}"><b>{{.Title}}</b> <span class="quiet">{{t "steps" .Size}}</span>{{with .Why}}<span class="start">{{.}}</span>{{end}}</a></li>
+{{end}}</ul>
+{{with .Next}}<nav class="older"><a href="{{.}}">{{t "older"}}</a></nav>{{end}}{{end}}

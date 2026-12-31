@@ -1,6 +1,7 @@
 {{define "title"}}{{.Data.Name}} (@{{.Data.Handle}}){{end}}
-{{define "head"}}{{with .Data.Feed}}<link rel="alternate" type="application/atom+xml" href="{{.}}">{{end}}{{end}}
+{{define "head"}}<link rel="stylesheet" href="{{asset "person.css"}}">{{with .Data.Feed}}<link rel="alternate" type="application/atom+xml" href="{{.}}">{{end}}{{end}}
 {{define "main"}}{{$p := .Data}}
+<section class="area profile">
 <header class="who">
 {{template "avatar" $p.Person}}
 <div class="names"><h1>{{$p.Name}}</h1>
@@ -29,5 +30,8 @@
 {{if $p.Blocked}}<p class="hint">{{t "blocked_hint"}}</p>{{end}}
 {{with $p.HTML}}<div class="text">{{doc .}}</div>{{end}}
 <p class="quiet facts"><span>{{t "since" (date $p.Since)}}</span>{{if and $p.Lists (not $p.Blocked)}} <a href="/people/{{$p.Handle}}/lists">{{t "lists_of"}}</a>{{end}}</p>
-{{$p.More}}
+{{$p.Parts.Numbers}}
+</section>
+{{$p.Parts.Main}}
 {{end}}
+{{define "side"}}{{.Data.Parts.Side}}{{end}}

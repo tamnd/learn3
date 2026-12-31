@@ -323,7 +323,11 @@ func (p *page) sees(texts ...string) *page {
 	p.t.Helper()
 	for _, want := range texts {
 		end := time.Now().Add(10 * time.Second)
-		for !strings.Contains(p.text(), want) {
+		for {
+			// A text can be in two boxes of the page, as a number and its name.
+			if text := p.text(); strings.Contains(text, want) || strings.Contains(strings.Join(strings.Fields(text), " "), want) {
+				break
+			}
 			if time.Now().After(end) {
 				p.t.Fatalf("%s does not show %q:\n%s", p.address(), want, p.text())
 			}

@@ -90,7 +90,13 @@ func (s *Service) Active(ctx context.Context, v access.Viewer) ([]Path, error) {
 // Public returns the paths that everybody can read, without their steps. Before is zero for the first part. With by, only the paths of one person are there.
 func (s *Service) Public(ctx context.Context, v access.Viewer, by, before id.ID) (List, error) {
 	l, hidden := List{Paths: []Path{}}, []id.ID{}
-	if v.SignedIn() {
+	switch {
+	case !v.SignedIn() || by == v.User:
+	case by != 0: // a mute hides a person in the lists, and not on their own page
+		if away, err := s.opt.People.Blocks(ctx, v.User, by); err != nil || away {
+			return l, err
+		}
+	default:
 		list, err := s.opt.People.Hidden(ctx, v.User)
 		if err != nil {
 			return l, err

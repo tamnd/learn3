@@ -28,6 +28,7 @@
 {{range $d.Learned}}{{template "learned" .}}
 {{end}}</ul>
 </section>{{end}}
+{{$d.Readers}}
 {{end}}
 {{define "side"}}{{.Data.Next}}
 <section class="nearest colours" aria-labelledby="colours"><h2 id="colours">{{t "colours_say"}}</h2>

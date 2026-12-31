@@ -54,6 +54,9 @@ type Options struct {
 
 	// Books is the address of the page with all books, as "/library".
 	Books string
+
+	// Alone says that the site has one person. Then nobody has to choose who can see the shelf.
+	Alone bool
 }
 
 // Ready says how much a person knows of the concepts that a thing needs.
@@ -102,6 +105,7 @@ func (a *Web) Name() string { return "want.web" }
 func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /learn", a.shelf, httpx.Member())
 	m.Page("POST /learn", a.do, httpx.Member())
+	m.Page("POST /learn/readers", a.show, httpx.Member())
 	m.Page("GET /learn/add", a.add, httpx.Member())
 	m.Page("POST /learn/add", a.write, httpx.Member())
 	m.Page("GET /learn/learned", a.learned, httpx.Member())
@@ -133,6 +137,7 @@ type shelfData struct {
 	Learned               []learned
 	Books                 int // that the person learned
 	Library               string
+	Readers               template.HTML
 }
 
 // part calls a function of another feature that can be absent.
@@ -171,6 +176,9 @@ func (a *Web) shelf(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	d.Books = len(had)
+	if d.Readers, err = a.Readers(r, page); err != nil {
+		return err
+	}
 	if d.Learned, err = a.covers(r, had[:min(books, len(had))]); err != nil {
 		return err
 	}
@@ -247,6 +255,33 @@ func (a *Web) learned(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return a.web.Show(w, r, "learned", list)
+}
+
+// Readers returns the button with which the viewer chooses who can see their shelf. After it, the person comes back to an address of the site. It is empty on a site of one person.
+func (a *Web) Readers(r *http.Request, back string) (template.HTML, error) {
+	if a.opt.Alone {
+		return "", nil
+	}
+	who, err := a.s.Readers(r.Context(), viewer(r))
+	if err != nil {
+		return "", err
+	}
+	return a.web.Part(r, "readers", struct {
+		Who  want.Readers
+		Back string
+	}{who, back})
+}
+
+func (a *Web) show(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	if err := a.s.Show(r.Context(), viewer(r), want.Readers(f.Get("who"))); err != nil {
+		return err
+	}
+	http.Redirect(w, r, ui.Local(f.Get("back"), page), http.StatusSeeOther)
+	return nil
 }
 
 // do changes the list with one button. Its value is an action and what it is for, as "first:" and an id, or "add:" and a reference.

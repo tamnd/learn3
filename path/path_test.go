@@ -35,7 +35,10 @@ var (
 	forest = ref.Ref{Kind: ref.Concept, Key: "math/forest"} // it does not exist
 )
 
-type people struct{ blocked bool }
+type people struct {
+	blocked bool
+	hidden  []id.ID
+}
 
 func (p *people) People(_ context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
 	out := map[id.ID]access.Person{}
@@ -51,7 +54,7 @@ func (p *people) Hidden(_ context.Context, v id.ID) ([]id.ID, error) {
 	if p.blocked {
 		return []id.ID{3 - v}, nil
 	}
-	return nil, nil
+	return p.hidden, nil
 }
 func (p *people) Blocks(context.Context, id.ID, id.ID) (bool, error) { return p.blocked, nil }
 
@@ -357,6 +360,20 @@ func TestLists(t *testing.T) {
 		if len(mine) != PageSize+2 || mine[0].ID != all[3].ID || mine[len(mine)-1].ID != all[4].ID {
 			t.Errorf("the order of the own paths is not right: first %v, last %v", mine[0], mine[len(mine)-1])
 		}
+		// The page of a person has their paths, also for a person who muted them.
+		w.make(lan, "Of Lan", Step{Ref: rows})
+		theirs := func(want int) {
+			t.Helper()
+			if list, err := w.Public(w.ctx, lan, kim.User, second.Paths[0].ID); err != nil || len(list.Paths) != want {
+				t.Errorf("the person has %d paths before the last part, want %d, %v", len(list.Paths), want, err)
+			}
+		}
+		theirs(1)
+		w.people.hidden = []id.ID{kim.User}
+		theirs(1)
+		w.people.blocked = true
+		theirs(0)
+		w.people.blocked, w.people.hidden = false, nil
 		if list, err := w.Active(w.ctx, kim); err != nil || len(list) != PageSize+1 {
 			t.Errorf("there are %d active paths, %v", len(list), err)
 		}

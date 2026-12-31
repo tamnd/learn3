@@ -54,7 +54,7 @@ func TestArticles(t *testing.T) {
 		visitor.Open("/articles?about=concept:math/line").Is(200).Sees("All about lines.")
 		visitor.Open("/articles?about=concept:math/nothing").Is(404)
 		visitor.Open("/articles?about=line").Is(404)
-		visitor.Open("/@lan").Sees("Posts", "Articles", "All about lines.")
+		visitor.Open("/@lan").Sees("All about lines.").Misses("Posts")
 		visitor.Open("/@lan?show=posts").Sees("There is nothing here yet.").Misses("All about lines.")
 		visitor.Open("/tags/lines").Sees("All about lines.")
 		visitor.Open("/articles?about=concept:math/line").Click("To the concept").Sees("Articles", "All about lines.")

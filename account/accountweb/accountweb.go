@@ -23,8 +23,15 @@ import (
 	"github.com/tamnd/learn3/ui"
 )
 
-//go:embed pages words
+//go:embed assets pages words
 var files embed.FS
+
+// Parts has HTML for the page of a person. Each part can be empty.
+type Parts struct {
+	Numbers template.HTML // below the name
+	Main    template.HTML // below the first area
+	Side    template.HTML
+}
 
 // Options has what the pages need from the app.
 type Options struct {
@@ -49,8 +56,8 @@ type Options struct {
 	// Report says that the site has the page /report for a person, and /moderation/closed for a person whose account a moderator closed, as moderateweb does.
 	Report bool
 
-	// More returns HTML for the end of the page of a person, as the posts of the person. The address of the page can have parameters for it.
-	More func(r *http.Request, person id.ID) (template.HTML, error)
+	// Person returns what other features have for the page of a person, as the posts of the person. The address of the page can have parameters for it.
+	Person func(r *http.Request, person access.Person) (Parts, error)
 
 	// Single is for a site of one person without a sign-in, see accountapi.Options.Single. Then there are only the profile and the API tokens in the settings, and no pages for a password, for invites or for other people.
 	Single bool
@@ -248,7 +255,7 @@ type personData struct {
 	Lists  bool
 	Report bool
 	Feed   string // the address of the feed
-	More   template.HTML
+	Parts  Parts
 
 	Message string // the address of the form for a message to the person, or empty
 }
@@ -276,8 +283,8 @@ func (a *Web) person(w http.ResponseWriter, r *http.Request) error {
 	if a.opt.Message != "" && !p.Me && !p.Blocked && me(r) != 0 {
 		d.Message = a.opt.Message + url.QueryEscape(p.Handle)
 	}
-	if a.opt.More != nil && !p.Blocked {
-		if d.More, err = a.opt.More(r, p.ID); err != nil {
+	if a.opt.Person != nil && !p.Blocked {
+		if d.Parts, err = a.opt.Person(r, p.Person); err != nil {
 			return err
 		}
 	}

@@ -110,6 +110,17 @@ sun = "S"
 near_step = "About {0}, in {1}"
 near_need = "About {0}, which your next step in {1} needs"
 near_wrong = "About {0}, which was wrong in an exercise or on a card"
+understood = "Understood"
+shelf = "Shelf"
+paths = "Paths"
+learns_now = "Learns now"
+books_learned = "Learned"
+no_books = "There are no books here yet. A book comes here when you read its first section."
+numbers_shut = "Only you see the books and the sections. You can change this on the tab Shelf."
+sections_of = "{0} of {1} sections"
+both_learn = "You both learn"
+both_read = "{0} read {1} of {2} sections, and you read {3}."
+to_shelf = "All books"
 
 [takes]
 one = "{0} minute."
@@ -158,3 +169,15 @@ other = "All {0} concepts"
 [books]
 one = "{0} book"
 other = "{0} books"
+
+[learned_books]
+one = "book learned"
+other = "books learned"
+
+[read_sections]
+one = "section read"
+other = "sections read"
+
+[own_sentences]
+one = "sentence"
+other = "sentences"

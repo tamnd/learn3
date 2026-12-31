@@ -110,6 +110,17 @@ sun = "CN"
 near_step = "Về {0}, trong {1}"
 near_need = "Về {0}, mà bước tiếp theo của bạn trong {1} cần đến"
 near_wrong = "Về {0}, mà bạn đã sai trong một bài tập hoặc một thẻ nhớ"
+understood = "Đã hiểu"
+shelf = "Kệ sách"
+paths = "Lộ trình"
+learns_now = "Đang học"
+books_learned = "Đã học xong"
+no_books = "Chưa có sách nào ở đây. Một cuốn sách xuất hiện khi bạn đọc mục đầu tiên của nó."
+numbers_shut = "Chỉ bạn thấy số sách và số mục. Bạn có thể đổi điều này ở thẻ Kệ sách."
+sections_of = "{0} trên {1} mục"
+both_learn = "Hai bạn cùng học"
+both_read = "{0} đã đọc {1} trên {2} mục, còn bạn đã đọc {3} mục."
+to_shelf = "Tất cả sách"
 
 [errors]
 "there is no such exercise" = "không có bài tập này"
@@ -155,3 +166,12 @@ other = "Tất cả {0} khái niệm"
 
 [books]
 other = "{0} cuốn"
+
+[learned_books]
+other = "cuốn đã học xong"
+
+[read_sections]
+other = "mục đã đọc"
+
+[own_sentences]
+other = "câu"

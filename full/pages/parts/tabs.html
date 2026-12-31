@@ -1,5 +1,5 @@
-{{define "tabs"}}{{$here := .Here}}<nav class="tabs" aria-label="{{t "texts"}}"><ul>
-{{range .Keys}}<li><a href="?show={{.}}"{{if eq . $here}} aria-current="page"{{end}}>{{if eq . "posts"}}{{t "posts"}}{{else if eq . "articles"}}{{t "articles"}}{{else}}{{t "questions"}}{{end}}</a></li>
+{{define "tabs"}}{{$here := .Here}}<nav class="tabs{{if .Parts}} parts{{end}}" aria-label="{{t "texts"}}"><ul>
+{{range .Keys}}<li><a href="?show={{.}}"{{if eq . $here}} aria-current="page"{{end}}>{{if eq . "posts"}}{{t "posts"}}{{else if eq . "articles"}}{{t "articles"}}{{else if eq . "questions"}}{{t "questions"}}{{else if eq . "understood"}}{{t "understood"}}{{else if eq . "shelf"}}{{t "shelf"}}{{else}}{{t "paths"}}{{end}}</a></li>
 {{end}}</ul></nav>
 {{if .List}}{{.List}}{{else}}<p class="end">{{t "nothing_here"}}</p>{{end}}{{end}}
 

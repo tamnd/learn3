@@ -11,3 +11,11 @@
 {{define "lines"}}<li><form method="post" action="/learn"><input type="hidden" name="back" value="{{.Back}}">{{if and (not .Learned.IsZero) (not .Again)}}<button name="do" value="again:{{.Thing}}">{{icon "learn"}}{{t "again"}}</button><button name="do" value="forget:{{.Thing}}">{{icon "close"}}{{t "forget"}}</button>{{else if not .End}}<button name="do" value="learned:{{.Thing}}">{{icon "check"}}{{t "i_learned"}}</button>{{end}}</form></li>{{end}}
 
 {{define "learned"}}<li><a class="book-of" href="{{.Card.URL}}">{{template "cover" .Cover}} <span class="quiet">{{month .At}}</span></a></li>{{end}}
+
+{{define "readers"}}{{$who := .Who}}{{template "sheet"}}<form class="shown" method="post" action="/learn/readers"><input type="hidden" name="back" value="{{.Back}}">
+<p class="hint">{{if eq $who "everybody"}}{{t "seen_by_all"}}{{else if eq $who "followers"}}{{t "seen_by_followers"}}{{else}}{{t "seen_by_me"}}{{end}}</p>
+<details class="menu"><summary class="button">{{t "change"}}</summary><ul>
+<li><button name="who" value="me"{{if eq $who "me"}} aria-current="true"{{end}}>{{t "to_me"}}</button></li>
+<li><button name="who" value="followers"{{if eq $who "followers"}} aria-current="true"{{end}}>{{t "to_followers"}}</button></li>
+<li><button name="who" value="everybody"{{if eq $who "everybody"}} aria-current="true"{{end}}>{{t "to_everybody"}}</button></li>
+</ul></details></form>{{end}}

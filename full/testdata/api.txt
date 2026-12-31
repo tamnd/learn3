@@ -258,6 +258,8 @@ GET /groups/{id}/roles takes path id: string
 GET /groups/{id}/roles token groups:read
 GET /learned gives 200 List_want_Learned
 GET /learned token study:read
+GET /learned/readers gives 200 wantapi_shown
+GET /learned/readers token study:read
 GET /lists gives 200 List_list_List
 GET /lists takes query which: string
 GET /lists token lists:read
@@ -1062,6 +1064,9 @@ PUT /groups/{id}/rights gives 204 nothing
 PUT /groups/{id}/rights takes body rights: integer
 PUT /groups/{id}/rights takes path id: string
 PUT /groups/{id}/rights token groups:write
+PUT /learned/readers gives 204 nothing
+PUT /learned/readers takes body who: string
+PUT /learned/readers token study:write
 PUT /lists/{id}/follow gives 204 nothing
 PUT /lists/{id}/follow takes path id: string
 PUT /lists/{id}/follow token lists:write
@@ -1906,3 +1911,4 @@ want_Item.title: string
 want_Learned.again: boolean
 want_Learned.at: date-time, always
 want_Learned.object: string, always
+wantapi_shown.who: string, always

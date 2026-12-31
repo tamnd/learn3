@@ -235,6 +235,12 @@ func TestTell(t *testing.T) {
 	kim.open("/math/L1/01-lines/02-two-lines").touch("Mark as read").sees("Chapter 1 is finished").follow("Tell your followers").sees("Chapter 1, Lines").check().press("Post")
 	lan.open("/feed/all").sees("A line is an equation.", "finished a chapter").check().touch("Well done")
 	kim.open("/feed").check()
+
+	// The page of a person has the books only after the person said so.
+	lan.open("/math/L1/01-lines/01-equations").touch("Mark as read")
+	lan.open("/@kim").sees("1 sentence").check()
+	kim.open("/@kim?show=shelf").sees("Only you see", "2 of 2 sections").check().touch("Change").press("Everybody").sees("Everybody sees the books")
+	lan.open("/@kim").sees("2 sections read", "You both learn").check().follow("Shelf").sees("Learns now").check()
 }
 
 func TestPublish(t *testing.T) {

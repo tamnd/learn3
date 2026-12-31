@@ -1,0 +1,10 @@
+/* The page of a person. */
+.profile + .tabs.parts { margin-top: 1rem; }
+.profile > .facts { margin-bottom: 0; }
+.counts { display: flex; gap: .75rem 2rem; margin: 1.25rem 0 0; padding: 0; list-style: none; color: var(--ink-2); font-size: .875rem; line-height: 1.35; }
+.counts b { display: block; color: var(--ink); font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+.counts + .hint { margin: .75rem 0 0; }
+.few { display: grid; grid: auto / repeat(3, 1fr); gap: .75rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.both { margin: .75rem 0 0; padding: 0; list-style: none; }
+.both p { margin: .25rem 0 0; }
+.both li + li { margin-top: .75rem; }

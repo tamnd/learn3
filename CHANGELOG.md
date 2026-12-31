@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The feed has a new form, and two new kinds of posts. You can tell what you understood in a section, with its cover, and that you finished a chapter or a book, with a square for each section. The form offers the sections that you read today. A sentence about a section that you read later stays closed until you open it.
 - Questions and articles are in the feed and in "Near your study", between the posts. A question shows what the person tried. When nobody whom you follow wrote something, the feed shows people who write in public about your books. `discuss.Service.Newest`, and the options `Others` and `Meet` of `postweb`, are new.
 - Below a post is a heart for "Well done", which is one touch. A post about a section has the button "To learn".
+- The page of a person is new. It shows how many books they learned, how many sections they read and how many sentences they shared, and has the tabs Understood, Shelf, Posts, Articles and Paths. A tab is there only when it has something. At the side are the learned books, and the books that you both read, with how far each of you is.
+- You choose who can see your books: only you, your followers or everybody. Before you choose, only you see them. `GET` and `PUT /api/v1/learned/readers`, `want.Service.Shelf`, and the option `Person` of `accountweb` in place of `More` are new.
 
 ## 0.8.0 (2026-12-31)
 

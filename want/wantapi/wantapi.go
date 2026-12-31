@@ -38,6 +38,8 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[httpx.None, httpx.List[want.Learned]]("GET /api/v1/learned", a.learned, read, httpx.Summary("The books that you learned, the last one first"))
 	m.JSON[book, httpx.None]("POST /api/v1/learned", a.learn, write, httpx.Summary("Say that you learned a book, or that you learn it again"))
 	m.JSON[gone, httpx.None]("DELETE /api/v1/learned", a.forget, write, httpx.Summary("Take back that you learned a book"))
+	m.JSON[httpx.None, shown]("GET /api/v1/learned/readers", a.shown, read, httpx.Summary("Who can see the books that you learned and that you read now: \"me\", \"followers\" or \"everybody\""))
+	m.JSON[shown, httpx.None]("PUT /api/v1/learned/readers", a.show, write, httpx.Summary("Choose who can see them"))
 }
 
 type one struct {
@@ -92,4 +94,17 @@ func (a *API) learn(ctx context.Context, r book) (httpx.None, error) {
 
 func (a *API) forget(ctx context.Context, r gone) (httpx.None, error) {
 	return httpx.None{}, a.s.Forget(ctx, access.From(ctx), r.Object)
+}
+
+type shown struct {
+	Who want.Readers `json:"who"`
+}
+
+func (a *API) shown(ctx context.Context, _ httpx.None) (out shown, err error) {
+	out.Who, err = a.s.Readers(ctx, access.From(ctx))
+	return out, err
+}
+
+func (a *API) show(ctx context.Context, r shown) (httpx.None, error) {
+	return httpx.None{}, a.s.Show(ctx, access.From(ctx), r.Who)
 }

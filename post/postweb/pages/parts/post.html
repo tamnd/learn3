@@ -80,7 +80,7 @@
 {{range .Posts}}{{if .Seen}}<li class="seen">{{t "seen"}}</li>
 {{end}}<li>{{with .Why}}<p class="why">{{.}}</p>{{end}}{{if .Other}}{{.Other}}{{else}}{{template "post" .}}{{end}}</li>
 {{end}}</ol>{{end}}
-{{template "older" .Next}}{{end}}
+{{if and .Next .Show}}<nav class="older"><a href="?show={{.Show}}&amp;before={{.Next}}">{{t "older"}}</a></nav>{{else}}{{template "older" .Next}}{{end}}{{end}}
 
 {{define "form"}}{{$d := .Data.Form}}{{template "sheet"}}
 <form class="compose" method="post" action="{{if $d.Edit}}/posts/{{$d.Edit.ID}}/edit{{else}}/posts{{end}}"{{if $d.Attach}} enctype="multipart/form-data"{{end}}>

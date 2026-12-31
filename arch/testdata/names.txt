@@ -88,10 +88,14 @@ account/accountweb: type Options.Feed bool
 account/accountweb: type Options.Home string
 account/accountweb: type Options.Lists bool
 account/accountweb: type Options.Message string
-account/accountweb: type Options.More (r *http.Request, person id.ID) (template.HTML, error)
+account/accountweb: type Options.Person (r *http.Request, person access.Person) (Parts, error)
 account/accountweb: type Options.Report bool
 account/accountweb: type Options.Scopes () []string
 account/accountweb: type Options.Single bool
+account/accountweb: type Parts struct
+account/accountweb: type Parts.Main template.HTML
+account/accountweb: type Parts.Numbers template.HTML
+account/accountweb: type Parts.Side template.HTML
 account/accountweb: type Web struct
 account: const Asked Side
 account: const Blocked Side
@@ -3159,6 +3163,7 @@ path/pathapi: type API struct
 path/pathweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
 path/pathweb: func (a *Web) Learning(r *http.Request) (template.HTML, error)
 path/pathweb: func (a *Web) Name() string
+path/pathweb: func (a *Web) Of(r *http.Request, person id.ID) (template.HTML, error)
 path/pathweb: func (a *Web) Routes(m *httpx.Mux)
 path/pathweb: func New(s *path.Service, u *ui.UI, opt Options) (*Web, error)
 path/pathweb: type Options struct
@@ -3318,9 +3323,10 @@ post/postweb: func (a *Web) By(r *http.Request, people []id.ID) (template.HTML, 
 post/postweb: func (a *Web) Found(r *http.Request, find post.Find) (template.HTML, error)
 post/postweb: func (a *Web) Inspect(r *http.Request, object ref.Ref) (template.HTML, error)
 post/postweb: func (a *Web) Name() string
-post/postweb: func (a *Web) Of(r *http.Request, person id.ID) (template.HTML, error)
+post/postweb: func (a *Web) Others(r *http.Request, person id.ID) (template.HTML, error)
 post/postweb: func (a *Web) Places(r *http.Request, cards []ref.Card) (map[ref.Ref]template.HTML, error)
 post/postweb: func (a *Web) Routes(m *httpx.Mux)
+post/postweb: func (a *Web) Sentences(r *http.Request, person id.ID) (template.HTML, error)
 post/postweb: func (d Read) URL() string
 post/postweb: func New(s *post.Service, u *ui.UI, opt Options) (*Web, error)
 post/postweb: func NewsURL(channel id.ID) string
@@ -3378,6 +3384,7 @@ post: func (s *Service) About(ctx context.Context, v access.Viewer, about ref.Re
 post: func (s *Service) By(ctx context.Context, v access.Viewer, people []id.ID, before id.ID) (Page, error)
 post: func (s *Service) Channel(ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
 post: func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
+post: func (s *Service) Count(ctx context.Context, v access.Viewer, person id.ID) (n int, err error)
 post: func (s *Service) Create(ctx context.Context, v access.Viewer, n Draft) (Post, error)
 post: func (s *Service) Delete(ctx context.Context, v access.Viewer, post id.ID) error
 post: func (s *Service) Done(ctx context.Context, v access.Viewer, thing ref.Ref) (*Facts, error)
@@ -3396,12 +3403,14 @@ post: func (s *Service) Migrations() fs.FS
 post: func (s *Service) Name() string
 post: func (s *Service) News(ctx context.Context, v access.Viewer, channel, before id.ID) (Channel, Page, error)
 post: func (s *Service) Of(ctx context.Context, v access.Viewer, person, before id.ID) (Page, error)
+post: func (s *Service) Others(ctx context.Context, v access.Viewer, person, before id.ID) (Page, error)
 post: func (s *Service) Picture(ctx context.Context, v access.Viewer, post id.ID, n int, large bool) (*blob.Content, error)
 post: func (s *Service) Pictures() *blob.Pictures
 post: func (s *Service) Preview(ctx context.Context, view doc.View, text string) (string, error)
 post: func (s *Service) Public(ctx context.Context, v access.Viewer, before id.ID) (Page, error)
 post: func (s *Service) Remove(tx *db.Tx, object ref.Ref) error
 post: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+post: func (s *Service) Sentences(ctx context.Context, v access.Viewer, person, before id.ID) (Page, error)
 post: func (s *Service) Shift(tx *db.Tx, channel id.ID, to access.Audience) error
 post: func (s *Service) Subscribe(b *event.Bus)
 post: func (s *Service) Talk(ctx context.Context, v access.Viewer, post, from id.ID) (t Talk, err error)
@@ -4395,12 +4404,14 @@ want/wantapi: type API struct
 want/wantweb: func (a *Web) Button(r *http.Request, thing ref.Ref, begun, end bool) (h, more template.HTML, err error)
 want/wantweb: func (a *Web) Learned(r *http.Request) (map[ref.Ref]bool, error)
 want/wantweb: func (a *Web) Name() string
+want/wantweb: func (a *Web) Readers(r *http.Request, back string) (template.HTML, error)
 want/wantweb: func (a *Web) Routes(m *httpx.Mux)
 want/wantweb: func (a *Web) Wants(r *http.Request, things []ui.Thing) (map[ref.Ref]template.HTML, error)
 want/wantweb: func (d Ready) Is() bool
 want/wantweb: func (d Ready) Near() bool
 want/wantweb: func New(s *want.Service, u *ui.UI, opt Options) (*Web, error)
 want/wantweb: type Options struct
+want/wantweb: type Options.Alone bool
 want/wantweb: type Options.Books string
 want/wantweb: type Options.Cards ref.Lookup
 want/wantweb: type Options.Covers (r *http.Request, things []ref.Ref) (map[ref.Ref]ui.Cover, error)
@@ -4414,23 +4425,29 @@ want/wantweb: type Ready.After ref.Card
 want/wantweb: type Ready.All int
 want/wantweb: type Ready.Known int
 want/wantweb: type Web struct
+want: const Everybody Readers
+want: const Followers Readers
 want: const MaxAddress
 want: const MaxItems
 want: const MaxLearned
 want: const MaxTitle
+want: const Me Readers
 want: func (s *Service) Add(ctx context.Context, v access.Viewer, d Draft) (i Item, err error)
 want: func (s *Service) Again(ctx context.Context, v access.Viewer, book ref.Ref) error
 want: func (s *Service) Erase(tx *db.Tx, person id.ID) error
 want: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
 want: func (s *Service) Forget(ctx context.Context, v access.Viewer, book ref.Ref) error
 want: func (s *Service) Learn(ctx context.Context, v access.Viewer, book ref.Ref) error
-want: func (s *Service) Learned(ctx context.Context, v access.Viewer) (list []Learned, err error)
+want: func (s *Service) Learned(ctx context.Context, v access.Viewer) ([]Learned, error)
 want: func (s *Service) List(ctx context.Context, v access.Viewer) (list []Item, err error)
 want: func (s *Service) Migrations() fs.FS
 want: func (s *Service) Move(ctx context.Context, v access.Viewer, item id.ID, first bool) error
 want: func (s *Service) Name() string
 want: func (s *Service) Of(ctx context.Context, v access.Viewer, thing ref.Ref) (out Standing, err error)
+want: func (s *Service) Readers(ctx context.Context, v access.Viewer) (Readers, error)
 want: func (s *Service) Remove(ctx context.Context, v access.Viewer, item id.ID) error
+want: func (s *Service) Shelf(ctx context.Context, v access.Viewer, person id.ID) (list []Learned, open bool, err error)
+want: func (s *Service) Show(ctx context.Context, v access.Viewer, to Readers) error
 want: func (s *Service) Subscribe(b *event.Bus)
 want: func New(d *db.DB, opt Options) (*Service, error)
 want: type Draft struct
@@ -4456,6 +4473,7 @@ want: type Options.Kinds []ref.Kind
 want: type Options.Names (ctx context.Context, things ...ref.Ref) (map[ref.Ref]ref.Ref, error)
 want: type Options.Now () time.Time
 want: type Options.Pace *pace.Limiter
+want: type Readers string
 want: type Service struct
 want: type Standing struct
 want: type Standing.Again bool

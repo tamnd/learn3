@@ -1,6 +1,6 @@
 // Package want has what a person wants to learn, in their own order, and the books that they learned.
 //
-// A thing on the list is a reference, as a book, a section or a concept, or it has a title in the words of the person and perhaps an address of the web. The package does not know what a book is: a program says which kinds of things the list takes, and which things leave the list after an event. Nobody else sees the list.
+// A thing on the list is a reference, as a book, a section or a concept, or it has a title in the words of the person and perhaps an address of the web. The package does not know what a book is: a program says which kinds of things the list takes, and which things leave the list after an event. Nobody else sees the list. A person can show their shelf to others, which has the learned books and not the list.
 package want
 
 import (
@@ -178,12 +178,17 @@ func (s *Service) List(ctx context.Context, v access.Viewer) (list []Item, err e
 }
 
 // Learned returns the books that the viewer learned, the last one first.
-func (s *Service) Learned(ctx context.Context, v access.Viewer) (list []Learned, err error) {
+func (s *Service) Learned(ctx context.Context, v access.Viewer) ([]Learned, error) {
 	if !v.SignedIn() {
 		return nil, errSignIn
 	}
+	return s.had(ctx, v.User)
+}
+
+// had returns the learned books of a person. The caller asks who may see them.
+func (s *Service) had(ctx context.Context, person id.ID) (list []Learned, err error) {
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
-		list, err = tx.All[Learned]("SELECT object, at, again FROM want_learned WHERE person = ? ORDER BY at DESC, object", v.User)
+		list, err = tx.All[Learned]("SELECT object, at, again FROM want_learned WHERE person = ? ORDER BY at DESC, object", person)
 		return err
 	})
 	if err != nil {
@@ -473,6 +478,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	var out struct {
 		Want    []Item    `json:"want"`
 		Learned []Learned `json:"learned"`
+		Shelf   Readers   `json:"shelf"` // who can see the learned books
 	}
 	v := access.Viewer{User: person}
 	var err error
@@ -482,12 +488,15 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	if out.Learned, err = s.Learned(ctx, v); err != nil {
 		return err
 	}
+	if out.Shelf, err = s.Readers(ctx, v); err != nil {
+		return err
+	}
 	return f.JSON("want.json", out)
 }
 
 // Erase deletes everything about a person.
 func (s *Service) Erase(tx *db.Tx, person id.ID) error {
-	for _, table := range []string{items, learned} {
+	for _, table := range []string{items, learned, "want_shelf"} {
 		if _, err := tx.Exec("DELETE FROM "+table+" WHERE person = ?", person); err != nil {
 			return err
 		}

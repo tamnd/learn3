@@ -618,3 +618,45 @@ func TestCardTitle(t *testing.T) {
 		w.same(c.URL, "/posts/"+long.ID.String())
 	})
 }
+
+// The page of a person has what they understood and the other posts in two lists.
+func TestSentences(t *testing.T) {
+	each(t, func(w *world) {
+		w.follows[lan] = []id.ID{kim}
+		rank := ref.Ref{Kind: ref.Section, Key: "math/L1/rank"}
+		w.add(kim, Draft{Text: "s1", Kind: Understood, About: rank})
+		second := w.add(kim, Draft{Text: "s2", Kind: Understood, About: rank, Audience: Followers})
+		w.add(kim, Draft{Text: "p1"})
+		w.add(kim, Draft{Text: "a reply", ReplyTo: second.ID})
+		w.add(minh, Draft{Text: "m1", Kind: Understood, About: rank})
+		see := func(v access.Viewer, sentences, others string, n int) {
+			w.t.Helper()
+			p, err := w.Sentences(w.ctx, v, kim, 0)
+			w.ok(err)
+			w.same(texts(p.Posts), sentences)
+			p, err = w.Others(w.ctx, v, kim, 0)
+			w.ok(err)
+			w.same(texts(p.Posts), others)
+			if got, err := w.Count(w.ctx, v, kim); err != nil || got != n {
+				w.t.Fatalf("there are %d sentences, want %d, %v", got, n, err)
+			}
+		}
+		see(access.Viewer{}, "s1", "p1", 1)
+		see(w.as(lan), "s2,s1", "p1", 2)
+		see(w.as(kim), "s2,s1", "p1", 2)
+		w.muted[lan] = []id.ID{kim}
+		see(w.as(lan), "s2,s1", "p1", 2)
+		w.blocked[kim] = []id.ID{thu}
+		see(w.as(thu), "", "", 0)
+		w.ok(w.Delete(w.ctx, w.as(kim), second.ID))
+		see(w.as(lan), "s1", "p1", 1)
+		for range pageSize {
+			w.add(kim, Draft{Text: "x", Kind: Understood, About: rank})
+		}
+		p, err := w.Sentences(w.ctx, w.as(minh), kim, 0)
+		w.ok(err)
+		p, err = w.Sentences(w.ctx, w.as(minh), kim, p.Next)
+		w.ok(err)
+		w.same(texts(p.Posts), "s1")
+	})
+}
