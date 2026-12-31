@@ -121,6 +121,9 @@ type Link struct {
 	// Count returns the number of new things behind the entry. The shell asks for it on each page that a signed-in person opens. The entry has a red point when it is not 0, and a screen reader says the number.
 	Count func(r *http.Request) (int, error)
 
+	// Key opens the entry from the keyboard. It is one key, as "n", or two keys one after the other, as "g t". An entry with a group gives its key to the group.
+	Key string
+
 	// Live is the kind of the live signal that says that the number can be another one, as "notify". Then an open page asks for the number again.
 	Live string
 }
@@ -552,6 +555,7 @@ type NavItem struct {
 	Rest            bool // on a phone, the entry is in the menu of the person
 	Count           int  // the new things behind it
 	Live            string
+	Key             string // the keys that open it, with a space between two of them
 }
 
 // Choice is a language with its own name.
@@ -680,7 +684,7 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 		path = d.PartOf()
 	}
 	for _, n := range u.nav {
-		item := NavItem{URL: n.URL, Text: n.words[lang].must(n.Word), Icon: n.Icon, Top: n.Top, Here: here(path, n.URL) || slices.ContainsFunc(n.Also, func(also string) bool { return here(path, also) })}
+		item := NavItem{URL: n.URL, Text: n.words[lang].must(n.Word), Icon: n.Icon, Key: n.Key, Top: n.Top, Here: here(path, n.URL) || slices.ContainsFunc(n.Also, func(also string) bool { return here(path, also) })}
 		switch {
 		case (n.Member || n.Menu || n.New) && !v.Viewer.SignedIn() || n.Staff && !v.Viewer.Staff:
 		case n.New:

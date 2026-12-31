@@ -27,6 +27,31 @@ func TestRead(t *testing.T) {
 	p.open("/search?q=line").sees("Đường thẳng").check()
 }
 
+// The keys of the keyboard open the main pages, but not while a person writes, and a person can switch them off.
+func TestKeys(t *testing.T) {
+	t.Parallel()
+	p := newSite(t).enter(t, "kim", "Kim", account.Owner)
+	path := func(want string) {
+		t.Helper()
+		if got := run[string](p, `new Promise(done => { let n = 0; const wait = setInterval(() => (location.pathname === "`+want+`" || ++n > 60) && (clearInterval(wait), done(location.pathname)), 50) })`); got != want {
+			t.Errorf("the page is %s, not %s", got, want)
+		}
+	}
+	p.open("/today")
+	if _, err := chromedp.RunResponse(p.ctx, chromedp.KeyEvent("gn")); err != nil {
+		t.Fatal(err)
+	}
+	path("/notes")
+	p.fill("Write a note", "g t")
+	path("/notes")
+	run[int](p, `(document.activeElement.blur(), 1)`)
+	p.do(chromedp.KeyEvent("?"))
+	p.sees("Next post").check()
+	run[int](p, `(document.querySelector(".key-list input").click(), document.querySelector(".key-list button").click(), 1)`)
+	p.do(chromedp.KeyEvent("gt"))
+	path("/notes")
+}
+
 // The first page of a day says what to do now, and a person with a phone sees the button without scrolling.
 func TestToday(t *testing.T) {
 	t.Parallel()
@@ -44,6 +69,46 @@ func TestToday(t *testing.T) {
 	}
 	p.do(chromedp.EmulateViewport(1280, 900))
 	p.follow("Continue").sees("Two lines meet in one point")
+}
+
+// A person does the work of a day on a phone. They go from page to page with the links only, and type no address after the first one.
+func TestDay(t *testing.T) {
+	t.Parallel()
+	p := newSite(t).enter(t, "kim", "Kim", account.Owner)
+	p.do(chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile))
+	fits := func() {
+		t.Helper()
+		if over := run[int](p, `document.documentElement.scrollWidth - innerWidth`); over > 0 {
+			t.Errorf("%s is %d pixels wider than the phone", p.address(), over)
+		}
+	}
+
+	// The first day begins with a book, and its first section ends with a sentence and cards.
+	p.open("/").sees("What do you want to learn?").follow("Lines in the plane").sees("Where do you begin?")
+	fits()
+	p.press("Start").follow("Continue").touch("Mark as read").sees("What did you understand?")
+	p.fill("What did you understand?", "Two numbers and a constant give a line.").touch("Save").sees("Two numbers and a constant give a line.")
+	fits()
+
+	// The plan of a first day is one section. The next ones are one click away, and the last one has a statement for cards.
+	p.follow("Today").sees("Done for today").follow("Read more").touch("Mark as read").sees("What did you understand?")
+	p.follow("Today").sees("Your plan for today").follow("Continue").sees("Two lines meet in one point").touch("Mark as read").sees("What did you understand?")
+	p.fill("What did you understand?", "The determinant says when two lines meet.").touch("Save").sees("The determinant says when two lines meet.").touch("Keep it with 2 cards").touch("Make these cards").sees("You have 2 cards from this section")
+
+	// The cards and an exercise are in the plan of the day.
+	p.follow("Today").sees("Your plan for today").follow("Review").touch("Show the answer").touch("Good").touch("Show the answer").press("Good").sees("2 cards done today")
+	fits()
+	p.follow("Today").follow("Solve")
+	fits()
+	p.fill("Your solution", "It is $(1, 1)$.").press("Compare with the solution").press("Right").sees("Another one")
+	fits()
+
+	// At the end of the day the person sees what they did and what they know now.
+	p.follow("Today").sees("1 of 3 days", "New in your head")
+	p.follow("Notes").sees("Two numbers and a constant give a line.", "The determinant says when two lines meet.")
+	fits()
+	p.follow("Progress").sees("2 of 2 sections", "1 exercise")
+	fits()
 }
 
 func TestNote(t *testing.T) {

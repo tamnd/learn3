@@ -375,6 +375,32 @@ viewer.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft") view(row.previousElementSibling?.querySelector("a"));
 });
 
+// A person can go to the main pages with the keyboard. The server writes the keys in "data-press", and a person can switch them off.
+const keys = document.querySelector(".key-list");
+if (keys) {
+  const on = keys.querySelector("input");
+  on.checked = localStorage.getItem("keys") !== "off";
+  on.addEventListener("change", () => localStorage.setItem("keys", on.checked ? "on" : "off"));
+  document.querySelector(".by-key button").addEventListener("click", () => keys.showModal());
+  let first = 0;
+  document.addEventListener("keydown", (e) => {
+    if (!on.checked || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest("input, textarea, select, dialog")) return;
+    const second = first > 0 && e.timeStamp - first < 1500;
+    first = !second && e.key === "g" ? e.timeStamp : 0;
+    const to = document.querySelector(`[data-press="${CSS.escape((second ? "g " : "") + e.key)}"]`);
+    if (to) {
+      e.preventDefault();
+      to.click();
+    } else if (e.key === "j" || e.key === "k") {
+      const list = [...document.querySelectorAll("main article.entry")];
+      const post = list[Math.max(0, list.indexOf(document.activeElement.closest(".entry")) + (e.key === "j" ? 1 : -1))];
+      if (!post) return;
+      post.tabIndex = -1;
+      post.focus();
+    }
+  });
+}
+
 // The server tells an open page that something changed, and the page asks for it. All pages of the site share one stream: a page that the person can see holds it, and it tells the others. A part of a page listens to the event "live", and the kind "ready" means that it can have missed something.
 const stream = document.body.dataset.live;
 if (stream) {

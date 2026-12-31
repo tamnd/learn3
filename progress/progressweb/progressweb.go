@@ -82,7 +82,7 @@ func New(s *progress.Service, u *ui.UI, opt Options) (*Web, error) {
 	if opt.Cards == nil || opt.Volumes == nil {
 		return nil, errs.New(errs.Internal, "progressweb: the options need Cards and Volumes")
 	}
-	web, err := u.Web("progress", files, ui.Link{URL: "/progress", Word: "progress", Icon: "progress", Order: 40, Member: true})
+	web, err := u.Web("progress", files, ui.Link{URL: "/progress", Key: "g o", Word: "progress", Icon: "progress", Order: 40, Member: true})
 	if err != nil {
 		return nil, err
 	}

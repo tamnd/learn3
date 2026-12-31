@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The page Today is new. It shows one next step with the reason for it, how long it takes and a button to continue, and a short list with other steps. Under it is a plan for the day with the cards, a section and two exercises. The plan shows what you did, and it has an end. The page also shows your days of this week and the concepts that are new to you.
 - A session with cards is new. It fills the page and shows how many cards are left. The four buttons say when the card comes back. At the end you see how many cards you knew, which concepts are new to you, and the next line of your plan for today.
 - The page "Exercises" has a button that gives you an exercise for what you read. The lists on this page show the first words of each exercise. After an exercise you see which concepts are new to you or which ones to look at again, and a button gives the next one. `practiceweb.Options` has the functions `Next`, `Starts` and `Changed`, and `library.Service.Exercises` is new.
+- Keys open the main pages: `g` and then `t`, `l`, `n`, `p` or `o`. `n` begins a note, `/` opens the search, `j` and `k` go through the posts, and `?` shows all keys. A person can switch them off. `ui.Link` has the new field `Key`.
 - The first page for a person without an account is new. It shows a section to read now, what a person does here, and the first books.
 - Empty pages say what comes there, and have a button for the next thing to do.
 - The first day is new. A new person chooses a book by its cover, ticks the chapters that they can explain already, and says on how many days in a week they want to learn. Then the page Today has their first step. The page is at `/start`. `progress.Service.SayAll` is new, and a concept has the field `only_said` when only the words of the person show it.
@@ -43,6 +44,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 - On a phone, a wide formula in a line is no longer cut. The part with it moves to the side.
 - In the dark theme that follows the system, the menus have the right background.
+- A tap right after a page opens now works. Before, the browser did not see taps while the old page faded out.
+- On a phone, the bar at the bottom no longer covers the field or the button that has the focus.
 
 ## 0.7.0 (2026-12-29)
 

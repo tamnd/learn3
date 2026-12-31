@@ -38,6 +38,8 @@
 
 {{define "badge"}}{{if .}}<b class="badge"><span class="hide">{{t "new_things" .}}</span></b>{{end}}{{end}}
 
+{{define "key"}}{{if .Key}}<dt>{{.Text}}</dt><dd><kbd>{{.Key}}</kbd></dd>{{end}}{{end}}
+
 {{define "look"}}<form class="look" method="post" action="/look">
 <input type="hidden" name="back" value="{{.Path}}">
 <label>{{t "language"}} <select name="lang">{{$lang := .Lang}}{{range .Langs}}<option value="{{.Value}}" lang="{{.Value}}"{{if eq .Value $lang}} selected{{end}}>{{.Text}}</option>{{end}}</select></label>

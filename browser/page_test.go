@@ -233,6 +233,7 @@ const finder = `(() => {
 	const hit = list.find(e => label(e) === name) || list.find(e => label(e).startsWith(name))
 	document.querySelectorAll('[data-found="' + kind + '"]').forEach(e => e.removeAttribute('data-found'))
 	hit?.setAttribute('data-found', kind)
+	hit?.scrollIntoView({block: 'center'}) // not below the bar of a phone
 	return {found: !!hit, names: list.map(label)}
 })()`
 
@@ -248,11 +249,19 @@ func (p *page) fill(field, text string) *page {
 	return p
 }
 
+// goes does something that opens a new page, and waits for that page. When there is none, the test fails and does not wait for its own end.
+func (p *page) goes(action chromedp.Action[chromedp.Void]) error {
+	ctx, cancel := context.WithTimeout(p.ctx, 30*time.Second)
+	defer cancel()
+	_, err := chromedp.RunResponse(ctx, action)
+	return err
+}
+
 // press presses a button that sends a form, and waits for the next page.
 func (p *page) press(button string) *page {
 	p.t.Helper()
 	at := p.find("button", button)
-	if _, err := chromedp.RunResponse(p.ctx, chromedp.Click(at)); err != nil {
+	if err := p.goes(chromedp.Click(at)); err != nil {
 		p.t.Fatalf("press %s: %v\n%s", button, err, p.text())
 	}
 	return p
@@ -263,7 +272,7 @@ func (p *page) choose(field, value string) *page {
 	p.t.Helper()
 	at := p.find("field", field)
 	script := fmt.Sprintf(`(e => { e.value = %s; e.dispatchEvent(new Event('change', {bubbles: true})) })(document.querySelector(%s))`, quote(value), quote(string(at)))
-	if _, err := chromedp.RunResponse(p.ctx, chromedp.Evaluate[chromedp.Void](script)); err != nil {
+	if err := p.goes(chromedp.Evaluate[chromedp.Void](script)); err != nil {
 		p.t.Fatalf("choose %s: %v\n%s", value, err, p.text())
 	}
 	return p
@@ -279,7 +288,7 @@ func (p *page) touch(button string) *page {
 func (p *page) follow(link string) *page {
 	p.t.Helper()
 	at := p.find("link", link)
-	if _, err := chromedp.RunResponse(p.ctx, chromedp.Click(at)); err != nil {
+	if err := p.goes(chromedp.Click(at)); err != nil {
 		p.t.Fatalf("follow %s: %v\n%s", link, err, p.text())
 	}
 	return p

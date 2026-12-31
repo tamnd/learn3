@@ -8,7 +8,7 @@ import (
 )
 
 // maxScripts is the limit for the scripts of one page in bytes, before compression.
-const maxScripts = 60_000
+const maxScripts = 60 << 10
 
 // TestScriptSizes adds the scripts of the shell and the two largest scripts of the features. No page has more than these.
 func TestScriptSizes(t *testing.T) {

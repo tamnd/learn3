@@ -17,11 +17,11 @@
 <header class="top">
 <a class="name" href="/">{{.Site}}</a>
 {{if .Nav}}<nav class="bar" aria-label="{{t "main_bar"}}"><ul>
-{{range .Nav}}{{if not .Top}}<li{{if .Rest}} class="spare"{{end}}><a href="{{.URL}}"{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}<span>{{.Text}}</span>{{template "badge" .Count}}</a></li>
+{{range .Nav}}{{if not .Top}}<li{{if .Rest}} class="spare"{{end}}><a href="{{.URL}}"{{with .Key}} data-press="{{.}}"{{end}}{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}<span>{{.Text}}</span>{{template "badge" .Count}}</a></li>
 {{end}}{{end}}</ul></nav>{{end}}
 {{with .New}}<details class="menu new{{if $.Writes}} here{{end}}"><summary>{{icon "new"}}<span>{{t "new_one"}}</span></summary>
 <ul>
-{{range .}}<li><a href="{{.URL}}">{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>
+{{range .}}<li><a href="{{.URL}}"{{with .Key}} data-press="{{.}}"{{end}}>{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>
 {{end}}</ul>
 </details>{{end}}
 {{if .Viewer.SignedIn}}<details class="menu me">
@@ -31,13 +31,14 @@
 {{range .Nav}}{{if .Rest}}<li class="spare"><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>
 {{end}}{{end}}{{range .Menu}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{with .Icon}}{{icon .}}{{end}}{{.Text}}</a></li>
 {{end}}<li>{{template "look" .}}</li>
+<li class="by-key"><button type="button" data-press="?">{{icon "keys"}}{{t "press_keys"}}</button></li>
 {{if not .Single}}<li><form method="post" action="{{.SignOut}}"><button>{{icon "leave"}}{{t "sign_out"}}</button></form></li>{{end}}
 <li class="facts">{{template "legal" .}}</li>
 </ul>
 </details>{{end}}
 </header>
 <nav class="ups" aria-label="{{t "top_bar"}}">
-{{range .Nav}}{{if .Top}}<a href="{{.URL}}"{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}} title="{{.Text}}">{{with .Icon}}{{icon .}}{{end}}<span class="hide">{{.Text}}</span>{{template "badge" .Count}}</a>
+{{range .Nav}}{{if .Top}}<a href="{{.URL}}"{{with .Key}} data-press="{{.}}"{{end}}{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}} title="{{.Text}}">{{with .Icon}}{{icon .}}{{end}}<span class="hide">{{.Text}}</span>{{template "badge" .Count}}</a>
 {{end}}{{end}}{{if not .Viewer.SignedIn}}<a class="enter button main" href="{{.SignIn}}">{{t "sign_in"}}</a>{{end}}</nav>
 <div class="page">
 <main id="main" tabindex="-1">
@@ -57,6 +58,11 @@
 <p class="facts">{{template "legal" .}}</p>
 </footer>{{end}}
 </div>
-<dialog class="viewer" aria-label="{{t "picture"}}"><form method="dialog"><button class="round" aria-label="{{t "close"}}">{{icon "close"}}</button></form></dialog>
+{{if .Viewer.SignedIn}}<dialog class="key-list" aria-labelledby="keys"><form method="dialog" class="row title"><h2 id="keys">{{t "press_keys"}}</h2><button class="round" aria-label="{{t "close"}}">{{icon "close"}}</button></form>
+<dl>{{range .Nav}}{{template "key" .}}{{end}}{{range .New}}{{template "key" .}}{{end}}
+<dt>{{t "press_next"}}</dt><dd><kbd>j</kbd></dd><dt>{{t "press_last"}}</dt><dd><kbd>k</kbd></dd>
+<dt>{{t "press_all"}}</dt><dd><kbd>?</kbd></dd></dl>
+<label class="check"><input type="checkbox" checked><span>{{t "press_on"}}</span></label></dialog>
+{{end}}<dialog class="viewer" aria-label="{{t "picture"}}"><form method="dialog"><button class="round" aria-label="{{t "close"}}">{{icon "close"}}</button></form></dialog>
 </body>
 </html>
