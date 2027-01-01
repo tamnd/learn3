@@ -34,7 +34,7 @@
 {{else if not $g.Member}}<p class="actions"><a class="button main" href="{{.SignIn}}">{{t "sign_in_join"}}</a></p>{{end}}
 {{if and $g.Report (not $g.Member)}}<p class="quiet"><a href="/report?object=group:{{$g.ID}}&amp;back={{$g.URL}}">{{t "report"}}</a></p>{{end}}
 </section>
-{{with $g.Goal}}{{template "aim" .}}{{end}}{{if $g.Member}}{{with $g.News.Main}}{{.}}{{else}}<section class="area"><div class="blank">{{icon "groups"}}<p>{{t "nothing_new"}}</p></div></section>
+{{with $g.Goal}}{{template "aim" .}}{{end}}{{$g.Study}}{{if $g.Member}}{{with $g.News.Main}}{{.}}{{else}}<section class="area"><div class="blank">{{icon "groups"}}<p>{{t "nothing_new"}}</p></div></section>
 {{end}}{{end}}{{if $g.Parts}}<section class="area"><h2>{{t "channels"}}</h2>
 {{range $g.Parts}}{{with .Name}}<h3>{{.}}</h3>
 {{end}}<ul class="rows">

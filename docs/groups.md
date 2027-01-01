@@ -72,6 +72,16 @@ A person who can change the plan of the group chooses a chapter of a book, and a
 
 You see your own place in the chapter, and nobody else sees it. When you press "Show my place", the other members see the last section that you read in this chapter, and the days of this week on which you worked. They do not see which day had how much work, your answers or your cards. "Hide my place" stops this at once, and it also stops when you leave the group. People are in the order of their names, and there is no ranking. The line "2 of 6 sections" counts only the people who show their place.
 
+## A study room
+
+The members of a group can learn at the same time. Press "Open a study room" on the page of the group and choose the clock: 25 minutes of work and 5 minutes of break, 50 and 10, or your own times. The other members then see on the page of the group who learns now, and "Join" brings them into the room. A group has one room at a time. When two people open one at the same moment, they are in the same room.
+
+In the room you say what you do: read, cards, exercises or notes. "Read" leads to your next section of the chapter that the group reads. The clock goes with you to all pages, at the top, and the other members see what you do. During the work the room has no chat. In the break the page of the room shows the chat of the group, and you can write there. learn3 has no camera and no voice. If you want to talk, put the link of a call into the form when you open the room, and all members see it in the room.
+
+You leave with "Leave", or when no page of learn3 is open for 90 seconds. The room closes when the last person leaves, 3 minutes after the last page is closed, and at the latest after 12 hours. At the end you see how many people there were and for how long, and you can send the others one sentence. Nobody has to. learn3 keeps the day, the length and the largest number of people at the same time. It does not keep who was there.
+
+Only members see the room. A person whom you blocked does not see you in it, and you do not see them.
+
 ## Channels and topics
 
 The channels of a group are tabs at the top of its page, and the first tab "Home" leads back to it. A group with more than seven channels, or with headings, also has a list of all channels on this page. A new study circle has the channels "Plan", "Talk" and "Notes". A new class and a new community have "Announcements", "Questions" and "Talk". A class has "Plan" too, and a community has "Off topic". A red dot next to a channel says that it has messages that you did not read. A channel can be closed for some members. They do not see it, and the others see the mark "Closed" next to it.
@@ -248,12 +258,17 @@ A person who can read a message can report it. The moderator of the site then se
 | Time from now to a new meeting | 2 years |
 | Time from now to the last day of a goal | 1 year |
 | People who show their place at the same time on the page | 50 |
+| Work in a study room | 5 to 120 minutes |
+| Break in a study room | 1 to 60 minutes |
+| Time that a study room is open | 12 hours |
 
 ## For programs
 
 The routes begin with `/api/v1/groups`, and the file `/api/v1/openapi.json` of a site has all of them. A token needs `groups:read` to read, and `groups:write` to make and change groups and to join them. [run.md](run.md) shows how to leave this feature out.
 
 `GET /api/v1/groups/{id}/goal` has the chapter that a group reads together, `PUT` chooses it, and `DELETE` ends it. `PUT /api/v1/groups/{id}/place` with the body `{"show": true}` shows the place of the person to the other members, and `false` hides it.
+
+`GET /api/v1/groups/{id}/study` has the study room that is open and the last five that are over, and `POST` opens one with a body such as `{"work": 50, "rest": 10}`. To be in a room, send `PUT /api/v1/study/{id}/here` with `{"doing": "read"}` and repeat it each 40 seconds. The other words are `cards`, `exercises` and `notes`. `DELETE` on the same address leaves the room. The clock has no route: calculate it from `began`, `work` and `rest`. A token needs `rooms:read` and `rooms:write`.
 
 A program can also use the channels of a group and write in them. The routes for channels begin with `/api/v1/groups/{id}/channels` and `/api/v1/channels`. The routes for messages begin with `/api/v1/chat`, `/api/v1/topics` and `/api/v1/messages`, and a token needs `chat:read` and `chat:write` for them. The [conversations between people](messages.md#for-a-program) use the same routes for messages, with two more scopes. Send a `nonce` with each message: when the network breaks and you send the message again, it is there only one time. A message can have the field `section`, as `section:math/L1/01-lines/02-two-lines`. The field `covered` of an answer says that the person did not read this section, so a program must not show the text before the person asks for it. `GET` and `PUT /api/v1/chat/{id}/cover` read and change the switch of a channel, with a body such as `{"cover": false}`. To change a message, send the `version` that you read: when the message has another one now, the answer is 409. An API token cannot use the live stream of the pages. To get the new messages, ask again with `after` and the id of the last message that you have.
 

@@ -155,6 +155,7 @@ learn3 serve
 | `group` | [Groups](groups.md) with members, roles and invites. The channels come with `chat`, `discuss`, `shelf`, `post` and `path` | `account` |
 | `shelf` | Channels with the notes and the articles that members share. People can put something there only when the site has `note` or `blog` | `group` |
 | `meet` | Meetings beside the plan of a group, and the calendar files | `group` and `path` |
+| `room` | [Study rooms](groups.md#a-study-room): the members of a group learn at the same time with one clock | `group` |
 | `chat` | Messages in the channels of a group and in conversations | `group` or `direct` |
 | `direct` | [Conversations](messages.md) between two or more people, and requests | `chat` |
 | `share` | The sheet for sharing: a picture, a text, and links to the groups and friends of a person and to other networks. Also [cards with a link](study.md#a-card-with-a-link) about the learning of a person | `account` |

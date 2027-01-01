@@ -19,8 +19,8 @@ import (
 // talks is the kind of a channel with messages, and the rights that have an effect there.
 var talks = group.Kind{Name: "chat", Rights: group.View | group.History | group.Write | group.StartTopic | group.MoveTopics | group.Resolve | group.DeleteOthers}
 
-// room shows a channel of a group, or a conversation between some people, to the chat. A site can have one of the two only.
-func room(groups *group.Service, letters *direct.Service) func(context.Context, access.Viewer, id.ID) (chat.Place, error) {
+// venue shows a channel of a group, or a conversation between some people, to the chat. A site can have one of the two only.
+func venue(groups *group.Service, letters *direct.Service) func(context.Context, access.Viewer, id.ID) (chat.Place, error) {
 	return func(ctx context.Context, v access.Viewer, space id.ID) (chat.Place, error) {
 		if groups != nil {
 			if p, err := channel(ctx, groups, v, space); err != nil || p.ID != 0 {

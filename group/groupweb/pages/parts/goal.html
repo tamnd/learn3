@@ -2,7 +2,7 @@
 
 {{define "aim"}}{{if .Set}}<section class="area" aria-labelledby="goal">
 <header class="who"><div class="names"><h2 id="goal">{{if .Over}}{{t "goal_over" .Number (day .Day)}}{{else if .Weekday}}{{t "goal_by" .Number (t .Weekday)}}{{else if .Until}}{{t "goal_by" .Number (day .Day)}}{{else}}{{t "goal_open" .Number}}{{end}}</h2>
-<p class="quiet facts"><span>{{.Name}}</span> <a href="{{.Book.URL}}">{{.Book.Name}}</a>{{if .All}} <span>{{t "goal_read" .Read .All}}</span>{{end}}</p></div>
+<p class="quiet facts"><span>{{.Name}}</span> <a href="{{.Book.URL}}">{{.Book.Name}}</a>{{if .All}} <span>{{if gt (len .People) 1}}{{t "goal_read_all" .Read .All (len .People)}}{{else}}{{t "goal_read" .Read .All}}{{end}}</span>{{end}}</p></div>
 {{if .Plans}}<details class="menu round"><summary aria-label="{{t "goal_change"}}">{{icon "more"}}</summary><ul>
 <li><a href="{{.Group}}/goal">{{icon "edit"}}{{t "goal_change"}}</a></li>
 <li><form method="post" action="{{.Group}}/goal"><button name="do" value="end">{{icon "close"}}{{t "goal_end"}}</button></form></li>

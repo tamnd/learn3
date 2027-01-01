@@ -129,6 +129,9 @@ DELETE /share/links/{id} token study:write
 DELETE /shelved/{id} gives 204 nothing
 DELETE /shelved/{id} takes path id: string
 DELETE /shelved/{id} token shelf:write
+DELETE /study/{id}/here gives 200 room_Room
+DELETE /study/{id}/here takes path id: string
+DELETE /study/{id}/here token rooms:write
 DELETE /tags/following gives 204 nothing
 DELETE /tags/following takes query ref: string
 DELETE /tags/following token tags:write
@@ -268,6 +271,9 @@ GET /groups/{id}/requests token groups:read
 GET /groups/{id}/roles gives 200 List_group_Role
 GET /groups/{id}/roles takes path id: string
 GET /groups/{id}/roles token groups:read
+GET /groups/{id}/study gives 200 List_room_Room
+GET /groups/{id}/study takes path id: string
+GET /groups/{id}/study token rooms:read
 GET /learned gives 200 List_want_Learned
 GET /learned token study:read
 GET /learned/readers gives 200 wantapi_shown
@@ -573,6 +579,8 @@ List_review_Card.items: list of review_Card, always
 List_review_Card.next: string
 List_reviewapi_card.items: list of reviewapi_card, always
 List_reviewapi_card.next: string
+List_room_Room.items: list of room_Room, always
+List_room_Room.next: string
 List_shareapi_link.items: list of shareapi_link, always
 List_shareapi_link.next: string
 List_shelf_Entry.items: list of shelf_Entry, always
@@ -846,6 +854,12 @@ POST /groups/{id}/roles takes body rights: integer
 POST /groups/{id}/roles takes header Idempotency-Key: string
 POST /groups/{id}/roles takes path id: string
 POST /groups/{id}/roles token groups:write
+POST /groups/{id}/study gives 200 room_Room
+POST /groups/{id}/study takes body address: string
+POST /groups/{id}/study takes body rest: integer
+POST /groups/{id}/study takes body work: integer
+POST /groups/{id}/study takes path id: string
+POST /groups/{id}/study token rooms:write
 POST /hooks/{secret} gives 201 chat_Posted
 POST /hooks/{secret} no token
 POST /hooks/{secret} takes body nonce: string
@@ -1152,6 +1166,10 @@ PUT /review/settings token study:write
 PUT /rhythm gives 200 rhythm_State
 PUT /rhythm takes body goal: integer
 PUT /rhythm token study:write
+PUT /study/{id}/here gives 200 room_Room
+PUT /study/{id}/here takes body doing: string
+PUT /study/{id}/here takes path id: string
+PUT /study/{id}/here token rooms:write
 PUT /threads/{id}/answer gives 200 discuss_Thread
 PUT /threads/{id}/answer takes body answer: string
 PUT /threads/{id}/answer takes path id: string
@@ -1898,6 +1916,17 @@ rhythm_State.row: integer, always
 rhythm_State.since: string, always
 rhythm_State.today: string, always
 rhythm_State.weeks: integer, always
+room_Guest.doing: string, always
+room_Guest.person: access_Person, always
+room_Room.address: string
+room_Room.began: date-time, always
+room_Room.ended: date-time
+room_Room.group: ref_Card, always
+room_Room.id: string, always
+room_Room.most: integer, always
+room_Room.people: list of room_Guest, always
+room_Room.rest: integer, always
+room_Room.work: integer, always
 search_Found.filling: boolean
 search_Found.match: string
 search_Found.parts: list of search_Part, always

@@ -297,6 +297,8 @@ func (s *things) fill(box *mailtest.Box, me string) {
 	s.do("kim", "POST /shelf/"+channel["shelf"], fields{"thing": "note:" + id(note)})
 	s.do("kim", "POST /meetings", fields{"channel": channel["plan"], "title": "Chapter 1", "starts": time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339), "minutes": 60, "zone": "UTC"})
 	s.keep(regexp.MustCompile(`/calendar/(\w+)/`).FindStringSubmatch(s.request("kim", "POST", "/meetings/calendar", "").Body.String())[1])
+	study := id(s.do("kim", "POST /groups/"+group+"/study", fields{"address": "https://call.example.org/room"}))
+	s.do("lan", "PUT /study/"+study+"/here", fields{"doing": "cards"})
 	talk := id(s.do("lan", "POST /direct", fields{"to": []string{"minh"}}))
 	s.do("lan", "POST /chat/"+talk+"/messages", fields{"text": "Hello"})
 

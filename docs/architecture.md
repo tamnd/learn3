@@ -7,7 +7,7 @@ cmd/learn3     the binary
 full           all features joined
 features       account  post  tag  moderate  library  note  blog  path  practice
                want  progress  rhythm  review  discuss  search  notify  group  chat
-               direct  shelf  meet  share
+               direct  shelf  meet  share  room
 learn3         App and the contract of a feature
 kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx
                day  cover  poster  ui  mail  webpush
@@ -223,6 +223,8 @@ The news of a group are posts with the id of their channel. `post` does not know
 The plan of a group is a path with the id of its channel and without an author. `path` does not know groups: `Options.Channels` says for each viewer who can read the channel and who can change its plan, and `full` makes this function from `group.Service.Channel`. The database allows one plan for each channel. The ticks have the person as their key, so they are the same for a plan and for a path of one person. `Shift` changes the audience of the plan or deletes it in the transaction of the group. A reader of `path.deleted` then deletes the ticks in steps of 1000.
 
 `meet` keeps the meetings. It asks `Options.Channels` for the channel as `path` does, and `full` gives both the same answer. A series is one row for each week, so each meeting has its own time and version, and a query for the next meetings needs no arithmetic with dates. The time is stored in UTC with the name of the time zone beside it. The address of a calendar is a secret link of the package `access`, and the database has only its hash. The link opens the calendar as the person who made it, with the groups that they are in at the moment of the request.
+
+`room` keeps the study rooms. A room is one row with its start and the lengths of the work and the break, and each page calculates the same clock from them, so no process has to run it. The hub of `live` knows who is there, with one word for what each person does, and the database never has it. The row has the time of the last call, and a room without a call for 3 minutes is over from this time on. So no job has to close rooms, and a server that stops does not leave an open one behind. The browser of a person in a room has the cookie `study` with the id of the room and the word. It is not a secret, because each request asks for the group again. `ui.Options.Bar` puts the clock into the line of icons, and a page without the cookie makes no query for it.
 
 `shelf` keeps the notes and the articles that people put in a channel of a group. It keeps only the reference of the thing, the person who put it there and the day. It asks `Options` for everything else: for the channel and the rights of the viewer in it, for the title of a thing and for the text of a note. `full` makes these functions from `group`, `note` and `blog`, so these packages do not know `shelf`. There is no copy of the audience: each request asks the channel again, so a person who leaves the group or cannot see the channel any more has no access from this moment.
 

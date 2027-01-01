@@ -637,7 +637,7 @@ func (a *Web) start(w http.ResponseWriter, r *http.Request) error {
 	var m chat.Message
 	if f.Get("do") != "preview" {
 		if m, err = a.write(r, x, chat.Draft{Name: f.Get("name"), About: thing(f, "about"), Section: thing(f, "section"), Text: f.Get("text"), Nonce: f.Get("nonce")}); err == nil {
-			return to(w, r, chat.TopicURL(m.Topic)+"#new")
+			return to(w, r, ui.Local(f.Get("back"), chat.TopicURL(m.Topic)+"#new"))
 		}
 	}
 	if f.Get("about") != "" {
@@ -701,7 +701,7 @@ func (a *Web) send(w http.ResponseWriter, r *http.Request) error {
 		}
 		return a.part(w, r, "messages", list)
 	case err == nil && m.ID != 0:
-		return to(w, r, chat.TopicURL(m.Topic)+"#new")
+		return to(w, r, ui.Local(f.Get("back"), chat.TopicURL(m.Topic)+"#new"))
 	}
 	d, broken := a.topicData(r)
 	if broken != nil {

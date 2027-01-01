@@ -78,6 +78,9 @@ type Options struct {
 	// Notice returns a message for the start of each page, as moderateweb.Web.Notice does. It is empty for most requests.
 	Notice func(r *http.Request) (template.HTML, error)
 
+	// Bar returns something small for the line of icons at the top of each page, as the clock of a study room. It is empty for most requests.
+	Bar func(r *http.Request) (template.HTML, error)
+
 	// Around returns the tabs of a thing that has more pages, as a group with its channels. The address is the one of the thing, and the request is for the thing or for a page that belongs to it. A page that has no tab gets nothing.
 	Around func(r *http.Request, address string) ([]NavItem, error)
 
@@ -547,6 +550,7 @@ type View struct {
 	Writes  bool      // this page is a place to write
 	Foot    []NavItem
 	Notice  template.HTML
+	Bar     template.HTML // before the icons at the top
 	Langs   []Choice
 	Done    string   // the value of "done" in the address: what the last form did
 	Problem *Problem // what is wrong with the form
@@ -778,6 +782,11 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 	}
 	if u.opt.Notice != nil {
 		if v.Notice, err = u.opt.Notice(r); err != nil {
+			return err
+		}
+	}
+	if u.opt.Bar != nil {
+		if v.Bar, err = u.opt.Bar(r); err != nil {
 			return err
 		}
 	}

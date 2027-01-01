@@ -551,6 +551,7 @@ chat/chatapi: type Unread struct
 chat/chatapi: type Unread.Channel id.ID
 chat/chatapi: type Unread.Unread int
 chat/chatweb: const SettingsPage
+chat/chatweb: func (a *Web) Corner(r *http.Request, channel id.ID, n int, back string) (template.HTML, error)
 chat/chatweb: func (a *Web) Latest(r *http.Request, n int, channels map[id.ID]string) (template.HTML, error)
 chat/chatweb: func (a *Web) Name() string
 chat/chatweb: func (a *Web) Routes(m *httpx.Mux)
@@ -1558,6 +1559,7 @@ group/groupapi: func New(s *group.Service, find Find) *API
 group/groupapi: type API struct
 group/groupapi: type Find func(ctx context.Context, handle string) (id.ID, error)
 group/groupweb: func (a *Web) Name() string
+group/groupweb: func (a *Web) Next(r *http.Request, x id.ID) (string, error)
 group/groupweb: func (a *Web) Routes(m *httpx.Mux)
 group/groupweb: func (a *Web) Tabs(r *http.Request, address string) ([]ui.NavItem, error)
 group/groupweb: func AboutChannel(channel id.ID) string
@@ -1588,6 +1590,7 @@ group/groupweb: type Options.Reading Reading
 group/groupweb: type Options.Report bool
 group/groupweb: type Options.Room (channels []group.Channel) string
 group/groupweb: type Options.Settings map[string]string
+group/groupweb: type Options.Study (r *http.Request, group id.ID) (template.HTML, error)
 group/groupweb: type Options.URL string
 group/groupweb: type Place struct
 group/groupweb: type Place.News int
@@ -2532,12 +2535,15 @@ list: type Service struct
 live: const Stay
 live: func (h *Hub) Come(space, person id.ID) error
 live: func (h *Hub) Count() int
-live: func (h *Hub) Here(space id.ID) []id.ID
+live: func (h *Hub) Enter(space, person id.ID, word string) error
+live: func (h *Hub) Here(space id.ID) (out []id.ID)
 live: func (h *Hub) Leave(person id.ID) error
+live: func (h *Hub) Quit(space, person id.ID) error
 live: func (h *Hub) Run(ctx context.Context) error
 live: func (h *Hub) Running() bool
 live: func (h *Hub) Say(s Signal) error
 live: func (h *Hub) Serve(w http.ResponseWriter, r *http.Request) error
+live: func (h *Hub) Visits(space id.ID) (out []Visit)
 live: func End(tx *db.Tx, person id.ID) error
 live: func EndSession(tx *db.Tx, session id.ID) error
 live: func EndSpace(tx *db.Tx, space id.ID) error
@@ -2554,6 +2560,9 @@ live: type Signal.Data any
 live: type Signal.Kind string
 live: type Signal.Person id.ID
 live: type Signal.Space id.ID
+live: type Visit struct
+live: type Visit.Person id.ID
+live: type Visit.Word string
 mail: func (q *Queue) Close(ctx context.Context) error
 mail: func (q *Queue) Send(_ context.Context, m Message) error
 mail: func (s *SMTP) Check(ctx context.Context) error
@@ -4215,6 +4224,82 @@ rhythm: type State.Row int
 rhythm: type State.Since day.Day
 rhythm: type State.Today day.Day
 rhythm: type State.Weeks int
+room/roomapi: const Read
+room/roomapi: const Write
+room/roomapi: func (a *API) Name() string
+room/roomapi: func (a *API) Routes(m *httpx.Mux)
+room/roomapi: func New(s *room.Service) *API
+room/roomapi: type API struct
+room/roomweb: func (a *Web) Bar(r *http.Request) (template.HTML, error)
+room/roomweb: func (a *Web) Line(r *http.Request, group id.ID) (template.HTML, error)
+room/roomweb: func (a *Web) Name() string
+room/roomweb: func (a *Web) Routes(m *httpx.Mux)
+room/roomweb: func New(s *room.Service, u *ui.UI, opt Options) (*Web, error)
+room/roomweb: func URL(group id.ID) string
+room/roomweb: type Options struct
+room/roomweb: type Options.Doings []string
+room/roomweb: type Options.Go (r *http.Request, group id.ID, doing string) (string, error)
+room/roomweb: type Options.Insecure bool
+room/roomweb: type Options.Talk (r *http.Request, group id.ID, n int, back string) (template.HTML, error)
+room/roomweb: type Web struct
+room: const Cards
+room: const Exercises
+room: const Kind
+room: const Life
+room: const MaxAddress
+room: const MaxRest
+room: const MaxWork
+room: const MinWork
+room: const Notes
+room: const Patience
+room: const Read
+room: func (*Service) Erase(*db.Tx, id.ID) error
+room: func (*Service) Export(context.Context, id.ID, *archive.Folder) error
+room: func (*Service) Migrations() fs.FS
+room: func (*Service) Name() string
+room: func (r Room) At(now time.Time) Part
+room: func (r Room) Minutes() int
+room: func (s *Service) Get(ctx context.Context, v access.Viewer, room id.ID) (Room, error)
+room: func (s *Service) Leave(ctx context.Context, v access.Viewer, room id.ID) (Room, error)
+room: func (s *Service) Now() time.Time
+room: func (s *Service) Open(ctx context.Context, v access.Viewer, group id.ID) (Room, bool, error)
+room: func (s *Service) Past(ctx context.Context, v access.Viewer, group id.ID) ([]Room, ref.Card, error)
+room: func (s *Service) Start(ctx context.Context, v access.Viewer, group id.ID, d Draft) (Room, error)
+room: func (s *Service) Stay(ctx context.Context, v access.Viewer, room id.ID, doing string) (Room, error)
+room: func (s *Service) Subscribe(b *event.Bus)
+room: func Doings() []string
+room: func New(d *db.DB, opt Options) (*Service, error)
+room: type Draft struct
+room: type Draft.Address string
+room: type Draft.Rest int
+room: type Draft.Work int
+room: type Guest struct
+room: type Guest.Doing string
+room: type Guest.Person access.Person
+room: type Options struct
+room: type Options.Group (ctx context.Context, v access.Viewer, group id.ID) (ref.Card, error)
+room: type Options.Hidden (ctx context.Context, person id.ID) ([]id.ID, error)
+room: type Options.IDs *id.Source
+room: type Options.Live () *live.Hub
+room: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+room: type Options.Members (ctx context.Context, v access.Viewer, group id.ID, people []id.ID) ([]access.Person, error)
+room: type Options.Now () time.Time
+room: type Options.Pace *pace.Limiter
+room: type Part struct
+room: type Part.Ends time.Time
+room: type Part.Rest bool
+room: type Part.Starts time.Time
+room: type Room struct
+room: type Room.Address string
+room: type Room.Began time.Time
+room: type Room.Ended time.Time
+room: type Room.Group ref.Card
+room: type Room.ID id.ID
+room: type Room.Most int
+room: type Room.People []Guest
+room: type Room.Rest int
+room: type Room.Work int
+room: type Service struct
 search/searchapi: const Read
 search/searchapi: func (a *API) Name() string
 search/searchapi: func (a *API) Routes(m *httpx.Mux)
@@ -4613,6 +4698,7 @@ ui: type NavItem.Top bool
 ui: type NavItem.URL string
 ui: type Options struct
 ui: type Options.Around (r *http.Request, address string) ([]NavItem, error)
+ui: type Options.Bar (r *http.Request) (template.HTML, error)
 ui: type Options.Concepts string
 ui: type Options.Insecure bool
 ui: type Options.Live string
@@ -4653,6 +4739,7 @@ ui: type Thing.Helps bool
 ui: type Thing.Ref ref.Ref
 ui: type UI struct
 ui: type View struct
+ui: type View.Bar template.HTML
 ui: type View.Data any
 ui: type View.Done string
 ui: type View.Foot []NavItem

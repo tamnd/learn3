@@ -1,0 +1,24 @@
+/* The clock of a study room: a circle that gets shorter, with the time in it. */
+.dial { position: relative; display: grid; place-items: center; }
+.dial > * { grid-area: 1 / 1; }
+.dial b { font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.ring { width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke: var(--fill-2); stroke-width: 2.5; }
+.ring circle + circle { stroke: var(--strong); }
+.pause .ring circle + circle { stroke: var(--does); }
+.big { width: min(15rem, 70vw); aspect-ratio: 1; margin: 1.5rem auto 0; }
+.big b { font-size: 2.75rem; letter-spacing: -.03em; line-height: 1; }
+.big .ring { stroke-width: 1.5; }
+.study { text-align: center; }
+.study .rows { text-align: left; }
+.study .actions { justify-content: center; }
+.hour { margin: 1rem 0 1.5rem; font-size: 1.125rem; font-weight: 600; }
+.doings { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+.doings button { min-height: 2.75rem; }
+.doings [aria-pressed] { background: var(--strong); color: var(--on-strong); }
+.total { font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; }
+.clocks { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; padding: .5rem 0 0 1.75rem; }
+form:not(:has([value="own"]:checked)) > fieldset > .clocks { display: none; }
+/* The clock is one more icon at the top, so the tabs in the same line are shorter. */
+@media (min-width: 44rem) and (max-width: 73.99rem) {
+  body:has(.ups .dial) main > .tabs.parts { margin-right: 14rem; }
+}

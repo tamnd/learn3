@@ -49,7 +49,7 @@
 </ul>
 </details>{{end}}
 </header>
-<nav class="ups" aria-label="{{t "top_bar"}}">
+<nav class="ups" aria-label="{{t "top_bar"}}">{{.Bar}}
 {{with .Share}}<a href="{{.}}" title="{{t "share_this"}}">{{icon "share"}}<span class="hide">{{t "share_this"}}</span></a>
 {{end}}{{range .Nav}}{{if .Top}}<a href="{{.URL}}"{{with .Key}} data-press="{{.}}"{{end}}{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}} title="{{.Text}}">{{with .Icon}}{{icon .}}{{end}}<span class="hide">{{.Text}}</span>{{template "badge" .Count}}</a>
 {{end}}{{end}}{{if not .Viewer.SignedIn}}<a class="enter button main" href="{{.SignIn}}">{{t "sign_in"}}</a>{{end}}</nav>

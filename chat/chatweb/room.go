@@ -1,6 +1,7 @@
 package chatweb
 
 import (
+	"html/template"
 	"net/http"
 	"slices"
 	"strings"
@@ -147,6 +148,55 @@ func (a *Web) enter(w http.ResponseWriter, r *http.Request) error {
 		return to(w, r, d.Room.URL()+"#new")
 	}
 	return a.web.Show(w, r, "room", d)
+}
+
+// corner is a small part of a chat on a page of another feature.
+type corner struct {
+	*form
+	Items []item
+	Last  id.ID
+	Back  string // the page that opens after a message
+}
+
+// Corner returns the last n messages of what a group talks about now in a channel, with a small form: the room of its chapter, or all topics. With n as 0 it has only the form. It is empty for a viewer who cannot write there. Back is the address of the page that opens after a message. The messages stay new for the viewer.
+//
+// A page that loads its parts again finds the list by the id "said", and the attribute data-swap changes with the last message.
+func (a *Web) Corner(r *http.Request, channel id.ID, n int, back string) (template.HTML, error) {
+	ctx, v := r.Context(), viewer(r)
+	p, err := a.s.Place(ctx, v, channel)
+	if err != nil || !p.Rights.Write || !p.Rights.Start {
+		return "", err
+	}
+	x, err := a.room(r, a.shelf(r), p)
+	if err != nil {
+		return "", err
+	}
+	d := corner{form: blank(URL(channel)), Back: back}
+	talk := chat.Talk{}
+	switch {
+	case x != nil && x.ID != 0:
+		d.To = x.URL()
+		if n > 0 {
+			talk, err = a.s.Messages(ctx, v, x.ID, chat.Range{})
+		}
+	case x != nil:
+		d.in(*x)
+	case n > 0:
+		talk, err = a.s.All(ctx, v, channel, chat.Range{})
+	}
+	if err != nil {
+		return "", err
+	}
+	if more := len(talk.Messages) - n; more > 0 {
+		talk.Messages = talk.Messages[more:]
+	}
+	if d.Items, err = a.items(r, p, talk.Messages, 0, false); err != nil {
+		return "", err
+	}
+	if k := len(d.Items); k > 0 {
+		d.Last = d.Items[k-1].ID
+	}
+	return a.web.Part(r, "corner", d)
 }
 
 // cover switches the cover of a channel on or off for the viewer.

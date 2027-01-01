@@ -82,3 +82,12 @@
 {{else if $d.Place.Direct}}<p class="hint">{{t "cannot_talk"}}</p>
 {{else if $d.Joined}}<p class="hint">{{t "cannot_write"}}</p>
 {{else}}<p class="hint"><a href="{{$d.Above.URL}}">{{t "join_first" $d.Above.Title}}</a></p>{{end}}{{end}}{{end}}
+
+{{define "corner"}}<link rel="stylesheet" href="{{asset "chat.css"}}">
+<ol class="messages" id="said" data-swap="{{.Last}}">
+{{template "messages" .Items}}</ol>
+<form class="compose chat" method="post" action="{{.To}}" autocomplete="off"><div class="paper">
+<input type="hidden" name="nonce" value="{{.Nonce}}"><input type="hidden" name="back" value="{{.Back}}">
+{{if not .About.IsZero}}<input type="hidden" name="about" value="{{.About}}">{{end}}
+<div class="editor"><textarea name="text" rows="1" maxlength="{{.Editor.Max}}" required aria-label="{{t "write"}}" placeholder="{{t "write"}}"></textarea></div>
+<div class="send"><button class="main">{{t "send"}}</button></div></div></form>{{end}}

@@ -218,6 +218,10 @@ func (s *secrets) hide(box *mailtest.Box) {
 	s.make("kim", "POST /shelf/"+room["shelf"], "entry", fields{"thing": "note:" + lent})
 	s.make("kim", "POST /meetings", "meeting", fields{"channel": room["plan"], "title": s.is("meeting", both), "place": s.is("place", both), "note": s.is("agenda", both), "starts": time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339), "minutes": 60, "zone": "UTC"})
 
+	s.readers["zqcallzq"] = both
+	study := s.make("kim", "POST /groups/"+group+"/study", "room", fields{"address": "https://call.example.org/zqcallzq"})
+	s.do("kim", "PUT /study/"+study+"/here", fields{"doing": "read"})
+
 	// A channel of the group that only its owner sees.
 	lair := s.make("kim", "POST /groups/"+group+"/channels", "channel", fields{"name": s.is("lair", "kim"), "kind": "chat"})
 	s.do("kim", "PUT /channels/"+lair+"/rules", fields{"rules": []fields{{"allow": []string{}, "deny": []string{"view"}}}})
