@@ -38,6 +38,7 @@
 {{- else if eq .What "removed"}}{{t "removed"}}
 {{- else if eq .What "wrote"}}{{template "who" .}} {{t "wrote"}}
 {{- else if eq .What "requested"}}{{template "who" .}} {{t "requested"}}
+{{- else if eq .What "sent"}}{{template "who" .}} {{t "sent"}}
 {{- else if eq .What "tagged"}}{{t "tagged"}} <b>{{.Title}}</b>
 {{- else if eq .What "offered"}}{{t "offered"}}
 {{- else if eq .What "acted"}}{{t "acted"}}

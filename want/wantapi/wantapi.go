@@ -35,6 +35,11 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[want.Draft, want.Item]("POST /api/v1/want", a.add, write, httpx.Status(http.StatusCreated), httpx.Summary("Put a thing of the site on your list, or a title of your own with an address"))
 	m.JSON[move, httpx.None]("PUT /api/v1/want/{id}", a.move, write, httpx.Summary("Put a thing at the start of your list with \"first\", or at its end with \"last\""))
 	m.JSON[one, httpx.None]("DELETE /api/v1/want/{id}", a.remove, write, httpx.Summary("Take a thing off your list"))
+	if a.s.Sends() {
+		m.JSON[httpx.None, httpx.List[want.Offer]]("GET /api/v1/want/offers", a.offers, read, httpx.Summary("The things that other people sent to you for your list. To take one, put it on your list"))
+		m.JSON[sent, httpx.None]("POST /api/v1/want/offers", a.send, write, httpx.Summary("Send a thing of the site to somebody who follows you and whom you follow, or to a member of one of your groups"))
+		m.JSON[gone, httpx.None]("DELETE /api/v1/want/offers", a.refuse, write, httpx.Summary("Say no to a thing that somebody sent to you. They do not hear about it"))
+	}
 	m.JSON[httpx.None, httpx.List[want.Learned]]("GET /api/v1/learned", a.learned, read, httpx.Summary("The books that you learned, the last one first"))
 	m.JSON[book, httpx.None]("POST /api/v1/learned", a.learn, write, httpx.Summary("Say that you learned a book, or that you learn it again"))
 	m.JSON[gone, httpx.None]("DELETE /api/v1/learned", a.forget, write, httpx.Summary("Take back that you learned a book"))
@@ -78,6 +83,24 @@ func (a *API) move(ctx context.Context, r move) (httpx.None, error) {
 
 func (a *API) remove(ctx context.Context, r one) (httpx.None, error) {
 	return httpx.None{}, a.s.Remove(ctx, access.From(ctx), r.ID)
+}
+
+type sent struct {
+	Object ref.Ref `json:"object"`
+	To     string  `json:"to"` // a handle
+}
+
+func (a *API) offers(ctx context.Context, _ httpx.None) (out httpx.List[want.Offer], err error) {
+	out.Items, err = a.s.Offers(ctx, access.From(ctx))
+	return out, err
+}
+
+func (a *API) send(ctx context.Context, r sent) (httpx.None, error) {
+	return httpx.None{}, a.s.SendTo(ctx, access.From(ctx), r.Object, r.To)
+}
+
+func (a *API) refuse(ctx context.Context, r gone) (httpx.None, error) {
+	return httpx.None{}, a.s.Refuse(ctx, access.From(ctx), r.Object)
 }
 
 func (a *API) learned(ctx context.Context, _ httpx.None) (out httpx.List[want.Learned], err error) {

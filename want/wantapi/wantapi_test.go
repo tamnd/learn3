@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -26,7 +27,7 @@ func TestAPI(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		s, err := want.New(d, want.Options{Kinds: []ref.Kind{ref.Volume}, Cards: func(_ context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
 			return map[ref.Ref]ref.Card{refs[0]: {Ref: refs[0], URL: "/x"}}, nil
-		}})
+		}, People: people{}, Friends: func(_ context.Context, _, to id.ID) (bool, error) { return to != 3, nil }})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,5 +95,40 @@ func TestAPI(t *testing.T) {
 		do(1, "DELETE /learned?object=volume:math/L1", "", 204)
 		do(1, "DELETE /learned?object=volume:math/L1", "", 404)
 		do(0, "GET /learned", "", 401)
+
+		do(2, "POST /want/offers", `{"object":"volume:math/L2","to":"@Kim"}`, 204)
+		do(2, "POST /want/offers", `{"object":"volume:math/L2","to":"minh"}`, 422)
+		do(2, "POST /want/offers", `{"object":"volume:math/L2","to":"nobody"}`, 422)
+		do(0, "POST /want/offers", `{"object":"volume:math/L2","to":"kim"}`, 401)
+		has("GET /want/offers", "volume:math/L2", "lan")
+		do(1, "DELETE /want/offers?object=volume:math/L2", "", 204)
+		if got := do(1, "GET /want/offers", "", 200); strings.Contains(got, "L2") {
+			t.Errorf("the answered offer is still there: %s", got)
+		}
 	}, event.Migrations, db.Set{Feature: "want", FS: (*want.Service)(nil).Migrations()})
 }
+
+// people has Kim, Lan and Minh with the ids 1 to 3.
+type people struct{}
+
+func (people) People(_ context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
+	out := map[id.ID]access.Person{}
+	for _, x := range ids {
+		out[x] = access.Person{ID: x, Handle: []string{"", "kim", "lan", "minh"}[x]}
+	}
+	return out, nil
+}
+
+func (people) Handles(_ context.Context, handles []string) (map[string]id.ID, error) {
+	out := map[string]id.ID{}
+	for _, h := range handles {
+		if i := slices.Index([]string{"kim", "lan", "minh"}, h); i >= 0 {
+			out[h] = id.ID(i + 1)
+		}
+	}
+	return out, nil
+}
+
+func (people) Hidden(context.Context, id.ID) ([]id.ID, error) { return nil, nil }
+
+func (people) Blocks(context.Context, id.ID, id.ID) (bool, error) { return false, nil }

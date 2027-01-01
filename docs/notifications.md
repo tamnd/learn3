@@ -7,7 +7,7 @@ The page `/notifications` tells you what other people did that has to do with yo
 | Topic | You hear of it when | On the page | By mail | Push |
 | --- | --- | --- | --- | --- |
 | Replies and mentions | Somebody answers your question, replies to you, comments on your text, quotes your post, or writes your name as `@kim`, also in a chat | Yes | In the digest | Yes |
-| Messages | Somebody writes to you, or wants to write to you, outside of a group | Yes | In the digest | Yes |
+| Messages | Somebody writes to you, or wants to write to you, outside of a group, or sends you something to learn | Yes | In the digest | Yes |
 | Proofs and reports | Somebody checks your proof, your readers agree or disagree about it, somebody agrees or disagrees with your check, or an editor sorts your report of an error | Yes | In the digest | Yes |
 | Thanks | Somebody says that your text helped, or marks your answer as the solution | Yes | No | No |
 | Followers | Somebody follows you, asks to follow you, or accepts you as a follower | Yes | No | No |

@@ -127,6 +127,7 @@ func (s *things) more(box *mailtest.Box, host string) {
 		s.do(who, "POST /account/keys", fields{"name": "Phone of " + who, "credential": jsontext.Value(keytest.New(s.t, "https://learn.example").Make(options))})
 		s.do(who, "POST /account/keys/options", fields{"password": secret})
 	}
+	s.do("kim", "POST /want/offers", fields{"object": exercise, "to": "lanh"})
 	s.do("lan", "PUT /account/people/muted/minh", nil)
 	s.do("kim", "PUT /account/people/muted/minh", nil)
 

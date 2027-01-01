@@ -3,6 +3,7 @@ package notifyweb
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"embed"
 	"fmt"
@@ -37,6 +38,9 @@ type Options struct {
 
 	// Followers and Waiting are the pages with the followers of the viewer and with the people who ask to follow them.
 	Followers, Waiting string
+
+	// Sent is the page with the things that friends sent to the viewer. Without it, a line about such a thing leads to the thing.
+	Sent string
 
 	// Decisions is the page with the decisions of moderators about the viewer.
 	Decisions string
@@ -153,6 +157,8 @@ func (a *Web) line(i notify.Item) line {
 		if thing.Ref.Kind == ref.Conversation {
 			l.Title = "" // the names again
 		}
+	case notify.Sent:
+		l.URL = cmp.Or(a.opt.Sent, l.URL)
 	case notify.Acted:
 		l.URL, l.Icon = a.opt.Decisions, "moderate"
 	case notify.Tagged:

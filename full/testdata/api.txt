@@ -144,6 +144,9 @@ DELETE /threads/{id}/answer token threads:write
 DELETE /topics/{id}/done gives 200 chat_Topic
 DELETE /topics/{id}/done takes path id: string
 DELETE /topics/{id}/done token chat:write
+DELETE /want/offers gives 204 nothing
+DELETE /want/offers takes query object: string
+DELETE /want/offers token study:write
 DELETE /want/{id} gives 204 nothing
 DELETE /want/{id} takes path id: string
 DELETE /want/{id} token study:write
@@ -491,6 +494,8 @@ GET /topics/{id}/messages takes query before: string
 GET /topics/{id}/messages token chat:read
 GET /want gives 200 List_want_Item
 GET /want token study:read
+GET /want/offers gives 200 List_want_Offer
+GET /want/offers token study:read
 List_access_Person.items: list of access_Person, always
 List_access_Person.next: string
 List_account_InviteLink.items: list of account_InviteLink, always
@@ -597,6 +602,8 @@ List_want_Item.items: list of want_Item, always
 List_want_Item.next: string
 List_want_Learned.items: list of want_Learned, always
 List_want_Learned.next: string
+List_want_Offer.items: list of want_Offer, always
+List_want_Offer.next: string
 PATCH /account gives 200 accountapi_me
 PATCH /account no token
 PATCH /account takes body approves: boolean
@@ -1051,6 +1058,10 @@ POST /want takes body address: string
 POST /want takes body object: string
 POST /want takes body title: string
 POST /want token study:write
+POST /want/offers gives 204 nothing
+POST /want/offers takes body object: string
+POST /want/offers takes body to: string
+POST /want/offers token study:write
 PUT /account/people/blocked/{handle} gives 204 nothing
 PUT /account/people/blocked/{handle} takes path handle: string
 PUT /account/people/blocked/{handle} token people:write
@@ -2000,4 +2011,7 @@ want_Item.title: string
 want_Learned.again: boolean
 want_Learned.at: date-time, always
 want_Learned.object: string, always
+want_Offer.at: date-time, always
+want_Offer.from: list of access_Person, always
+want_Offer.object: string, always
 wantapi_shown.who: string, always

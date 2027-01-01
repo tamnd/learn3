@@ -199,6 +199,15 @@ func following(tx *db.Tx, person id.ID) ([]id.ID, error) {
 	return tx.All[id.ID]("SELECT person FROM account_follow WHERE follower = ? AND accepted = 1", person)
 }
 
+// Mutual returns the people whom a person follows and who follow the person.
+func (s *Service) Mutual(ctx context.Context, person id.ID) (list []id.ID, err error) {
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		list, err = tx.All[id.ID]("SELECT a.person FROM account_follow a JOIN account_follow b ON b.follower = a.person AND b.person = a.follower WHERE a.follower = ? AND a.accepted = 1 AND b.accepted = 1", person)
+		return err
+	})
+	return list, err
+}
+
 // circles returns the spaces of the followers that a person can read: of the people whom they follow, and their own.
 func circles(tx *db.Tx, person id.ID) ([]id.ID, error) {
 	list, err := following(tx, person)

@@ -8,7 +8,14 @@
 {{with $d.Library}}<p class="actions"><a class="button main" href="{{.}}">{{t "find_book"}}</a></p>{{end}}
 </section>
 {{end}}{{$d.Paths}}
-<section class="area" id="want">
+{{with $d.Offers}}<section class="area" id="offers"><h2>{{t "offers"}}</h2>
+<form method="post" action="/learn"><input type="hidden" name="back" value="/learn#want">
+<ul class="rows wants">
+{{range .}}<li>{{with .Cover}}<span class="tiny">{{template "cover" .}}</span>{{else}}<span class="tiny own">{{icon "learn"}}</span>{{end}}
+<a class="thing" href="{{.Card.URL}}"><b>{{.Card.Heading}}</b><span class="quiet">{{$first := index .From 0}}{{if .More}}{{t "sent_by_more" .More $first.Name}}{{else if eq (len .From) 2}}{{$next := index .From 1}}{{t "sent_by_two" $first.Name $next.Name}}{{else}}{{t "sent_by" $first.Name}}{{end}}</span></a>
+<button class="main" name="do" value="add:{{.Object}}" aria-label="{{t "add_this" .Card.Heading}}">{{t "add"}}</button><button name="do" value="no:{{.Object}}" aria-label="{{t "no_this" .Card.Heading}}">{{t "no"}}</button></li>
+{{end}}</ul></form></section>
+{{end}}<section class="area" id="want">
 <div class="row title"><h2>{{t "to_learn"}}{{with $d.All}} <span class="quiet">{{number .}}</span>{{end}}</h2><a class="button" href="/learn/add">{{icon "new"}}{{t "add"}}</a></div>
 {{if $d.List}}<form method="post" action="/learn"><input type="hidden" name="back" value="/learn#want">
 <ul class="rows wants">
@@ -17,7 +24,7 @@
 {{else if .Card.URL}}<a class="thing" href="{{.Card.URL}}"><b>{{.Card.Heading}}</b>{{with .Card.Subtitle}}<span class="quiet">{{.}}</span>{{end}}</a>
 {{else}}<div class="thing"><b>{{t "gone"}}</b></div>{{end}}
 {{with .Ready}}{{if .Is}}<span class="mark ready"><i class="t2"></i>{{t "ready"}}</span>{{else if .Near}}<span class="mark">{{t "of_concepts" .Known .All}}</span>{{else if .After.URL}}<a class="mark" href="{{.After.URL}}">{{t "after" .After.Title}}</a>{{end}}{{end}}</div>
-<details class="menu round"><summary aria-label="{{t "change"}}">{{icon "more"}}</summary><ul><li>{{template "moves" .ID}}{{if .Book}}<button name="do" value="learned:{{.Object}}">{{icon "check"}}{{t "i_learned"}}</button>{{end}}</li></ul></details></li>
+<details class="menu round"><summary aria-label="{{t "change"}}">{{icon "more"}}</summary><ul><li>{{template "moves" .ID}}{{if .Book}}<button name="do" value="learned:{{.Object}}">{{icon "check"}}{{t "i_learned"}}</button>{{end}}{{if and $d.Sends .Card.URL}}<a href="/learn/send?thing={{.Object}}">{{icon "share"}}{{t "send_title"}}</a>{{end}}</li></ul></details></li>
 {{end}}</ul></form>
 {{if gt $d.All (len $d.List)}}<p class="actions"><a class="button" href="/learn?all#want">{{t "show_all"}}</a></p>{{end}}
 {{else}}<div class="blank">{{icon "learn"}}<p>{{t "none_wanted"}}</p></div>{{end}}
