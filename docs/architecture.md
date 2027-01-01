@@ -7,7 +7,7 @@ cmd/learn3     the binary
 full           all features joined
 features       account  post  tag  moderate  library  note  blog  path  practice
                want  progress  rhythm  review  discuss  search  notify  group  chat
-               direct  shelf  meet
+               direct  shelf  meet  share
 learn3         App and the contract of a feature
 kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx
                day  cover  poster  ui  mail  webpush
@@ -55,6 +55,8 @@ A package says where its pages are with a `ui.Link`. The main bar has the areas 
 The package `cover` draws the front of a book as an SVG from its subject and its name, and it keeps no data. The same name always gives the same picture, and the address of the picture has all that it needs, so a browser keeps it. `ui.Cover` with the template `cover` puts the title on it, and the template function `tiles` draws one small square for each section.
 
 The package `poster` draws the picture that another network shows next to a link: the colour and the figure of the cover with the title in large words. The type of the data of a page has the method `Shows` when the page is about one thing, and the shell then writes the tags for the preview through the option `Preview` of `ui`. They are only on the pages of a visitor, because the programs of the networks read a page as visitors. The picture is also made for a visitor at each request, so a thing that is private or deleted has none. The letters come from Inter and Noto Sans Math, which are free fonts with their licences in `poster/fonts`. A title in letters that they do not have, as Arabic, is not in the picture.
+
+A page whose data has the method `Shows` also has the button for the sheet for sharing, when the option `Share` of `ui` has its address. The sheet is the page `/share?of=post:03n659arw0000` of `share/shareweb`, and its script opens it above the page. The package `share` has the other networks as plain data: a name and an address with `{text}` and `{url}`. So a new network is one line there and one drawing in `share/shareweb/assets/networks.svg`. The drawings of the networks come from Simple Icons, which are free under CC0.
 
 The variables at the start of `ui/assets/learn3.css` are the whole theme: the colours, the fonts and the widths. A page is grey, and what a person reads or uses is in white areas on it (the class `area`). A page that has no area is one white sheet. No thing has a line around it, only a thing that floats has a shadow, and green always means that a person learned something. Tests in the package `arch` check these rules, the contrast of the colours in the light and in the dark theme, and the size of the style sheets.
 

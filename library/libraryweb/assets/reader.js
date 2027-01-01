@@ -60,7 +60,7 @@ for (const map of document.querySelectorAll(".map")) {
   for (const type of ["pointerover", "pointerleave", "focusin", "focusout"]) map.addEventListener(type, mark);
 }
 
-// The bar of a section: how much is read, how many minutes are left, and the button to share.
+// The bar of a section: how much is read and how many minutes are left.
 const way = document.querySelector(".way");
 const text = document.querySelector("article .text.book");
 if (way) {
@@ -85,23 +85,6 @@ if (way) {
     wait = true;
   }, { passive: true });
   move();
-
-  const share = way.querySelector(".share");
-  share.hidden = !(navigator.share || navigator.clipboard);
-  share.onclick = async () => {
-    const url = location.origin + location.pathname;
-    try {
-      if (navigator.share) return await navigator.share({ title: document.title, url });
-      await navigator.clipboard.writeText(url);
-      const words = share.lastElementChild, old = words.textContent;
-      words.textContent = share.dataset.copied;
-      share.classList.add("done");
-      setTimeout(() => {
-        words.textContent = old;
-        share.classList.remove("done");
-      }, 2000);
-    } catch {} // the person closed the window of the system
-  };
 }
 
 // The forms at the end of a section change only the end and the list of the chapter, so the page stays where it is.

@@ -176,6 +176,7 @@ type item struct {
 	Other  template.HTML // a thing of another feature in this place. Then there is no post
 
 	Reactions template.HTML
+	Share     string // the address of the sheet for sharing, or empty
 }
 
 // A list shows about eight lines of a text. The page of the post has all of it.
@@ -256,7 +257,7 @@ func (a *Web) react(r *http.Request, list []item) error {
 			continue
 		}
 		back := cmp.Or(page, address(p.ID)) + "#p" + p.ID.String()
-		list[i].Back = back
+		list[i].Back, list[i].Share = back, a.u.Share(ref.Of(ref.Post, p.ID))
 		if p.In != nil && !p.In.Joined {
 			continue // a person who only looks at an open group does not react
 		}

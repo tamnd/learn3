@@ -84,6 +84,9 @@ type Options struct {
 	// Preview returns what another network shows next to a link to a thing, or nil for a thing that a visitor cannot read. Without it, a network shows only the address.
 	Preview func(r *http.Request, thing ref.Ref) (*Preview, error)
 
+	// Share is the address of the sheet for sharing, as shareweb.Page. Then a page about one thing has a button for it at the top right. Without it, there is no button.
+	Share string
+
 	// Concepts is the address of the JSON route that finds the concepts of the books by their names, as tagapi has it. Then a field for a text offers the concept while a person writes its name after "[[" or "#". Without it, there is no offer.
 	Concepts string
 
@@ -442,6 +445,14 @@ func (u *UI) check(text string, w *words) error {
 	return nil
 }
 
+// Share returns the address of the sheet for sharing a thing. It is empty on a site without the sheet.
+func (u *UI) Share(thing ref.Ref) string {
+	if u.opt.Share == "" {
+		return ""
+	}
+	return u.opt.Share + "?of=" + url.QueryEscape(thing.String())
+}
+
 func (u *UI) hasIcon(name string) bool {
 	return bytes.Contains(u.assets["icons.svg"].data, []byte(`<symbol id="`+name+`"`))
 }
@@ -540,6 +551,8 @@ type View struct {
 	Done    string   // the value of "done" in the address: what the last form did
 	Problem *Problem // what is wrong with the form
 	Preview *Preview // what another network shows next to a link to this page
+	Share   string   // the address of the sheet for sharing the thing of the page, or empty
+	Sheet   string   // the script that opens the sheet above the page, or empty
 	Data    any
 }
 
@@ -749,10 +762,16 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 			return err
 		}
 	}
-	// The programs of the networks read a page as visitors.
-	if d, ok := data.(Shower); ok && u.opt.Preview != nil && !v.Viewer.SignedIn() && status == http.StatusOK {
-		if v.Preview, err = u.opt.Preview(r, d.Shows()); err != nil {
-			return err
+	if a := u.assets["share.js"]; a != nil && u.opt.Share != "" {
+		v.Sheet = a.url
+	}
+	if d, ok := data.(Shower); ok && status == http.StatusOK && !d.Shows().IsZero() {
+		v.Share = u.Share(d.Shows())
+		// The programs of the networks read a page as visitors.
+		if u.opt.Preview != nil && !v.Viewer.SignedIn() {
+			if v.Preview, err = u.opt.Preview(r, d.Shows()); err != nil {
+				return err
+			}
 		}
 	}
 	if u.opt.Notice != nil {
@@ -800,7 +819,7 @@ type Part interface {
 	PartOf() string // the address of the other page
 }
 
-// Shower is the data of a page about one thing. A link to the page then has a preview on other networks.
+// Shower is the data of a page about one thing. A link to the page then has a preview on other networks. The zero reference stands for nothing.
 type Shower interface{ Shows() ref.Ref }
 
 // here says whether a page belongs to an entry of the main bar.

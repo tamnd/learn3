@@ -368,3 +368,36 @@ func TestSection(t *testing.T) {
 	run[int](p, `(document.querySelector('#read').scrollIntoView(), 0)`)
 	p.sees("Chapter 1 is finished", "What you wrote in this chapter").check()
 }
+
+// The sheet opens above the page, and the links follow the text while the person writes.
+func TestShare(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	kim := s.enter(t, "kim", "Kim", account.Owner)
+	const page = "/math/L1/01-lines/02-two-lines"
+	kim.open(page)
+	kim.do(chromedp.Click(kim.find("link", "Share this page")))
+	kim.sees("Other networks", "Mastodon", "New post").check()
+	if at := kim.address(); !strings.HasSuffix(at, page) {
+		t.Errorf("the sheet left the page for %s", at)
+	}
+	kim.fill("Your text", "Read & see")
+	if got := kim.link("bsky.app"); !strings.Contains(got, "text=Read%20%26%20see%0A") {
+		t.Errorf("the link is %s", got)
+	}
+	kim.do(chromedp.Click(kim.find("link", "Story")))
+	kim.do(chromedp.WaitVisible(chromedp.CSS(`.share-sheet .shot[src*="/tall/"]`)))
+	if got := kim.link("bsky.app"); !strings.Contains(got, "text=Read%20%26%20see%0A") {
+		t.Errorf("another picture changed the text: %s", got)
+	}
+	kim.touch("QR code").check()
+	kim.touch("Close")
+	if run[bool](kim, `!!document.querySelector("dialog[open]") || !document.activeElement.matches('a[href^="/share?"]')`) {
+		t.Error("the sheet is not closed, or the focus is not on the link that opened it")
+	}
+	kim.do(chromedp.Click(kim.find("link", "Share this page")))
+	kim.follow("New post").sees("Two lines").check()
+
+	visitor := s.visitor(t)
+	visitor.open("/share?of=section:math/L1/01-lines/02-two-lines").sees("Share", "QR code").check()
+}

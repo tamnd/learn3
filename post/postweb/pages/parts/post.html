@@ -63,7 +63,7 @@
 {{if not .Only}}<ul class="acts">
 <li><a href="{{if .Root}}{{if .Member}}/posts/{{.ID}}?reply=1#text{{else}}/posts/{{.ID}}#p{{.ID}}{{end}}{{else}}/posts/{{.ID}}{{if .Member}}#text{{end}}{{end}}" aria-label="{{t "replies" .Replies}}" title="{{t "reply"}}">{{icon "reply"}}{{if .Replies}}{{number .Replies}}{{end}}</a></li>
 {{if and .Member (not .In)}}<li><a href="/posts/new?quote={{.ID}}" aria-label="{{t "quote"}}" title="{{t "quote"}}">{{icon "quote"}}</a></li>{{end}}
-{{.Reactions}}</ul>{{end}}{{end}}
+{{.Reactions}}{{with .Share}}<li><a href="{{.}}" aria-label="{{t "share_it"}}" title="{{t "share_it"}}">{{icon "share"}}</a></li>{{end}}</ul>{{end}}{{end}}
 </article>{{end}}
 
 {{define "verb"}}{{if eq .Kind "understood"}}{{t "understood"}}{{else if and .Card (eq .Card.Ref.Kind "volume")}}{{t "finished_book"}}{{else}}{{t "finished_chapter"}}{{end}}{{end}}

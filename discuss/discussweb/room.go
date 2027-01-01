@@ -45,6 +45,9 @@ type room struct {
 	All   string // the address of the page, when a part does not show all comments
 }
 
+// Shows returns nothing, because a room has no link of its own. People share the section or the note that it is about.
+func (room) Shows() ref.Ref { return ref.Ref{} }
+
 // spot reads the place of a room from the address.
 func spot(r *http.Request) (s discuss.Spot, err error) {
 	q := r.URL.Query()

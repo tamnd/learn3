@@ -218,6 +218,7 @@ func (a *Web) people(r *http.Request, names string) (out []id.ID, err error) {
 // newPage shows the form. For people with whom there is a conversation it leads there.
 func (a *Web) newPage(w http.ResponseWriter, r *http.Request) error {
 	d := a.blank(strings.Join(r.URL.Query()["to"], ", "))
+	d.Editor.Text = r.URL.Query().Get("text") // the sheet for sharing gives it
 	people, err := a.people(r, d.To)
 	if err != nil {
 		return a.web.Fail(w, r, "new", d, err)

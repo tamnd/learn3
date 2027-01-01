@@ -82,7 +82,7 @@ func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error
 	}
 	out.Site, err = full.New(full.Options{
 		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url, Mail: letters, Push: pushes,
-		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets, Features: s.parts, Single: s.single, NoLimits: noLimits,
+		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets, Features: s.parts, Networks: parts(s.networks), Single: s.single, NoLimits: noLimits,
 		More: []learn3.Feature{nightly{s, files, log}},
 	})
 	if err != nil {
