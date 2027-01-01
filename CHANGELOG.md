@@ -4,6 +4,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+## 0.9.0 (2027-01-01)
+
+This version is for people who learn together.
+
+A group can read a chapter together. Its page shows the chapter, the last day and the place of each member who shows it, and there is no ranking. The chapter has its own room in the chat, and a message about a section that you did not read yet stays covered. A study room has one clock for all. "Invite people" is one press and gives a link with a picture. You can also read a chapter with one friend, or send a friend something to learn.
+
+The feed, the talks, the questions and the page of a person are new. You can tell what you understood in a section, and that you finished a chapter or a book.
+
+Each page about one thing has a button to share it, in a chat, in a group or on another network. Links have a picture there. You can also make a card about your own learning, and only you choose who gets the link.
+
+An update from 0.8.0 adds new tables and columns. Make a backup and run `learn3 migrate` before you start the server. With `--single` the program does both at the start. If your settings have a list of features, add `share` for the cards and `room` for the study rooms. Set `url` to the address of your site, because the links and the pictures need it.
+
 ### Added
 
 - The feed has a new form, and two new kinds of posts. You can tell what you understood in a section, with its cover, and that you finished a chapter or a book, with a square for each section. The form offers the sections that you read today. A sentence about a section that you read later stays closed until you open it.
