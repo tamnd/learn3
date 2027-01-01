@@ -90,6 +90,7 @@ account/accountweb: type Options.Home string
 account/accountweb: type Options.Links string
 account/accountweb: type Options.Lists bool
 account/accountweb: type Options.Message string
+account/accountweb: type Options.Networks string
 account/accountweb: type Options.Person (r *http.Request, person access.Person) (Parts, error)
 account/accountweb: type Options.Report bool
 account/accountweb: type Options.Scopes () []string
@@ -834,6 +835,78 @@ cover: type Point struct
 cover: type Point.X float64
 cover: type Point.Y float64
 cover: var Colours
+crosspost/crosspostweb: const Back
+crosspost/crosspostweb: const Page
+crosspost/crosspostweb: func (a *Web) Choices(r *http.Request, chosen []string) (template.HTML, error)
+crosspost/crosspostweb: func (a *Web) Name() string
+crosspost/crosspostweb: func (a *Web) Routes(m *httpx.Mux)
+crosspost/crosspostweb: func (a *Web) Send(r *http.Request, post id.ID, chosen []string) error
+crosspost/crosspostweb: func New(s *crosspost.Service, u *ui.UI, opt Options) (*Web, error)
+crosspost/crosspostweb: type Options struct
+crosspost/crosspostweb: type Options.Cards ref.Lookup
+crosspost/crosspostweb: type Options.Mastodon (ctx context.Context, person id.ID) (string, error)
+crosspost/crosspostweb: type Web struct
+crosspost: const Bluesky Network
+crosspost: const Down Problem
+crosspost: const Key Problem
+crosspost: const KeySize
+crosspost: const Mastodon Network
+crosspost: const Refused Problem
+crosspost: func (a Account) URL() string
+crosspost: func (n Network) Title() string
+crosspost: func (s *Service) Accounts(ctx context.Context, v access.Viewer) (list []Account, err error)
+crosspost: func (s *Service) AddBluesky(ctx context.Context, v access.Viewer, in Login) error
+crosspost: func (s *Service) Begin(ctx context.Context, v access.Viewer, server string) (address, name string, err error)
+crosspost: func (s *Service) Deliver(ctx context.Context) error
+crosspost: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+crosspost: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+crosspost: func (s *Service) Finish(ctx context.Context, v access.Viewer, state, code string) error
+crosspost: func (s *Service) Jobs() []job.Job
+crosspost: func (s *Service) Migrations() fs.FS
+crosspost: func (s *Service) Name() string
+crosspost: func (s *Service) On() bool
+crosspost: func (s *Service) Remove(ctx context.Context, v access.Viewer, n Network) error
+crosspost: func (s *Service) Send(ctx context.Context, v access.Viewer, thing ref.Ref, to []Network) error
+crosspost: func (s *Service) Sent(ctx context.Context, v access.Viewer) ([]Sent, error)
+crosspost: func (s Sent) Made() time.Time
+crosspost: func Networks() []Network
+crosspost: func New(d *db.DB, opt Options) (*Service, error)
+crosspost: type Account struct
+crosspost: type Account.Host string
+crosspost: type Account.Made time.Time
+crosspost: type Account.Name string
+crosspost: type Account.Network Network
+crosspost: type Account.Problem Problem
+crosspost: type Login struct
+crosspost: type Login.Name string
+crosspost: type Login.Password string
+crosspost: type Login.Server string
+crosspost: type Network string
+crosspost: type Options struct
+crosspost: type Options.Back string
+crosspost: type Options.Client *outside.Client
+crosspost: type Options.IDs *id.Source
+crosspost: type Options.Key []byte
+crosspost: type Options.Now () time.Time
+crosspost: type Options.Pace *pace.Limiter
+crosspost: type Options.Site string
+crosspost: type Options.Text (ctx context.Context, thing ref.Ref) (Text, bool, error)
+crosspost: type Options.URL string
+crosspost: type Problem string
+crosspost: type Sent struct
+crosspost: type Sent.ID id.ID
+crosspost: type Sent.Network Network
+crosspost: type Sent.Problem Problem
+crosspost: type Sent.Thing ref.Ref
+crosspost: type Sent.URL string
+crosspost: type Service struct
+crosspost: type Text struct
+crosspost: type Text.About string
+crosspost: type Text.Lang string
+crosspost: type Text.Picture []byte
+crosspost: type Text.Title string
+crosspost: type Text.URL string
+crosspost: type Text.Words string
 day: const Morning
 day: func (d *Day) UnmarshalText(b []byte) (err error)
 day: func (d Day) MarshalText() ([]byte, error)
@@ -1547,6 +1620,7 @@ full: type Options.DB *db.DB
 full: type Options.Features []string
 full: type Options.Files blob.Store
 full: type Options.Insecure bool
+full: type Options.Key []byte
 full: type Options.Limit *httpx.Limiter
 full: type Options.Log *slog.Logger
 full: type Options.Mail mail.Sender
@@ -1564,6 +1638,7 @@ full: type Options.Version string
 full: type Site struct
 full: type Site.Accounts *account.Service
 full: type Site.App *learn3.App
+full: type Site.Crosspost *crosspost.Service
 full: type Site.Library *library.Service
 full: type Site.Questions *discuss.Service
 full: type Site.Search *search.Service
@@ -3306,12 +3381,26 @@ once: type Answers struct
 once: type Answers.DB *db.DB
 once: var Migrations
 outside: const Hops
+outside: func (c *Client) Ask(ctx context.Context, q Request, answer any) error
 outside: func (c *Client) Page(ctx context.Context, address string) (string, error)
+outside: func (r Refusal) Error() string
+outside: func (r Refusal) Final() bool
+outside: func (r Refusal) Key() bool
 outside: func New(limit time.Duration) *http.Client
 outside: func Public(a netip.Addr) bool
 outside: type Client struct
 outside: type Client.Agent string
 outside: type Client.HTTP *http.Client
+outside: type Refusal struct
+outside: type Refusal.Host string
+outside: type Refusal.Status int
+outside: type Request struct
+outside: type Request.Address string
+outside: type Request.Form url.Values
+outside: type Request.Key string
+outside: type Request.Once string
+outside: type Request.Picture []byte
+outside: type Request.Value any
 outside: var ErrAddress
 pace: func (l *Limiter) Person(person id.ID, n int) error
 pace: func (l *Limiter) Take(key string, n int) time.Duration
@@ -3496,12 +3585,16 @@ post/postweb: func (d Read) URL() string
 post/postweb: func New(s *post.Service, u *ui.UI, opt Options) (*Web, error)
 post/postweb: func NewsURL(channel id.ID) string
 post/postweb: func Write(kind post.Kind, thing ref.Ref, text string) string
+post/postweb: type Elsewhere struct
+post/postweb: type Elsewhere.Choices (r *http.Request, chosen []string) (template.HTML, error)
+post/postweb: type Elsewhere.Send (r *http.Request, post id.ID, chosen []string) error
 post/postweb: type Near struct
 post/postweb: type Near.Next id.ID
 post/postweb: type Near.Things []Thing
 post/postweb: type Options struct
 post/postweb: type Options.Aside (channel id.ID) string
 post/postweb: type Options.Begin (r *http.Request, from string) (title, text string, err error)
+post/postweb: type Options.Elsewhere Elsewhere
 post/postweb: type Options.Meet (r *http.Request) (template.HTML, error)
 post/postweb: type Options.Near (r *http.Request, before id.ID) (Near, error)
 post/postweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)

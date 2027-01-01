@@ -158,6 +158,14 @@ In the settings, a person can give up to four pages on other sites, as `github.c
 
 With a name on Mastodon, as `@kim@example.social`, Mastodon shows this name below a link to a public text of the person. Mastodon does this only when the person also adds the name of this site in the settings there, under "Author attribution".
 
+### Post there too
+
+A post can also go to your account on Bluesky or Mastodon. Open "Your other accounts" on the page of your profile in the settings. For Bluesky, make an app password there and write it here with your name. For Mastodon, write the name of your server. You go to this server and allow it there.
+
+After this, the form for a new post has a switch for each account. The switches are off each time, and only a post to everybody can go out. The other network gets the text and a link to your post here, with a picture. A long text is cut, and a hidden part, as a solution, stays out. Formulas go out as plain text.
+
+A post goes out in about a minute. When the other server does not answer, learn3 tries again for about one day. The page "Post there too" has the posts of the last 90 days and says what became of each of them. When you change or delete a post here, the one on the other network stays as it is, so change it there too. "Remove" deletes the key at once.
+
 ### A card with a link
 
 A card shows one piece of your learning to people who do not have an account here. There are four kinds:

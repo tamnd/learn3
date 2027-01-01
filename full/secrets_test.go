@@ -39,7 +39,7 @@ func TestNobodyReadsMore(t *testing.T) {
 	}
 	box := new(mailtest.Box)
 	e := new(ears)
-	withDB(t, full.Options{NoLimits: true, URL: "https://learn.example", Mail: box, Push: new(pushtest.Box), More: []learn3.Feature{e}}, func(t *testing.T, d *db.DB, site *full.Site, _ string) {
+	withDB(t, new(networks).connected(full.Options{NoLimits: true, Mail: box, Push: new(pushtest.Box), More: []learn3.Feature{e}}), func(t *testing.T, d *db.DB, site *full.Site, _ string) {
 		if d.Dialect().Name() != "sqlite" {
 			t.Skip("SQLite is enough")
 		}
@@ -168,6 +168,10 @@ func (s *secrets) hide(box *mailtest.Box) {
 	s.do("lan", "DELETE /posts/"+lost, nil)
 	list := s.make("kim", "POST /lists", "list", fields{"name": s.is("list", "kim"), "about": s.is("listabout", "kim")})
 	s.do("kim", "PUT /lists/"+list+"/people/lan", nil)
+
+	// An account on another network.
+	s.readers["zqbsky"] = "lan"
+	s.form("lan", "/settings/networks/bluesky", "name", "zqbsky.bsky.social", "password", appPassword)
 
 	// Articles.
 	s.make("kim", "POST /drafts", "article", fields{"title": s.is("draft", "kim"), "slug": "draft", "text": s.is("drafttext", "kim"), "summary": s.is("summary", "kim"), "lang": "en"})

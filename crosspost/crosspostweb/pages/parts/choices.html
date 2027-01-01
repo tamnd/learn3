@@ -1,0 +1,4 @@
+{{define "choices"}}<fieldset class="also"><legend>{{t "there_too"}}</legend>
+{{range .}}{{if .Problem}}<a href="/settings/networks">{{t "connect_again" .Network.Title}}</a>
+{{else}}<label class="check" title="{{.Name}}"><input type="checkbox" name="also" value="{{.Network}}"{{if .On}} checked{{end}}> {{.Network.Title}}</label>
+{{end}}{{end}}</fieldset>{{end}}

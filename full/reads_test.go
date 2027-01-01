@@ -53,7 +53,7 @@ var script = regexp.MustCompile(`<script[^>]* src="([^"]+)"`)
 func TestReadsChangeNothing(t *testing.T) {
 	box := new(mailtest.Box)
 	e := new(ears)
-	withDB(t, full.Options{NoLimits: true, URL: "https://learn.example", Mail: box, Push: new(pushtest.Box), More: []learn3.Feature{e}}, func(t *testing.T, d *db.DB, site *full.Site, _ string) {
+	withDB(t, new(networks).connected(full.Options{NoLimits: true, Mail: box, Push: new(pushtest.Box), More: []learn3.Feature{e}}), func(t *testing.T, d *db.DB, site *full.Site, _ string) {
 		install(t, site)
 		s := &things{pageTimes: enterAll(t, site), wrote: map[string][]string{}, scripts: map[string]int{}}
 		s.fill(box, path.Base(t.Name())+"@example.org")
@@ -291,6 +291,8 @@ func (s *things) fill(box *mailtest.Box, me string) {
 	draft := s.do("kim", "POST /drafts", fields{"title": "On lines", "slug": "on-lines", "text": "A line.", "series": "Geometry", "lang": "en"})
 	s.do("kim", "POST /drafts/"+id(draft)+"/publish", fields{"version": draft["version"]})
 	s.do("minh", "POST /reports", fields{"object": "post:" + post, "reason": "spam"})
+	s.form("kim", "/settings/networks/bluesky", "name", "kim.bsky.social", "password", appPassword)
+	s.form("kim", "/posts", "text", "For the others too.", "also", "bluesky")
 
 	// The work of one person.
 	note := s.do("kim", "POST /notes", fields{"title": "Straight things", "text": "A line."})
@@ -353,7 +355,8 @@ func (s *things) fill(box *mailtest.Box, me string) {
 		"/questions/errors/new": "about=" + exercise, "/questions/proofs/new": "attempt=" + attempt["lan"],
 		"/shelf/put": "thing=note:" + id(note), "/report": "object=post:" + post, "/badge": "of=/notifications", "/share": "of=post:" + post, "/learn/send": "thing=volume:math/L1",
 		"/share/card": "kind=sentence&about=section:math/L1/01-lines", "/share/card/{picture}": "kind=sentence&about=section:math/L1/01-lines",
-		"/api/v1/paths/way": "goal=concept:math/determinant", "/search": "q=line", "/api/v1/search": "q=line",
+		"/settings/networks/mastodon/back": "error=access_denied",
+		"/api/v1/paths/way":                "goal=concept:math/determinant", "/search": "q=line", "/api/v1/search": "q=line",
 	}
 }
 
