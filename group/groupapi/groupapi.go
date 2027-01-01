@@ -64,6 +64,12 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[groupReq, httpx.List[group.Link]]("GET /api/v1/groups/{id}/invites", a.invites, httpx.Member(), read, httpx.Summary("The invites that still work"))
 	m.JSON[inviteReq, group.Link]("POST /api/v1/groups/{id}/invites", a.invite, write, httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Make an invite. A person uses its code to join"))
 	m.JSON[codeReq, httpx.None]("DELETE /api/v1/groups/{id}/invites/{code}", a.endInvite, write, httpx.Summary("End an invite"))
+	if a.s.Goals() {
+		m.JSON[groupReq, group.Goal]("GET /api/v1/groups/{id}/goal", a.goal, httpx.Member(), read, httpx.Summary("What a group reads together, and the members who show how far they are"))
+		m.JSON[goalReq, httpx.None]("PUT /api/v1/groups/{id}/goal", a.setGoal, write, httpx.Summary("Set what the group reads together. The thing is a section, which stands for its chapter, and until is a day or empty"))
+		m.JSON[groupReq, httpx.None]("DELETE /api/v1/groups/{id}/goal", a.endGoal, write, httpx.Summary("Take the goal away"))
+		m.JSON[showReq, httpx.None]("PUT /api/v1/groups/{id}/place", a.place, write, httpx.Summary("Say if the other members see how far you are in the chapter and on which days you work. Before you say show: true, nobody sees it"))
+	}
 	if !a.s.HasChannels() {
 		return
 	}
@@ -75,6 +81,16 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[groupReq, httpx.List[group.Rule]]("GET /api/v1/channels/{id}/rules", a.rules, httpx.Member(), read, httpx.Summary("What is different in this channel for everybody, for a role or for a person"))
 	m.JSON[rulesReq, httpx.None]("PUT /api/v1/channels/{id}/rules", a.setRules, write, httpx.Summary("Set some rules of a channel together. A rule has role, person or none of them, and the names of the rights in allow and deny. A rule with no rights goes away"))
 	m.JSON[personReq, httpx.List[group.Reason]]("GET /api/v1/channels/{id}/members/{handle}/rights", a.explainIn, httpx.Member(), read, httpx.Summary("What a member may do in this channel, and why"))
+}
+
+type goalReq struct {
+	groupReq
+	group.Aim
+}
+
+type showReq struct {
+	groupReq
+	Show bool `json:"show"`
 }
 
 type newChannelReq struct {
@@ -363,4 +379,20 @@ func (a *API) explainIn(ctx context.Context, r personReq) (out httpx.List[group.
 		return err
 	})
 	return out, err
+}
+
+func (a *API) goal(ctx context.Context, r groupReq) (group.Goal, error) {
+	return a.s.Goal(ctx, access.From(ctx), r.ID)
+}
+
+func (a *API) setGoal(ctx context.Context, r goalReq) (httpx.None, error) {
+	return httpx.None{}, a.s.SetGoal(ctx, access.From(ctx), r.ID, r.Aim)
+}
+
+func (a *API) endGoal(ctx context.Context, r groupReq) (httpx.None, error) {
+	return httpx.None{}, a.s.EndGoal(ctx, access.From(ctx), r.ID)
+}
+
+func (a *API) place(ctx context.Context, r showReq) (httpx.None, error) {
+	return httpx.None{}, a.s.ShowPlace(ctx, access.From(ctx), r.ID, r.Show)
 }

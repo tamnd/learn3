@@ -201,6 +201,27 @@ func TestRead(t *testing.T) {
 	})
 }
 
+func TestTogether(t *testing.T) {
+	each(t, func(w *world) {
+		w.ok(w.Finish(w.ctx, kim, lines))
+		w.now = w.now.Add(time.Hour)
+		w.ok(w.Finish(w.ctx, lan, other))
+		w.now = w.now.Add(time.Hour)
+		w.ok(w.Finish(w.ctx, lan, lines))
+		check := func(people []id.ID, want ...Reached) {
+			t.Helper()
+			got, err := w.Together(w.ctx, people, lines, other)
+			w.ok(err)
+			if !slices.EqualFunc(got, want, func(a, b Reached) bool { return a.Person == b.Person && a.Section == b.Section }) {
+				t.Errorf("they read %v, want %v", got, want)
+			}
+		}
+		check([]id.ID{kim.User, lan.User}, Reached{Person: lan.User, Section: lines}, Reached{Person: lan.User, Section: other}, Reached{Person: kim.User, Section: lines})
+		check([]id.ID{kim.User}, Reached{Person: kim.User, Section: lines})
+		check(nil)
+	})
+}
+
 func TestTiles(t *testing.T) {
 	each(t, func(w *world) {
 		check := func(v access.Viewer, want map[ref.Ref]Tile) {

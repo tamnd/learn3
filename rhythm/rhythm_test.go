@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"slices"
 	"testing"
 	"time"
 
@@ -306,4 +307,23 @@ func file(t *testing.T, b []byte, name string) string {
 		t.Fatal(err)
 	}
 	return out.String()
+}
+
+func TestTogether(t *testing.T) {
+	each(t, func(w *world) {
+		w.zones[lan] = "Europe/Paris"
+		w.works(kim, false, "2027-02-26 09:00", "2027-03-01 09:00", "2027-03-03 09:00")
+		w.works(lan, false, "2027-03-02 09:00")
+		first := day.Of(at("2027-03-01 12:00"))
+		got, err := w.Together(w.ctx, []id.ID{kim, lan, 9}, first, first+6)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 2 || !slices.Equal(got[kim], []day.Day{first, first + 2}) || !slices.Equal(got[lan], []day.Day{first + 1}) {
+			t.Errorf("the days are %v", got)
+		}
+		if got, err = w.Together(w.ctx, nil, first, first+6); err != nil || len(got) != 0 {
+			t.Errorf("the days of nobody are %v, %v", got, err)
+		}
+	})
 }

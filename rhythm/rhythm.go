@@ -1,6 +1,6 @@
 // Package rhythm has the days on which a person worked, and the number of days in a week that they want.
 //
-// A day counts when the person read a section, tried an exercise, wrote a note of some length, or answered five cards. The page of a site and the time on it do not count. The goal is for a week and not for a day, so one free day breaks nothing, and a person can have a pause. After a week without work, the weeks before still count. Nobody else sees the days.
+// A day counts when the person read a section, tried an exercise, wrote a note of some length, or answered five cards. The page of a site and the time on it do not count. The goal is for a week and not for a day, so one free day breaks nothing, and a person can have a pause. After a week without work, the weeks before still count. Nobody else sees the days, only the members of a group to which the person shows them.
 package rhythm
 
 import (
@@ -221,6 +221,26 @@ func (s *Service) Get(ctx context.Context, v access.Viewer) (State, error) {
 		days, err = s.past(ctx, v)
 	}
 	return judge(day.Of(s.opt.Now().In(v.Location())), days, goals, pauses), err
+}
+
+// Together returns the days on which some people worked, from the first day to the last one. It asks nobody, so the caller gives only people who let the viewer see it. The days of a person without a time zone are absent.
+func (s *Service) Together(ctx context.Context, people []id.ID, first, last day.Day) (map[id.ID][]day.Day, error) {
+	out := map[id.ID][]day.Day{}
+	if len(people) == 0 {
+		return out, nil
+	}
+	type one struct {
+		Person id.ID
+		Day    day.Day
+	}
+	err := s.db.Read(ctx, func(tx *db.Tx) error {
+		list, err := tx.All[one]("SELECT person, day FROM rhythm_day WHERE person {{in ids}} AND day >= ? AND day <= ? ORDER BY day", db.List(people), first, last)
+		for _, x := range list {
+			out[x.Person] = append(out[x.Person], x.Day)
+		}
+		return err
+	})
+	return out, err
 }
 
 // SetGoal says on how many days in a week the viewer wants to work. It is for this week and the next ones, and the weeks before keep the goal that they had.

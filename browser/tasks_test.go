@@ -199,6 +199,25 @@ func TestJoin(t *testing.T) {
 	kim.follow("Talk").sees("Who reads on Saturday?").check().follow("Home").sees("Last messages")
 }
 
+// A group chooses a chapter, and one person shows their place in it.
+func TestGoal(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	kim, lan := s.enter(t, "kim", "Kim", account.Owner), s.enter(t, "lan", "Lan", account.Member)
+	kim.open("/groups/new").fill("Name", "Topology").press("Make the group")
+	group := kim.address()
+	kim.open(group + "/invites").press("Make an invite")
+	lan.open("/join/" + path.Base(kim.link("/join/"))).press("Join")
+
+	kim.open(group).follow("Choose a chapter").sees("What do you read together?").check()
+	kim.open(group + "/goal?book=volume:math/L1").sees("Lines in the plane").check()
+	kim.do(chromedp.Click(kim.find("field", "1 Lines")))
+	kim.press("Save").sees("Chapter 1", "Only you see your place.").check()
+	lan.open("/math/L1/01-lines/01-equations").touch("Mark as read").sees("Section 1.1 is read")
+	lan.open(group).press("Show my place").sees("This week", "Hide my place").check()
+	kim.open(group).sees("This week", "of 2 sections").check()
+}
+
 func TestChat(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)

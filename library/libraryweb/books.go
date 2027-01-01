@@ -329,7 +329,7 @@ func (a *Web) contents(r *http.Request, b *book, v *pack.Volume, x reader) (d co
 		}
 		for j := range p.Steps {
 			s := &p.Steps[j]
-			s.Tile = tiles[s.ref()]
+			s.Tile = tiles[s.Ref()]
 			d.Minutes += s.Min
 			if s.Tile == 0 {
 				d.Left += s.Min

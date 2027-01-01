@@ -14,6 +14,7 @@ import (
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/archive"
+	"github.com/tamnd/learn3/day"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/db/dbtest"
 	"github.com/tamnd/learn3/errs"
@@ -70,6 +71,12 @@ func each(t *testing.T, fn func(w *world)) {
 					return errs.New(errs.Denied, "you are stopped")
 				}
 				return nil
+			},
+			Goal: func(_ context.Context, section ref.Ref) (ref.Ref, error) {
+				if section.Kind != ref.Section {
+					return ref.Ref{}, errs.New(errs.NotFound, "there is no such section")
+				}
+				return ref.Ref{Kind: ref.Section, Key: "math/L1/01-lines"}, nil
 			},
 			Now: func() time.Time {
 				w.now = w.now.Add(10 * time.Second) // so nobody is too fast
@@ -792,5 +799,68 @@ func TestAble(t *testing.T) {
 		if got, err := w.Able(w.ctx, 999, Accept); err != nil || len(got) != 0 {
 			t.Errorf("a group that is not there has %v, %v", got, err)
 		}
+	})
+}
+
+func TestGoal(t *testing.T) {
+	each(t, func(w *world) {
+		g := w.make(Class, lan, minh)
+		chapter := ref.Ref{Kind: ref.Section, Key: "math/L1/01-lines"}
+		today := day.Of(w.now)
+		goal := func(p id.ID, thing ref.Ref, until day.Day, shows bool, people ...id.ID) {
+			t.Helper()
+			got, err := w.Goal(w.ctx, as(p), g)
+			w.ok(err)
+			var who []id.ID
+			for _, x := range got.People {
+				who = append(who, x.ID)
+			}
+			if got.Thing != thing || got.Until != until || got.Shows != shows || got.Me.ID != p || !slices.Equal(who, people) {
+				t.Errorf("the goal is %+v", got)
+			}
+		}
+		goal(kim, ref.Ref{}, 0, false)
+
+		aim := Aim{ref.Ref{Kind: ref.Section, Key: "math/L1/02-two-lines"}, today + 7}
+		w.kind(errs.Denied, w.SetGoal(w.ctx, as(lan), g, aim)) // a student
+		w.kind(errs.NotFound, w.SetGoal(w.ctx, as(thu), g, Aim{Thing: ref.Ref{Kind: ref.Concept, Key: "math/line"}}))
+		w.kind(errs.SignIn, w.SetGoal(w.ctx, access.Viewer{}, g, aim))
+		w.kind(errs.Invalid, w.SetGoal(w.ctx, as(kim), g, Aim{}))
+		w.kind(errs.Invalid, w.SetGoal(w.ctx, as(kim), g, Aim{aim.Thing, today - 1}))
+		w.kind(errs.Invalid, w.SetGoal(w.ctx, as(kim), g, Aim{aim.Thing, today + MaxAhead + 1}))
+		w.ok(w.SetGoal(w.ctx, as(kim), g, aim))
+		goal(lan, chapter, today+7, false)
+		w.ok(w.SetGoal(w.ctx, as(kim), g, Aim{Thing: chapter}))
+		goal(lan, chapter, 0, false)
+
+		// Nobody is shown who did not say so, and a person who is not in the group sees nothing.
+		w.ok(w.ShowPlace(w.ctx, as(minh), g, true))
+		w.ok(w.ShowPlace(w.ctx, as(lan), g, true))
+		goal(kim, chapter, 0, false, lan, minh)
+		goal(lan, chapter, 0, true, lan, minh)
+		_, err := w.Goal(w.ctx, as(thu), g)
+		w.kind(errs.Denied, err)
+		w.kind(errs.Denied, w.ShowPlace(w.ctx, as(thu), g, true))
+		w.ok(w.ShowPlace(w.ctx, as(minh), g, false))
+		goal(minh, chapter, 0, false, lan)
+
+		// Who leaves and comes back must say it again.
+		w.ok(w.Leave(w.ctx, as(lan), g))
+		w.in(g, lan)
+		goal(lan, chapter, 0, false)
+
+		w.kind(errs.Denied, w.EndGoal(w.ctx, as(lan), g))
+		w.ok(w.EndGoal(w.ctx, as(kim), g))
+		goal(lan, ref.Ref{}, 0, false)
+
+		w.ok(w.SetGoal(w.ctx, as(kim), g, aim))
+		w.ok(w.Delete(w.ctx, as(kim), g))
+		w.ok(w.d.Read(w.ctx, func(tx *db.Tx) error {
+			n, err := tx.One[int]("SELECT COUNT(*) FROM group_goal")
+			if n != 0 {
+				t.Error("the goal of a deleted group stays")
+			}
+			return err
+		}))
 	})
 }

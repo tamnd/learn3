@@ -19,7 +19,7 @@ import (
 	"github.com/tamnd/learn3/ui"
 )
 
-//go:embed pages words
+//go:embed pages words assets
 var files embed.FS
 
 // Options connects the pages with other features.
@@ -44,6 +44,9 @@ type Options struct {
 
 	// News returns what is new in a group, for a member on its page. It gets the members only when the group has at most 50. Without this function the page has the members and the channels.
 	News func(r *http.Request, people []id.ID, channels []group.Channel) (News, error)
+
+	// Reading has the books for the goal of a group. Without it a group has no goal.
+	Reading Reading
 }
 
 // News has parts of other features for the page of a group. Each part in the middle is an area, and each part at the side is a section.
@@ -100,6 +103,11 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("POST /groups/{id}/join", a.join)
 	m.Page("GET /groups/{id}/edit", a.editPage, httpx.Member())
 	m.Page("POST /groups/{id}/edit", a.edit)
+	if a.opt.Reading != nil {
+		m.Page("GET /groups/{id}/goal", a.goalPage, httpx.Member())
+		m.Page("POST /groups/{id}/goal", a.setGoal)
+		m.Page("POST /groups/{id}/place", a.setPlace)
+	}
 	m.Page("GET /groups/{id}/members", a.members, httpx.Member())
 	m.Page("POST /groups/{id}/members", a.act)
 	m.Page("GET /groups/{id}/members/{handle}", a.member, httpx.Member())
@@ -228,6 +236,7 @@ type groupData struct {
 	Parts  []part // the channels, when the tabs do not have all of them
 	Makes  bool   // the viewer can make a channel
 	News   News
+	Goal   *goal
 }
 
 // part is a heading with its channels. The first one has no name.
@@ -242,6 +251,9 @@ type channel struct {
 }
 
 func (d groupData) URL() string { return group.URL(d.ID) }
+
+// Goes reports whether the page has a section for the viewer to read next. It is then the first thing to do there.
+func (d groupData) Goes() bool { return d.Goal != nil && d.Goal.Next != nil }
 
 // Any reports whether the viewer has something to do with the other members.
 func (d groupData) Any() bool { return d.Rights&(group.Remove|group.ManageRoles) != 0 }
@@ -310,6 +322,9 @@ func (a *Web) full(r *http.Request) (d groupData, err error) {
 		if d.News, err = a.opt.News(r, people, channels); err != nil {
 			return d, err
 		}
+	}
+	if d.Goal, err = a.goal(r, d); err != nil {
+		return d, err
 	}
 	if d.More = d.Members > firstMembers; d.More {
 		d.People = d.People[:min(len(d.People), firstMembers)]
