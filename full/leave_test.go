@@ -197,6 +197,7 @@ func (s *things) more(box *mailtest.Box, host string) {
 		s.do(who, "POST /groups/"+groups["Away"]+"/join", fields{})
 		s.do(who, "PUT /groups/"+groups["Rights"]+"/place", fields{"show": true})
 		s.do(who, "PUT /meetings/"+id(meeting)+"/people", fields{"come": true})
+		s.do(who, "PUT /study/"+id(s.do(who, "POST /groups/"+groups["Rights"]+"/study", fields{}))+"/here", fields{"doing": "notes"})
 		s.do("minh", "DELETE /groups/"+groups["Away"]+"/members/"+handle, nil)
 		s.do("minh", "PUT /groups/"+groups["Rights"]+"/members/"+handle+"/roles/"+id(role), nil)
 		s.do("minh", "PUT /channels/"+id(room)+"/rules", fields{"rules": []fields{{"person": id(me), "allow": []string{"pin"}, "deny": []string{}}}})

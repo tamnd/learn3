@@ -1,0 +1,16 @@
+{{define "files"}}<link rel="stylesheet" href="{{asset "room.css"}}">
+<script type="module" src="{{asset "room.js"}}"></script>{{end}}
+
+{{define "tells"}}data-room="{{.Room}}" data-began="{{.Began}}" data-work="{{.Work}}" data-rest="{{.Rest}}" data-now="{{.Now}}" data-pause="{{t "pause_now"}}" data-again="{{t "work_now"}}"{{end}}
+
+{{define "ring"}}<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16"/><circle cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="{{.Part}} 100"/></svg>{{end}}
+
+{{define "bar"}}{{template "files"}}<a class="dial{{if .Clock.Pause}} pause{{end}}" href="{{.Group.URL}}/study" title="{{t "study_room"}}" {{template "tells" .Clock}}>{{template "ring" .Clock}}<b data-left="minutes" aria-hidden="true">{{.Clock.Minutes}}</b><span class="hide">{{t "study_room"}}</span><span class="hide" role="status"></span></a>{{end}}
+
+{{define "state"}}{{if .Pause}}{{t "pause_until" .Until}}{{else}}{{t "work_until" .Until}}{{end}}{{end}}
+
+{{define "line"}}<section class="area offered">{{if .Room}}<p><b>{{range $i, $g := .Room.People}}{{if $i}}, {{end}}{{$g.Person.Name}}{{end}}</b><br><span class="quiet">{{t "learn_now" (len .Room.People)}} {{template "state" .Clock}}.</span></p> {{if .In}}<a class="button" href="{{.Group.URL}}/study">{{t "to_room"}}</a>{{else}}<form method="post" action="/study/{{.Room.ID}}/join"><button>{{t "join"}}</button></form>{{end}}{{else}}<p><b>{{t "offer"}}</b><br><span class="quiet">{{t "offer_text"}}</span></p> <a class="button" href="{{.Group.URL}}/study">{{t "open_room"}}</a>{{end}}</section>{{end}}
+
+{{define "guests"}}<ul class="rows guests" id="guests" data-swap="{{.Who}}">
+{{range .Room.People}}<li class="row">{{template "person" .Person}} <span class="quiet">{{t (print "does_" .Doing)}}</span></li>
+{{end}}</ul>{{end}}

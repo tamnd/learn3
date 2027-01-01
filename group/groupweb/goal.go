@@ -167,6 +167,29 @@ func (a *Web) goal(r *http.Request, d groupData, channels []group.Channel) (*goa
 	return g, nil
 }
 
+// Next returns the address of the first section of the goal of a group that the viewer did not read, or nothing. The viewer is a member.
+func (a *Web) Next(r *http.Request, x id.ID) (string, error) {
+	g, err := a.s.Goal(r.Context(), viewer(r), x)
+	if err != nil || g.Thing.IsZero() || a.opt.Reading == nil {
+		return "", err
+	}
+	c, ok, err := a.opt.Reading.Chapter(r, g.Thing)
+	if err != nil || !ok {
+		return "", err
+	}
+	sections := make([]ref.Ref, len(c.Steps))
+	for i, s := range c.Steps {
+		sections[i] = s.Ref
+	}
+	marks, err := a.opt.Reading.Read(r.Context(), []id.ID{viewer(r).User}, sections)
+	for _, s := range c.Steps {
+		if err == nil && !slices.ContainsFunc(marks, func(m Mark) bool { return m.Section == s.Ref }) {
+			return s.URL, nil
+		}
+	}
+	return "", err
+}
+
 // places puts each person at the last section that they read. The viewer is always there, but only they see it before they show it.
 func (a *Web) places(ctx context.Context, g *goal) error {
 	people, sections := g.People, make([]ref.Ref, len(g.Steps))

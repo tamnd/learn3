@@ -1,0 +1,55 @@
+{{define "head"}}{{template "files"}}{{if and .Data.In (not .Data.Clock.Pause)}}
+<noscript><meta http-equiv="refresh" content="60"></noscript>{{end}}{{end}}
+{{define "title"}}{{t "study_room"}} · {{.Data.Group.Title}}{{end}}
+{{define "main"}}{{$d := .Data}}
+{{if $d.In}}<section class="area study">
+<h1>{{t "study_room"}}</h1>
+<div class="dial big{{if $d.Clock.Pause}} pause{{end}}" {{template "tells" $d.Clock}}>{{template "ring" $d.Clock}}<b data-left="seconds">{{t "long" $d.Clock.Minutes}}</b><span class="hide" role="status"></span></div>
+<p class="hour" id="state" data-swap="{{$d.Clock.Ends}}">{{template "state" $d.Clock}}</p>
+{{with $d.Doings}}<form class="doings" method="post" action="/study/{{$d.Room.ID}}/do">
+{{range .}}<button name="doing" value="{{.}}"{{if eq . $d.Doing}} aria-pressed="true"{{end}}>{{t (print "do_" .)}}</button>
+{{end}}</form>
+<p class="hint">{{t "follows"}}</p>{{end}}
+</section>
+<section class="area"><h2>{{t "who_is_here"}}</h2>
+{{template "guests" $d}}
+<div class="actions">{{with $d.Room.Address}}<a class="button" href="{{.}}" rel="noopener noreferrer nofollow">{{t "open_call"}}</a> {{end}}<form method="post" action="/study/{{$d.Room.ID}}/leave"><button>{{t "leave"}}</button></form></div>
+</section>
+<section class="area" id="talk" data-swap="{{$d.Clock.Pause}}"><h2>{{t "talk"}}</h2>
+{{if not $d.Clock.Pause}}<p class="quiet">{{t "talk_later"}}</p>{{else if $d.Talk}}{{$d.Talk}}{{else}}<p class="quiet">{{t "talk_none"}}</p>{{end}}
+</section>
+{{else}}{{with $d.Left}}<section class="area"><h1>{{t "together"}}</h1>
+<p class="total">{{t "people" .Most}}, {{t "long" .Minutes}}</p>
+{{with $d.Talk}}<p class="quiet">{{t "sentence"}}</p>
+{{.}}{{end}}</section>
+{{end}}{{if $d.Room}}<section class="area study">
+{{template "name" $d}}
+<p class="hour" id="state" data-swap="{{$d.Clock.Ends}}">{{template "state" $d.Clock}}</p>
+{{template "guests" $d}}
+<form class="actions" method="post" action="/study/{{$d.Room.ID}}/join"><button class="main">{{t "join"}}</button></form>
+</section>
+{{else}}<section class="area">
+{{template "name" $d}}
+<p>{{t "about"}}</p>
+{{template "problem" .}}
+<form class="stack" method="post" action="{{$d.Group.URL}}/study">
+<fieldset><legend>{{t "clock"}}</legend>
+<label class="check"><input type="radio" name="clock" value="25-5"{{if eq $d.Draft.Clock "25-5"}} checked{{end}}> <span>{{t "clock_of" 25 5}}</span></label>
+<label class="check"><input type="radio" name="clock" value="50-10"{{if eq $d.Draft.Clock "50-10"}} checked{{end}}> <span>{{t "clock_of" 50 10}}</span></label>
+<label class="check"><input type="radio" name="clock" value="own"{{if eq $d.Draft.Clock "own"}} checked{{end}}> <span>{{t "clock_own"}}</span></label>
+<div class="clocks"><label>{{t "work"}} <input class="short" name="work" type="number" min="5" max="120" value="{{or $d.Draft.Work "40"}}" {{wrong . "work"}}></label>
+<label>{{t "rest"}} <input class="short" name="rest" type="number" min="1" max="60" value="{{or $d.Draft.Rest "10"}}" {{wrong . "rest"}}></label></div>
+</fieldset>
+<label for="address">{{t "call"}}</label>
+<input id="address" name="address" type="url" maxlength="500" placeholder="https://" value="{{$d.Draft.Address}}" {{wrong . "address"}}>
+<p class="hint">{{t "call_text"}}</p>
+<p class="actions"><button class="main">{{t "start"}}</button></p>
+</form>
+</section>{{end}}{{end}}
+{{end}}
+{{define "side"}}{{with .Data.Past}}<section aria-labelledby="past"><h2 id="past">{{t "past"}}</h2>
+<ul class="rows">
+{{range .}}<li class="row"><span>{{date .Began}}</span> <span class="quiet">{{t "people" .Most}}, {{t "long" .Minutes}}</span></li>
+{{end}}</ul>
+<p class="hint">{{t "past_text"}}</p></section>{{end}}{{end}}
+{{define "name"}}{{if .Left}}<h2>{{t "study_room"}}</h2>{{else}}<h1>{{t "study_room"}}</h1>{{end}}{{end}}

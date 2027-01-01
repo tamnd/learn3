@@ -117,6 +117,11 @@ func TestLinksAndNotice(t *testing.T) {
 			return "<p>Read <b>this</b></p>", nil
 		}
 		return "", nil
+	}, Bar: func(r *http.Request) (template.HTML, error) {
+		if access.From(r.Context()).Staff {
+			return "<b>12 min</b>", nil
+		}
+		return "", nil
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -149,6 +154,11 @@ func TestLinksAndNotice(t *testing.T) {
 		}
 		if got := strings.Contains(body, "<p>Read <b>this</b></p>"); got != c.staff {
 			t.Errorf("the notice on the page of %+v is %v", c.who, got)
+		}
+		_, line, _ := strings.Cut(body, `<nav class="ups"`)
+		line, _, _ = strings.Cut(line, "</nav>")
+		if got := strings.Contains(line, "<b>12 min</b>"); got != c.staff {
+			t.Errorf("the bar on the page of %+v is %v", c.who, got)
 		}
 	}
 }

@@ -53,8 +53,9 @@ type message struct {
 	Session id.ID          `json:"session,omitzero"`
 	Frame   jsontext.Value `json:"frame,omitzero"` // empty for the end of streams
 
-	Here id.ID `json:"here,omitzero"` // the person is in this space now
-	Away bool  `json:"away,omitzero"` // the person is in no space any more
+	Here id.ID  `json:"here,omitzero"` // the person is in this space now
+	Word string `json:"word,omitzero"` // what the person does there
+	Away bool   `json:"away,omitzero"` // the person is not in the space any more, and without a space in none
 }
 
 // frame is what the browser gets.
@@ -224,7 +225,11 @@ func (h *Hub) hear(text string) {
 	if m.Here != 0 {
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		h.come(m.Here, m.Person)
+		if m.Away {
+			h.quit(m.Here, m.Person)
+		} else {
+			h.come(m.Here, m.Person, m.Word)
+		}
 		return
 	}
 	if m.Frame == nil {

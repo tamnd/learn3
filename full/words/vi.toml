@@ -123,6 +123,7 @@ both_read = "{0} đã đọc {1} trên {2} mục, còn bạn đã đọc {3} m�
 to_shelf = "Tất cả sách"
 
 [errors]
+"a study room is only for the members of the group" = "phòng học chỉ dành cho thành viên của nhóm"
 "there is no such exercise" = "không có bài tập này"
 "this page does not exist" = "trang này không tồn tại"
 "there is no such section" = "không có mục này"

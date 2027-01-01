@@ -57,6 +57,29 @@ func TestHere(t *testing.T) {
 	here(7)
 }
 
+// A person can say what they do in a space, and they can go out of one space only.
+func TestVisits(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := start(t, d, live.Options{})
+		one := s.stream("user=3&space=7")
+		for _, err := range []error{
+			s.hub.Enter(7, 1, "read"), s.hub.Enter(7, 2, "cards"), s.hub.Enter(8, 1, "read"), s.hub.Enter(7, 1, "notes"), s.hub.Quit(7, 2), s.hub.Quit(9, 2),
+			s.hub.Say(live.Signal{Space: 7, Kind: "a"}),
+		} {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		one.gets(`{"kind":"a","space":"0000000000007"}`)
+		if got := s.hub.Visits(7); !slices.Equal(got, []live.Visit{{Person: 1, Word: "notes"}}) {
+			t.Errorf("in the first space there are %v", got)
+		}
+		if got := s.hub.Visits(8); !slices.Equal(got, []live.Visit{{Person: 1, Word: "read"}}) {
+			t.Errorf("in the other space there are %v", got)
+		}
+	})
+}
+
 // A signal without a transaction reaches the same streams. A person who comes or leaves is not a signal for them.
 func TestSay(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {

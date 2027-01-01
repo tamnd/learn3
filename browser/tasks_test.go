@@ -246,6 +246,52 @@ func TestRoom(t *testing.T) {
 	lan.follow("Talk").sees("Read now").check()
 }
 
+// A group of two does its week: an invite, a chapter, a place that both see, a covered message, and then half an hour together with one clock.
+func TestWeek(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	kim, lan := s.enter(t, "kim", "Kim", account.Owner), s.enter(t, "lan", "Lan", account.Member)
+	kim.open("/groups/new").fill("Name", "Topology").press("Make the group")
+	group := kim.address()
+	kim.open(group + "/invites").press("Make an invite")
+	lan.open("/join/" + path.Base(kim.link("/join/"))).press("Join")
+	kim.open(group + "/goal?book=volume:math/L1")
+	kim.do(chromedp.Click(kim.find("field", "1 Lines")))
+	kim.press("Save").press("Show my place")
+	lan.open(group).press("Show my place").sees("This week", "Kim")
+
+	// Kim opens the room, and the page of Kim changes when Lan comes, without loading again.
+	kim.open(group).follow("Open a study room").sees("25 minutes of work", "Start").check().press("Start").sees("Work until", "Kim", "The talk opens in the break.").check()
+	lan.open(group).sees("1 person learns now.").check().press("Join").sees("Kim", "Lan").check()
+	kim.sees("Lan")
+
+	// To read is one press, and the clock is there too. The others see what Lan does.
+	lan.press("Notes")
+	kim.sees("writes notes")
+	lan.open(group+"/study").press("Read").sees("The equation", "Study room").check().touch("Mark as read").sees("Section 1.1 is read")
+	if left := run[string](lan, `document.querySelector(".ups [data-left]").textContent`); left == "" || left == "0" {
+		t.Errorf("the clock at the top shows %q", left)
+	}
+	lan.open(group + "/study").press("Read").sees("Two lines").touch("Mark as read").sees("Chapter 1 is finished")
+
+	// Lan writes about the last section. Kim is not there yet, reads it, and the message is open.
+	lan.open(group).follow("Talk about this chapter")
+	lan.do(chromedp.SetValue(lan.find("field", "What the message is about"), "section:math/L1/01-lines/02-two-lines"))
+	lan.fill("Write a message", "They meet in one point.").touch("Send").sees("They meet in one point.")
+	room, _, _ := strings.Cut(lan.address(), "#")
+	kim.open(room).sees("About 1.2 Two lines")
+	if strings.Contains(kim.text(), "They meet in one point.") {
+		t.Error("the message is not covered")
+	}
+	kim.open("/math/L1/01-lines/02-two-lines").touch("Mark as read").sees("Section 1.2 is read")
+	kim.open(room).sees("They meet in one point.").check()
+
+	// Lan leaves and sees what they did together. The page of Kim has one name less.
+	lan.open(group+"/study").press("Leave").sees("You learned together", "2 people").check()
+	kim.open(group + "/study").press("Leave").sees("2 people")
+	kim.open(group).sees("Open a study room", "3 of 4 sections for 2 people").check()
+}
+
 func TestChat(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)

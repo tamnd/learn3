@@ -88,6 +88,9 @@ import (
 	"github.com/tamnd/learn3/rhythm"
 	"github.com/tamnd/learn3/rhythm/rhythmapi"
 	"github.com/tamnd/learn3/rhythm/rhythmweb"
+	"github.com/tamnd/learn3/room"
+	"github.com/tamnd/learn3/room/roomapi"
+	"github.com/tamnd/learn3/room/roomweb"
 	"github.com/tamnd/learn3/search"
 	"github.com/tamnd/learn3/search/searchapi"
 	"github.com/tamnd/learn3/search/searchweb"
@@ -170,11 +173,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "want", "practice", "progress", "rhythm", "review", "path", "note", "blog", "discuss", "group", "meet", "shelf", "direct", "chat", "share", "search", "notify", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "want", "practice", "progress", "rhythm", "review", "path", "note", "blog", "discuss", "group", "meet", "room", "shelf", "direct", "chat", "share", "search", "notify", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"chat": {"group", "direct"}, "direct": {"chat"}, "shelf": {"group"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "want": {"library"}, "practice": {"library"}, "progress": {"library"}, "rhythm": {"progress"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
+var needs = map[string][]string{"chat": {"group", "direct"}, "direct": {"chat"}, "shelf": {"group"}, "room": {"group"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "want": {"library"}, "practice": {"library"}, "progress": {"library"}, "rhythm": {"progress"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -502,6 +505,15 @@ func New(opt Options) (*Site, error) {
 		}
 		things[ref.Group] = group.Moderated{Service: groups}
 	}
+	var studies *room.Service
+	if has("room") {
+		studies, err = room.New(opt.DB, room.Options{
+			Group: ours(groups), Members: groups.Among, Hidden: accounts.Hidden, Live: func() *live.Hub { return app.Live() }, MayWrite: mayWrite, IDs: ids, Pace: speed,
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
 	give := lender{groups, notes, articles}
 	if has("shelf") {
 		o := shelf.Options{
@@ -541,7 +553,7 @@ func New(opt Options) (*Site, error) {
 		}
 	}
 	if has("chat") {
-		o := chat.Options{People: accounts, Place: room(groups, letters), Cards: cards, Subject: subject, Math: math, MayWrite: mayWrite, IDs: ids, Pace: speed}
+		o := chat.Options{People: accounts, Place: venue(groups, letters), Cards: cards, Subject: subject, Math: math, MayWrite: mayWrite, IDs: ids, Pace: speed}
 		if known != nil {
 			o.Known = met(known)
 		}
@@ -674,6 +686,10 @@ func New(opt Options) (*Site, error) {
 	var groupWeb *groupweb.Web
 	if has("group") {
 		look.Around = func(r *http.Request, address string) ([]ui.NavItem, error) { return groupWeb.Tabs(r, address) }
+	}
+	var roomWeb *roomweb.Web
+	if studies != nil {
+		look.Bar = func(r *http.Request) (template.HTML, error) { return roomWeb.Bar(r) }
 	}
 	if has("moderate") {
 		look.Notice = func(r *http.Request) (template.HTML, error) { return moderateWeb.Notice(r) }
@@ -1133,6 +1149,9 @@ func New(opt Options) (*Site, error) {
 				o.Room = door
 			}
 		}
+		if studies != nil {
+			o.Study = func(r *http.Request, group id.ID) (template.HTML, error) { return roomWeb.Line(r, group) }
+		}
 		if groupWeb, err = groupweb.New(groups, shell, o); err != nil {
 			return nil, err
 		}
@@ -1172,6 +1191,22 @@ func New(opt Options) (*Site, error) {
 		}
 		around.talks = chatWeb
 		features = append(features, talk, chatapi.New(talk), chatWeb)
+	}
+	if studies != nil {
+		x := desk{groups: groups, next: groupWeb.Next, talks: around.talks, pages: map[string]string{}}
+		for doing, page := range map[string][2]string{room.Read: {"library", "/library"}, room.Cards: {"review", "/review"}, room.Exercises: {"practice", "/practice"}, room.Notes: {"note", "/notes"}} {
+			if has(page[0]) {
+				x.pages[doing] = page[1]
+			}
+		}
+		o := roomweb.Options{Doings: x.doings(), Go: x.page, Insecure: opt.Insecure}
+		if has("chat") {
+			o.Talk = x.talk
+		}
+		if roomWeb, err = roomweb.New(studies, shell, o); err != nil {
+			return nil, err
+		}
+		features = append(features, studies, roomapi.New(studies), roomWeb)
 	}
 	if look.Share != "" {
 		o := shareweb.Options{Cards: cards, Poster: sharing.card, URL: opt.URL, Networks: networks}

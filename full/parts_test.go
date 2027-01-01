@@ -30,6 +30,7 @@ func TestCheckParts(t *testing.T) {
 		"account,chat":                    "chat needs group",
 		"account,group,meet":              "meet needs group and path",
 		"account,library,path,group,meet": "",
+		"account,room":                    "room needs group",
 		"account,wiki":                    `no feature "wiki"`,
 	} {
 		var list []string

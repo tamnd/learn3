@@ -50,6 +50,9 @@ type Options struct {
 
 	// Room returns the address where the members talk about the chapter of the goal. It gets the channels that the viewer sees, and returns nothing when none of them is for it.
 	Room func(channels []group.Channel) string
+
+	// Study returns an area for a member with what the group can do together now, as roomweb.Web.Line does. Without it there is none.
+	Study func(r *http.Request, group id.ID) (template.HTML, error)
 }
 
 // News has parts of other features for the page of a group. Each part in the middle is an area, and each part at the side is a section.
@@ -240,6 +243,7 @@ type groupData struct {
 	Makes  bool   // the viewer can make a channel
 	News   News
 	Goal   *goal
+	Study  template.HTML
 }
 
 // part is a heading with its channels. The first one has no name.
@@ -328,6 +332,11 @@ func (a *Web) full(r *http.Request) (d groupData, err error) {
 	}
 	if d.Goal, err = a.goal(r, d, channels); err != nil {
 		return d, err
+	}
+	if a.opt.Study != nil {
+		if d.Study, err = a.opt.Study(r, d.ID); err != nil {
+			return d, err
+		}
 	}
 	if d.More = d.Members > firstMembers; d.More {
 		d.People = d.People[:min(len(d.People), firstMembers)]
