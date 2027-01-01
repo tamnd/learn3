@@ -547,12 +547,17 @@ func (a *Web) talk(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	form := a.blank()
+	form.Reply = &list[0]
 	for i := range list {
-		list[i].Long, list[i].Closed = false, false // the person came to read it
-		list[i].Here = i > 0 && list[i].ID == x
+		p := &list[i]
+		p.Long, p.Closed = false, false // the person came to read it
+		p.Here = i > 0 && p.ID == x
+		if p.Here && r.URL.Query().Has("reply") && p.Author.Handle != "" && !p.Removed && !p.Hidden {
+			form.Reply, form.Named = p, true
+		}
 	}
-	d := talk{Title: title(t.Post.Text), Post: list[0], Replies: list[1:], Earlier: t.Earlier, Form: a.blank()}
-	d.Form.Reply = &list[0]
+	d := talk{Title: title(t.Post.Text), Post: list[0], Replies: list[1:], Earlier: t.Earlier, Form: form}
 	if t.Next != 0 {
 		d.Next = t.Next.String()
 	}
@@ -576,6 +581,7 @@ type draft struct {
 	Text     string
 	Audience post.Audience
 	Reply    *item
+	Named    bool // the form says who gets the answer, because more than one person wrote on the page
 	Quote    *item
 	About    ref.Ref
 	Kind     post.Kind

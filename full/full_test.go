@@ -180,7 +180,8 @@ func TestPosts(t *testing.T) {
 		if !strings.Contains(lan.URL, "#p") {
 			t.Errorf("the reply is at %s", lan.URL)
 		}
-		kim.Open(talk).Sees("It is a square.").ClickIn("It is a square", "Reply, 0 replies").Is(200).Sees("It is a square.")
+		kim.Open(talk).Sees("It is a square.").ClickIn("It is a square", "Reply, 0 replies").Is(200).Sees("What is", "1 reply", "It is a square.", "Answer to @lan")
+		kim.Click("Answer to all").Is(200).Misses("Answer to @lan").ClickIn("It is a square", "Reply, 0 replies")
 		kim.Press("Reply", "text", "Thank you").Is(200).Sees("Thank you", "Answer to @lan")
 		visitor.Open(talk).Sees("Thank you", "Sign in to reply")
 
