@@ -44,6 +44,9 @@ type Options struct {
 	// Export says that accountapi has the route for all data of a person.
 	Export bool
 
+	// Links is the page with the links that the person shared, as "/share/links". Without it, the settings do not lead there.
+	Links string
+
 	// Lists says that the site has the page /people/{handle}/lists, as listweb does.
 	Lists bool
 
@@ -326,12 +329,13 @@ type profileData struct {
 	Handle, Name, Bio, Zone string
 	Approves                bool
 	Person                  access.Person
-	Pictures                bool // the site takes pictures
+	Pictures                bool   // the site takes pictures
+	Links                   string // the page with the shared links, or empty
 }
 
 func (a *Web) profileData(r *http.Request) (profileData, error) {
 	p, err := a.s.ProfileOf(r.Context(), me(r), me(r))
-	return profileData{p.Handle, p.Name, p.Bio, access.From(r.Context()).Zone, p.Approves, p.Person, a.s.Pictures()}, err
+	return profileData{p.Handle, p.Name, p.Bio, access.From(r.Context()).Zone, p.Approves, p.Person, a.s.Pictures(), a.opt.Links}, err
 }
 
 func (a *Web) profilePage(w http.ResponseWriter, r *http.Request) error {

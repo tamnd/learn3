@@ -51,7 +51,7 @@
 
 {{define "understood"}}<div class="understood"><h3 id="understood">{{t "what_understood"}}</h3>
 {{if .Mine}}<div class="text">{{doc .Mine.HTML}}</div>
-<div class="actions tight">{{if .Post}}<a class="button" href="{{.Share}}">{{icon "share"}}{{t "share_it"}}</a>{{end}}<details class="again"><summary class="button">{{t "edit"}}</summary>{{template "sentence" .}}</details></div>
+<div class="actions tight">{{with .Share}}<a class="button" href="{{.}}">{{icon "share"}}{{t "share_it"}}</a>{{end}}<details class="again"><summary class="button">{{t "edit"}}</summary>{{template "sentence" .}}</details></div>
 {{else}}{{template "sentence" .}}{{end}}</div>
 {{with .Others}}<div class="sentences"><h3>{{t "in_this_chapter"}}</h3>
 <ul>{{range .}}<li><a href="{{.Place.URL}}">{{.Place.Title}}</a><div class="text">{{doc .HTML}}</div></li>

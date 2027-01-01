@@ -86,6 +86,7 @@ account/accountweb: type Options.Cards ref.Lookup
 account/accountweb: type Options.Export bool
 account/accountweb: type Options.Feed bool
 account/accountweb: type Options.Home string
+account/accountweb: type Options.Links string
 account/accountweb: type Options.Lists bool
 account/accountweb: type Options.Message string
 account/accountweb: type Options.Person (r *http.Request, person access.Person) (Parts, error)
@@ -2123,6 +2124,7 @@ library/libraryweb: type Options.Practice (r *http.Request, exercise ref.Ref, hi
 library/libraryweb: type Options.Questions (r *http.Request, about ref.Ref) (template.HTML, error)
 library/libraryweb: type Options.State (r *http.Request, concept ref.Ref) (template.HTML, error)
 library/libraryweb: type Options.Talks (r *http.Request, page ref.Ref) (func(n int) (template.HTML, error), error)
+library/libraryweb: type Options.Tell (book ref.Ref) string
 library/libraryweb: type Options.Tiles (r *http.Request, sections ...Part) (map[ref.Ref]int, error)
 library/libraryweb: type Options.Tries (r *http.Request, exercises ...ref.Ref) (map[ref.Ref]string, error)
 library/libraryweb: type Options.Untried (r *http.Request, exercises ...ref.Ref) (map[ref.Ref]bool, error)
@@ -2896,6 +2898,7 @@ note/noteweb: type Options.Error string
 note/noteweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
 note/noteweb: type Options.Post string
 note/noteweb: type Options.Report bool
+note/noteweb: type Options.Share (section ref.Ref) string
 note/noteweb: type Options.Shelves (r *http.Request, note ref.Ref) (template.HTML, error)
 note/noteweb: type Options.URL string
 note/noteweb: type Spot struct
@@ -3685,8 +3688,10 @@ poster: func (c Card) Hash() string
 poster: func (c Card) PNG(f Format) ([]byte, error)
 poster: func (c Card) URL(f Format, thing ref.Ref) string
 poster: func (f Format) Size() (width, height int)
+poster: func (s *Shop) PNG(ctx context.Context, c Card, f Format) ([]byte, error)
 poster: func Can(text string) bool
 poster: func Formats() []Format
+poster: func NewShop() *Shop
 poster: func Routes(m *httpx.Mux, cards Source)
 poster: type Card struct
 poster: type Card.Above string
@@ -3697,6 +3702,7 @@ poster: type Card.Tiles []int
 poster: type Card.Title string
 poster: type Card.Under string
 poster: type Format string
+poster: type Shop struct
 poster: type Source func(r *http.Request, thing ref.Ref) (Card, bool, error)
 practice/practiceapi: const Read
 practice/practiceapi: const Write
@@ -4163,7 +4169,9 @@ rhythm/rhythmapi: type API struct
 rhythm/rhythmweb: func (a *Web) Name() string
 rhythm/rhythmweb: func (a *Web) Part(r *http.Request) (template.HTML, error)
 rhythm/rhythmweb: func (a *Web) Routes(m *httpx.Mux)
-rhythm/rhythmweb: func New(s *rhythm.Service, u *ui.UI) (*Web, error)
+rhythm/rhythmweb: func New(s *rhythm.Service, u *ui.UI, opt Options) (*Web, error)
+rhythm/rhythmweb: type Options struct
+rhythm/rhythmweb: type Options.Share string
 rhythm/rhythmweb: type Web struct
 rhythm: const Cards
 rhythm: const LeastGoal
@@ -4266,16 +4274,48 @@ search: type Query.Page int
 search: type Query.Words string
 search: type Service struct
 search: type Source func(ctx context.Context, from, to id.ID, limit int) ([]access.Text, error)
+share/shareapi: const Read
+share/shareapi: const Write
+share/shareapi: func (a *API) Name() string
+share/shareapi: func (a *API) Routes(m *httpx.Mux)
+share/shareapi: func New(s *share.Service) *API
+share/shareapi: type API struct
+share/shareweb: const CardPage
+share/shareweb: const LinksPage
 share/shareweb: const MaxText
 share/shareweb: const Page
 share/shareweb: func (a *Web) Name() string
 share/shareweb: func (a *Web) Routes(m *httpx.Mux)
+share/shareweb: func Card(kind share.Kind, about ref.Ref) string
 share/shareweb: func New(u *ui.UI, opt Options) (*Web, error)
+share/shareweb: type Cards struct
+share/shareweb: type Cards.Follows (ctx context.Context, person id.ID) (list []id.ID, err error)
+share/shareweb: type Cards.Learned (r *http.Request, kind share.Kind, about ref.Ref) (Learned, error)
+share/shareweb: type Cards.Links *share.Service
+share/shareweb: type Cards.Report bool
+share/shareweb: type Cards.SignUp string
+share/shareweb: type Cards.Site string
+share/shareweb: type Cards.Want (r *http.Request, things []ui.Thing) (map[ref.Ref]template.HTML, error)
+share/shareweb: type Learned struct
+share/shareweb: type Learned.Book string
+share/shareweb: type Learned.Concepts int
+share/shareweb: type Learned.Days int
+share/shareweb: type Learned.Exercises int
+share/shareweb: type Learned.Look cover.Look
+share/shareweb: type Learned.Name string
+share/shareweb: type Learned.Number string
+share/shareweb: type Learned.Post string
+share/shareweb: type Learned.Sections int
+share/shareweb: type Learned.Sentence string
+share/shareweb: type Learned.Sentences []string
+share/shareweb: type Learned.Tiles string
+share/shareweb: type Learned.To time.Time
 share/shareweb: type Options struct
 share/shareweb: type Options.Cards ref.Lookup
 share/shareweb: type Options.Message string
 share/shareweb: type Options.Near (r *http.Request, thing ref.Card) ([]Place, error)
 share/shareweb: type Options.Networks []share.Network
+share/shareweb: type Options.Own *Cards
 share/shareweb: type Options.Post (thing ref.Ref) string
 share/shareweb: type Options.Poster poster.Source
 share/shareweb: type Options.URL string
@@ -4285,14 +4325,65 @@ share/shareweb: type Place.Link string
 share/shareweb: type Place.Name string
 share/shareweb: type Place.Person access.Person
 share/shareweb: type Web struct
+share: const Book Kind
+share: const Chapter Kind
+share: const LinkKind ref.Kind
+share: const MaxLinks
+share: const MaxTitle
+share: const SecretKind ref.Kind
+share: const Sentence Kind
+share: const Week Kind
+share: func (l Link) Made() time.Time
 share: func (n Network) Text() bool
+share: func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
+share: func (s *Service) Delete(ctx context.Context, v access.Viewer, link id.ID) error
+share: func (s *Service) Erase(tx *db.Tx, person id.ID) error
+share: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+share: func (s *Service) Hide(tx *db.Tx, object ref.Ref, hide bool) error
+share: func (s *Service) Kinds() []ref.Kind
+share: func (s *Service) Links(ctx context.Context, v access.Viewer) ([]Link, error)
+share: func (s *Service) Migrations() fs.FS
+share: func (s *Service) Name() string
+share: func (s *Service) Open(ctx context.Context, v access.Viewer, secret string) (out Shared, err error)
+share: func (s *Service) Person(ctx context.Context, person id.ID) (p access.Person, err error)
+share: func (s *Service) Remove(tx *db.Tx, object ref.Ref) error
+share: func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error)
+share: func (s *Service) Share(ctx context.Context, v access.Viewer, c Card) (l Link, err error)
 share: func Choose(names ...string) ([]Network, error)
 share: func Fill(link, text, address string) string
 share: func Networks() []Network
+share: func New(d *db.DB, opt Options) (*Service, error)
+share: func URL(secret string) string
+share: type Card struct
+share: type Card.About ref.Ref
+share: type Card.Above string
+share: type Card.Facts string
+share: type Card.Kind Kind
+share: type Card.Look cover.Look
+share: type Card.Named bool
+share: type Card.Says string
+share: type Card.Tiles string
+share: type Card.Title string
+share: type Card.Under string
+share: type Kind string
+share: type Link struct
+share: type Link.Card Card
+share: type Link.Closed bool
+share: type Link.ID id.ID
+share: type Link.Secret string
 share: type Network struct
 share: type Network.Link string
 share: type Network.Name string
 share: type Network.Title string
+share: type Options struct
+share: type Options.IDs *id.Source
+share: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+share: type Options.Pace *pace.Limiter
+share: type Options.People access.People
+share: type Service struct
+share: type Shared has Link
+share: type Shared struct
+share: type Shared.Author access.Person
 shelf/shelfapi: const Read
 shelf/shelfapi: const Write
 shelf/shelfapi: func (a *API) Name() string
@@ -4551,6 +4642,8 @@ ui: type Problem struct
 ui: type Problem.Field string
 ui: type Problem.Text string
 ui: type Reactor func(r *http.Request, things []Thing) (map[ref.Ref]template.HTML, error)
+ui: type Sharer interface
+ui: type Sharer.Sharing () (sheet string, p *Preview)
 ui: type Shower interface
 ui: type Shower.Shows () ref.Ref
 ui: type Thing struct

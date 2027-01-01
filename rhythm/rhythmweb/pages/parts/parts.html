@@ -4,7 +4,8 @@
 <div class="months" aria-hidden="true">{{range .Months}}<span class="{{.Wide}}">{{template "month" .Number}}</span>{{end}}</div>
 <div class="weeks" role="img" aria-label="{{t "days_in" .Worked}}">{{range .Squares}}<i{{with .}} class="{{.}}"{{end}}></i>{{end}}</div>
 <p>{{if gt .Row 1}}<b>{{t "in_row" .Row}}</b> {{else if gt .Weeks 1}}<b>{{t "with_work" .Weeks}}</b> {{end}}<span class="quiet">{{if .Paused}}{{t "this_paused"}}{{else}}{{t "this_week" .Done .Goal}}{{end}}</span></p>
-<details class="told"><summary>{{t "change"}}</summary>
+{{with .Share}}<p><a class="button" href="{{.}}">{{icon "share"}}{{t "share_week"}}</a></p>
+{{end}}<details class="told"><summary>{{t "change"}}</summary>
 <p class="hint">{{t "what_counts"}}</p>
 <form class="actions" method="post" action="/rhythm/goal"><label>{{t "goal"}} <select name="days">{{range .Goals}}<option value="{{.}}"{{if eq . $d.Goal}} selected{{end}}>{{.}}</option>{{end}}</select></label> <button>{{t "save_goal"}}</button></form>
 <form class="actions" method="post" action="/rhythm/pause"><label>{{t "pause_from"}} <input type="date" name="from" value="{{.Begins.Format "2006-01-02"}}" required></label> <label>{{t "pause_weeks"}} <input type="number" name="weeks" value="1" min="1" max="{{.Longest}}" required></label> <button>{{t "make_pause"}}</button></form>

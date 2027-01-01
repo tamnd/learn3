@@ -1,0 +1,19 @@
+{{define "head"}}<link rel="stylesheet" href="{{asset "share.css"}}">{{end}}
+{{define "title"}}{{.Data.Card.Title}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$c := $d.Card}}
+{{if $d.Closed}}<p class="done" role="status">{{t "link_closed"}}</p>{{end}}
+<article class="area shown">
+<div class="row title">{{if $c.Named}}{{template "person" $d.Author}}{{else}}<span class="quiet">{{t "no_name"}}</span>{{end}} <span class="quiet">{{ago $d.Made}}</span>{{with $d.Report}}
+<details class="menu round"><summary aria-label="{{t "more_of"}}">{{icon "more"}}</summary><ul><li><a href="{{.}}">{{icon "report"}}{{t "report_card"}}</a></li></ul></details>{{end}}</div>
+<div class="told-in">{{with $d.Cover}}{{template "cover" .}}{{end}}<div>
+{{with $c.Above}}<p class="quiet">{{.}}</p>{{end}}
+<h1>{{$c.Title}}</h1>
+{{with $c.Under}}<p>{{.}}</p>{{end}}
+{{if and $c.Tiles (ne $c.Kind "week")}}<p>{{tiles $c.Tiles}}</p>{{end}}
+{{with $c.Facts}}<p class="quiet">{{.}}</p>{{end}}
+</div></div>
+<div class="actions">{{with $d.Thing}}<a class="button main" href="{{.URL}}">{{if eq $c.Kind "sentence"}}{{t "read_section"}}{{else if eq $c.Kind "chapter"}}{{t "read_chapter"}}{{else}}{{t "read_whole"}}{{end}}</a>{{end}}{{$d.Want}}
+{{if $d.Follow}}<form method="post" action="/people/{{$d.Author.Handle}}"><input type="hidden" name="back" value="/s/{{$d.Secret}}"><button name="do" value="follow">{{t "follow_person" $d.Author.Name}}</button></form>{{end}}{{if $d.Mine}}<a class="button" href="/share/links">{{t "links_title"}}</a>{{end}}</div>
+</article>
+{{with $d.SignUp}}<section class="area"><h2>{{t "join_title" $.Site}}</h2><p>{{t "join_text"}}</p><p class="actions"><a class="button" href="{{.}}">{{t "join"}}</a></p></section>{{end}}
+{{end}}

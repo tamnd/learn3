@@ -207,6 +207,7 @@ type volumeData struct {
 	Path       string        // the form for a path to this book, or empty
 	Hours, Min int           // how long the book takes: one of them is 0
 	Want, More template.HTML // the button to put it on the list, and the lines for the menu
+	Tell       string        // where the viewer shares that they read all of it, or empty
 	contents
 	Rights Rights
 }
@@ -272,6 +273,9 @@ func (a *Web) volume(w http.ResponseWriter, r *http.Request, b *book, v *pack.Vo
 		if d.Want, d.More, err = a.opt.Want(r, me, begun, begun && read.Read == read.All); err != nil {
 			return err
 		}
+	}
+	if a.opt.Tell != nil && begun && read.Read == read.All {
+		d.Tell = a.opt.Tell(me)
 	}
 	return a.web.Show(w, r, "volume", d)
 }

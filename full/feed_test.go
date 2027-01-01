@@ -44,7 +44,7 @@ func TestKindsOfPosts(t *testing.T) {
 		// Nobody can say that they finished a chapter before they read all of it.
 		kim.Open("/posts/new?kind=finished&about=section:math/L1/01-lines").Is(422).Sees("You did not read all of this yet.")
 		kim.Open(meet).Press("Mark as read").Is(200)
-		kim.Open(meet).Sees("Chapter 1 is finished").Click("Tell your followers").Is(200).Sees("Tell that you finished it", "Chapter 1, Lines", "2 sections", "2 concepts", "in 1 day")
+		kim.Open(meet).Sees("Chapter 1 is finished").Click("Share it").Is(200).Click("New post").Is(200).Sees("Tell that you finished it", "Chapter 1, Lines", "2 sections", "2 concepts", "in 1 day")
 		kim.Press("Post").Is(200)
 		kim.Open("/posts/new?kind=finished&about=volume:math/L1").Is(200).Sees("Lines in the plane").Press("Post", "text", "It was worth it.").Is(200)
 		// Only one of them is large on one day.

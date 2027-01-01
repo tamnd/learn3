@@ -258,7 +258,7 @@ func (s *things) fill(box *mailtest.Box, me string) {
 	s.do("minh", "POST /reports", fields{"object": "post:" + post, "reason": "spam"})
 
 	// The work of one person.
-	note := s.do("kim", "POST /notes", fields{"title": "Lines", "text": "A line."})
+	note := s.do("kim", "POST /notes", fields{"title": "Straight things", "text": "A line."})
 	s.do("kim", "PATCH /notes/"+id(note), fields{"text": "A line is straight.", "version": note["version"]})
 	s.do("kim", "POST /notes/"+id(note)+"/shares", fields{})
 	way := s.do("kim", "POST /paths", fields{"steps": []fields{{"ref": exercise}}, "title": "Determinants"})
@@ -269,6 +269,7 @@ func (s *things) fill(box *mailtest.Box, me string) {
 		s.do(who, "PUT /practice/"+attempt[who]+"/verdict", fields{"verdict": "right"})
 	}
 	s.do("kim", "POST /review/cards", fields{"sources": []string{theorem}})
+	s.keep(s.card("kim", "section:math/L1/01-lines"))
 
 	// Questions.
 	thread := id(s.do("lan", "POST /threads", fields{"title": "Why?", "text": "I do not see it.", "about": theorem, "lang": "en"}))
@@ -303,18 +304,30 @@ func (s *things) fill(box *mailtest.Box, me string) {
 		"{handle}": {"@kim", "kim", "lan"}, "{who}": {"@lan"}, "{$}": {""}, "{list}": {"followers"}, "{slug}": {"on-lines"},
 		"{n}": {"1"}, "{step}": {step}, "{day}": {time.Now().UTC().Format(time.DateOnly)}, "{tag}": {"math"}, "{subject}": {"math", "algebra"},
 		"{version}": {"1"}, "{figure}": {"knot"}, "{seed}": {"1.svg"},
-		"{hash}": {"0000000000000000"}, "{format}": {"wide"}, "{thing...}": {"volume:math/L1.png"},
+		"{hash}": {"0000000000000000"}, "{format}": {"wide"}, "{thing...}": {"volume:math/L1.png"}, "{picture}": {"wide.png"},
 		"{ref}": {"concept:math%2Fline", "concept:math"}, "{path}": {"L1"}, "{label}": {"thm:one-point"}, "{name}": {"5fcdd66e53837497.svg"},
 		"{more...}": {"line", "01-lines/02-two-lines"},
 		"{file}":    {regexp.MustCompile(`/assets/([^"]+)`).FindStringSubmatch(s.request("", "GET", "/", "").Body.String())[1]},
 	}
 	s.asked = map[string]string{
 		"/api/v1/reactions": "object=post:" + post, "/api/v1/reactions/people": "object=post:" + post, "/reactions": "object=post:" + post,
-		"/api/v1/notes/named": "name=Lines", "/api/v1/talk": "about=article:" + id(draft), "/talk": "about=article:" + id(draft),
+		"/api/v1/notes/named": "name=Straight+things", "/api/v1/talk": "about=article:" + id(draft), "/talk": "about=article:" + id(draft),
 		"/questions/errors/new": "about=" + exercise, "/questions/proofs/new": "attempt=" + attempt["lan"],
 		"/shelf/put": "thing=note:" + id(note), "/report": "object=post:" + post, "/badge": "of=/notifications", "/share": "of=post:" + post,
+		"/share/card": "kind=sentence&about=section:math/L1/01-lines", "/share/card/{picture}": "kind=sentence&about=section:math/L1/01-lines",
 		"/api/v1/paths/way": "goal=concept:math/determinant", "/search": "q=line", "/api/v1/search": "q=line",
 	}
+}
+
+// card writes a sentence about a section and shares it with a link. It returns the address of the link.
+func (s *things) card(who, section string) string {
+	s.t.Helper()
+	s.form(who, "/notes/understood", "section", section, "text", "The sentence of "+who)
+	link := regexp.MustCompile(`/s/[\w-]+`).FindString(s.form(who, "/share/card", "kind", "sentence", "about", section, "set", "1", "name", "1").Body.String())
+	if link == "" {
+		s.t.Error("the card has no link")
+	}
+	return link
 }
 
 // send gives the API a file.

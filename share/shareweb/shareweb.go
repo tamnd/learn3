@@ -43,6 +43,9 @@ type Options struct {
 	Post    func(thing ref.Ref) string
 	Message string
 
+	// Own has the cards about the learning of a person, each with a secret link. Nil means that the site has none.
+	Own *Cards
+
 	// Near returns more places on the site where the viewer can tell somebody about the thing.
 	Near func(r *http.Request, thing ref.Card) ([]Place, error)
 }
@@ -57,8 +60,9 @@ type Place struct {
 
 // Web is the feature with the sheet.
 type Web struct {
-	opt Options
-	web *ui.Web
+	opt  Options
+	web  *ui.Web
+	shop *poster.Shop
 }
 
 // New reads the files of the sheet.
@@ -73,7 +77,7 @@ func New(u *ui.UI, opt Options) (*Web, error) {
 	if len(opt.Networks) == 0 {
 		opt.Networks = share.Networks()
 	}
-	return &Web{opt, web}, nil
+	return &Web{opt, web, poster.NewShop()}, nil
 }
 
 // Name returns "share.web".
@@ -82,11 +86,16 @@ func (a *Web) Name() string { return "share.web" }
 // Routes adds the page.
 func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET "+Page, a.sheet)
+	if a.opt.Own != nil {
+		a.cardRoutes(m)
+	}
 }
 
 type data struct {
-	Thing  ref.Ref
-	URL    string // the address that the person shares
+	Form   string  // the address of the sheet itself
+	Thing  ref.Ref // empty for a card with a secret link
+	Mine   bool    // the card of the viewer
+	URL    string  // the address that the person shares
 	Text   string
 	Public bool // a visitor can open the address
 
@@ -118,17 +127,7 @@ func (a *Web) sheet(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	w.Header().Set("X-Robots-Tag", "noindex")
-	if r.Header.Get("X-Part") == "" {
-		return a.web.Show(w, r, "share", d)
-	}
-	html, err := a.web.Part(r, "sheet", d)
-	if err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, err = w.Write([]byte(html))
-	return err
+	return a.answer(w, r, "share", d)
 }
 
 func (a *Web) data(r *http.Request) (d data, err error) {
@@ -145,7 +144,7 @@ func (a *Web) data(r *http.Request) (d data, err error) {
 	if !ok {
 		return d, gone
 	}
-	d.URL, d.Text = httpx.Site(r, a.opt.URL)+card.URL, card.Heading()
+	d.Form, d.URL, d.Text = Page, httpx.Site(r, a.opt.URL)+card.URL, card.Heading()
 
 	out := r.WithContext(access.With(r.Context(), access.Viewer{}))
 	picture, public, err := a.opt.Poster(out, d.Thing)
@@ -172,17 +171,22 @@ func (a *Web) data(r *http.Request) (d data, err error) {
 	if q.Has("text") {
 		d.Text = cut(strings.ReplaceAll(q.Get("text"), "\r\n", "\n"))
 	}
-	if access.From(r.Context()).SignedIn() {
+	return d, a.fill(r, &d, card)
+}
+
+// fill adds the places where the link and the text can go.
+func (a *Web) fill(r *http.Request, d *data, card ref.Card) error {
+	if viewer(r).SignedIn() {
 		near, err := a.near(r, card)
 		if err != nil {
-			return d, err
+			return err
 		}
 		for _, p := range near {
 			d.Near = append(d.Near, place{Place: p, URL: share.Fill(p.Link, d.Text, d.URL)})
 		}
 	}
-	if !public {
-		return d, nil
+	if !d.Public {
+		return nil
 	}
 	var bare []string
 	for _, n := range a.opt.Networks {
@@ -192,8 +196,9 @@ func (a *Web) data(r *http.Request) (d data, err error) {
 		}
 	}
 	d.Bare = strings.Join(bare, ", ")
+	var err error
 	d.Square, err = encode(d.URL)
-	return d, err
+	return err
 }
 
 // near has the places on the site in their order: a post, the people and groups, and a message to somebody else.

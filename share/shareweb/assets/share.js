@@ -5,6 +5,7 @@ const escape = (s) => encodeURIComponent(s);
 // live makes the buttons work and keeps the links in step with the text of the person.
 const live = (root) => {
   const { url } = root.dataset, text = root.querySelector("textarea");
+  if (!text) return choose(root.querySelector(".choose"));
   const fill = () => {
     const words = text.value.trim();
     for (const a of root.querySelectorAll("[data-to]")) a.href = (words ? a.dataset.to : a.dataset.to.replace("{text}%0A", "")).replace("{text}", () => escape(words)).replace("{url}", () => escape(url));
@@ -39,18 +40,28 @@ const live = (root) => {
   };
 };
 
-const page = document.querySelector("main .sharing");
-if (page) live(page);
+// choose shows the picture of a card again after each choice, and puts the sheet with the link in the place of the form.
+const choose = (form) => {
+  const fields = () => new URLSearchParams(new FormData(form));
+  form.addEventListener("change", async (e) => {
+    const { name } = e.target;
+    await put(`${form.action}?${fields()}`, form, `[name="${name}"]:not([type=hidden])`);
+  });
+  form.addEventListener("submit", async (e) => {
+    if (e.submitter?.formMethod === "get") return;
+    e.preventDefault();
+    if (!await put(form.action, form, ".main:not([hidden])", { method: "POST", body: fields() })) form.submit(); // the page says what is wrong
+  });
+};
 
 let sheet;
-addEventListener("click", async (e) => {
-  const a = e.target.closest?.('a[href^="/share?"]');
-  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
-  const answer = await fetch(a.href, { headers: { "X-Part": "1" } }).catch(() => null);
-  if (!answer?.ok) return location.assign(a.href);
+
+// put gets a sheet and shows it: in the place of the one that has the element, or else above the page. It returns false when the server has none.
+const put = async (address, from, focus, init) => {
+  const answer = await fetch(address, { ...init, headers: { "X-Part": "1" } }).catch(() => null);
+  if (!answer?.ok) return false;
   const html = await answer.text();
-  const own = a.closest(".sharing"), words = own?.querySelector("textarea").value;
+  const own = from.closest(".sharing"), words = own?.querySelector("textarea")?.value;
   if (!sheet) {
     sheet = document.createElement("dialog");
     sheet.className = "share-sheet";
@@ -60,11 +71,23 @@ addEventListener("click", async (e) => {
   }
   const box = own && !sheet.contains(own) ? own.parentElement : sheet;
   box.innerHTML = html; // the server made it, as it makes the page
-  const root = box.querySelector(".sharing");
-  if (own) root.querySelector("textarea").value = words; // another shape of the picture keeps the text
+  const root = box.querySelector(".sharing"), text = root.querySelector("textarea");
+  if (text && words !== undefined) text.value = words; // another shape of the picture keeps the text
   live(root);
-  if (box !== sheet) return;
-  root.querySelector("form[method=dialog]").hidden = false;
-  if (!sheet.open) sheet.showModal();
-  root.querySelector(own ? ".tabs [aria-current]" : ".main:not([hidden])")?.focus({ preventScroll: true });
+  if (box === sheet) {
+    root.querySelector("form[method=dialog]").hidden = false;
+    if (!sheet.open) sheet.showModal();
+  }
+  root.querySelector(focus)?.focus({ preventScroll: true });
+  return true;
+};
+
+const page = document.querySelector("main .sharing");
+if (page) live(page);
+
+addEventListener("click", async (e) => {
+  const a = e.target.closest?.('a[href^="/share?"], a[href^="/share/card?"], a[href^="/s/"][href*="/share"]');
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  if (!await put(a.href, a, a.closest(".sharing .tabs") ? ".tabs [aria-current]" : ".main:not([hidden])")) location.assign(a.href);
 });

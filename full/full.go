@@ -92,6 +92,7 @@ import (
 	"github.com/tamnd/learn3/search/searchapi"
 	"github.com/tamnd/learn3/search/searchweb"
 	"github.com/tamnd/learn3/share"
+	"github.com/tamnd/learn3/share/shareapi"
 	"github.com/tamnd/learn3/share/shareweb"
 	"github.com/tamnd/learn3/shelf"
 	"github.com/tamnd/learn3/shelf/shelfapi"
@@ -328,7 +329,8 @@ func New(opt Options) (*Site, error) {
 		}
 		if known != nil {
 			o.Done = func(ctx context.Context, v access.Viewer, thing ref.Ref) (*post.Facts, error) {
-				return far.finished(ctx, v, thing)
+				facts, _, err := far.finished(ctx, v, thing)
+				return facts, err
 			}
 		}
 		if has("group") {
@@ -564,6 +566,15 @@ func New(opt Options) (*Site, error) {
 	if talk != nil {
 		things[ref.Message] = talk
 	}
+	// The cards that a person shares with a link. Somebody who works alone has no other people to show them to.
+	var shown *share.Service
+	lesson := taught{reached: far, days: days, posts: posts != nil}
+	if has("share") && content != nil && !opt.Single {
+		if shown, err = share.New(opt.DB, share.Options{People: accounts, MayWrite: mayWrite, IDs: ids, Pace: speed}); err != nil {
+			return nil, err
+		}
+		things[share.SecretKind], things[share.LinkKind] = shown, shown
+	}
 	if has("moderate") {
 		if moderators, err = moderate.New(opt.DB, moderate.Options{People: accounts, Cards: reported(cards, letters), IDs: ids, Things: things, Closed: []ref.Kind{ref.Message}}); err != nil {
 			return nil, err
@@ -674,6 +685,7 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
+	lesson.books, lesson.word = func() *libraryweb.Web { return contentWeb }, shell.Word
 	study := has("library") && (has("path") || has("progress") || has("review") || has("practice"))
 	var links []ui.Link
 	if study {
@@ -819,6 +831,9 @@ func New(opt Options) (*Site, error) {
 	var noteWeb *noteweb.Web
 	if has("note") {
 		o := noteweb.Options{URL: opt.URL, Post: newPost, Article: newArticle, Opened: opened, Report: report}
+		if shown != nil {
+			o.Share = func(section ref.Ref) string { return lesson.address(share.Sentence, section) }
+		}
 		if has("discuss") {
 			if content != nil {
 				o.Error, o.Ask = "/questions/errors/new", "/threads/new"
@@ -904,6 +919,9 @@ func New(opt Options) (*Site, error) {
 	}
 	accountOptions := accountweb.Options{
 		Cards: cards, Export: true, Feed: has("blog"), Scopes: func() []string { return app.Scopes() }, Lists: has("list"), Report: report, Home: start, Single: opt.Single,
+	}
+	if shown != nil {
+		accountOptions.Links = shareweb.LinksPage
 	}
 	if letters != nil {
 		accountOptions.Message = "/direct/new?to="
@@ -1035,7 +1053,11 @@ func New(opt Options) (*Site, error) {
 				o.Tried = exercises.Tried
 			}
 			if days != nil {
-				daysWeb, err := rhythmweb.New(days, shell)
+				week := rhythmweb.Options{}
+				if shown != nil {
+					week.Share = lesson.address(share.Week, ref.Ref{})
+				}
+				daysWeb, err := rhythmweb.New(days, shell, week)
 				if err != nil {
 					return nil, err
 				}
@@ -1047,8 +1069,12 @@ func New(opt Options) (*Site, error) {
 				return nil, err
 			}
 			finish := ends{known: progressWeb, notes: noteWeb, cards: deckWeb}
-			if posts != nil {
-				finish.books = content
+			switch {
+			case shown != nil:
+				on.Tell = func(book ref.Ref) string { return lesson.address(share.Book, book) }
+				finish.books, finish.tell = content, func(first ref.Ref) string { return lesson.address(share.Chapter, first) }
+			case posts != nil:
+				finish.books, finish.tell = content, func(first ref.Ref) string { return postweb.Write(post.Finished, first, "") }
 			}
 			on.Finish, on.Finished, on.State = finish.finish, progressWeb.Finished, progressWeb.State
 			on.Tiles, on.Learner = tiles(known), learner(known)
@@ -1157,6 +1183,16 @@ func New(opt Options) (*Site, error) {
 		}
 		if letters != nil {
 			o.Message = directweb.Page + "/new" + said
+		}
+		if shown != nil {
+			o.Own = &shareweb.Cards{Links: shown, Learned: lesson.learned, Site: sharing.site, Follows: accounts.Following, Report: report}
+			if accounts.Mode() == account.Open {
+				o.Own.SignUp = "/signup"
+			}
+			if wantWeb != nil {
+				o.Own.Want = wantWeb.Wants
+			}
+			features = append(features, shown, shareapi.New(shown))
 		}
 		shareWeb, err := shareweb.New(shell, o)
 		if err != nil {

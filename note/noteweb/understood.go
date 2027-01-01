@@ -17,15 +17,10 @@ import (
 type understood struct {
 	Section ref.Ref
 	Back    string
-	Post    string // the page that writes a post, or empty
+	Share   string // the page that shares the sentence, or empty
 	Most    int    // the largest number of characters
 	Mine    *note.Note
 	Others  []note.Note // what the person wrote in the other sections of the chapter, in the order of the book, when they read all of them
-}
-
-// Share is the address of a new post with the sentence.
-func (d understood) Share() string {
-	return d.Post + "?" + url.Values{"kind": {"understood"}, "about": {d.Section.String()}, "text": {d.Mine.Text}}.Encode()
 }
 
 // Understood returns what the viewer wrote about a section, for the top of the page, and the form for the end of it. The chapter has the sections whose sentences are at the end too. A visitor has none.
@@ -44,7 +39,7 @@ func (a *Web) Understood(r *http.Request, section ref.Ref, chapter []ref.Ref) (t
 	if err := a.s.Finish(r.Context(), viewer(r), a.view(r), all...); err != nil {
 		return "", "", err
 	}
-	d := understood{Section: section, Back: r.URL.Path, Post: a.opt.Post, Most: note.MaxSentence}
+	d := understood{Section: section, Back: r.URL.Path, Most: note.MaxSentence}
 	for _, s := range slices.Concat([]ref.Ref{section}, chapter) {
 		switch i := slices.IndexFunc(list, func(n note.Note) bool { return n.Place.Ref == s }); {
 		case i < 0:
@@ -55,6 +50,12 @@ func (a *Web) Understood(r *http.Request, section ref.Ref, chapter []ref.Ref) (t
 		}
 	}
 	if d.Mine != nil {
+		switch {
+		case a.opt.Share != nil:
+			d.Share = a.opt.Share(section)
+		case a.opt.Post != "":
+			d.Share = a.opt.Post + "?" + url.Values{"kind": {"understood"}, "about": {section.String()}, "text": {d.Mine.Text}}.Encode()
+		}
 		if top, err = a.web.Part(r, "wrote", d); err != nil {
 			return "", "", err
 		}

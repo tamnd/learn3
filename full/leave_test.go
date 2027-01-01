@@ -152,6 +152,7 @@ func (s *things) more(box *mailtest.Box, host string) {
 		s.do(who, "POST /want", fields{"title": "A talk of " + who, "address": "https://example.org/" + who})
 		s.do(who, "PUT /learned/readers", fields{"who": "everybody"})
 		s.do(who, "POST /learned", fields{"object": "volume:math/L1"})
+		s.card(who, section)
 		s.do(who, "PUT /rhythm", fields{"goal": 4})
 		s.do(who, "POST /rhythm/pauses", fields{"from": "2027-03-01", "weeks": 1})
 		s.do(who, "PUT /notifications/settings", fields{"topics": fields{"replies": fields{"page": true, "mail": "soon", "push": true}}, "quiet_from": 20, "zone": "Asia/Tokyo"})
@@ -233,8 +234,8 @@ func (s *things) more(box *mailtest.Box, host string) {
 	}
 }
 
-// form sends a form of a page.
-func (s *things) form(who, page string, pairs ...string) {
+// form sends a form of a page, and returns the answer.
+func (s *things) form(who, page string, pairs ...string) *httptest.ResponseRecorder {
 	s.t.Helper()
 	f := url.Values{}
 	for pair := range slices.Chunk(pairs, 2) {
@@ -248,4 +249,5 @@ func (s *things) form(who, page string, pairs ...string) {
 	if w.Code >= 400 {
 		s.t.Errorf("%s gives %d", page, w.Code)
 	}
+	return w
 }
