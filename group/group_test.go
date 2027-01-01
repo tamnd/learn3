@@ -864,6 +864,45 @@ func TestGoal(t *testing.T) {
 		w.kind(errs.Invalid, w.SetGoal(w.ctx, as(kim), g, Aim{aim.Thing, today + MaxAhead + 1}))
 		w.ok(w.SetGoal(w.ctx, as(kim), g, aim))
 		goal(lan, chapter, today+7, false)
+
+		// The list of groups has the goals, and some members in the order of their names.
+		other := w.make(Circle, thu)
+		whole, err := w.Get(w.ctx, as(kim), g)
+		w.ok(err)
+		reading := func(person access.Viewer, want ...Sight) {
+			t.Helper()
+			got, err := w.Sights(w.ctx, person)
+			if w.ok(err); !slices.Equal(got, want) {
+				t.Errorf("the goals are %+v and not %+v", got, want)
+			}
+		}
+		sight := Sight{Aim: Aim{chapter, today + 7}, Group: g, Name: whole.Name}
+		reading(as(kim), sight)
+		reading(as(thu)) // their group has no goal
+		w.ok(w.ShowPlace(w.ctx, as(kim), g, true))
+		sight.Shows = true
+		reading(as(kim), sight)
+		w.ok(w.ShowPlace(w.ctx, as(kim), g, false))
+		faces := func(person access.Viewer, g id.ID, want ...string) {
+			t.Helper()
+			all, err := w.Faces(w.ctx, person, []id.ID{g, other})
+			w.ok(err)
+			var got []string
+			for _, x := range all[g] {
+				got = append(got, x.Handle)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("the members are %v and not %v", got, want)
+			}
+		}
+		faces(as(kim), g, "kim", "lan", "minh")
+		faces(as(thu), other, "kim", "thu")
+		faces(as(thu), g) // they are not in it
+		_, err = w.Faces(w.ctx, access.Viewer{}, []id.ID{g})
+		w.kind(errs.SignIn, err)
+		_, err = w.Sights(w.ctx, access.Viewer{})
+		w.kind(errs.SignIn, err)
+
 		w.ok(w.SetGoal(w.ctx, as(kim), g, Aim{Thing: chapter}))
 		goal(lan, chapter, 0, false)
 
@@ -872,7 +911,7 @@ func TestGoal(t *testing.T) {
 		w.ok(w.ShowPlace(w.ctx, as(lan), g, true))
 		goal(kim, chapter, 0, false, lan, minh)
 		goal(lan, chapter, 0, true, lan, minh)
-		_, err := w.Goal(w.ctx, as(thu), g)
+		_, err = w.Goal(w.ctx, as(thu), g)
 		w.kind(errs.Denied, err)
 		w.kind(errs.Denied, w.ShowPlace(w.ctx, as(thu), g, true))
 		w.ok(w.ShowPlace(w.ctx, as(minh), g, false))

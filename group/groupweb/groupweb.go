@@ -2,9 +2,11 @@
 package groupweb
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"html/template"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -53,6 +55,9 @@ type Options struct {
 
 	// Study returns an area for a member with what the group can do together now, as roomweb.Web.Line does. Without it there is none.
 	Study func(r *http.Request, group id.ID) (template.HTML, error)
+
+	// Now returns a line with the people who learn at the same time in a group at this moment, as roomweb.Web.Now does, or nothing. Without it the lists of groups do not say it.
+	Now func(r *http.Request, group id.ID) (template.HTML, error)
 
 	// Sheet returns the address of the sheet with which a person sends an invite to others, and the preview of the invite on other networks, as shareweb.Web.Invite does. Without it the page of the invites has only their addresses.
 	Sheet func(r *http.Request, code string) (string, *ui.Preview, error)
@@ -174,10 +179,140 @@ func to(w http.ResponseWriter, r *http.Request, address string) error {
 }
 
 type groupsData struct {
-	Mine, Asked, Public []group.Group
-	Next                id.ID
-	Later               bool // not the first page of the public groups
-	Books               bool // a person can read a chapter with a friend
+	Mine          []mine
+	Asked, Public []group.Group
+	Next          id.ID
+	Later         bool // not the first page of the public groups
+	Books         bool // a person can read a chapter with a friend
+}
+
+// mine is a group of the viewer in the list.
+type mine struct {
+	group.Group
+	ui.Faces
+	Reads *reads        // what its people read together, or nil
+	New   bool          // it has something that the viewer did not read
+	Now   template.HTML // who learns there at this moment, or nothing
+}
+
+// reads is the chapter of a goal and its last day.
+type reads struct {
+	Chapter
+	when
+}
+
+const (
+	maxNews  = 30 // the largest number of groups for which the list says what is new, because each one needs some questions to the database
+	maxToday = 3  // the groups on the page of the day
+)
+
+// aims returns what the groups of the viewer read, or nothing on a site without books.
+func (a *Web) aims(r *http.Request) (map[id.ID]group.Aim, error) {
+	if a.opt.Reading == nil {
+		return nil, nil
+	}
+	list, err := a.s.Sights(r.Context(), viewer(r))
+	out := make(map[id.ID]group.Aim, len(list))
+	for _, x := range list {
+		out[x.Group] = x.Aim
+	}
+	return out, err
+}
+
+// mine returns the groups of the viewer with what the list shows of them.
+func (a *Web) mine(r *http.Request, groups []group.Group, aims map[id.ID]group.Aim) ([]mine, error) {
+	if len(groups) == 0 {
+		return nil, nil
+	}
+	ctx, v := r.Context(), viewer(r)
+	all := make([]id.ID, len(groups))
+	for i, g := range groups {
+		all[i] = g.ID
+	}
+	faces, err := a.s.Faces(ctx, v, all)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]mine, len(groups))
+	for i, g := range groups {
+		m := mine{Group: g, Faces: ui.Faces{People: faces[g.ID], More: max(0, g.Members-len(faces[g.ID]))}}
+		if aim, ok := aims[g.ID]; ok {
+			c, ok, err := a.opt.Reading.Chapter(r, aim.Thing)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				m.Reads = &reads{c, until(aim.Until, today(v))}
+			}
+		}
+		if len(groups) <= maxNews {
+			if err := a.happens(r, &m); err != nil {
+				return nil, err
+			}
+		}
+		out[i] = m
+	}
+	return out, nil
+}
+
+// happens adds what is new in a group, and who learns there now.
+func (a *Web) happens(r *http.Request, m *mine) (err error) {
+	if a.opt.Now != nil {
+		if m.Now, err = a.opt.Now(r, m.ID); err != nil {
+			return err
+		}
+	}
+	if a.opt.Places == nil {
+		return nil
+	}
+	channels, err := a.s.Channels(r.Context(), viewer(r), m.ID)
+	if err != nil {
+		return err
+	}
+	places, err := a.opt.Places(r.Context(), viewer(r), channels)
+	for _, p := range places {
+		m.New = m.New || p.News > 0
+	}
+	return err
+}
+
+// Today returns an area with the groups of the viewer for the page of their day: first the ones that read a chapter, and then the ones where something happens. It is empty when there is no such group.
+func (a *Web) Today(r *http.Request) (template.HTML, error) {
+	in, _, err := a.s.Mine(r.Context(), viewer(r))
+	if err != nil || len(in) == 0 {
+		return "", err
+	}
+	aims, err := a.aims(r)
+	if err != nil {
+		return "", err
+	}
+	now := today(viewer(r))
+	for g, aim := range aims {
+		if aim.Until != 0 && aim.Until < now {
+			delete(aims, g) // it is over, so it is not for this day
+		}
+	}
+	// The goal with the nearest day is first, and a goal without a day is after the ones with a day.
+	rank := func(g group.Group) int {
+		aim, ok := aims[g.ID]
+		switch {
+		case !ok:
+			return math.MaxInt
+		case aim.Until == 0:
+			return math.MaxInt - 1
+		}
+		return int(aim.Until)
+	}
+	slices.SortStableFunc(in, func(a, b group.Group) int { return cmp.Compare(rank(a), rank(b)) })
+	list, err := a.mine(r, in[:min(len(in), maxToday)], aims)
+	if err != nil {
+		return "", err
+	}
+	list = slices.DeleteFunc(list, func(m mine) bool { return m.Reads == nil && !m.New && m.Now == "" })
+	if len(list) == 0 {
+		return "", nil
+	}
+	return a.web.Part(r, "today", list)
 }
 
 func (a *Web) groups(w http.ResponseWriter, r *http.Request) (err error) {
@@ -185,9 +320,18 @@ func (a *Web) groups(w http.ResponseWriter, r *http.Request) (err error) {
 	before, _ := id.Parse(r.URL.Query().Get("before"))
 	d.Later, d.Books = before != 0, a.opt.Reading != nil && v.SignedIn()
 	if v.SignedIn() && !d.Later {
-		if d.Mine, d.Asked, err = a.s.Mine(r.Context(), v); err != nil {
+		in, asked, err := a.s.Mine(r.Context(), v)
+		if err != nil {
 			return err
 		}
+		aims, err := a.aims(r)
+		if err != nil {
+			return err
+		}
+		if d.Mine, err = a.mine(r, in, aims); err != nil {
+			return err
+		}
+		d.Asked = asked
 	}
 	p, err := a.s.Public(r.Context(), v, before)
 	if err != nil {

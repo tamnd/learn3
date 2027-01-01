@@ -65,7 +65,10 @@ func TestStudyRoom(t *testing.T) {
 
 		// Lan finds the room on the page of the group, and comes in.
 		sees(lan, group, "1 person learns now.")
-		lan.Sees("Kim", "Work until").Press("Join").Is(200).Sees("Kim @kim reads", "Lan @lan reads")
+		lan.Sees("Kim", "Work until")
+		lan.Open("/groups").Sees("1 person learns now.")
+		lan.Open("/today").Sees("Your groups", "1 person learns now.").Press("Join").Is(200).Sees("Kim @kim reads", "Lan @lan reads")
+		lan.Open("/today").Sees("Kim, Lan 2 people learn now.").Click("To the room").Is(200)
 		lan.Press("Notes").Is(200).Sees("Study room")
 		if !strings.HasSuffix(lan.URL, "/notes") {
 			t.Errorf("the notes are at %s", lan.URL)

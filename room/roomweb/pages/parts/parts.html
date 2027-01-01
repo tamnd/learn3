@@ -9,7 +9,13 @@
 
 {{define "state"}}{{if .Pause}}{{t "pause_until" .Until}}{{else}}{{t "work_until" .Until}}{{end}}{{end}}
 
-{{define "line"}}<section class="area offered">{{if .Room}}<p><b>{{range $i, $g := .Room.People}}{{if $i}}, {{end}}{{$g.Person.Name}}{{end}}</b><br><span class="quiet">{{t "learn_now" (len .Room.People)}} {{template "state" .Clock}}.</span></p> {{if .In}}<a class="button" href="{{.Group.URL}}/study">{{t "to_room"}}</a>{{else}}<form method="post" action="/study/{{.Room.ID}}/join"><button>{{t "join"}}</button></form>{{end}}{{else}}<p><b>{{t "offer"}}</b><br><span class="quiet">{{t "offer_text"}}</span></p> <a class="button" href="{{.Group.URL}}/study">{{t "open_room"}}</a>{{end}}</section>{{end}}
+{{define "there"}}<b>{{range $i, $g := .Room.People}}{{if $i}}, {{end}}{{$g.Person.Name}}{{end}}</b><br><span class="quiet">{{t "learn_now" (len .Room.People)}} {{template "state" .Clock}}.</span>{{end}}
+
+{{define "go"}}{{if .In}}<a class="button" href="{{.Group.URL}}/study">{{t "to_room"}}</a>{{else}}<form method="post" action="/study/{{.Room.ID}}/join"><button>{{t "join"}}</button></form>{{end}}{{end}}
+
+{{define "now"}}<div class="offered learns"><p>{{template "there" .}}</p> {{template "go" .}}</div>{{end}}
+
+{{define "line"}}<section class="area offered">{{if .Room}}<p>{{template "there" .}}</p> {{template "go" .}}{{else}}<p><b>{{t "offer"}}</b><br><span class="quiet">{{t "offer_text"}}</span></p> <a class="button" href="{{.Group.URL}}/study">{{t "open_room"}}</a>{{end}}</section>{{end}}
 
 {{define "guests"}}<ul class="rows guests" id="guests" data-swap="{{.Who}}">
 {{range .Room.People}}<li class="row">{{template "person" .Person}} <span class="quiet">{{t (print "does_" .Doing)}}</span></li>

@@ -1,6 +1,6 @@
 # Groups
 
-A group is a place for people who study together, as some friends, a class or a community. The page `/groups` has your groups and the groups that you can join. A group has channels where its members write to each other, in a chat or in threads, and where they follow one plan together.
+A group is a place for people who study together, as some friends, a class or a community. The page `/groups` has your groups and the groups that you can join. For each of your groups it shows the chapter that the group reads, some of the members, and a red dot when something is new. A group has channels where its members write to each other, in a chat or in threads, and where they follow one plan together.
 
 ## Make a group
 

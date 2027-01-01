@@ -11,6 +11,7 @@ import (
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/day"
+	"github.com/tamnd/learn3/group"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/library/libraryweb"
@@ -34,6 +35,7 @@ const (
 	ownToday    = 2 // steps of a path that the person does outside the site
 	dayTries    = 2 // the exercises of one day
 	mostWanted  = 10
+	mostShared  = 5 // the groups whose chapter can be the next step
 	recentReads = 8 // the sections of the last days that give the exercises
 
 	lately = 7 * 24 * time.Hour
@@ -55,6 +57,8 @@ type today struct {
 	days      *rhythm.Service
 	notes     *note.Service
 	meetings  func(r *http.Request) (template.HTML, bool, error)
+	groups    *group.Service                               // only when a group can read a chapter
+	circles   func(r *http.Request) (template.HTML, error) // the groups of the person
 }
 
 func (today) Name() string { return "today" }
@@ -90,6 +94,7 @@ type todayData struct {
 	Wrong []ref.Card
 	Tries bool // the site has exercises
 
+	Groups   template.HTML
 	Meetings template.HTML
 	Once     *note.Note // what the person wrote some time ago
 	About    ref.Card   // the section of it
@@ -113,8 +118,9 @@ func (d todayData) Done() bool { return len(d.Plan) > 0 && d.Did == len(d.Plan) 
 // choice is a next step with the reason for it.
 type choice struct {
 	libraryweb.Step
-	Why  string // begun, path, book, list or chosen
-	Path *path.Path
+	Why   string // begun, path, group, book, list or chosen
+	Path  *path.Path
+	Group string // the name of the group that reads it
 }
 
 // task is a line of the plan.
@@ -227,7 +233,7 @@ func (x *daily) offer() (err error) {
 		x.d.Next, err = x.books.Next(x.r)
 		return err
 	}
-	d, err := startWith(x.reader)
+	d, err := x.first(x.reader)
 	x.d.Start = &d
 	return err
 }
@@ -257,7 +263,7 @@ type daily struct {
 	ticks  []task
 }
 
-// steps finds the next step and the other ones. The order of the reasons is the order of the page: what the person began today, their paths, the books that they read, and their list.
+// steps finds the next step and the other ones. The order of the reasons is the order of the page: what the person began today, their paths, the chapters that they read with a group, the books that they read, their list, and the chapters of their other groups.
 func (x *daily) steps() (err error) {
 	ctx := x.r.Context()
 	if x.reader, err = x.books.Reader(x.r); err != nil {
@@ -290,16 +296,22 @@ func (x *daily) steps() (err error) {
 			x.ticks = append(x.ticks, task{Kind: "own", Name: template.HTML(template.HTMLEscapeString(p.Next.Note)), Path: p}) //nolint:gosec // it is escaped
 		}
 	}
+	ours, theirs, err := x.shared(ctx)
+	if err != nil {
+		return err
+	}
+	all = append(all, ours...)
 	add("book", nil, x.reader.Books()...)
 	if x.wanted != nil {
 		list, can, err := x.ready(ctx)
 		if err != nil {
 			return err
 		}
-		if add("list", nil, can...); len(all) == 0 {
+		if add("list", nil, can...); len(all)+len(theirs) == 0 {
 			add("chosen", nil, list...) // they chose these things, so it is no reason to show nothing
 		}
 	}
+	all = append(all, theirs...)
 	var things []ref.Ref
 	for _, c := range all {
 		things = append(things, c.Of)
@@ -342,6 +354,57 @@ func (x *daily) steps() (err error) {
 		return nil
 	}
 	return nil
+}
+
+// shared returns the next section of the chapter that each group of the person reads. The first list has the groups where the person takes part: they show their place, or they read something of the chapter.
+func (x *daily) shared(ctx context.Context) (ours, theirs []choice, err error) {
+	if x.groups == nil {
+		return nil, nil, nil
+	}
+	list, err := x.groups.Sights(ctx, x.v)
+	if err != nil {
+		return nil, nil, err
+	}
+	now := day.Of(x.d.Now)
+	list = slices.DeleteFunc(list, func(g group.Sight) bool { return g.Until != 0 && g.Until < now })
+	slices.SortStableFunc(list, func(a, b group.Sight) int {
+		// A goal without a day is after the ones with a day.
+		if (a.Until == 0) != (b.Until == 0) {
+			return cmp.Compare(b.Until, a.Until)
+		}
+		return cmp.Compare(a.Until, b.Until)
+	})
+	read := make(map[ref.Ref]bool, len(x.done))
+	for _, d := range x.done {
+		read[d.Section] = true
+	}
+	for _, g := range list[:min(len(list), mostShared)] {
+		c, ok, err := x.reader.Chapter(g.Thing)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !ok {
+			continue
+		}
+		next, part := ref.Ref{}, g.Shows
+		for _, s := range c.Steps {
+			if read[s.Ref()] {
+				part = true
+			} else if next.IsZero() {
+				next = s.Ref()
+			}
+		}
+		if next.IsZero() {
+			continue
+		}
+		s := choice{Step: libraryweb.Step{Of: next}, Why: "group", Group: g.Name}
+		if part {
+			ours = append(ours, s)
+		} else {
+			theirs = append(theirs, s)
+		}
+	}
+	return ours, theirs, nil
 }
 
 // ready returns the first things on the list of the person, and the ones of them that they know enough for.
@@ -617,10 +680,15 @@ func (x *daily) wrong(ctx context.Context, since time.Time) (out []ref.Ref, err 
 	return out, err
 }
 
-// side adds the meetings of the day, and one older sentence of the person. It is another one each day.
+// side adds the groups of the person, the meetings of the day, and one older sentence of the person. It is another one each day.
 func (x *daily) side() (err error) {
 	if x.meetings != nil {
 		if x.d.Meetings, _, err = x.meetings(x.r); err != nil {
+			return err
+		}
+	}
+	if x.circles != nil {
+		if x.d.Groups, err = x.circles(x.r); err != nil {
 			return err
 		}
 	}

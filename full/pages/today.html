@@ -30,7 +30,7 @@
 {{if and .Minutes (not .Done)}}<span class="quiet time">{{t "short_time" .Minutes}}</span>{{end}}
 {{if .Path}}<form method="post" action="{{.Tick}}"><input type="hidden" name="back" value="/today"><button name="do" value="tick:{{.Path.Next.ID}}">{{t "tick"}}</button></form>{{else if not .Done}}<a class="button" href="{{.URL}}">{{if eq .Kind "cards"}}{{t "do_cards"}}{{else if eq .Kind "tries"}}{{t "do_tries"}}{{else if eq .Step "section"}}{{t "do_read"}}{{else}}{{t "do_open"}}{{end}}</a>{{end}}</li>
 {{end}}</ul></section>
-{{end}}{{with $d.Rhythm}}<section class="area" aria-labelledby="week">
+{{end}}{{$d.Groups}}{{with $d.Rhythm}}<section class="area" aria-labelledby="week">
 <div class="row title"><h2 id="week">{{t "week"}}</h2><a class="onward" href="/progress#days">{{t "all_days"}}</a></div>
 <div class="week"><ol aria-hidden="true">{{range $d.Week}}<li{{if .Today}} class="now"{{end}}><i{{if .On}} class="on"{{end}}>{{if .On}}{{icon "check"}}{{end}}</i>{{template "letter" .Number}}</li>{{end}}</ol>
 <p>{{if .Paused}}{{t "week_paused"}}{{else}}<b>{{t "week_days" .Done .Goal}}</b>{{end}}{{if gt .Row 1}} <span class="quiet">{{t "weeks_row" .Row}}</span>{{end}}</p></div></section>
@@ -45,7 +45,7 @@
 <p><a class="thing" href="/notes/{{.ID}}">{{doc .Start}}</a></p>
 <p class="quiet">{{date .At}}{{with $.Data.About}}{{if .URL}}, <a href="{{.URL}}">{{.Heading}}</a>{{end}}{{end}}</p></section>{{end}}{{end}}{{end}}
 
-{{define "why"}}{{if eq .Why "begun"}}{{t "why_begun"}}{{else if eq .Why "path"}}{{if .Path.Place}}{{t "why_plan" .Path.Place.Above.Title}}{{else}}{{t "why_path" .Path.Title}}{{end}}{{else if eq .Why "list"}}{{t "why_list"}}{{else if eq .Why "chosen"}}{{t "why_chosen"}}{{else}}{{t "why_book"}}{{end}}{{end}}
+{{define "why"}}{{if eq .Why "begun"}}{{t "why_begun"}}{{else if eq .Why "path"}}{{if .Path.Place}}{{t "why_plan" .Path.Place.Above.Title}}{{else}}{{t "why_path" .Path.Title}}{{end}}{{else if eq .Why "group"}}{{t "why_group" .Group}}{{else if eq .Why "list"}}{{t "why_list"}}{{else if eq .Why "chosen"}}{{t "why_chosen"}}{{else}}{{t "why_book"}}{{end}}{{end}}
 
 {{define "weekday"}}{{if eq . 0}}{{t "monday"}}{{else if eq . 1}}{{t "tuesday"}}{{else if eq . 2}}{{t "wednesday"}}{{else if eq . 3}}{{t "thursday"}}{{else if eq . 4}}{{t "friday"}}{{else if eq . 5}}{{t "saturday"}}{{else}}{{t "sunday"}}{{end}}{{end}}
 

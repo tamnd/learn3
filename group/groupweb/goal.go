@@ -85,16 +85,32 @@ type goal struct {
 	Set   bool   // there is a goal, and a book has it
 	Chapter
 
-	Weekday   string    // the word of the day, when it is one of the next seven
-	Day       time.Time // the day of the goal, or zero
-	Over      bool      // the day is in the past
-	Read, All int       // the sections that the people read together, and the ones that they have to read
-	Before    ui.Faces  // the people who read none of the sections yet
+	when
+	Read, All int      // the sections that the people read together, and the ones that they have to read
+	Before    ui.Faces // the people who read none of the sections yet
 	Fields    []field
 	Next      *Step // the first section that the viewer did not read
 	Ready     bool  // all who show their place read all sections
 
 	Week []week
+}
+
+// when is the last day of a goal.
+type when struct {
+	Weekday string    // the word of the day, when it is one of the next seven
+	Day     time.Time // the day of the goal, or zero
+	Over    bool      // the day is in the past
+}
+
+func until(last, now day.Day) (w when) {
+	if last == 0 {
+		return w
+	}
+	w.Day, w.Over = last.Time(), last < now
+	if !w.Over && last < now+7 {
+		w.Weekday = "weekday_" + strconv.Itoa(int(last-last.Monday()))
+	}
+	return w
 }
 
 // field is a section with the people who are there now.
@@ -144,11 +160,7 @@ func (a *Web) goal(r *http.Request, d groupData, channels []group.Channel) (*goa
 		if err := a.places(ctx, g); err != nil {
 			return nil, err
 		}
-		if g.Until != 0 {
-			if g.Day, g.Over = g.Until.Time(), g.Until < now; !g.Over && g.Until < now+7 {
-				g.Weekday = "weekday_" + strconv.Itoa(int(g.Until-g.Until.Monday()))
-			}
-		}
+		g.when = until(g.Until, now)
 	}
 	if len(g.People) == 0 {
 		return g, nil

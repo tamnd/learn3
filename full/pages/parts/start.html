@@ -4,6 +4,9 @@
 {{range .}}<details class="offer"><summary>{{if eq .Level "elementary"}}{{t "elementary"}}{{else if eq .Level "middle"}}{{t "middle"}}{{else}}{{t "high"}}{{end}} <span class="quiet">{{t "books" (len .Books)}}</span>{{icon "down"}}</summary>
 {{template "beginners" .Books}}</details>
 {{end}}</section>
+{{end}}{{if .Friend}}<section class="area"><h2>{{t "start_friend"}}</h2>
+<p class="quiet">{{t "start_friend_text"}}</p>
+<p class="actions"><a class="button" href="/groups/friend">{{t "start_friend_go"}}</a></p></section>
 {{end}}<p class="actions"><a class="button" href="/library">{{t "all_books"}}</a></p>{{end}}
 
 {{define "beginners"}}<ul class="covers all">

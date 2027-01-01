@@ -1196,6 +1196,12 @@ func New(opt Options) (*Site, error) {
 	}
 	if study {
 		day.books = contentWeb
+		if groups != nil {
+			day.circles = func(r *http.Request) (template.HTML, error) { return groupWeb.Today(r) }
+			if groups.Goals() {
+				day.groups = groups
+			}
+		}
 		habits = habit{day, lesson, accounts, groups}
 		features = append(features, day)
 	}
@@ -1229,6 +1235,7 @@ func New(opt Options) (*Site, error) {
 		}
 		if studies != nil {
 			o.Study = func(r *http.Request, group id.ID) (template.HTML, error) { return roomWeb.Line(r, group) }
+			o.Now = func(r *http.Request, group id.ID) (template.HTML, error) { return roomWeb.Now(r, group) }
 		}
 		if groupWeb, err = groupweb.New(groups, shell, o); err != nil {
 			return nil, err

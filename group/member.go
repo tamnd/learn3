@@ -286,6 +286,10 @@ func (s *Service) byName(ctx context.Context, people []id.ID) ([]access.Person, 
 	if err != nil {
 		return nil, err
 	}
+	return inOrder(all, people), nil
+}
+
+func inOrder(all map[id.ID]access.Person, people []id.ID) []access.Person {
 	out := make([]access.Person, len(people))
 	for i, p := range people {
 		out[i] = all[p]
@@ -293,7 +297,7 @@ func (s *Service) byName(ctx context.Context, people []id.ID) ([]access.Person, 
 	slices.SortStableFunc(out, func(a, b access.Person) int {
 		return cmp.Or(cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.Handle, b.Handle))
 	})
-	return out, nil
+	return out
 }
 
 // Together reports whether two people are members of one group.
