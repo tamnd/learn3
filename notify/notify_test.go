@@ -49,6 +49,9 @@ type world struct {
 	closed  map[ref.Ref][]id.ID // who cannot read a thing
 	lang    map[id.ID]string
 	noMail  []id.ID
+	lesson  Lesson // what is next for everybody
+	work    Work   // what everybody did
+	broken  error  // of the two before
 	offered []News // the questions that the site can offer, the best one first
 	seq     int64
 }
@@ -104,6 +107,8 @@ func each(t *testing.T, fn func(w *world)) {
 				}
 				return News{}, nil
 			},
+			Next: func(ctx context.Context, v access.Viewer) (Lesson, error) { return w.lesson, w.broken },
+			Week: func(ctx context.Context, v access.Viewer) (Work, error) { return w.work, w.broken },
 			Mail: &w.box,
 			Push: &w.phones,
 			Sessions: func(context.Context, id.ID) (map[id.ID]string, error) {
@@ -480,9 +485,9 @@ func TestLetters(t *testing.T) {
 		w.ok(w.post(w.ctx))
 		stop := w.box.Take()[0].Stop
 		w.tells(Answered, minh, question)
-		w.kind(errs.NotFound, w.Stop(w.ctx, ""))
-		w.kind(errs.NotFound, w.Stop(w.ctx, "other"))
-		w.ok(w.Stop(w.ctx, strings.TrimPrefix(stop, "https://learn.example/notifications/stop/")))
+		w.kind(errs.NotFound, w.Stop(w.ctx, "", StopNews))
+		w.kind(errs.NotFound, w.Stop(w.ctx, "other", StopNews))
+		w.ok(w.Stop(w.ctx, strings.TrimPrefix(stop, "https://learn.example/notifications/stop/"), StopNews))
 		letters(0)
 		w.tells(Answered, an, question)
 		letters(0)
@@ -584,7 +589,7 @@ func TestEvents(t *testing.T) {
 func TestExportAndErase(t *testing.T) {
 	each(t, func(w *world) {
 		w.tells(Answered, lan, question)
-		_, err := w.Set(w.ctx, as(kim), Change{Letters: new(Weekly), Topics: map[Topic]Channel{Tags: {false, NoMail, false}}})
+		_, err := w.Set(w.ctx, as(kim), Change{Letters: new(Weekly), Reminder: new("19:30"), Week: new(true), Topics: map[Topic]Channel{Tags: {false, NoMail, false}}})
 		w.ok(err)
 		w.ok(w.tell(w.ctx, News{Person: lan, What: Answered, Actor: kim, Object: question}, w.now))
 		var b bytes.Buffer
@@ -597,7 +602,7 @@ func TestExportAndErase(t *testing.T) {
 		w.ok(err)
 		text, err := io.ReadAll(f)
 		w.ok(err)
-		for _, s := range []string{`"letters": "week"`, `"answered"`, question.String()} {
+		for _, s := range []string{`"letters": "week"`, `"reminder": "19:30"`, `"week": true`, `"answered"`, question.String()} {
 			if !strings.Contains(string(text), s) {
 				t.Fatalf("there is no %s in\n%s", s, text)
 			}
@@ -605,7 +610,7 @@ func TestExportAndErase(t *testing.T) {
 		w.ok(w.d.Write(w.ctx, func(tx *db.Tx) error { return w.Erase(tx, kim) }))
 		w.reads(kim)
 		w.reads(lan)
-		if x, err := w.Settings(w.ctx, as(kim)); err != nil || x.Letters != EachDay || !x.Topics[Tags].Page {
+		if x, err := w.Settings(w.ctx, as(kim)); err != nil || x.Letters != EachDay || !x.Topics[Tags].Page || x.Week || x.Reminder != "" {
 			t.Fatal(x, err)
 		}
 	})

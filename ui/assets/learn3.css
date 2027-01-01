@@ -281,7 +281,7 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 .rows > li { padding: .65rem 0; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .row > :first-child { min-width: 0; }
-.row > :is(form, .button) { flex: none; }
+.row > :is(form, .button, .check) { flex: none; }
 .row > .quiet:last-child { text-align: end; }
 .actions.tight { margin: 0; }
 .copy { display: inline-block; user-select: all; overflow-wrap: anywhere; padding: .2rem .45rem; background: var(--fill); border-radius: 6px; }
@@ -300,10 +300,10 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 .news .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .news .aside { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; font-size: .8125rem; }
 .fresh { flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: var(--bad); }
-.wish { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
+.wish { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
 .wish .check { font-size: .9375rem; }
 .wish select { width: 10.5rem; }
-.wishes > .row:has(.wish) { flex-direction: column; align-items: stretch; gap: .625rem; }
+.wishes > .row:has(.wish > :nth-child(2)) { flex-direction: column; align-items: stretch; gap: .625rem; }
 .facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; }
 .facts a { display: inline-block; padding: .2rem 0; color: inherit; }
 .thing { display: block; color: var(--ink); line-height: 1.35; }

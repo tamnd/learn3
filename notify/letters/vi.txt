@@ -59,3 +59,58 @@ Không nhận những thư như thế này nữa:
 {{define "hello"}}Đã bật thông báo đẩy{{end}}
 
 {{define "hello_more"}}Tin mới từ {{.}} sẽ đến thiết bị này.{{end}}
+
+{{define "lesson"}}{{with .Number}}{{.}} {{end}}{{.Title}}{{if .Minutes}}, {{.Minutes}} phút{{end}}{{end}}
+
+{{define "reminds"}}{{if .Ends}}Đây là lời nhắc cuối cùng. Bạn có thể bật lại trong phần cài đặt.{{else}}Lời nhắc học của bạn{{end}}{{end}}
+
+{{define "reminder"}}{{template "lesson" .Lesson}}
+Chào @{{.Handle}},
+
+đây là phần tiếp theo của bạn trên {{.Site}}:
+
+{{template "lesson" .Lesson}}
+{{.URL}}
+{{if .Ends}}
+Đây là lời nhắc cuối cùng. Bạn có thể bật lại ở đây:
+{{.Settings}}
+{{else}}
+Chọn giờ khác:
+{{.Settings}}
+
+Không nhận lời nhắc nữa:
+{{.Stop}}
+{{end}}{{end}}
+
+{{define "week"}}{{with .Work}}Tuần của bạn: bạn đã học {{.Days}} ngày
+Chào @{{$.Handle}},
+
+đây là tuần của bạn trên {{$.Site}}:
+
+- {{.Days}} ngày có học
+{{- if .Sections}}
+- {{.Sections}} mục đã đọc
+{{- end}}
+{{- if .Exercises}}
+- {{.Exercises}} bài tập đã thử
+{{- end}}
+{{- if .Sentences}}
+- {{.Sentences}} câu về điều bạn đã hiểu
+{{- end}}
+{{if .Goals}}
+Các bạn đọc cùng nhau:
+{{range .Goals}}
+- {{.Group}}, "{{.Title}}": {{.Read}} trên {{.All}} mục{{if gt .People 1}} của {{.People}} người{{end}}
+{{- end}}
+{{end}}{{end}}{{if .URL}}
+Tiếp theo:
+
+{{template "lesson" .Lesson}}
+{{.URL}}
+{{end}}
+Chọn điều gì được gửi qua thư:
+{{.Settings}}
+
+Không nhận thư về tuần của bạn nữa:
+{{.Stop}}
+{{end}}

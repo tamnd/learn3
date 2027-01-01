@@ -2,7 +2,6 @@ package notify
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"time"
 
@@ -33,27 +32,7 @@ func (x Settings) offerDue(now time.Time) time.Time {
 
 // offerAll gives a question to each person who asked for one a day and did not get it today.
 func (s *Service) offerAll(ctx context.Context) error {
-	var people []id.ID
-	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		people, err = tx.All[id.ID]("SELECT person FROM notify_channel WHERE topic = ? AND (page = 1 OR mail <> 'off' OR push = 1) ORDER BY person", string(Questions))
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	var problems []error
-	for _, p := range people {
-		if err := s.offer(ctx, p); err != nil {
-			if ctx.Err() != nil {
-				return err
-			}
-			// The problem of one person must not stop the questions for all others.
-			if problems = append(problems, err); len(problems) == mostErrors {
-				break
-			}
-		}
-	}
-	return errors.Join(problems...)
+	return s.all(ctx, s.offer, "SELECT person FROM notify_channel WHERE topic = ? AND (page = 1 OR mail <> 'off' OR push = 1) ORDER BY person", string(Questions))
 }
 
 func (s *Service) offer(ctx context.Context, person id.ID) error {

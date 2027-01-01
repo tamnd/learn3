@@ -1146,7 +1146,9 @@ PUT /notifications/settings takes body lang: string
 PUT /notifications/settings takes body letters: string
 PUT /notifications/settings takes body quiet_from: integer
 PUT /notifications/settings takes body quiet_to: integer
+PUT /notifications/settings takes body reminder: string
 PUT /notifications/settings takes body topics: map of object
+PUT /notifications/settings takes body week: boolean
 PUT /notifications/settings takes body zone: string
 PUT /notifications/settings token notify:write
 PUT /paths/{id}/steps/{step}/tick gives 204 nothing
@@ -1744,7 +1746,9 @@ notify_Item.what: string, always
 notify_Settings.letters: string, always
 notify_Settings.quiet_from: integer, always
 notify_Settings.quiet_to: integer, always
+notify_Settings.reminder: string, always
 notify_Settings.topics: map of notify_Channel, always
+notify_Settings.week: boolean, always
 notify_Settings.zone: string
 notifyapi_page.items: list of notify_Item, always
 notifyapi_page.new: integer, always

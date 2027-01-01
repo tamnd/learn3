@@ -1,7 +1,7 @@
 {{define "title"}}{{t "stop_title"}}{{end}}
 {{define "main"}}<div class="narrow">
-<h1>{{t "stop_title"}}</h1>
-{{if .Data.Stopped}}<p role="status">{{t "stopped"}}</p>
-{{else}}<p>{{t "stop_why"}}</p>
-<form method="post"><p class="actions"><button class="main">{{t "stop"}}</button></p></form>{{end}}
+<h1>{{if eq .Data.Of "reminder"}}{{t "stop_reminder"}}{{else if eq .Data.Of "week"}}{{t "stop_week"}}{{else}}{{t "stop_title"}}{{end}}</h1>
+{{if .Data.Stopped}}<p role="status">{{if eq .Data.Of "reminder"}}{{t "stopped_reminder"}}{{else if eq .Data.Of "week"}}{{t "stopped_week"}}{{else}}{{t "stopped"}}{{end}}</p>
+{{else}}<p>{{if eq .Data.Of "reminder"}}{{t "why_reminder"}}{{else if eq .Data.Of "week"}}{{t "why_week"}}{{else}}{{t "stop_why"}}{{end}}</p>
+<form method="post"><p class="actions"><button class="main">{{if eq .Data.Of "reminder"}}{{t "stop_reminder"}}{{else}}{{t "stop"}}{{end}}</button></p></form>{{end}}
 </div>{{end}}

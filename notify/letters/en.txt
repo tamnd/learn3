@@ -59,3 +59,58 @@ Get no more letters like this one:
 {{define "hello"}}Push notifications are on{{end}}
 
 {{define "hello_more"}}News from {{.}} comes to this device.{{end}}
+
+{{define "lesson"}}{{with .Number}}{{.}} {{end}}{{.Title}}{{if .Minutes}}, {{.Minutes}} {{if eq .Minutes 1}}minute{{else}}minutes{{end}}{{end}}{{end}}
+
+{{define "reminds"}}{{if .Ends}}This is the last reminder for now. You can turn it on again in the settings.{{else}}Your reminder to learn{{end}}{{end}}
+
+{{define "reminder"}}{{template "lesson" .Lesson}}
+Hello @{{.Handle}},
+
+this is next for you on {{.Site}}:
+
+{{template "lesson" .Lesson}}
+{{.URL}}
+{{if .Ends}}
+This is the last reminder for now. You can turn it on again here:
+{{.Settings}}
+{{else}}
+Choose another time:
+{{.Settings}}
+
+Get no more reminders:
+{{.Stop}}
+{{end}}{{end}}
+
+{{define "week"}}{{with .Work}}Your week: you learned on {{.Days}} {{if eq .Days 1}}day{{else}}days{{end}}
+Hello @{{$.Handle}},
+
+this is your week on {{$.Site}}:
+
+- {{.Days}} {{if eq .Days 1}}day{{else}}days{{end}} with something learned
+{{- if .Sections}}
+- {{.Sections}} {{if eq .Sections 1}}section{{else}}sections{{end}} read
+{{- end}}
+{{- if .Exercises}}
+- {{.Exercises}} {{if eq .Exercises 1}}exercise{{else}}exercises{{end}} tried
+{{- end}}
+{{- if .Sentences}}
+- {{.Sentences}} {{if eq .Sentences 1}}sentence{{else}}sentences{{end}} about what you understood
+{{- end}}
+{{if .Goals}}
+What you read together:
+{{range .Goals}}
+- {{.Group}}, "{{.Title}}": {{.Read}} of {{.All}} sections{{if gt .People 1}} for {{.People}} people{{end}}
+{{- end}}
+{{end}}{{end}}{{if .URL}}
+Next:
+
+{{template "lesson" .Lesson}}
+{{.URL}}
+{{end}}
+Choose what comes by mail:
+{{.Settings}}
+
+Get no more letters about your week:
+{{.Stop}}
+{{end}}

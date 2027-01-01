@@ -151,6 +151,12 @@ type Options struct {
 	// Offer returns a question that the viewer can perhaps answer, and that is not one of had. The service fills Person, What and Once. Zero news means that there is none today. Without it, the topic Questions is not there.
 	Offer func(ctx context.Context, v access.Viewer, had []ref.Ref) (News, error)
 
+	// Next returns what the viewer can learn next, for the reminder that a person can switch on. Without it, there are no reminders.
+	Next func(ctx context.Context, v access.Viewer) (Lesson, error)
+
+	// Week returns what the viewer did in the last seven days, for the letter on Sunday. Without it, there is no such letter.
+	Week func(ctx context.Context, v access.Viewer) (Work, error)
+
 	// Gone has the kinds of events that say that a thing was deleted, as "post.deleted". The lines about it go away.
 	Gone []string
 
