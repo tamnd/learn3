@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- Your page shows up to four of your pages on other sites. A link has a tick when the other page links back with `rel="me"`, as profiles on Mastodon and GitHub do. With your name on Mastodon, a link to a public text of yours shows this name there. The package `outside`, the options `Outside` of `full` and `Page` of `account`, the fields `links` and `mastodon` of `PATCH /api/v1/account`, `account.Place`, `account.Service.Prove`, `Mastodon` and `Here`, and `ui.Preview.Creator` are new. Run `learn3 migrate` after the update.
+
 ## 0.9.0 (2027-01-01)
 
 This version is for people who learn together.

@@ -29,6 +29,9 @@
 {{if $p.Asked}}<p class="hint">{{t "asked_hint"}}</p>{{end}}
 {{if $p.Blocked}}<p class="hint">{{t "blocked_hint"}}</p>{{end}}
 {{with $p.HTML}}<div class="text">{{doc .}}</div>{{end}}
+{{with $p.Links}}<ul class="places facts" aria-label="{{t "elsewhere"}}">
+{{range .}}<li><a href="{{.URL}}" rel="me nofollow noopener ugc">{{icon "link"}}{{.Name}}</a>{{if .Proved}} <span class="proved" title="{{t "proved"}}">{{icon "check"}}<span class="hide">{{t "proved"}}</span></span>{{end}}</li>
+{{end}}</ul>{{end}}
 <p class="quiet facts"><span>{{t "since" (date $p.Since)}}</span>{{if and $p.Lists (not $p.Blocked)}} <a href="/people/{{$p.Handle}}/lists">{{t "lists_of"}}</a>{{end}}</p>
 {{$p.Parts.Numbers}}
 </section>

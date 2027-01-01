@@ -565,6 +565,7 @@ type Preview struct {
 	Title, Text, URL string
 	Picture          string // empty for none
 	Width, Height    int    // of the picture
+	Creator          string // the name of the writer on Mastodon, as @kim@example.social, or empty
 }
 
 // Thing is something that people react to.

@@ -97,9 +97,13 @@ func (s *Service) Leave(ctx context.Context, person id.ID, password string, dev 
 	})
 }
 
-// Jobs returns the work of each night: it deletes the people who left, and old sessions, invites and user names.
+// Jobs returns the work of each night, which deletes the people who left, and old sessions, invites and user names. With Options.Page there is also the look at the links of people.
 func (s *Service) Jobs() []job.Job {
-	return []job.Job{{Name: "account.clean", When: job.Daily(3, 40), Run: s.clean}}
+	list := []job.Job{{Name: "account.clean", When: job.Daily(3, 40), Run: s.clean}}
+	if s.opt.Page != nil && s.opt.URL != "" {
+		list = append(list, job.Job{Name: "account.prove", When: job.Every(time.Minute), Run: s.Prove})
+	}
+	return list
 }
 
 func (s *Service) clean(ctx context.Context) error {
@@ -157,6 +161,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Zone     string    `json:"zone,omitzero"`
 		Approves bool      `json:"approves"`
 		Made     time.Time `json:"made"`
+		Mastodon string    `json:"mastodon,omitzero"`
 	}
 	var out struct {
 		Profile   profile      `json:"profile"`
@@ -168,9 +173,10 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Tokens    []Token      `json:"tokens"`
 		Keys      []Key        `json:"passkeys"`
 		Invites   []InviteLink `json:"invites"`
+		Links     []Place      `json:"links"`
 	}
 	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		if out.Profile, err = tx.One[profile]("SELECT id, handle, name, bio, picture, lang, zone, approves, made FROM account_user WHERE id = ?", person); err != nil {
+		if out.Profile, err = tx.One[profile]("SELECT id, handle, name, bio, picture, lang, zone, approves, made, mastodon FROM account_user WHERE id = ?", person); err != nil {
 			return err
 		}
 		if out.Profile.Mail, err = addressOf(tx, person); err != nil {
@@ -188,6 +194,9 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			return err
 		}
 		if out.Keys, err = keys(tx, person); err != nil {
+			return err
+		}
+		if out.Links, err = places(tx, person); err != nil {
 			return err
 		}
 		out.Invites, err = tx.All[InviteLink]("SELECT code, uses, made, ends FROM account_invite WHERE author = ? ORDER BY made, code", person)
@@ -208,6 +217,7 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 	for _, q := range []string{
 		"DELETE FROM account_user WHERE id = ?",
 		"DELETE FROM account_handle WHERE person = ?",
+		"DELETE FROM account_place WHERE person = ?",
 		"DELETE FROM account_session WHERE person = ?",
 		"DELETE FROM account_token WHERE person = ?",
 		"DELETE FROM account_key WHERE person = ?",

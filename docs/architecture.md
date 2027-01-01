@@ -10,7 +10,7 @@ features       account  post  tag  moderate  library  note  blog  path  practice
                direct  shelf  meet  share  room
 learn3         App and the contract of a feature
 kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx
-               day  cover  poster  ui  mail  webpush
+               day  cover  poster  ui  mail  outside  webpush
 ```
 
 An import goes down. It never goes up, and it never goes from one feature to another feature. The test in `arch` reads the import graph and fails on a wrong import. This is why there is no `internal/` folder. The border is a rule that a test checks, and you can still import each part.

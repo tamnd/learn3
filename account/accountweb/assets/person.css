@@ -8,3 +8,7 @@
 .both { margin: .75rem 0 0; padding: 0; list-style: none; }
 .both p { margin: .25rem 0 0; }
 .both li + li { margin-top: .75rem; }
+.places { margin: .75rem 0 0; padding: 0; list-style: none; }
+.places a { display: inline-flex; gap: .35rem; align-items: center; overflow-wrap: anywhere; }
+.places .icon { width: 1.125rem; height: 1.125rem; }
+.proved { color: var(--knows); }

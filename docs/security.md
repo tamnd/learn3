@@ -8,7 +8,7 @@ This page is for a person who reviews learn3. It says what the code must protect
 2. Nobody can act as another person.
 3. A text, a picture or a file from one person cannot run a script in the browser of another person.
 4. A program with an API token can do only what its scopes allow.
-5. The server does not send requests to addresses that a person chose, except to known push services.
+5. The server sends requests to addresses that a person chose only in the cases of [Requests from the server](#requests-from-the-server), and never to its own network.
 
 The people who run the server can read all data. Messages are not encrypted from end to end.
 
@@ -23,6 +23,15 @@ The people who run the server can read all data. Messages are not encrypted from
 | Passkey | The challenge works one time and for 5 minutes. The device must check the person | `account/key.go` |
 | Link by mail | It works one time and for 15 minutes. The database has only its hash | `account/mail.go` |
 | API token | The database has only its hash. It works only on routes that name one of its scopes | `account/token.go`, `httpx/mux.go` |
+
+## Requests from the server
+
+| Case | To where | Where |
+| --- | --- | --- |
+| Push messages | The known push services | `webpush/client.go` |
+| The proof of a link | The pages on other sites that a person shows on their page here | `account/place.go` |
+
+All these requests use the client of the package `outside`. It opens only `https` addresses, and it looks at the IP address when it connects, after the name server answered, so a name that leads to a private address does not work. A redirect to another host is not followed. An address with a port, a password or an IP number is refused in the form. The server reads at most 2 MB of a page and waits at most 10 seconds.
 
 ## Requests
 
