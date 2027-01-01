@@ -15,6 +15,7 @@ import (
 )
 
 type conceptData struct {
+	me       ref.Ref
 	Name     Name
 	Map      string
 	Text     template.HTML // the definition
@@ -33,6 +34,9 @@ type conceptData struct {
 	Talk     talk
 	Rights   Rights
 }
+
+// Shows returns the concept for the preview of a link to the page.
+func (d conceptData) Shows() ref.Ref { return d.me }
 
 // near has the concepts next to one: a few that everybody sees, and the rest.
 type near struct {
@@ -86,6 +90,7 @@ func (a *Web) concept(w http.ResponseWriter, r *http.Request, b *book, id string
 		return a.lead(w, r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id})
 	}
 	d := conceptData{
+		me:   ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id},
 		Name: b.term(c), Map: b.url("map/concepts/" + id),
 		Needs: b.near(b.Graph.Needs(id), len(b.Graph.AllNeeds(id))), Opens: b.near(b.Graph.Opens(id), len(b.Graph.AllOpens(id))),
 		Write: a.forms(r, ref.Ref{Kind: ref.Concept, Key: b.Info.Subject + "/" + id}), Rights: b.rights(),

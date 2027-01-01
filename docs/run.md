@@ -180,7 +180,7 @@ Each setting comes from the flag, or from the environment, or from the settings 
 | `--listen` | `127.0.0.1:4330` | The address of the server |
 | `--log` | `text` | The form of the log, `text` or `json` |
 | `--name` | `learn3` | The name of the site, which each page shows |
-| `--url` | none | The address that people use, as `https://learn.example.org`. It switches passkeys on, and links in the mail need it. With `https://` it switches push notifications on too |
+| `--url` | none | The address that people use, as `https://learn.example.org`. It switches passkeys on, and links in the mail and the previews of links on other networks need it. With `https://` it switches push notifications on too |
 | `--smtp` | none | The mail server, as `smtp://name:password@mail.example.org:587`. It switches the sign-in by mail and the notifications by mail on |
 | `--sender` | `learn3@` and the name in `url` | The address that the mail comes from, as `Study room <learn3@example.org>` |
 | `--signup` | `invite` | Who can make an account: `invite`, `open` or `closed` |

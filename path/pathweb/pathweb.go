@@ -345,6 +345,9 @@ type shown struct {
 	Report bool
 }
 
+// Shows returns the path for the preview of a link to the page.
+func (d shown) Shows() ref.Ref { return ref.Of(ref.Path, d.ID) }
+
 // shown puts the steps of a path in groups, and finds the next one.
 func (a *Web) shown(r *http.Request, p path.Path) (shown, error) {
 	ctx, v := r.Context(), viewer(r)

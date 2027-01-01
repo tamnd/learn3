@@ -234,6 +234,9 @@ type page struct {
 	Comments template.HTML
 }
 
+// Shows returns the article for the preview of a link to the page.
+func (d page) Shows() ref.Ref { return ref.Of(ref.Article, d.ID) }
+
 // Named is the name of a language in that language.
 func (page) Named(lang string) string { return named(lang) }
 

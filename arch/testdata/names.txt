@@ -798,15 +798,24 @@ client: type Bytes.Kind string
 client: type Client struct
 client: type Client.HTTP *http.Client
 cover: func (l Look) Dark() bool
+cover: func (l Look) Draw(on Canvas) bool
+cover: func (l Look) Ink() string
 cover: func (l Look) SVG() []byte
 cover: func (l Look) URL() string
+cover: func Box(x, y, w, h, round float64) []Point
 cover: func Figures() []string
 cover: func Of(shelf, name string) Look
 cover: func Routes(m *httpx.Mux)
+cover: type Canvas interface
+cover: type Canvas.Fill (seen float64, areas [][]Point)
+cover: type Canvas.Line (seen, thick float64, lines [][]Point)
 cover: type Look struct
 cover: type Look.Figure string
 cover: type Look.Seed int
 cover: type Look.Subject string
+cover: type Point struct
+cover: type Point.X float64
+cover: type Point.Y float64
 cover: var Colours
 day: const Morning
 day: func (d *Day) UnmarshalText(b []byte) (err error)
@@ -3668,6 +3677,26 @@ post: type Version.HTML string
 post: type Version.N int
 post: type Version.Text string
 post: var Limits
+poster: const Square Format
+poster: const Tall Format
+poster: const Wide Format
+poster: func (c Card) Hash() string
+poster: func (c Card) PNG(f Format) ([]byte, error)
+poster: func (c Card) URL(f Format, thing ref.Ref) string
+poster: func (f Format) Size() (width, height int)
+poster: func Can(text string) bool
+poster: func Formats() []Format
+poster: func Routes(m *httpx.Mux, cards Source)
+poster: type Card struct
+poster: type Card.Above string
+poster: type Card.Facts string
+poster: type Card.Look cover.Look
+poster: type Card.Site string
+poster: type Card.Tiles []int
+poster: type Card.Title string
+poster: type Card.Under string
+poster: type Format string
+poster: type Source func(r *http.Request, thing ref.Ref) (Card, bool, error)
 practice/practiceapi: const Read
 practice/practiceapi: const Write
 practice/practiceapi: func (a *API) Name() string
@@ -4472,6 +4501,7 @@ ui: type Options.Name string
 ui: type Options.Notice (r *http.Request) (template.HTML, error)
 ui: type Options.Now () time.Time
 ui: type Options.People (ctx context.Context, ids []id.ID) (map[id.ID]access.Person, error)
+ui: type Options.Preview (r *http.Request, thing ref.Ref) (*Preview, error)
 ui: type Options.SaveLang (ctx context.Context, person id.ID, lang string) error
 ui: type Options.SaveZone (ctx context.Context, person id.ID, zone string) error
 ui: type Options.Shell string
@@ -4480,10 +4510,19 @@ ui: type Options.SignOut string
 ui: type Options.Single bool
 ui: type Part interface
 ui: type Part.PartOf () string
+ui: type Preview struct
+ui: type Preview.Height int
+ui: type Preview.Picture string
+ui: type Preview.Text string
+ui: type Preview.Title string
+ui: type Preview.URL string
+ui: type Preview.Width int
 ui: type Problem struct
 ui: type Problem.Field string
 ui: type Problem.Text string
 ui: type Reactor func(r *http.Request, things []Thing) (map[ref.Ref]template.HTML, error)
+ui: type Shower interface
+ui: type Shower.Shows () ref.Ref
 ui: type Thing struct
 ui: type Thing.Author id.ID
 ui: type Thing.Back string
@@ -4503,6 +4542,7 @@ ui: type View.Nav []NavItem
 ui: type View.New []NavItem
 ui: type View.Notice template.HTML
 ui: type View.Path string
+ui: type View.Preview *Preview
 ui: type View.Problem *Problem
 ui: type View.SignIn string
 ui: type View.SignOut string

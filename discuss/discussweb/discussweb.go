@@ -489,6 +489,9 @@ type talk struct {
 	Form     *draft // nil when the viewer cannot answer
 }
 
+// Shows returns the thread for the preview of a link to the page.
+func (d talk) Shows() ref.Ref { return ref.Of(ref.Thread, d.Question.ID) }
+
 // add puts parameters behind an address, which can have some already.
 func add(address string, more url.Values) string {
 	switch {
