@@ -45,8 +45,12 @@ func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text
 		}
 	}
 	var u user
+	var links []Place
 	err = s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		u, err = tx.One[user]("SELECT "+userColumns+" FROM account_user WHERE id = ?", person)
+		if u, err = tx.One[user]("SELECT "+userColumns+" FROM account_user WHERE id = ?", person); err != nil {
+			return err
+		}
+		links, err = places(tx, person)
 		return err
 	})
 	if err != nil {
@@ -55,6 +59,9 @@ func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text
 	text = u.Name
 	if u.Bio != "" {
 		text += "\n\n" + u.Bio
+	}
+	for _, p := range links {
+		text += "\n" + p.URL
 	}
 	return ref.Card{Ref: ref.Of(ref.User, u.ID), Title: "@" + u.Handle, Subtitle: u.Name, URL: "/@" + u.Handle, Author: u.ID}, text, nil
 }

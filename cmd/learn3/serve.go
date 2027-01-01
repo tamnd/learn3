@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -22,6 +23,7 @@ import (
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/full"
 	"github.com/tamnd/learn3/mail"
+	"github.com/tamnd/learn3/outside"
 	"github.com/tamnd/learn3/webpush"
 )
 
@@ -81,7 +83,7 @@ func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error
 		pushes = out.push
 	}
 	out.Site, err = full.New(full.Options{
-		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url, Mail: letters, Push: pushes,
+		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url, Mail: letters, Push: pushes, Outside: &outside.Client{Agent: "learn3 (+" + cmp.Or(s.url, "https://github.com/tamnd/learn3") + ")"},
 		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets, Features: s.parts, Networks: parts(s.networks), Single: s.single, NoLimits: noLimits,
 		More: []learn3.Feature{nightly{s, files, log}},
 	})

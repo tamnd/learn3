@@ -7,14 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"slices"
 	"strconv"
-	"syscall"
 	"time"
+
+	"github.com/tamnd/learn3/outside"
 )
 
 // Sender sends a message.
@@ -32,19 +31,9 @@ type Client struct {
 
 // New returns a client. The subject tells the push services who sends. It is an address with https: or mailto:, or empty.
 func New(subject string) *Client {
-	dialer := &net.Dialer{Timeout: 10 * time.Second, Control: control}
-	return &Client{subject: subject, HTTP: &http.Client{
-		Timeout: 30 * time.Second,
-		Transport: &http.Transport{
-			DialContext:           dialer.DialContext,
-			ForceAttemptHTTP2:     true,
-			TLSHandshakeTimeout:   10 * time.Second,
-			ResponseHeaderTimeout: 20 * time.Second,
-			IdleConnTimeout:       90 * time.Second,
-			MaxIdleConns:          20,
-		},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}
+	c := outside.New(30 * time.Second)
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &Client{subject: subject, HTTP: c}
 }
 
 // Send sends one message.
@@ -101,40 +90,4 @@ func (c *Client) Send(ctx context.Context, m Message) error {
 	}
 	after, _ := strconv.Atoi(resp.Header.Get("Retry-After")) // a date there counts as nothing
 	return &StatusError{resp.StatusCode, time.Duration(max(after, 0)) * time.Second}
-}
-
-// closed has the addresses that are not on the public internet, or that lead to one of these.
-var closed = func() (list []netip.Prefix) {
-	for _, p := range []string{
-		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
-		"2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20",
-	} {
-		list = append(list, netip.MustParsePrefix(p))
-	}
-	return list
-}()
-
-var open6 = netip.MustParsePrefix("2000::/3")
-
-// public says whether an address is one of the public internet.
-func public(a netip.Addr) bool {
-	a = a.Unmap()
-	if a.Zone() != "" || !a.IsGlobalUnicast() || a.IsPrivate() || a.Is6() && !open6.Contains(a) {
-		return false
-	}
-	for _, p := range closed {
-		if p.Contains(a) {
-			return false
-		}
-	}
-	return true
-}
-
-// control looks at the address after the name server answered, so a name that leads into the network of the server is of no use.
-func control(_, address string, _ syscall.RawConn) error {
-	a, err := netip.ParseAddrPort(address)
-	if err != nil || !public(a.Addr()) {
-		return errors.New("this address is not on the public internet")
-	}
-	return nil
 }

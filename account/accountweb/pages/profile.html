@@ -31,7 +31,14 @@
 <input id="zone" name="zone" value="{{.Data.Zone}}" list="zones" maxlength="64" autocapitalize="none" spellcheck="false" aria-describedby="zone_hint" {{wrong . "zone"}}>
 <datalist id="zones"></datalist>
 <p class="hint" id="zone_hint">{{t "zone_hint"}}</p>
-{{if not .Single}}<label class="check"><input type="checkbox" name="approves"{{if .Data.Approves}} checked{{end}}> {{t "approves"}}</label>
+{{if not .Single}}<fieldset class="places" aria-describedby="places_hint"><legend>{{t "places"}}</legend>
+{{range .Data.Places}}<p class="row"><input name="link" value="{{.URL}}" inputmode="url" autocapitalize="none" spellcheck="false" maxlength="200" aria-label="{{t "place"}}" {{wrong $ "links"}}>{{if .Proved}} <span class="proved" title="{{t "proved"}}">{{icon "check"}}<span class="hide">{{t "proved"}}</span></span>{{end}}</p>
+{{end}}{{if .Data.Blank}}<p class="row"><input name="link" inputmode="url" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="github.com/kim" aria-label="{{t "place_more"}}"></p>
+{{end}}<p class="hint" id="places_hint">{{t "places_hint"}}{{with .Data.Here}} {{t "proof_hint" .}}{{end}}</p></fieldset>
+<label for="mastodon">{{t "mastodon"}}</label>
+<input id="mastodon" name="mastodon" value="{{.Data.Mastodon}}" placeholder="@kim@example.social" autocapitalize="none" spellcheck="false" maxlength="200" aria-describedby="mastodon_hint" {{wrong . "mastodon"}}>
+<p class="hint" id="mastodon_hint">{{t "mastodon_hint"}}{{with .Data.Host}} {{t "mastodon_host" .}}{{end}}</p>
+<label class="check"><input type="checkbox" name="approves"{{if .Data.Approves}} checked{{end}}> {{t "approves"}}</label>
 <p class="hint">{{t "approves_hint"}}</p>{{end}}
 <p class="actions"><button class="main">{{t "save"}}</button></p>
 </form>

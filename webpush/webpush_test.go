@@ -20,7 +20,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -331,21 +330,8 @@ func (n nowhere) RoundTrip(r *http.Request) (*http.Response, error) {
 	return nil, errors.New("no network")
 }
 
-func TestPublic(t *testing.T) {
-	for _, a := range []string{"8.8.8.8", "142.250.74.10", "2a00:1450:4001:80e::200a", "2001:4860:4860::8888", "::ffff:8.8.8.8"} {
-		if !public(netip.MustParseAddr(a)) {
-			t.Errorf("%s is refused", a)
-		}
-	}
-	for _, a := range []string{
-		"127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.100.100.200", "0.0.0.0", "0.1.2.3", "224.0.0.1", "255.255.255.255", "240.0.0.1", "198.18.0.1",
-		"::1", "::", "fe80::1", "fe80::1%eth0", "fd00::1", "ff02::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:a00:1::", "2001:0:1::", "::7f00:1",
-	} {
-		if public(netip.MustParseAddr(a)) {
-			t.Errorf("%s is open", a)
-		}
-	}
-	// The client that New makes refuses the server of the test, which is on this computer.
+// TestPrivate shows that the client of New refuses the server of the test, which is on this computer.
+func TestPrivate(t *testing.T) {
 	srv := httptest.NewTLSServer(http.NotFoundHandler())
 	defer srv.Close()
 	r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)

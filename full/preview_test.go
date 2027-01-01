@@ -11,6 +11,8 @@ import (
 	"github.com/tamnd/learn3/full"
 )
 
+var postAddress = regexp.MustCompile(`/posts/[0-9a-z]{13}`)
+
 // A link on another network has a preview with a picture. It shows only what a visitor can read.
 func TestPreviews(t *testing.T) {
 	each(t, func(t *testing.T, site *full.Site, url string) {
@@ -55,7 +57,7 @@ func TestPreviews(t *testing.T) {
 		// A post has a preview until its author deletes it.
 		kim.Open("/posts/new").Press("Post", "text", "The rank counts what survives.").Is(200)
 		_, _, page := fetch(t, url+"/@kim?show=posts")
-		post := regexp.MustCompile(`/posts/[0-9a-z]{13}`).FindString(page)
+		post := postAddress.FindString(page)
 		_, _, page = fetch(t, url+post)
 		picture := tag(page, "og:image")
 		if tag(page, "og:title") != "The rank counts what survives." || tag(page, "og:description") != "@kim" {

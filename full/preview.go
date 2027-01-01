@@ -2,11 +2,13 @@ package full
 
 import (
 	"cmp"
+	"context"
 	"net/http"
 	"strings"
 
 	"github.com/tamnd/learn3/cover"
 	"github.com/tamnd/learn3/httpx"
+	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/library/libraryweb"
 	"github.com/tamnd/learn3/poster"
 	"github.com/tamnd/learn3/ref"
@@ -17,7 +19,8 @@ import (
 type previews struct {
 	site, url string // the name and the address of the site
 	cards     ref.Lookup
-	books     func() *libraryweb.Web // returns nil on a site without books
+	creator   func(ctx context.Context, person id.ID) (string, error) // the name on Mastodon
+	books     func() *libraryweb.Web                                  // returns nil on a site without books
 }
 
 func (previews) Name() string { return "poster" }
@@ -101,5 +104,8 @@ func (p previews) Preview(r *http.Request, thing ref.Ref) (*ui.Preview, error) {
 	site := httpx.Site(r, p.url)
 	out := &ui.Preview{Title: x.Heading(), Text: x.Subtitle, URL: site + x.URL, Picture: site + x.picture.URL(poster.Wide, thing)}
 	out.Width, out.Height = poster.Wide.Size()
-	return out, nil
+	if x.Author != 0 {
+		out.Creator, err = p.creator(r.Context(), x.Author)
+	}
+	return out, err
 }

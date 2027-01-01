@@ -152,6 +152,12 @@ The heart below a post says "Well done". It is one touch, and the smile next to 
 
 Your page, with the address `/@` and your name, has what you understood, your books, posts, articles and public paths. Each of them has a tab, which is there only when it has something. The books are there only for the people whom you choose on the page "My shelf". When you read the same book as another person and may see their books, their page says how far each of you is.
 
+### Your pages on other sites
+
+In the settings, a person can give up to four pages on other sites, as `github.com/kim` or `example.social/@kim`. They stand on the page of the person. A link gets a tick when the other page links back to the page here with `rel="me"`. On Mastodon, add the address of your page here to a field of your profile. On GitHub, add it to the links of your profile. On a page of your own, write `<a rel="me" href="https://learn.example.org/@kim">`. A new user name changes the address of the page here, so change it on the other pages too.
+
+With a name on Mastodon, as `@kim@example.social`, Mastodon shows this name below a link to a public text of the person. Mastodon does this only when the person also adds the name of this site in the settings there, under "Author attribution".
+
 ### A card with a link
 
 A card shows one piece of your learning to people who do not have an account here. There are four kinds:

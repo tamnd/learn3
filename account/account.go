@@ -72,6 +72,9 @@ type Options struct {
 	// Spaces returns more spaces of a person, as groups. The spaces of the people whom they follow are always there.
 	Spaces func(ctx context.Context, person id.ID) ([]id.ID, error)
 
+	// Page returns the HTML of a page on another site. With it and URL, the links on the page of a person get a proof when the other page links back. outside.Client has one that does not connect to the network of the server.
+	Page func(ctx context.Context, address string) (string, error)
+
 	// Pictures keeps the pictures of people. Without it, a person has the first letter of the name.
 	Pictures *blob.Pictures
 
@@ -185,6 +188,8 @@ type Profile struct {
 	Role     Role      `json:"role,omitzero"`
 	Approves bool      `json:"approves"` // the person accepts each follower
 	Since    time.Time `json:"since"`
+	Links    []Place   `json:"links,omitzero"`    // the pages of the person on other sites
+	Mastodon string    `json:"mastodon,omitzero"` // as @kim@example.social
 
 	Me        bool `json:"me,omitzero"`
 	Follows   bool `json:"follows,omitzero"`    // the viewer follows this person
@@ -209,9 +214,10 @@ type user struct {
 	Made     time.Time
 	Leaves   time.Time
 	Closed   string // the reason of a moderator
+	Mastodon string
 }
 
-const userColumns = "id, handle, name, bio, html, picture, lang, zone, role, approves, password, made, leaves, closed"
+const userColumns = "id, handle, name, bio, html, picture, lang, zone, role, approves, password, made, leaves, closed, mastodon"
 
 func (s *Service) person(u user) access.Person {
 	p := access.Person{ID: u.ID, Handle: u.Handle, Name: u.Name}
@@ -383,6 +389,9 @@ type Edit struct {
 	Lang     *string `json:"lang"`
 	Zone     *string `json:"zone"` // the time zone, as Asia/Ho_Chi_Minh. It says when a day begins. An empty one is UTC
 	Approves *bool   `json:"approves"`
+
+	Links    *[]string `json:"links"`    // the addresses of the pages of the person on other sites, in the order of the page
+	Mastodon *string   `json:"mastodon"` // as @kim@example.social
 }
 
 const maxBio = 500
@@ -404,6 +413,9 @@ func (s *Service) Edit(ctx context.Context, person id.ID, e Edit) error {
 					return err
 				}
 				u.Handle = h
+				if _, err := tx.Exec("UPDATE account_place SET look = ? WHERE person = ?", s.now(), person); err != nil {
+					return err
+				}
 			}
 		}
 		if e.Name != nil {
@@ -439,8 +451,22 @@ func (s *Service) Edit(ctx context.Context, person id.ID, e Edit) error {
 				}
 			}
 		}
-		_, err = tx.Exec("UPDATE account_user SET handle = ?, name = ?, bio = ?, html = ?, lang = ?, zone = ?, approves = ? WHERE id = ?",
-			u.Handle, u.Name, u.Bio, u.HTML, u.Lang, u.Zone, u.Approves, person)
+		if e.Links != nil {
+			list, err := s.cleanPlaces(*e.Links)
+			if err != nil {
+				return err
+			}
+			if err := s.setPlaces(tx, person, list); err != nil {
+				return err
+			}
+		}
+		if e.Mastodon != nil {
+			if u.Mastodon, err = cleanMastodon(*e.Mastodon); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec("UPDATE account_user SET handle = ?, name = ?, bio = ?, html = ?, lang = ?, zone = ?, approves = ?, mastodon = ? WHERE id = ?",
+			u.Handle, u.Name, u.Bio, u.HTML, u.Lang, u.Zone, u.Approves, u.Mastodon, person)
 		return err
 	})
 }
@@ -491,8 +517,9 @@ func (s *Service) ProfileOf(ctx context.Context, viewer, person id.ID) (p Profil
 		if t.BlocksMe {
 			return errs.New(errs.NotFound, "there is no person with this user name")
 		}
-		p = Profile{Person: s.person(u), Bio: u.Bio, HTML: u.HTML, Role: u.Role, Approves: u.Approves, Since: u.Made, Me: viewer == person,
+		p = Profile{Person: s.person(u), Bio: u.Bio, HTML: u.HTML, Role: u.Role, Approves: u.Approves, Since: u.Made, Mastodon: u.Mastodon, Me: viewer == person,
 			Follows: t.Follows, Asked: t.Asked, FollowsMe: t.FollowsMe, Muted: t.Muted, Blocked: t.Blocked}
-		return nil
+		p.Links, err = places(tx, person)
+		return err
 	})
 }

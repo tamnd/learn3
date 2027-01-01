@@ -107,6 +107,7 @@ account: const Followers Side
 account: const Follows Side
 account: const Invite SignUpMode
 account: const LinkPath
+account: const MaxPlaces
 account: const Member Role
 account: const Moderator
 account: const Muted Side
@@ -115,6 +116,7 @@ account: const Owner
 account: const PicturePath
 account: const TokenPrefix
 account: const Waiting Side
+account: func (p Place) Name() string
 account: func (r *Role) UnmarshalText(b []byte) error
 account: func (r Role) MarshalText() ([]byte, error)
 account: func (r Role) String() string
@@ -147,6 +149,7 @@ account: func (s *Service) Following(ctx context.Context, person id.ID) (list []
 account: func (s *Service) Handles(ctx context.Context, handles []string) (map[string]id.ID, error)
 account: func (s *Service) HasKeys() bool
 account: func (s *Service) HasMail() bool
+account: func (s *Service) Here(handle string) string
 account: func (s *Service) Hidden(ctx context.Context, viewer id.ID) (list []id.ID, err error)
 account: func (s *Service) Invites(ctx context.Context, person id.ID) (list []InviteLink, err error)
 account: func (s *Service) Jobs() []job.Job
@@ -155,6 +158,7 @@ account: func (s *Service) Kinds() []ref.Kind
 account: func (s *Service) Leave(ctx context.Context, person id.ID, password string, dev Device) (until time.Time, err error)
 account: func (s *Service) Link(ctx context.Context, code string) (l Link, err error)
 account: func (s *Service) List(ctx context.Context, me id.ID, side Side, before id.ID) (list []access.Person, next id.ID, err error)
+account: func (s *Service) Mastodon(ctx context.Context, person id.ID) (name string, err error)
 account: func (s *Service) Migrations() fs.FS
 account: func (s *Service) Mode() SignUpMode
 account: func (s *Service) Mute(ctx context.Context, me, other id.ID) error
@@ -170,6 +174,7 @@ account: func (s *Service) Picture(ctx context.Context, v access.Viewer, x id.ID
 account: func (s *Service) Pictures() bool
 account: func (s *Service) Profile(ctx context.Context, viewer id.ID, handle string) (p Profile, err error)
 account: func (s *Service) ProfileOf(ctx context.Context, viewer, person id.ID) (p Profile, err error)
+account: func (s *Service) Prove(ctx context.Context) error
 account: func (s *Service) RemoveAddress(ctx context.Context, person id.ID, password, lang string, dev Device) error
 account: func (s *Service) RemoveFollower(ctx context.Context, me, follower id.ID) error
 account: func (s *Service) RemovePicture(ctx context.Context, person id.ID) error
@@ -208,6 +213,8 @@ account: type Edit.Approves *bool
 account: type Edit.Bio *string
 account: type Edit.Handle *string
 account: type Edit.Lang *string
+account: type Edit.Links *[]string
+account: type Edit.Mastodon *string
 account: type Edit.Name *string
 account: type Edit.Zone *string
 account: type InviteLink struct
@@ -231,11 +238,15 @@ account: type Options.Mail mail.Sender
 account: type Options.Math doc.Math
 account: type Options.Now () time.Time
 account: type Options.Pace *pace.Limiter
+account: type Options.Page (ctx context.Context, address string) (string, error)
 account: type Options.Pictures *blob.Pictures
 account: type Options.SignUp SignUpMode
 account: type Options.Site string
 account: type Options.Spaces (ctx context.Context, person id.ID) ([]id.ID, error)
 account: type Options.URL string
+account: type Place struct
+account: type Place.Proved bool
+account: type Place.URL string
 account: type Profile has access.Person
 account: type Profile struct
 account: type Profile.Approves bool
@@ -245,6 +256,8 @@ account: type Profile.Blocked bool
 account: type Profile.Follows bool
 account: type Profile.FollowsMe bool
 account: type Profile.HTML string
+account: type Profile.Links []Place
+account: type Profile.Mastodon string
 account: type Profile.Me bool
 account: type Profile.Muted bool
 account: type Profile.Role Role
@@ -1541,6 +1554,7 @@ full: type Options.More []learn3.Feature
 full: type Options.Name string
 full: type Options.Networks []string
 full: type Options.NoLimits bool
+full: type Options.Outside *outside.Client
 full: type Options.Proxies []netip.Prefix
 full: type Options.Push webpush.Sender
 full: type Options.SignUp account.SignUpMode
@@ -3291,6 +3305,14 @@ once: func Erase(tx *db.Tx, person id.ID) error
 once: type Answers struct
 once: type Answers.DB *db.DB
 once: var Migrations
+outside: const Hops
+outside: func (c *Client) Page(ctx context.Context, address string) (string, error)
+outside: func New(limit time.Duration) *http.Client
+outside: func Public(a netip.Addr) bool
+outside: type Client struct
+outside: type Client.Agent string
+outside: type Client.HTTP *http.Client
+outside: var ErrAddress
 pace: func (l *Limiter) Person(person id.ID, n int) error
 pace: func (l *Limiter) Take(key string, n int) time.Duration
 pace: type Limiter struct
@@ -4749,6 +4771,7 @@ ui: type Options.Single bool
 ui: type Part interface
 ui: type Part.PartOf () string
 ui: type Preview struct
+ui: type Preview.Creator string
 ui: type Preview.Height int
 ui: type Preview.Picture string
 ui: type Preview.Text string

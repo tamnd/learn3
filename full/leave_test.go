@@ -114,7 +114,8 @@ func (s *things) more(box *mailtest.Box, host string) {
 	const line, section, exercise = "concept:math/line", "section:math/L1/01-lines", "exercise:math/exr:meet"
 
 	// The account.
-	s.do("lan", "PATCH /account", fields{"handle": "lanh", "bio": "I like knots of Lan."})
+	s.do("lan", "PATCH /account", fields{"handle": "lanh", "bio": "I like knots of Lan.", "links": []string{"https://example.org/lan"}, "mastodon": "@lan@example.social"})
+	s.do("kim", "PATCH /account", fields{"links": []string{"https://example.org/kim"}, "mastodon": "@kim@example.social"})
 	s.do("lan", "POST /account/tokens", fields{"name": "Laptop of Lan", "scopes": []string{"post:read"}, "days": 5})
 	for _, who := range []string{"kim", "lan"} {
 		s.do(who, "POST /account/mail", fields{"address": who + "@" + host, "password": secret})

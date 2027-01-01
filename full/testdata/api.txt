@@ -610,6 +610,8 @@ PATCH /account takes body approves: boolean
 PATCH /account takes body bio: string
 PATCH /account takes body handle: string
 PATCH /account takes body lang: string
+PATCH /account takes body links: list of string
+PATCH /account takes body mastodon: string
 PATCH /account takes body name: string
 PATCH /account takes body zone: string
 PATCH /channels/{id} gives 200 group_Channel
@@ -1226,6 +1228,8 @@ account_InviteLink.code: string, always
 account_InviteLink.ends: date-time, always
 account_InviteLink.made: date-time, always
 account_InviteLink.uses: integer, always
+account_Place.proved: boolean, always
+account_Place.url: string, always
 account_Profile.approves: boolean, always
 account_Profile.asked: boolean
 account_Profile.bio: string, always
@@ -1237,6 +1241,8 @@ account_Profile.gone: boolean
 account_Profile.handle: string, always
 account_Profile.html: string, always
 account_Profile.id: string, always
+account_Profile.links: list of account_Place
+account_Profile.mastodon: string
 account_Profile.me: boolean
 account_Profile.muted: boolean
 account_Profile.name: string, always
@@ -1268,6 +1274,8 @@ accountapi_me.gone: boolean
 accountapi_me.handle: string, always
 accountapi_me.html: string, always
 accountapi_me.id: string, always
+accountapi_me.links: list of account_Place
+accountapi_me.mastodon: string
 accountapi_me.me: boolean
 accountapi_me.muted: boolean
 accountapi_me.name: string, always

@@ -83,6 +83,10 @@ Give the address of the proxy with the setting `proxies`. Without it, all people
 
 A proxy can also keep an answer and give it to other people. An answer for one person has the header `Cache-Control: private, no-store`, so do not configure the proxy to ignore this header. Only the files in `/assets/`, the pictures of a subject, the feeds of articles and the manifest say `public`.
 
+## Requests to other sites
+
+A person can show up to four pages on other sites in their profile. With `url`, the server opens these pages and looks for a link back, and then the link has a tick. It opens a page some minutes after a person added it, and each 7 days after that. The requests go only to public addresses with `https`, and [Security](security.md#requests-from-the-server) has the details. A server without a way to the internet works too, and then no link has a tick.
+
 ## Passkeys
 
 With a passkey a person signs in with a finger, a face or the PIN of a device, and without a password. Set `url` to the address of the site, and each person can add passkeys in the settings, on the page for the sign-in.

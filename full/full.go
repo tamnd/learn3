@@ -65,6 +65,7 @@ import (
 	"github.com/tamnd/learn3/notify"
 	"github.com/tamnd/learn3/notify/notifyapi"
 	"github.com/tamnd/learn3/notify/notifyweb"
+	"github.com/tamnd/learn3/outside"
 	"github.com/tamnd/learn3/pace"
 	"github.com/tamnd/learn3/path"
 	"github.com/tamnd/learn3/path/pathapi"
@@ -127,6 +128,9 @@ type Options struct {
 
 	// Push sends push messages to the browsers of people. It must return at once, as webpush.Queue does. Without it, there are no push messages. Browsers take them only from a site with HTTPS.
 	Push webpush.Sender
+
+	// Outside asks other sites. Without it the server makes no request to a site that a person names. With it and URL, the server looks if a page that a person names as theirs links back, and then the link has a tick.
+	Outside *outside.Client
 
 	// Files keeps the pictures. Without it, posts and people have no pictures.
 	Files blob.Store
@@ -263,6 +267,11 @@ func New(opt Options) (*Site, error) {
 		spaces = func(ctx context.Context, person id.ID) ([]id.ID, error) { return groups.Spaces(ctx, person) }
 	}
 
+	var page func(ctx context.Context, address string) (string, error)
+	if opt.Outside != nil {
+		page = opt.Outside.Page
+	}
+
 	// First the services. A service that the site does not have stays nil, and the options of the others stay empty.
 	accounts, err := account.New(opt.DB, account.Options{
 		Pictures: pictures,
@@ -274,6 +283,7 @@ func New(opt Options) (*Site, error) {
 		Math:     math,
 		Pace:     speed,
 		Spaces:   spaces,
+		Page:     page,
 		Erase:    func(ctx context.Context, person id.ID) error { return app.Erase(ctx, person) },
 	})
 	if err != nil {
@@ -681,7 +691,7 @@ func New(opt Options) (*Site, error) {
 		},
 	}
 	var contentWeb *libraryweb.Web // the posts, the notes and the previews have the covers of the books
-	sharing := previews{site: cmp.Or(opt.Name, "learn3"), url: opt.URL, cards: cards, books: func() *libraryweb.Web { return contentWeb }}
+	sharing := previews{site: cmp.Or(opt.Name, "learn3"), url: opt.URL, cards: cards, creator: accounts.Mastodon, books: func() *libraryweb.Web { return contentWeb }}
 	if !opt.Single {
 		look.Live, look.Preview = learn3.Stream, sharing.Preview
 		if has("share") {
