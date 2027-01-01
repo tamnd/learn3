@@ -96,11 +96,24 @@ unhook_text = "Địa chỉ của {0} ngừng hoạt động ngay. Các tin nh�
 done_unhook = "Đã xóa webhook."
 copy = "Sao chép"
 copied = "Đã sao chép"
+chapter = "Chương {0}: {1}"
+part = "Tin nhắn nói về phần nào"
+part_all = "Nói về cả chương"
+on_part = "Về {0}"
+show_part = "Xem"
+room_now = "Đang đọc"
+room_first = "Viết tin nhắn đầu tiên về chương này"
+room_empty = "Chưa ai viết về chương này. Nếu tin nhắn của bạn nói về một mục, hãy chọn mục đó. Người chưa đọc mục này chỉ thấy tên mục, và mở tin nhắn khi họ muốn."
+cover_off = "Hiện tin nhắn về các mục chưa đọc"
+cover_on = "Che tin nhắn về các mục chưa đọc"
 
 [here_more]
 other = "Đang ở đây: {1} và {0} người nữa"
 
 [errors]
+"sign in to change this" = "bạn cần đăng nhập để đổi lựa chọn này"
+"a message can be about a section of a book. This section does not exist, or you cannot see it" = "một tin nhắn có thể nói về một mục của sách. Mục này không tồn tại, hoặc bạn không xem được"
+"a message in a conversation is never covered, so it has no section" = "tin nhắn trong cuộc trò chuyện không bao giờ bị che, nên không có mục"
 "this group is too large to show who is here" = "nhóm này quá đông nên không cho thấy ai đang ở đây"
 "this page does not exist" = "trang này không tồn tại"
 "sign in to write a message" = "bạn cần đăng nhập để viết tin nhắn"

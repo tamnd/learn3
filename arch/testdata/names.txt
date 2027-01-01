@@ -537,6 +537,8 @@ chat/chatapi: func (a *API) Name() string
 chat/chatapi: func (a *API) Routes(m *httpx.Mux)
 chat/chatapi: func New(s *chat.Service) *API
 chat/chatapi: type API struct
+chat/chatapi: type Cover struct
+chat/chatapi: type Cover.Cover bool
 chat/chatapi: type Hook has chat.Hook
 chat/chatapi: type Hook struct
 chat/chatapi: type Hook.Path string
@@ -551,15 +553,28 @@ chat/chatweb: const SettingsPage
 chat/chatweb: func (a *Web) Latest(r *http.Request, n int, channels map[id.ID]string) (template.HTML, error)
 chat/chatweb: func (a *Web) Name() string
 chat/chatweb: func (a *Web) Routes(m *httpx.Mux)
+chat/chatweb: func (s Step) Name() string
 chat/chatweb: func HooksURL(channel id.ID) string
 chat/chatweb: func New(s *chat.Service, u *ui.UI, opt Options) (*Web, error)
+chat/chatweb: func RoomURL(channel id.ID) string
 chat/chatweb: func URL(channel id.ID) string
+chat/chatweb: type Chapter struct
+chat/chatweb: type Chapter.Name string
+chat/chatweb: type Chapter.Number string
+chat/chatweb: type Chapter.Steps []Step
+chat/chatweb: type Chapter.Thing ref.Ref
 chat/chatweb: type Options struct
 chat/chatweb: type Options.About (p chat.Place) string
 chat/chatweb: type Options.Above (ctx context.Context, v access.Viewer, p chat.Place) (ref.Card, error)
+chat/chatweb: type Options.Chapter (r *http.Request, section ref.Ref) (Chapter, bool, error)
 chat/chatweb: type Options.Opened (ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
 chat/chatweb: type Options.Report bool
+chat/chatweb: type Options.Room (r *http.Request, p chat.Place) (ref.Ref, error)
 chat/chatweb: type Options.URL string
+chat/chatweb: type Step struct
+chat/chatweb: type Step.Number string
+chat/chatweb: type Step.Section ref.Ref
+chat/chatweb: type Step.Title string
 chat/chatweb: type Web struct
 chat: const ChangeKind
 chat: const Later Span
@@ -580,7 +595,10 @@ chat: func (m Message) There() bool
 chat: func (p Place) Direct() bool
 chat: func (s *Service) All(ctx context.Context, v access.Viewer, space id.ID, r Range) (Talk, error)
 chat: func (s *Service) ByHook(ctx context.Context, secret string, d Post) (Posted, error)
+chat: func (s *Service) CanCover() bool
 chat: func (s *Service) Copy(ctx context.Context, object ref.Ref) (card ref.Card, text string, err error)
+chat: func (s *Service) Cover(ctx context.Context, v access.Viewer, space id.ID, yes bool) error
+chat: func (s *Service) Covers(ctx context.Context, v access.Viewer, space id.ID) (yes bool, err error)
 chat: func (s *Service) Delete(ctx context.Context, v access.Viewer, x id.ID) error
 chat: func (s *Service) DeleteHook(ctx context.Context, v access.Viewer, x id.ID) error
 chat: func (s *Service) Edit(ctx context.Context, v access.Viewer, x id.ID, e Edit) (Message, error)
@@ -602,6 +620,7 @@ chat: func (s *Service) Move(ctx context.Context, v access.Viewer, x id.ID, mv M
 chat: func (s *Service) Name() string
 chat: func (s *Service) NewHook(ctx context.Context, v access.Viewer, channel id.ID, name string) (h Hook, secret string, err error)
 chat: func (s *Service) Of(ctx context.Context, v access.Viewer, space id.ID, messages []Message) (map[id.ID]Topic, error)
+chat: func (s *Service) On(ctx context.Context, v access.Viewer, space id.ID, thing ref.Ref) (Topic, error)
 chat: func (s *Service) Place(ctx context.Context, v access.Viewer, space id.ID) (Place, error)
 chat: func (s *Service) Preview(ctx context.Context, view doc.View, text string) (string, error)
 chat: func (s *Service) Read(ctx context.Context, v access.Viewer, topic, last id.ID) error
@@ -634,6 +653,7 @@ chat: type Draft.About ref.Ref
 chat: type Draft.Name string
 chat: type Draft.Nonce string
 chat: type Draft.Reply id.ID
+chat: type Draft.Section ref.Ref
 chat: type Draft.Text string
 chat: type Draft.Topic id.ID
 chat: type Edit struct
@@ -652,7 +672,9 @@ chat: type Mark.Topic id.ID
 chat: type Message struct
 chat: type Message.At time.Time
 chat: type Message.Author access.Person
+chat: type Message.Card *ref.Card
 chat: type Message.Channel id.ID
+chat: type Message.Covered bool
 chat: type Message.Edited time.Time
 chat: type Message.HTML string
 chat: type Message.Held bool
@@ -660,6 +682,7 @@ chat: type Message.Hidden bool
 chat: type Message.ID id.ID
 chat: type Message.Removed bool
 chat: type Message.Reply *Short
+chat: type Message.Section ref.Ref
 chat: type Message.Text string
 chat: type Message.Topic id.ID
 chat: type Message.Version int
@@ -677,6 +700,7 @@ chat: type Options struct
 chat: type Options.Cards ref.Lookup
 chat: type Options.Deleted (tx *db.Tx, space, last id.ID) error
 chat: type Options.IDs *id.Source
+chat: type Options.Known (ctx context.Context, v access.Viewer, sections []ref.Ref) (map[ref.Ref]bool, error)
 chat: type Options.Live () *live.Hub
 chat: type Options.Math doc.Math
 chat: type Options.MayWrite (ctx context.Context, v access.Viewer) error
@@ -723,10 +747,13 @@ chat: type Service struct
 chat: type Short struct
 chat: type Short.At time.Time
 chat: type Short.Author access.Person
+chat: type Short.Card *ref.Card
+chat: type Short.Covered bool
 chat: type Short.Held bool
 chat: type Short.Hidden bool
 chat: type Short.ID id.ID
 chat: type Short.Removed bool
+chat: type Short.Section ref.Ref
 chat: type Short.Text string
 chat: type Short.Topic id.ID
 chat: type Signal struct
@@ -1548,6 +1575,7 @@ group/groupweb: type Options.News (r *http.Request, people []id.ID, channels []g
 group/groupweb: type Options.Places (ctx context.Context, v access.Viewer, channels []group.Channel) (map[id.ID]Place, error)
 group/groupweb: type Options.Reading Reading
 group/groupweb: type Options.Report bool
+group/groupweb: type Options.Room (channels []group.Channel) string
 group/groupweb: type Options.Settings map[string]string
 group/groupweb: type Options.URL string
 group/groupweb: type Place struct

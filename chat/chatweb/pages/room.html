@@ -1,0 +1,8 @@
+{{define "head"}}{{template "files"}}{{end}}
+{{define "title"}}{{template "heading" .Data.Room}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<header class="who"><div class="names"><h1>{{template "heading" $d.Room}}</h1>
+<p class="quiet facts"><a href="{{$d.URL}}">{{$d.Place.Name}}</a> <a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a></p></div></header>
+<p>{{t "room_empty"}}</p>
+{{template "write" .}}
+{{end}}

@@ -17,15 +17,15 @@ const dress = (row) => {
 };
 // Some messages of one author that come soon one after the other have one head.
 const join = (row) => {
-  const { by, at } = row.dataset, before = row.previousElementSibling?.dataset;
-  row.classList.toggle("joined", Boolean(by) && before?.by === by && at - before.at < together && !row.querySelector(".replied"));
+  const { by, at, of } = row.dataset, before = row.previousElementSibling?.dataset;
+  row.classList.toggle("joined", Boolean(by) && before?.by === by && before.of === of && at - before.at < together && !row.querySelector(".replied"));
   dress(row);
 };
 for (const row of document.querySelectorAll(".msg")) dress(row);
 
 // The menu of a message near the end of the window opens above its button.
 document.querySelector(".messages")?.addEventListener("toggle", ({ target }) => {
-  if (!target.open) return;
+  if (!target.open || !target.matches(".menu")) return;
   target.classList.remove("rise");
   const { bottom, height } = target.querySelector("ul").getBoundingClientRect();
   target.classList.toggle("rise", bottom > innerHeight && target.getBoundingClientRect().top > height);
@@ -317,7 +317,7 @@ if (list) {
       const stay = atEnd();
       reply.value = row ? row.id.slice(1) : "";
       answering.querySelector("b").textContent = row?.querySelector(".by b")?.textContent ?? "";
-      answering.querySelector("p .quiet").textContent = row ? words(row.querySelector(".text")) : "";
+      answering.querySelector("p .quiet").textContent = row ? words(row.querySelector(".veil:not([open]) span, .text")) : "";
       answering.hidden = !row;
       if (stay) toEnd(); // the form is higher now
     };

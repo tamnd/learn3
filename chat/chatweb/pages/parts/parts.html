@@ -11,15 +11,20 @@
 
 {{define "writes"}}{{if .Near}}<p class="writes" hidden data-single="{{t "writes_one" "{0}"}}" data-pair="{{t "writes_two" "{0}" "{1}"}}" data-several="{{t "writes_many"}}"></p>{{end}}{{end}}
 
-{{define "heading"}}{{if .Card}}{{.Card.Heading}}{{else if .Name}}{{.Name}}{{else if not .About.IsZero}}{{t "unseen"}}{{else if .Day}}{{day .Date}}{{else}}{{t "alone"}}{{end}}{{end}}
+{{define "heading"}}{{if .Chapter}}{{with .Chapter}}{{if .Number}}{{t "chapter" .Number .Name}}{{else}}{{.Name}}{{end}}{{end}}{{else if .Card}}{{.Card.Heading}}{{else if .Name}}{{.Name}}{{else if not .About.IsZero}}{{t "unseen"}}{{else if .Day}}{{day .Date}}{{else}}{{t "alone"}}{{end}}{{end}}
 
 {{define "said"}}{{if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "delete"}}<p class="hide" role="status">{{t "done_delete"}}</p>{{else if eq .Done "move"}}<p class="hide" role="status">{{t "done_move"}}</p>{{else if eq .Done "name"}}<p class="hide" role="status">{{t "done_name"}}</p>{{else if eq .Done "done"}}<p class="hide" role="status">{{t "done_done"}}</p>{{else if eq .Done "open"}}<p class="hide" role="status">{{t "done_open"}}</p>{{end}}{{end}}
 
 {{define "what"}}<div class="quoted"><p class="head"><b>{{.Author.Name}}</b> {{with .Author.Handle}}<span class="quiet">@{{.}}</span> {{end}}<span class="quiet">{{short .At}}</span></p>
-<div class="text">{{doc .HTML}}</div></div>{{end}}
+{{template "body" .}}</div>{{end}}
 
-{{define "topics"}}{{if .Topics}}<ul class="news">
-{{range .Topics}}{{template "topic_row" .}}
+{{define "body"}}{{if .Covered}}<details class="veil"><summary><span>{{t "on_part" .Card.Title}}</span> {{t "show_part"}}</summary><div class="text">{{doc .HTML}}</div></details>{{else}}<div class="text">{{doc .HTML}}</div>{{end}}{{end}}
+
+{{define "short"}}{{if .Covered}}{{t "on_part" .Card.Title}}{{else}}{{.Text}}{{end}}{{end}}
+
+{{define "topics"}}{{if or .Room .Topics}}<ul class="news">
+{{with .Room}}{{template "topic_row" .}}
+{{end}}{{range .Topics}}{{template "topic_row" .}}
 {{end}}</ul>
 {{else}}<p class="empty">{{t "no_messages"}}</p>{{end}}
 {{template "older" .Next}}{{end}}
@@ -29,20 +34,20 @@
 {{range .Topics}}{{template "topic_row" .}}
 {{end}}</ul></section>{{end}}
 
-{{define "topic_row"}}<li><a href="{{.URL}}#new">{{with .Last}}{{template "avatar" .Author}}{{end}}
-<span class="says"><b class="title">{{template "heading" .}}{{with .In}} · {{.}}{{end}}</b> {{if not .Resolved.IsZero}}<span class="mark">{{t "resolved"}}</span> {{end}}{{with .Last}}<span class="quiet title">{{if or .Removed .Hidden (and .Held (not .Text))}}{{template "absent" .}}{{else}}{{template "author" .Author}}: {{.Text}}{{end}}</span>{{end}}</span>
-<span class="aside quiet">{{with .Last}}{{short .At}}{{end}}{{template "badge" .Unread}}</span></a></li>{{end}}
+{{define "topic_row"}}<li><a href="{{.URL}}#new">{{with .Last}}{{template "avatar" .Author}}{{else}}<span class="avatar" aria-hidden="true">{{icon "library"}}</span>{{end}}
+<span class="says"><b class="title">{{template "heading" .}}{{with .In}} · {{.}}{{end}}</b> {{if not .Resolved.IsZero}}<span class="mark">{{t "resolved"}}</span> {{end}}{{if .Now}}{{if not .Last}}<span class="quiet title">{{t "room_first"}}</span>{{end}}{{end}}{{with .Last}}<span class="quiet title">{{if or .Removed .Hidden (and .Held (not .Text))}}{{template "absent" .}}{{else}}{{template "author" .Author}}: {{template "short" .}}{{end}}</span>{{end}}</span>
+<span class="aside quiet">{{if .Now}}<span class="mark">{{t "room_now"}}</span>{{end}}{{with .Last}}{{short .At}}{{end}}{{template "badge" .Unread}}</span></a></li>{{end}}
 
 {{define "messages"}}{{range .}}{{if .New}}<li class="seen" id="new">{{t "new_messages"}}</li>
 {{end}}{{with .Under}}<li class="under"><h2><a href="{{.URL}}#new">{{template "heading" .}}</a></h2></li>
 {{end}}{{template "message" .}}
 {{end}}{{end}}
 
-{{define "message"}}<li class="msg{{if .Joined}} joined{{end}}" id="m{{.ID}}" data-at="{{.At.UnixMilli}}"{{if .Named}} data-by="{{.Author.ID}}"{{end}}{{with .Reply}} data-reply="{{.ID}}"{{end}}>
+{{define "message"}}<li class="msg{{if .Joined}} joined{{end}}" id="m{{.ID}}" data-at="{{.At.UnixMilli}}"{{if .Named}} data-by="{{.Author.ID}}"{{end}}{{if not .Section.IsZero}} data-of="{{.Section}}"{{end}}{{with .Reply}} data-reply="{{.ID}}"{{end}}>
 {{if not .There}}<p class="quiet">{{template "absent" .}}</p>{{else}}
-<p class="head">{{template "by" .Author}} <a class="quiet" href="/topics/{{.Topic}}?at={{.ID}}#m{{.ID}}">{{short .At}}</a></p>
-{{with .Reply}}<p class="replied"><a href="/topics/{{if .Topic}}{{.Topic}}{{else}}{{$.Topic}}{{end}}?at={{.ID}}#m{{.ID}}">{{icon "reply"}} <span class="hide">{{t "answers"}}</span> {{if or .Removed .Hidden (and .Held (not .Text))}}{{template "absent" .}}{{else}}<b>{{template "author" .Author}}</b> {{.Text}}{{end}}</a></p>{{end}}
-<div class="text">{{doc .HTML}}</div>
+<p class="head">{{template "by" .Author}} <a class="quiet" href="/topics/{{.Topic}}?at={{.ID}}#m{{.ID}}">{{short .At}}</a>{{if and .Card (not .Covered)}} <span class="quiet piece">{{t "on_part" .Card.Title}}</span>{{end}}</p>
+{{with .Reply}}<p class="replied"><a href="/topics/{{if .Topic}}{{.Topic}}{{else}}{{$.Topic}}{{end}}?at={{.ID}}#m{{.ID}}">{{icon "reply"}} <span class="hide">{{t "answers"}}</span> {{if or .Removed .Hidden (and .Held (not .Text))}}{{template "absent" .}}{{else}}<b>{{template "author" .Author}}</b> {{template "short" .}}{{end}}</a></p>{{end}}
+{{template "body" .}}
 {{if .Held}}<p class="edited quiet">{{t "held_mine"}}</p>{{end}}
 {{if not .Edited.IsZero}}<p class="edited"><a href="/messages/{{.ID}}/history">{{t "edited"}}</a></p>{{end}}
 {{if .May.Any}}<details class="menu"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
@@ -59,9 +64,13 @@
 {{template "problem" $}}
 <input type="hidden" name="nonce" value="{{.Nonce}}">
 {{if .Topic}}<div class="answering"{{if not .Reply}} hidden{{end}}><input type="hidden" name="reply" value="{{with .Reply}}{{.ID}}{{end}}">
-<p>{{icon "reply"}} <span class="hide">{{t "answers"}}</span> <b>{{with .Reply}}{{.Author.Name}}{{end}}</b> <span class="quiet">{{with .Reply}}{{.Text}}{{end}}</span></p>
+<p>{{icon "reply"}} <span class="hide">{{t "answers"}}</span> <b>{{with .Reply}}{{.Author.Name}}{{end}}</b> <span class="quiet">{{with .Reply}}{{template "short" .}}{{end}}</span></p>
 <a class="button round" href="{{.To}}#text" aria-label="{{t "no_reply"}}" title="{{t "no_reply"}}">{{icon "close"}}</a></div>{{end}}
 {{if .Start}}<input class="topic" name="name" value="{{.Name}}" maxlength="80" placeholder="{{t "topic_name"}}" aria-label="{{t "topic_name"}}" {{wrong $ "name"}}>{{end}}
+{{if not .About.IsZero}}<input type="hidden" name="about" value="{{.About}}">{{end}}
+{{if .Steps}}{{$step := .Step}}<div class="piece"><select name="section" aria-label="{{t "part"}}" {{wrong $ "section"}}><option value="">{{t "part_all"}}</option>
+{{range .Steps}}<option value="{{.Section}}"{{if eq .Section $step}} selected{{end}}>{{.Name}}</option>
+{{end}}</select></div>{{end}}
 {{template "editor" (editor $ (t "write") .Editor)}}
 <div class="send"><span class="count quiet" hidden></span>
 <noscript><button name="do" value="preview">{{t "show_preview"}}</button></noscript>

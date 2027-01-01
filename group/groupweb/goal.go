@@ -80,6 +80,7 @@ type goal struct {
 	group.Goal
 	Group string // the address of the group
 	Plans bool   // the viewer can change the goal
+	Room  string // the address where the people talk about the chapter, or nothing
 	Set   bool   // there is a goal, and a book has it
 	Chapter
 
@@ -119,7 +120,7 @@ func ids(people []access.Person) []id.ID {
 func today(v access.Viewer) day.Day { return day.Of(time.Now().In(v.Location())) }
 
 // goal returns what a member sees of the goal, or nil on a site without books.
-func (a *Web) goal(r *http.Request, d groupData) (*goal, error) {
+func (a *Web) goal(r *http.Request, d groupData, channels []group.Channel) (*goal, error) {
 	if a.opt.Reading == nil || !d.Member {
 		return nil, nil
 	}
@@ -135,6 +136,9 @@ func (a *Web) goal(r *http.Request, d groupData) (*goal, error) {
 		}
 	}
 	now := today(v)
+	if g.Set && a.opt.Room != nil {
+		g.Room = a.opt.Room(channels)
+	}
 	if g.Set {
 		if err := a.places(ctx, g); err != nil {
 			return nil, err

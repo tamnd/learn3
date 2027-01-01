@@ -24,8 +24,12 @@ type Draft struct {
 	Name  string  `json:"name,omitzero"`
 	About ref.Ref `json:"about,omitzero"` // something in the library, as an exercise
 	Reply id.ID   `json:"reply,omitzero"` // the message in the same topic that this one answers
-	Text  string  `json:"text"`
-	Nonce string  `json:"nonce,omitzero"` // a word that the client makes for this message. When the client sends it again, it gets the message that is already there
+
+	// Section is the section of a book that the message is about. A person who did not read the section sees the message covered. An answer has the section of the message that it answers when it does not name one.
+	Section ref.Ref `json:"section,omitzero"`
+
+	Text  string `json:"text"`
+	Nonce string `json:"nonce,omitzero"` // a word that the client makes for this message. When the client sends it again, it gets the message that is already there
 }
 
 // Details is the data of the events message.created, message.edited and message.deleted.
@@ -54,6 +58,12 @@ type target struct {
 	about ref.Ref
 	day   string
 	mark  string
+}
+
+// answered is what a new message needs from the one that it answers.
+type answered struct {
+	Author  id.ID
+	Section ref.Ref
 }
 
 // single is the mark of the only topic of a conversation.
@@ -99,7 +109,7 @@ func (s *Service) target(ctx context.Context, v access.Viewer, p Place, d Draft)
 				return t, errs.Field("about", "this thing does not exist, or you cannot see it")
 			}
 		}
-		return target{about: d.About, mark: "about:" + d.About.String()}, nil
+		return target{about: d.About, mark: aboutMark(d.About)}, nil
 	}
 	day := s.now().Format(time.DateOnly)
 	return target{day: day, mark: "day:" + day}, nil
@@ -130,7 +140,7 @@ func (s *Service) send(ctx context.Context, v access.Viewer, p Place, author id.
 	if len(d.Nonce) > MaxNonce || !utf8.ValidString(d.Nonce) || strings.ContainsRune(d.Nonce, 0) {
 		return m, errs.Field("nonce", "the nonce is a word of at most %d bytes", MaxNonce)
 	}
-	m = messageRow{Space: p.ID, Author: author, Reply: d.Reply, Body: text, HTML: html, HTMLVersion: doc.Version, Version: 1}
+	m = messageRow{Space: p.ID, Author: author, Reply: d.Reply, Body: text, HTML: html, HTMLVersion: doc.Version, Version: 1, Section: d.Section}
 	if d.Nonce == "" {
 		d.Nonce = s.opt.IDs.Next().String()
 	}
@@ -149,6 +159,9 @@ func (s *Service) send(ctx context.Context, v access.Viewer, p Place, author id.
 	}
 	to, err := s.target(ctx, v, p, d)
 	if err != nil {
+		return m, err
+	}
+	if err := s.section(ctx, v, p, d.Section); err != nil {
 		return m, err
 	}
 	var mentions []id.ID
@@ -186,16 +199,20 @@ func (s *Service) send(ctx context.Context, v access.Viewer, p Place, author id.
 		m.Topic = t.ID
 		det := Details{Space: p.ID, Topic: t.ID, Reply: m.Reply, Mentions: mentions}
 		if m.Reply != 0 {
-			det.ReplyAuthor, err = tx.One[id.ID]("SELECT author FROM chat_message WHERE id = ? AND topic = ? AND id > ? AND deleted = 0 AND held = 0", m.Reply, t.ID, p.floor())
+			was, err := tx.One[answered]("SELECT author, section FROM chat_message WHERE id = ? AND topic = ? AND id > ? AND deleted = 0 AND held = 0", m.Reply, t.ID, p.floor())
 			if errs.KindOf(err) == errs.NotFound {
 				err = errs.Field("reply", "the message that you answer is not in this topic")
 			}
 			if err != nil {
 				return err
 			}
+			det.ReplyAuthor = was.Author
+			if d.Section.IsZero() {
+				m.Section = was.Section
+			}
 		}
-		if _, err := tx.Exec("INSERT INTO chat_message (id, space, topic, author, reply, body, html, html_v, nonce, version, edited, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0) ON CONFLICT (author, nonce) DO NOTHING",
-			m.ID, m.Space, m.Topic, m.Author, m.Reply, m.Body, m.HTML, m.HTMLVersion, d.Nonce); err != nil {
+		if _, err := tx.Exec("INSERT INTO chat_message (id, space, topic, author, reply, body, html, html_v, nonce, section, version, edited, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0) ON CONFLICT (author, nonce) DO NOTHING",
+			m.ID, m.Space, m.Topic, m.Author, m.Reply, m.Body, m.HTML, m.HTMLVersion, d.Nonce, m.Section); err != nil {
 			return err
 		}
 		// This also holds the topic. When somebody moved or deleted it at this moment, the transaction runs again.

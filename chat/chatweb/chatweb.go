@@ -41,6 +41,12 @@ type Options struct {
 	// Opened says which exercises the viewer finished. A solution of another exercise is closed, and a click opens it.
 	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
 
+	// Chapter returns the chapter of a section, and false when no book has it now. A topic about the first section of a chapter is the room of the chapter. Without it there are no rooms.
+	Chapter func(r *http.Request, section ref.Ref) (Chapter, bool, error)
+
+	// Room returns the first section of the chapter that the group of a channel reads now. The room of this chapter stands first in the channel. It returns nothing for a channel without one.
+	Room func(r *http.Request, p chat.Place) (ref.Ref, error)
+
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool
 }
@@ -75,6 +81,7 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /chat/{id}/topics", a.topics)
 	m.Page("GET /chat/{id}/all", a.all)
 	m.Page("POST /chat/{id}/read", a.readAll)
+	m.Page("GET /chat/{id}/room", a.enter)
 	m.Page("GET /topics/{id}", a.topic)
 	m.Page("POST /topics/{id}", a.send)
 	m.Page("GET /topics/{id}/since", a.since)
@@ -82,6 +89,7 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /messages/{id}/history", a.history)
 	member := httpx.Member()
 	m.Page("POST /chat/{id}/here", a.here, member)
+	m.Page("POST /chat/{id}/cover", a.cover, member)
 	m.Page("GET /chat/settings", a.settings, member)
 	m.Page("POST /chat/settings", a.set, member)
 	m.Page("GET /chat/{id}/hooks", a.hooks, member)
@@ -127,7 +135,9 @@ func to(w http.ResponseWriter, r *http.Request, address string) error {
 // topic is a topic with its day as a time, for the name of a topic without a name.
 type topic struct {
 	chat.Topic
-	In string // the name of the channel, in a list with the topics of more than one
+	In      string   // the name of the channel, in a list with the topics of more than one
+	Chapter *Chapter // the topic is the room of this chapter
+	Now     bool     // the group reads it now
 }
 
 // called returns a topic with its name on a page. The one of a conversation has the names of the people.
@@ -138,7 +148,13 @@ func called(p chat.Place, t chat.Topic) topic {
 	return topic{Topic: t}
 }
 
-func (t topic) URL() string { return chat.TopicURL(t.ID) }
+// URL returns the address of the topic, or of the page where its first message is written.
+func (t topic) URL() string {
+	if t.ID == 0 {
+		return RoomURL(t.Channel)
+	}
+	return chat.TopicURL(t.ID)
+}
 
 // Date returns the day of the messages without a topic.
 func (t topic) Date() (time.Time, error) { return time.Parse(time.DateOnly, t.Day) }
@@ -151,7 +167,21 @@ type form struct {
 	Reply  *chat.Message
 	Nonce  string
 	Editor ui.Editor
-	Topic  id.ID // zero in the form of a channel
+	Topic  id.ID   // zero in the form of a channel
+	About  ref.Ref // the first section of the chapter, for the first message in a room
+	Steps  []Step  // what a message in a room can be about
+	Step   ref.Ref // the section that the person chose, or nothing for the whole chapter
+}
+
+// in puts the sections of a room into the form.
+func (f *form) in(t topic) {
+	if t.Chapter == nil {
+		return
+	}
+	f.Steps = t.Chapter.Steps
+	if t.ID == 0 {
+		f.About = t.About
+	}
 }
 
 func blank(address string) *form {
@@ -194,7 +224,8 @@ func (a *Web) head(r *http.Request, channel id.ID) (h head, err error) {
 
 type channelData struct {
 	head
-	All    bool // the page with the messages of all topics
+	All    bool   // the page with the messages of all topics
+	Room   *topic // the chapter that the group reads now. It is not in Topics
 	Topics []topic
 	Before bool // this is not the first page
 	Next   id.ID
@@ -205,6 +236,9 @@ type channelData struct {
 
 // News reports whether a topic on the page has a message that the viewer did not read.
 func (d channelData) News() bool {
+	if d.Room != nil && d.Room.Unread > 0 {
+		return true
+	}
 	for _, t := range d.Topics {
 		if t.Unread > 0 {
 			return true
@@ -219,8 +253,21 @@ func (a *Web) list(r *http.Request, d *channelData) error {
 	if err != nil {
 		return err
 	}
+	books := a.shelf(r)
+	if before == 0 {
+		if d.Room, err = a.room(r, books, d.Place); err != nil {
+			return err
+		}
+	}
 	for _, t := range p.Topics {
-		d.Topics = append(d.Topics, topic{Topic: t})
+		if d.Room != nil && t.ID == d.Room.ID {
+			continue
+		}
+		x := topic{Topic: t}
+		if err := books.topic(&x); err != nil {
+			return err
+		}
+		d.Topics = append(d.Topics, x)
 	}
 	d.Before, d.Next = before != 0, p.Next
 	return nil
@@ -266,7 +313,10 @@ func (a *Web) topics(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := channelData{head: head{Place: chat.Place{ID: x}}}
+	var d channelData
+	if d.Place, err = a.s.Place(r.Context(), viewer(r), x); err != nil {
+		return err
+	}
 	if err := a.list(r, &d); err != nil {
 		return err
 	}
@@ -308,10 +358,14 @@ func (a *Web) all(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var last id.ID
+	books := a.shelf(r)
 	for i := range d.Items {
 		m := &d.Items[i]
 		if t, ok := names[m.Topic]; ok && m.Topic != last {
 			m.Under, m.Joined = &topic{Topic: t}, false
+			if err := books.topic(m.Under); err != nil {
+				return err
+			}
 		}
 		last = m.Topic
 	}
@@ -361,14 +415,22 @@ func (a *Web) items(r *http.Request, p chat.Place, list []chat.Message, first id
 	if err := a.s.Finish(r.Context(), a.view(r), texts...); err != nil {
 		return nil, err
 	}
-	out, v := make([]item, len(list)), viewer(r)
+	out, v, books := make([]item, len(list)), viewer(r), a.shelf(r)
 	for i, m := range list {
+		if err := books.name(m.Card); err != nil {
+			return nil, err
+		}
+		if m.Reply != nil {
+			if err := books.name(m.Reply.Card); err != nil {
+				return nil, err
+			}
+		}
 		out[i] = item{Message: m, New: m.ID == first}
 		out[i].Answer = answer && m.There() && !m.Held
 		out[i].May = a.may(v, p, m)
 		if i > 0 && out[i].Named() && m.Reply == nil && !out[i].New {
 			before := out[i-1]
-			out[i].Joined = before.Named() && before.Author.ID == m.Author.ID && m.At.Sub(before.At) < together
+			out[i].Joined = before.Named() && before.Author.ID == m.Author.ID && before.Section == m.Section && m.At.Sub(before.At) < together
 		}
 	}
 	return out, nil
@@ -380,13 +442,14 @@ func (a *Web) view(r *http.Request) doc.View {
 
 type topicData struct {
 	head
-	Topic topic
-	Items []item
-	New   bool // one of the messages is new
-	May   turns
-	Move  *move // the form with the name
-	Older id.ID
-	Newer id.ID
+	Topic  topic
+	Items  []item
+	New    bool // one of the messages is new
+	May    turns
+	Covers bool  // messages about sections that the viewer did not read are covered
+	Move   *move // the form with the name
+	Older  id.ID
+	Newer  id.ID
 }
 
 func (a *Web) topicData(r *http.Request) (d topicData, err error) {
@@ -402,14 +465,24 @@ func (a *Web) topicData(r *http.Request) (d topicData, err error) {
 		return d, err
 	}
 	d.Topic = called(d.Place, t)
+	if err := a.shelf(r).topic(&d.Topic); err != nil {
+		return d, err
+	}
 	if d.Place.Rights.Write {
 		d.Form = blank(d.Topic.URL())
 		d.Form.Topic = d.Topic.ID
+		d.Form.in(d.Topic)
 		if err := a.answer(r, d.Form, asked(r, "reply")); err != nil {
 			return d, err
 		}
 	}
 	d.May = turn(d.Place, d.Topic.Topic)
+	if d.Topic.Chapter != nil && viewer(r).SignedIn() && a.s.CanCover() {
+		if d.Covers, err = a.s.Covers(r.Context(), viewer(r), d.Place.ID); err != nil {
+			return d, err
+		}
+		d.May.Cover = true
+	}
 	first, err := a.s.FirstUnread(r.Context(), viewer(r), x)
 	if err != nil {
 		return d, err
@@ -446,7 +519,7 @@ func (a *Web) answer(r *http.Request, f *form, x id.ID) error {
 		return err
 	}
 	f.Reply = &m
-	return nil
+	return a.shelf(r).name(m.Card)
 }
 
 func (a *Web) topic(w http.ResponseWriter, r *http.Request) error {
@@ -528,9 +601,15 @@ func (a *Web) write(r *http.Request, channel id.ID, d chat.Draft) (chat.Message,
 	return m, err
 }
 
+// thing reads a reference from a form. A page has no broken one, so it is as none.
+func thing(sent url.Values, field string) ref.Ref {
+	r, _ := ref.Parse(sent.Get(field))
+	return r
+}
+
 // again fills a form with what the person sent.
 func (a *Web) again(r *http.Request, f *form, sent url.Values) (err error) {
-	f.Name, f.Editor.Text = sent.Get("name"), sent.Get("text")
+	f.Name, f.Editor.Text, f.Step = sent.Get("name"), sent.Get("text"), thing(sent, "section")
 	if nonce := sent.Get("nonce"); nonce != "" && len(nonce) <= chat.MaxNonce {
 		f.Nonce = nonce
 	}
@@ -551,8 +630,17 @@ func (a *Web) start(w http.ResponseWriter, r *http.Request) error {
 	}
 	var m chat.Message
 	if f.Get("do") != "preview" {
-		if m, err = a.write(r, x, chat.Draft{Name: f.Get("name"), Text: f.Get("text"), Nonce: f.Get("nonce")}); err == nil {
+		if m, err = a.write(r, x, chat.Draft{Name: f.Get("name"), About: thing(f, "about"), Section: thing(f, "section"), Text: f.Get("text"), Nonce: f.Get("nonce")}); err == nil {
 			return to(w, r, chat.TopicURL(m.Topic)+"#new")
+		}
+	}
+	if f.Get("about") != "" {
+		d, broken := a.empty(r)
+		if broken != nil {
+			return broken
+		}
+		if d.Room != nil { // without one, the group has another chapter now, and the text goes into the form of the channel
+			return a.show(w, r, "room", d, d.Form, f, err)
 		}
 	}
 	d, broken := a.channelData(r)
@@ -591,7 +679,7 @@ func (a *Web) send(w http.ResponseWriter, r *http.Request) error {
 		if broken != nil {
 			return broken
 		}
-		m, err = a.write(r, t.Channel, chat.Draft{Topic: x, Text: f.Get("text"), Reply: reply, Nonce: f.Get("nonce")})
+		m, err = a.write(r, t.Channel, chat.Draft{Topic: x, Text: f.Get("text"), Reply: reply, Section: thing(f, "section"), Nonce: f.Get("nonce")})
 	}
 	switch script := r.Header.Get("X-Part") != ""; {
 	case script && err != nil:
@@ -627,9 +715,12 @@ func (a *Web) Latest(r *http.Request, n int, channels map[id.ID]string) (templat
 	if err != nil || len(list) == 0 {
 		return "", err
 	}
-	d := channelData{}
+	d, books := channelData{}, a.shelf(r)
 	for _, t := range list {
 		x := topic{Topic: t}
+		if err := books.topic(&x); err != nil {
+			return "", err
+		}
 		if len(channels) > 1 {
 			x.In = channels[t.Channel]
 		}
