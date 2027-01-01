@@ -283,6 +283,7 @@ func (a *Web) channelData(r *http.Request) (d channelData, err error) {
 	}
 	if d.Place.Rights.Write {
 		d.Form = blank(d.URL())
+		d.Form.Editor.Text = r.URL.Query().Get("text")
 		d.Form.Start = d.Place.Rights.Start && !d.Place.Direct()
 	}
 	return d, a.list(r, &d)
@@ -302,7 +303,11 @@ func (a *Web) channel(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if d.Place.Direct() && len(d.Topics) > 0 {
-		return to(w, r, d.Topics[0].URL()+"#new")
+		address := d.Topics[0].URL()
+		if text := r.URL.Query().Get("text"); text != "" {
+			return to(w, r, address+"?"+url.Values{"text": {text}}.Encode()+"#text")
+		}
+		return to(w, r, address+"#new")
 	}
 	return a.web.Show(w, r, d.page(), d)
 }
@@ -470,6 +475,7 @@ func (a *Web) topicData(r *http.Request) (d topicData, err error) {
 	}
 	if d.Place.Rights.Write {
 		d.Form = blank(d.Topic.URL())
+		d.Form.Editor.Text = r.URL.Query().Get("text")
 		d.Form.Topic = d.Topic.ID
 		d.Form.in(d.Topic)
 		if err := a.answer(r, d.Form, asked(r, "reply")); err != nil {

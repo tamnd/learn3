@@ -5,8 +5,8 @@
 <a class="button round" href="{{$d.Volume.URL}}" title="{{t "to_book"}}">{{icon "back"}}<span class="hide">{{t "to_book"}}</span></a>
 <p><a href="{{$d.Volume.URL}}">{{$d.Volume.Name.HTML}}</a><span class="quiet">{{with $d.Chapter.Number}}<span>{{t "chapter_n" .}}</span>{{end}}{{with $d.Minutes}}<span class="left" data-minutes="{{.}}" data-one="{{t "left" 1}}" data-more="{{t "left" 0}}">{{t "left" .}}</span>{{end}}</span></p>
 {{$d.Want}}
-<button type="button" class="round share" data-copied="{{t "copied"}}" title="{{t "share_page"}}" hidden>{{icon "share"}}<span class="hide">{{t "share_page"}}</span></button>
-{{if $d.Other}}<details class="menu round"><summary title="{{t "page_menu"}}">{{icon "more"}}<span class="hide">{{t "page_menu"}}</span></summary>
+{{with .Share}}<a class="button round" href="{{.}}" title="{{t "share_this"}}">{{icon "share"}}<span class="hide">{{t "share_this"}}</span></a>
+{{end}}{{if $d.Other}}<details class="menu round"><summary title="{{t "page_menu"}}">{{icon "more"}}<span class="hide">{{t "page_menu"}}</span></summary>
 <ul><li><form method="post" action="/look"><input type="hidden" name="back" value="{{.Path}}">{{range $o := $d.Other}}{{range $.Langs}}{{if eq .Value $o}}<button name="lang" value="{{.Value}}" lang="{{.Value}}">{{.Text}}</button>{{end}}{{end}}{{end}}</form></li></ul></details>{{end}}
 <i class="way-line"></i></div>
 <article class="area">

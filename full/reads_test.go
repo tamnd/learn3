@@ -312,7 +312,7 @@ func (s *things) fill(box *mailtest.Box, me string) {
 		"/api/v1/reactions": "object=post:" + post, "/api/v1/reactions/people": "object=post:" + post, "/reactions": "object=post:" + post,
 		"/api/v1/notes/named": "name=Lines", "/api/v1/talk": "about=article:" + id(draft), "/talk": "about=article:" + id(draft),
 		"/questions/errors/new": "about=" + exercise, "/questions/proofs/new": "attempt=" + attempt["lan"],
-		"/shelf/put": "thing=note:" + id(note), "/report": "object=post:" + post, "/badge": "of=/notifications",
+		"/shelf/put": "thing=note:" + id(note), "/report": "object=post:" + post, "/badge": "of=/notifications", "/share": "of=post:" + post,
 		"/api/v1/paths/way": "goal=concept:math/determinant", "/search": "q=line", "/api/v1/search": "q=line",
 	}
 }

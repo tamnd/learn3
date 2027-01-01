@@ -1535,6 +1535,7 @@ full: type Options.Log *slog.Logger
 full: type Options.Mail mail.Sender
 full: type Options.More []learn3.Feature
 full: type Options.Name string
+full: type Options.Networks []string
 full: type Options.NoLimits bool
 full: type Options.Proxies []netip.Prefix
 full: type Options.Push webpush.Sender
@@ -4265,6 +4266,33 @@ search: type Query.Page int
 search: type Query.Words string
 search: type Service struct
 search: type Source func(ctx context.Context, from, to id.ID, limit int) ([]access.Text, error)
+share/shareweb: const MaxText
+share/shareweb: const Page
+share/shareweb: func (a *Web) Name() string
+share/shareweb: func (a *Web) Routes(m *httpx.Mux)
+share/shareweb: func New(u *ui.UI, opt Options) (*Web, error)
+share/shareweb: type Options struct
+share/shareweb: type Options.Cards ref.Lookup
+share/shareweb: type Options.Message string
+share/shareweb: type Options.Near (r *http.Request, thing ref.Card) ([]Place, error)
+share/shareweb: type Options.Networks []share.Network
+share/shareweb: type Options.Post (thing ref.Ref) string
+share/shareweb: type Options.Poster poster.Source
+share/shareweb: type Options.URL string
+share/shareweb: type Place struct
+share/shareweb: type Place.Icon string
+share/shareweb: type Place.Link string
+share/shareweb: type Place.Name string
+share/shareweb: type Place.Person access.Person
+share/shareweb: type Web struct
+share: func (n Network) Text() bool
+share: func Choose(names ...string) ([]Network, error)
+share: func Fill(link, text, address string) string
+share: func Networks() []Network
+share: type Network struct
+share: type Network.Link string
+share: type Network.Name string
+share: type Network.Title string
 shelf/shelfapi: const Read
 shelf/shelfapi: const Write
 shelf/shelfapi: func (a *API) Name() string
@@ -4431,6 +4459,7 @@ ui: func (u *UI) Lang(r *http.Request) string
 ui: func (u *UI) Langs() []string
 ui: func (u *UI) Name() string
 ui: func (u *UI) Routes(m *httpx.Mux)
+ui: func (u *UI) Share(thing ref.Ref) string
 ui: func (u *UI) Site() string
 ui: func (u *UI) Web(name string, files fs.FS, links ...Link) (*Web, error)
 ui: func (u *UI) Word(r *http.Request) func(kind string) string
@@ -4504,6 +4533,7 @@ ui: type Options.People (ctx context.Context, ids []id.ID) (map[id.ID]access.Per
 ui: type Options.Preview (r *http.Request, thing ref.Ref) (*Preview, error)
 ui: type Options.SaveLang (ctx context.Context, person id.ID, lang string) error
 ui: type Options.SaveZone (ctx context.Context, person id.ID, zone string) error
+ui: type Options.Share string
 ui: type Options.Shell string
 ui: type Options.SignIn string
 ui: type Options.SignOut string
@@ -4544,6 +4574,8 @@ ui: type View.Notice template.HTML
 ui: type View.Path string
 ui: type View.Preview *Preview
 ui: type View.Problem *Problem
+ui: type View.Share string
+ui: type View.Sheet string
 ui: type View.SignIn string
 ui: type View.SignOut string
 ui: type View.Single bool

@@ -91,6 +91,8 @@ import (
 	"github.com/tamnd/learn3/search"
 	"github.com/tamnd/learn3/search/searchapi"
 	"github.com/tamnd/learn3/search/searchweb"
+	"github.com/tamnd/learn3/share"
+	"github.com/tamnd/learn3/share/shareweb"
 	"github.com/tamnd/learn3/shelf"
 	"github.com/tamnd/learn3/shelf/shelfapi"
 	"github.com/tamnd/learn3/shelf/shelfweb"
@@ -143,6 +145,9 @@ type Options struct {
 	// Features has the names of the features that the site has, as in Parts. When it is empty, the site has all of them, and with Single the accounts, the library, the list of what to learn, the practice, the progress, the cards, the paths, the notes and the search. A feature that is not in the list has no tables, no pages and no routes.
 	Features []string
 
+	// Networks has the names of the other networks on the sheet for sharing, in their order, as in the package share. When it is empty, the sheet has all of them.
+	Networks []string
+
 	// Single is for one person on their own computer. There is no sign-in: each request has the rights of the only account, and account.Service.Sole says who that is. The server answers only programs on the same computer. See accountapi.Options.Single.
 	Single bool
 
@@ -164,7 +169,7 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "want", "practice", "progress", "rhythm", "review", "path", "note", "blog", "discuss", "group", "meet", "shelf", "direct", "chat", "search", "notify", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "want", "practice", "progress", "rhythm", "review", "path", "note", "blog", "discuss", "group", "meet", "shelf", "direct", "chat", "share", "search", "notify", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
@@ -200,6 +205,10 @@ func New(opt Options) (*Site, error) {
 	if opt.Single && len(opt.Features) == 0 {
 		// One person has nobody to write to.
 		opt.Features = []string{"account", "library", "want", "practice", "progress", "rhythm", "review", "path", "note", "search"}
+	}
+	networks, err := share.Choose(opt.Networks...)
+	if err != nil {
+		return nil, fmt.Errorf("full: %w", err)
 	}
 	has := func(name string) bool { return len(opt.Features) == 0 || slices.Contains(opt.Features, name) }
 	if opt.Log == nil {
@@ -646,6 +655,9 @@ func New(opt Options) (*Site, error) {
 	sharing := previews{site: cmp.Or(opt.Name, "learn3"), url: opt.URL, cards: cards, books: func() *libraryweb.Web { return contentWeb }}
 	if !opt.Single {
 		look.Live, look.Preview = learn3.Stream, sharing.Preview
+		if has("share") {
+			look.Share = shareweb.Page
+		}
 		features = append(features, sharing)
 	}
 	var groupWeb *groupweb.Web
@@ -1134,6 +1146,23 @@ func New(opt Options) (*Site, error) {
 		}
 		around.talks = chatWeb
 		features = append(features, talk, chatapi.New(talk), chatWeb)
+	}
+	if look.Share != "" {
+		o := shareweb.Options{Cards: cards, Poster: sharing.card, URL: opt.URL, Networks: networks}
+		if posts != nil {
+			o.Post = tell
+		}
+		if has("chat") {
+			o.Near = company{groups, letters}.places
+		}
+		if letters != nil {
+			o.Message = directweb.Page + "/new" + said
+		}
+		shareWeb, err := shareweb.New(shell, o)
+		if err != nil {
+			return nil, err
+		}
+		features = append(features, shareWeb)
 	}
 	if has("search") {
 		searchWeb, err := searchweb.New(finder, shell)

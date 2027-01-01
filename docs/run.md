@@ -157,6 +157,7 @@ learn3 serve
 | `meet` | Meetings beside the plan of a group, and the calendar files | `group` and `path` |
 | `chat` | Messages in the channels of a group and in conversations | `group` or `direct` |
 | `direct` | [Conversations](messages.md) between two or more people, and requests | `chat` |
+| `share` | The sheet for sharing: a picture, a text, and links to the groups and friends of a person and to other networks | `account` |
 | `search` | One box for the books, the notes and all other texts | One of `library`, `note`, `post`, `blog` and `discuss` |
 | `notify` | [Notifications](notifications.md) on the page, by mail and as push notifications | `account` |
 | `moderate` | Reports and the work of the moderators | `account` |
@@ -180,12 +181,13 @@ Each setting comes from the flag, or from the environment, or from the settings 
 | `--listen` | `127.0.0.1:4330` | The address of the server |
 | `--log` | `text` | The form of the log, `text` or `json` |
 | `--name` | `learn3` | The name of the site, which each page shows |
-| `--url` | none | The address that people use, as `https://learn.example.org`. It switches passkeys on, and links in the mail and the previews of links on other networks need it. With `https://` it switches push notifications on too |
+| `--url` | none | The address that people use, as `https://learn.example.org`. It switches passkeys on, and links in the mail, links that people share and the previews of links on other networks need it. With `https://` it switches push notifications on too |
 | `--smtp` | none | The mail server, as `smtp://name:password@mail.example.org:587`. It switches the sign-in by mail and the notifications by mail on |
 | `--sender` | `learn3@` and the name in `url` | The address that the mail comes from, as `Study room <learn3@example.org>` |
 | `--signup` | `invite` | Who can make an account: `invite`, `open` or `closed` |
 | `--proxies` | none | The addresses of the proxies in front of the server, as `127.0.0.1, 10.0.0.0/8` |
 | `--features` | all | The parts of learn3 that the site has. See [Only some features](#only-some-features) |
+| `--networks` | all | The other networks on the sheet for sharing, in their order: `threads`, `x`, `bluesky`, `facebook`, `linkedin`, `mastodon`, `telegram`, `whatsapp` and `reddit`. The server sends nothing to them, and no script of a network is on a page. A network learns something only when a person presses its button |
 | `--insecure` | `false` | Sign-in over plain HTTP, for a test on your own computer |
 
 A file looks like this:

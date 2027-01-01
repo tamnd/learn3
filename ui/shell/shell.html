@@ -9,7 +9,8 @@
 <link rel="manifest" href="/app.webmanifest">
 <link rel="stylesheet" href="{{asset "math.css"}}">
 <link rel="stylesheet" href="{{asset "learn3.css"}}">
-<script type="module" src="{{asset "learn3.js"}}"></script>
+<script type="module" src="{{asset "learn3.js"}}"></script>{{with .Sheet}}
+<script type="module" src="{{.}}"></script>{{end}}
 {{with .Preview}}<meta property="og:site_name" content="{{$.Site}}">
 <meta property="og:type" content="article">
 <meta property="og:title" content="{{.Title}}">
@@ -49,7 +50,8 @@
 </details>{{end}}
 </header>
 <nav class="ups" aria-label="{{t "top_bar"}}">
-{{range .Nav}}{{if .Top}}<a href="{{.URL}}"{{with .Key}} data-press="{{.}}"{{end}}{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}} title="{{.Text}}">{{with .Icon}}{{icon .}}{{end}}<span class="hide">{{.Text}}</span>{{template "badge" .Count}}</a>
+{{with .Share}}<a href="{{.}}" title="{{t "share_this"}}">{{icon "share"}}<span class="hide">{{t "share_this"}}</span></a>
+{{end}}{{range .Nav}}{{if .Top}}<a href="{{.URL}}"{{with .Key}} data-press="{{.}}"{{end}}{{with .Live}} data-live="{{.}}"{{end}}{{if .Here}} aria-current="page"{{end}} title="{{.Text}}">{{with .Icon}}{{icon .}}{{end}}<span class="hide">{{.Text}}</span>{{template "badge" .Count}}</a>
 {{end}}{{end}}{{if not .Viewer.SignedIn}}<a class="enter button main" href="{{.SignIn}}">{{t "sign_in"}}</a>{{end}}</nav>
 <div class="page">
 <main id="main" tabindex="-1">

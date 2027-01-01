@@ -1,0 +1,19 @@
+{{define "sheet"}}<link rel="stylesheet" href="{{asset "share.css"}}">
+<section class="area sharing" data-url="{{.URL}}">
+<div class="row title"><h1 id="sharing">{{t "sheet_title"}}</h1><form method="dialog" hidden><button class="round" aria-label="{{t "close"}}">{{icon "close"}}</button></form></div>
+{{if .Picture}}<img class="shot" src="{{.Picture}}" alt="{{t "picture_of" .Text}}" width="{{.Width}}" height="{{.Height}}">
+<nav class="tabs small" aria-label="{{t "shape"}}"><ul>{{range .Formats}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{if eq .Name "wide"}}{{t "shape_wide"}}{{else if eq .Name "square"}}{{t "shape_square"}}{{else}}{{t "shape_tall"}}{{end}}</a></li>{{end}}</ul></nav>{{end}}
+<form method="get" action="/share"><input type="hidden" name="of" value="{{.Thing}}">{{with .As}}<input type="hidden" name="as" value="{{.}}">{{end}}
+<textarea name="text" rows="2" maxlength="500" aria-label="{{t "your_text"}}" placeholder="{{t "your_text"}}">{{.Text}}</textarea>
+<noscript><button>{{t "use_text"}}</button> <a href="{{.URL}}">{{.URL}}</a></noscript></form>
+<div class="actions"><button type="button" class="device" hidden>{{icon "share"}}<span>{{t "device"}}</span></button><button type="button" class="main take" data-copied="{{t "copied_link"}}" hidden>{{icon "link"}}<span aria-live="polite">{{t "copy_link"}}</span></button>{{if .Picture}}<a class="button" href="{{.Picture}}" download="{{t "file_name"}}.png">{{icon "picture"}}{{t "save_picture"}}</a>{{end}}</div>
+{{if .Near}}<h2>{{t "near"}}</h2>
+<ul class="goes">{{range .Near}}<li><a href="{{.URL}}" data-to="{{.Link}}">{{if .Icon}}<span class="logo">{{icon .Icon}}</span>{{else}}{{template "avatar" .Person}}{{end}}<span>{{.Name}}</span></a></li>
+{{end}}</ul>{{end}}
+{{if .Networks}}<h2>{{t "others"}}</h2>
+<ul class="goes">{{range .Networks}}<li><a href="{{.URL}}" data-to="{{.Link}}" target="_blank" rel="noopener noreferrer"><span class="logo"><svg class="icon" aria-hidden="true"><use href="{{asset "networks.svg"}}#{{.Network}}"/></svg></span><span>{{.Name}}</span></a></li>
+{{end}}</ul>
+{{with .Bare}}<p class="hint">{{t "only_link" .}}</p>{{end}}
+<details class="told"><summary>{{t "code"}}</summary><svg class="qr" viewBox="0 0 {{.Square.Size}} {{.Square.Size}}" role="img" aria-label="{{t "code_text"}}"><path d="{{.Square.Path}}"/></svg></details>{{end}}
+<p class="quiet facts">{{if .Public}}{{t "who_all"}}{{else}}{{t "who_some"}}{{end}}</p>
+</section>{{end}}

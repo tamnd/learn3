@@ -21,6 +21,7 @@ import (
 	"github.com/tamnd/learn3/account"
 	"github.com/tamnd/learn3/full"
 	"github.com/tamnd/learn3/mail"
+	"github.com/tamnd/learn3/share"
 )
 
 // settings has the values for one run of a command.
@@ -44,13 +45,14 @@ type settings struct {
 	insecure bool
 	proxies  string
 	features string
+	networks string
 	parts    []string       // features as a list, empty for all
 	single   bool           // comes only from the command line
 	nets     []netip.Prefix // proxies as networks
 }
 
 // known has the names of all settings. A setting has one name: with -- it is a flag, in capital letters after LEARN3_ it is in the environment, and as it is it is in the settings file.
-var known = []string{"data", "database", "backups", "listen", "log", "name", "url", "smtp", "sender", "signup", "proxies", "insecure", "features"}
+var known = []string{"data", "database", "backups", "listen", "log", "name", "url", "smtp", "sender", "signup", "proxies", "insecure", "features", "networks"}
 
 const settingsFile = "learn3.toml"
 
@@ -73,6 +75,7 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 		flags.StringVar(&s.smtp, "smtp", "", "the `address` of a mail server, as smtp://name:password@mail.example.org:587. Then people can sign in with a link by mail. Empty means no mail")
 		flags.StringVar(&s.sender, "sender", "", "the `address` that the mail comes from, as learn3@example.org. Empty means learn3 at the name in url")
 		flags.StringVar(&s.signUp, "signup", string(account.Invite), "`who` can make an account: invite, open or closed")
+		flags.StringVar(&s.networks, "networks", "", "the `names` of the other networks that the sheet for sharing has, in their order, with commas between them, as threads,mastodon. Empty means all: "+networks())
 		flags.StringVar(&s.proxies, "proxies", "", "the `addresses` of the proxies in front of the server, with commas between them")
 		flags.BoolVar(&s.insecure, "insecure", false, "let people sign in over plain HTTP, for a test on your own computer")
 	}
@@ -143,6 +146,9 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 	if !server {
 		return s, nil
 	}
+	if _, err := share.Choose(parts(s.networks)...); err != nil {
+		return wrong("--networks: %v", err)
+	}
 	if s.log != "text" && s.log != "json" {
 		return wrong("--log is text or json, not %q", s.log)
 	}
@@ -180,6 +186,15 @@ func settingsFrom(command string, args []string, env func(string) string, stderr
 		return wrong("--single is for one person at this computer, so it cannot go together with url, smtp or proxies")
 	}
 	return s, nil
+}
+
+// networks returns the names of all networks for the help.
+func networks() string {
+	var names []string
+	for _, n := range share.Networks() {
+		names = append(names, n.Name)
+	}
+	return strings.Join(names, ", ")
 }
 
 func parts(list string) []string {
@@ -293,6 +308,8 @@ func (s settings) write(w io.Writer, secrets bool) error {
 			value = s.insecure
 		case "proxies":
 			value = append([]string{}, parts(s.proxies)...)
+		case "networks":
+			value = append([]string{}, parts(s.networks)...)
 		case "features":
 			value = append([]string{}, s.parts...)
 		case "database", "smtp":
