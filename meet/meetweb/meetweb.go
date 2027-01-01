@@ -81,6 +81,7 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("POST /plan/{channel}/meetings", a.create, member)
 	m.Page("GET /meetings/{id}", a.one)
 	m.Page("GET /meetings/{id}/meeting.ics", a.file)
+	m.Page("POST /meetings/{id}/come", a.come, member)
 	m.Page("GET /meetings/{id}/edit", a.editPage, member)
 	m.Page("POST /meetings/{id}/edit", a.edit, member)
 	m.Page("GET /meetings/{id}/delete", a.deletePage, member)
@@ -229,6 +230,7 @@ func (a *Web) channel(w http.ResponseWriter, r *http.Request) error {
 type oneData struct {
 	part
 	meet.Meeting
+	Coming coming
 }
 
 // On returns the channel of the meeting.
@@ -247,7 +249,49 @@ func (a *Web) one(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "meeting", oneData{a.part(c), m})
+	d := oneData{part: a.part(c), Meeting: m}
+	if d.Coming, err = a.coming(r, m, c); err != nil {
+		return err
+	}
+	return a.web.Show(w, r, "meeting", d)
+}
+
+// coming is who comes to a meeting, and the button of the viewer.
+type coming struct {
+	meet.Coming
+	Faces ui.Faces
+	URL   string // where the button goes
+	Back  string // the page with the button
+	Asks  bool   // the viewer can say that they come
+}
+
+func (a *Web) coming(r *http.Request, m meet.Meeting, c meet.Channel) (out coming, err error) {
+	if !c.Rights.Come {
+		return out, nil
+	}
+	out.URL, out.Back, out.Asks = m.URL()+"/come", r.URL.Path, m.Ends.After(a.opt.Now())
+	if out.Coming, err = a.s.Coming(r.Context(), viewer(r), m.ID); err != nil {
+		return out, err
+	}
+	for _, p := range out.People {
+		out.Faces.Add(p)
+	}
+	return out, nil
+}
+
+func (a *Web) come(w http.ResponseWriter, r *http.Request) error {
+	f, err := httpx.Form(r)
+	if err != nil {
+		return err
+	}
+	x, err := number(r, "id")
+	if err != nil {
+		return err
+	}
+	if err := a.s.Come(r.Context(), viewer(r), x, f.Get("come") == "yes"); err != nil {
+		return err
+	}
+	return to(w, r, ui.Local(f.Get("back"), meet.URL(x)))
 }
 
 // form has the fields as the person wrote them.
@@ -388,7 +432,7 @@ func (a *Web) deletePage(w http.ResponseWriter, r *http.Request) error {
 	if !m.Edit {
 		return to(w, r, m.URL())
 	}
-	return a.web.Show(w, r, "delete", oneData{a.part(c), m})
+	return a.web.Show(w, r, "delete", oneData{part: a.part(c), Meeting: m})
 }
 
 func (a *Web) delete(w http.ResponseWriter, r *http.Request) error {
@@ -418,22 +462,33 @@ func (a *Web) Next(r *http.Request, channel id.ID) (template.HTML, error) {
 	}{list[:min(len(list), 3)], URL(channel)})
 }
 
+type firstData struct {
+	meet.Meeting
+	Coming coming
+}
+
 // First returns the next meeting in some channels, for the side of the page of a group. It is empty when no meeting is planned.
 func (a *Web) First(r *http.Request, channels ...id.ID) (template.HTML, error) {
 	var first *meet.Meeting
-	for _, c := range channels {
-		_, list, err := a.s.Next(r.Context(), viewer(r), c)
+	var on meet.Channel
+	for _, x := range channels {
+		c, list, err := a.s.Next(r.Context(), viewer(r), x)
 		if err != nil {
 			return "", err
 		}
 		if len(list) > 0 && (first == nil || list[0].Starts.Before(first.Starts)) {
-			first = &list[0]
+			first, on = &list[0], c
 		}
 	}
 	if first == nil {
 		return "", nil
 	}
-	return a.web.Part(r, "first", first)
+	d := firstData{Meeting: *first}
+	var err error
+	if d.Coming, err = a.coming(r, *first, on); err != nil {
+		return "", err
+	}
+	return a.web.Part(r, "first", d)
 }
 
 // Today returns the meetings of the next 24 hours, and whether the person has any meeting.

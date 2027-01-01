@@ -87,7 +87,7 @@ type goal struct {
 	Day       time.Time // the day of the goal, or zero
 	Over      bool      // the day is in the past
 	Read, All int       // the sections that the people read together, and the ones that they have to read
-	Before    crowd     // the people who read none of the sections yet
+	Before    ui.Faces  // the people who read none of the sections yet
 	Fields    []field
 	Next      *Step // the first section that the viewer did not read
 	Ready     bool  // all who show their place read all sections
@@ -98,24 +98,7 @@ type goal struct {
 // field is a section with the people who are there now.
 type field struct {
 	Step
-	crowd
-}
-
-// crowd is some people. More is how many of them have no face on the page.
-type crowd struct {
-	People []access.Person
-	More   int
-}
-
-// maxFaces is how many people stand at one section.
-const maxFaces = 6
-
-func (c *crowd) add(p access.Person) {
-	if len(c.People) < maxFaces {
-		c.People = append(c.People, p)
-	} else {
-		c.More++
-	}
+	ui.Faces
 }
 
 // week has the days from Monday to Sunday on which a person worked.
@@ -207,9 +190,9 @@ func (a *Web) places(ctx context.Context, g *goal) error {
 	}
 	for _, p := range people {
 		if i, ok := place[p.ID]; ok {
-			g.Fields[i].add(p)
+			g.Fields[i].Add(p)
 		} else {
-			g.Before.add(p)
+			g.Before.Add(p)
 		}
 	}
 	for _, p := range g.People {

@@ -1,7 +1,5 @@
 {{define "sheet"}}<link rel="stylesheet" href="{{asset "group.css"}}">{{end}}
 
-{{define "faces"}}{{if .People}}<span class="faces">{{range .People}}<span title="{{.Name}}">{{template "avatar" .}}<span class="hide">{{.Name}}</span></span> {{end}}{{if .More}}<span class="quiet">{{t "and_more" .More}}</span>{{end}}</span>{{end}}{{end}}
-
 {{define "aim"}}{{if .Set}}<section class="area" aria-labelledby="goal">
 <header class="who"><div class="names"><h2 id="goal">{{if .Over}}{{t "goal_over" .Number (day .Day)}}{{else if .Weekday}}{{t "goal_by" .Number (t .Weekday)}}{{else if .Until}}{{t "goal_by" .Number (day .Day)}}{{else}}{{t "goal_open" .Number}}{{end}}</h2>
 <p class="quiet facts"><span>{{.Name}}</span> <a href="{{.Book.URL}}">{{.Book.Name}}</a>{{if .All}} <span>{{t "goal_read" .Read .All}}</span>{{end}}</p></div>

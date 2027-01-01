@@ -158,6 +158,8 @@ The meetings of a group are in its channels with a plan. The page of the plan sh
 
 A meeting has a title, a day and a time, a length, and a place or a link to a call. The time is in the time zone that you choose. The page shows it in this zone, and when your device has another clock, it shows the time on your clock. For a circle that meets each week, write the number of weeks. learn3 then makes one meeting for each week, always at the same time of the day, also when the clocks change in summer. After that each meeting stands alone: a change of one does not change the others. When you delete one, you can also delete the later ones that were made with it.
 
+A member can press "I will come" on the page of the meeting or on the page of the group. Press it again to take it back. The members see who comes, and other people do not. When the start of a meeting changes, nobody is in the list, because the members did not say it for the new time. When you leave the group, you are not in the list. The list of all your data has these meetings in `meetings.json`.
+
 The page Today shows the meetings of the next 24 hours from all your groups. "Meetings" in the menu under your name shows all the next ones. "Add to calendar" on the page of a meeting gives a file that calendar programs can read.
 
 On the page "Meetings" you can also make a secret address for your calendar program. The program then shows the meetings of all your groups and keeps them up to date. learn3 shows the address only one time. Everybody who has it can read your meetings, so do not give it to others. When you make a new address, the old one stops. When you leave a group, its meetings are gone from the address at once, and from your calendar when the program loads the address again.
@@ -238,6 +240,7 @@ A person who can read a message can report it. The moderator of the site then se
 | Members of a group that shows who is in a chat | 200 |
 | Weeks in one series of meetings | 52 |
 | Length of a meeting | 24 hours |
+| People that the list of a meeting shows | 50 |
 | Time from now to a new meeting | 2 years |
 | Time from now to the last day of a goal | 1 year |
 | People who show their place at the same time on the page | 50 |
@@ -260,4 +263,4 @@ The routes for shelves begin with `/api/v1/shelf` and `/api/v1/shelved`. `GET /a
 
 A plan uses the routes of the paths, which begin with `/api/v1/paths`. Send the id of the channel as `channel` to `POST /api/v1/paths` to make its plan, or as a parameter to `POST /api/v1/paths/{id}/copy` to use a path that you have. `GET /api/v1/plans/{channel}` has the plan of a channel, and `GET /api/v1/plans` lists the plans of your groups that you did not finish. A token needs `study:read` and `study:write`.
 
-The routes for meetings begin with `/api/v1/meetings`. `GET /api/v1/meetings` lists the next meetings of all your groups, or of one channel with `channel`, and with `past=true` the ones of this channel that are over. `POST /api/v1/meetings` makes a meeting, or one in each week with `weeks`. To change a meeting, send the `version` that you read. `DELETE /api/v1/meetings/{id}?later=true` also deletes the later ones of its series. A token needs `meetings:read` and `meetings:write`.
+The routes for meetings begin with `/api/v1/meetings`. `GET /api/v1/meetings` lists the next meetings of all your groups, or of one channel with `channel`, and with `past=true` the ones of this channel that are over. `POST /api/v1/meetings` makes a meeting, or one in each week with `weeks`. To change a meeting, send the `version` that you read. `DELETE /api/v1/meetings/{id}?later=true` also deletes the later ones of its series. `GET /api/v1/meetings/{id}/people` tells a member who comes, and `PUT` with `{"come": true}` or `{"come": false}` says it for you. A token needs `meetings:read` and `meetings:write`.

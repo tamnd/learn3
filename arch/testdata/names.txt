@@ -1632,6 +1632,7 @@ group: func (r Rights) Has(some Rights) bool
 group: func (r Rights) MarshalJSON() ([]byte, error)
 group: func (r Rights) Names() []string
 group: func (s *Service) Able(ctx context.Context, group id.ID, r Rights) (out []id.ID, err error)
+group: func (s *Service) Among(ctx context.Context, v access.Viewer, group id.ID, people []id.ID) (out []access.Person, err error)
 group: func (s *Service) Answer(ctx context.Context, v access.Viewer, group, person id.ID, yes bool) error
 group: func (s *Service) Asks(ctx context.Context, v access.Viewer, group, after id.ID) (out []Ask, next id.ID, err error)
 group: func (s *Service) Can(ctx context.Context, v access.Viewer, a access.Action, space id.ID) (yes bool, err error)
@@ -2551,6 +2552,7 @@ meet/meetweb: type Options.Now () time.Time
 meet/meetweb: type Options.URL string
 meet/meetweb: type Web struct
 meet: const Clock
+meet: const MaxComing
 meet: const MaxMinutes
 meet: const MaxNote
 meet: const MaxPlace
@@ -2558,8 +2560,7 @@ meet: const MaxTitle
 meet: const MaxUpcoming
 meet: const MaxWeeks
 meet: const MaxYears
-meet: func (*Service) Erase(*db.Tx, id.ID) error
-meet: func (*Service) Export(context.Context, id.ID, *archive.Folder) error
+meet: func (*Service) Erase(tx *db.Tx, person id.ID) error
 meet: func (m Meeting) Link() string
 meet: func (m Meeting) Local() time.Time
 meet: func (m Meeting) Minutes() int
@@ -2569,7 +2570,10 @@ meet: func (s *Service) ByCalendar(ctx context.Context, secret string) ([]Meetin
 meet: func (s *Service) CalendarMade(ctx context.Context, v access.Viewer) (made time.Time, err error)
 meet: func (s *Service) Change(ctx context.Context, v access.Viewer, meeting id.ID, x Change) (Meeting, error)
 meet: func (s *Service) Channel(ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
+meet: func (s *Service) Come(ctx context.Context, v access.Viewer, meeting id.ID, yes bool) error
+meet: func (s *Service) Coming(ctx context.Context, v access.Viewer, meeting id.ID) (out Coming, err error)
 meet: func (s *Service) Delete(ctx context.Context, v access.Viewer, meeting id.ID, later bool) error
+meet: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
 meet: func (s *Service) Get(ctx context.Context, v access.Viewer, meeting id.ID) (Meeting, Channel, error)
 meet: func (s *Service) Make(ctx context.Context, v access.Viewer, d Draft) ([]Meeting, error)
 meet: func (s *Service) Migrations() fs.FS
@@ -2598,6 +2602,9 @@ meet: type Channel.Group ref.Card
 meet: type Channel.ID id.ID
 meet: type Channel.Name string
 meet: type Channel.Rights Rights
+meet: type Coming struct
+meet: type Coming.Me bool
+meet: type Coming.People []access.Person
 meet: type Draft struct
 meet: type Draft.Channel id.ID
 meet: type Draft.Minutes int
@@ -2625,10 +2632,12 @@ meet: type Options struct
 meet: type Options.Channels (ctx context.Context, v access.Viewer, channel id.ID) (Channel, error)
 meet: type Options.IDs *id.Source
 meet: type Options.MayWrite (ctx context.Context, v access.Viewer) error
+meet: type Options.Members (ctx context.Context, v access.Viewer, group ref.Ref, people []id.ID) ([]access.Person, error)
 meet: type Options.Now () time.Time
 meet: type Options.Pace *pace.Limiter
 meet: type Options.Viewer (ctx context.Context, person id.ID) (access.Viewer, error)
 meet: type Rights struct
+meet: type Rights.Come bool
 meet: type Rights.Edit bool
 meet: type Rights.Read bool
 meet: type Service struct
@@ -4357,6 +4366,7 @@ tag: type Use.At time.Time
 tag: type Use.Author id.ID
 tag: type Use.Thing ref.Ref
 ui: func (c Cover) Long() bool
+ui: func (f *Faces) Add(p access.Person)
 ui: func (u *UI) Asked(r *http.Request) string
 ui: func (u *UI) Asset(name string) string
 ui: func (u *UI) ErrorPage(w http.ResponseWriter, r *http.Request, p httpx.Problem)
@@ -4394,6 +4404,9 @@ ui: type Editor.Name string
 ui: type Editor.Preview string
 ui: type Editor.Profile string
 ui: type Editor.Text string
+ui: type Faces struct
+ui: type Faces.More int
+ui: type Faces.People []access.Person
 ui: type Link struct
 ui: type Link.Also []string
 ui: type Link.Count (r *http.Request) (int, error)

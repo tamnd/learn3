@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/tamnd/learn3/access"
-	"github.com/tamnd/learn3/archive"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/errs"
 	"github.com/tamnd/learn3/id"
@@ -53,6 +52,7 @@ type Channel struct {
 type Rights struct {
 	Read bool
 	Edit bool // make, change and delete meetings
+	Come bool // see who comes, and say it. The members of the group can do it
 }
 
 // Meeting is one meeting of a group.
@@ -134,6 +134,9 @@ type Options struct {
 	// Viewer returns a person with all their groups, for the calendar that a program reads without a sign-in. A person who does not exist gives errs.NotFound. It is necessary.
 	Viewer func(ctx context.Context, person id.ID) (access.Viewer, error)
 
+	// Members returns the ones of some people who are in a group now, in the order of their names. Without it, nobody sees who comes to a meeting.
+	Members func(ctx context.Context, v access.Viewer, group ref.Ref, people []id.ID) ([]access.Person, error)
+
 	// MayWrite returns an error for a person whom a moderator of the site stopped. Without it, everybody may write.
 	MayWrite func(ctx context.Context, v access.Viewer) error
 
@@ -173,12 +176,6 @@ func (s *Service) Name() string { return "meet" }
 // Migrations returns the tables.
 func (s *Service) Migrations() fs.FS { return files }
 
-// Export adds nothing: a meeting belongs to its group, and it does not say who made it.
-func (*Service) Export(context.Context, id.ID, *archive.Folder) error { return nil }
-
-// Erase has nothing to delete, for the same reason. The address of a calendar goes away with the other links of the person.
-func (*Service) Erase(*db.Tx, id.ID) error { return nil }
-
 func (s *Service) now() time.Time { return s.opt.Now().UTC().Truncate(time.Millisecond) }
 
 var (
@@ -186,6 +183,8 @@ var (
 	errNoChannel = errs.New(errs.NotFound, "this channel does not exist, or you cannot see it")
 	errGone      = errs.New(errs.NotFound, "this meeting does not exist, or you cannot see it")
 	errRight     = errs.New(errs.Denied, "you cannot change the meetings of this channel")
+	errMember    = errs.New(errs.Denied, "only the members of the group can say that they come")
+	errOver      = errs.New(errs.Conflict, "this meeting is over")
 	errOther     = errs.New(errs.Conflict, "this meeting changed in the meantime. Load the page again")
 )
 
@@ -306,15 +305,19 @@ func (s *Service) Mine(ctx context.Context, v access.Viewer) ([]Meeting, error) 
 }
 
 func (s *Service) mine(ctx context.Context, v access.Viewer, after time.Time, most int) ([]Meeting, error) {
-	out := []Meeting{}
 	if len(v.Spaces) == 0 {
-		return out, nil
+		return []Meeting{}, nil
 	}
 	list, err := s.rows(ctx, "aud = 1 AND aud_id {{in ids}} AND ends > ? ORDER BY starts, id LIMIT ?", db.List(v.Spaces), after, most)
 	if err != nil {
 		return nil, err
 	}
-	// The audience finds the meetings, and only the channel says who can read them.
+	return s.readable(ctx, v, list)
+}
+
+// readable returns the meetings of a list that the viewer can read. The audience finds the meetings, and only the channel says who can read them.
+func (s *Service) readable(ctx context.Context, v access.Viewer, list []row) (out []Meeting, err error) {
+	out = []Meeting{}
 	seen := map[id.ID]Channel{}
 	for _, a := range list {
 		c, known := seen[a.Channel]

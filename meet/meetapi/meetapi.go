@@ -33,6 +33,8 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[meet.Draft, httpx.List[meet.Meeting]]("POST /api/v1/meetings", a.create, write, httpx.Status(http.StatusCreated), httpx.Once(), httpx.Summary("Make a meeting in a channel with a plan. With weeks, there is one in each week at the same hour of the time zone"))
 	m.JSON[oneReq, meet.Meeting]("GET /api/v1/meetings/{id}", a.get, read, httpx.Summary("One meeting"))
 	m.JSON[changeReq, meet.Meeting]("PATCH /api/v1/meetings/{id}", a.change, write, httpx.Summary("Change a meeting. Version is the one that you read, and a field that is not there stays as it is"))
+	m.JSON[oneReq, meet.Coming]("GET /api/v1/meetings/{id}/people", a.coming, read, httpx.Summary("The people who said that they come to a meeting. Only the members of the group see them"))
+	m.JSON[comeReq, meet.Coming]("PUT /api/v1/meetings/{id}/people", a.come, write, httpx.Summary("Say that you come to a meeting, or take it back"))
 	m.JSON[deleteReq, httpx.None]("DELETE /api/v1/meetings/{id}", a.delete, write, httpx.Summary("Delete a meeting. With later, the meetings of its series that come after it go away too"))
 }
 
@@ -49,6 +51,11 @@ type listReq struct {
 type changeReq struct {
 	oneReq
 	meet.Change
+}
+
+type comeReq struct {
+	oneReq
+	Come bool `json:"come"`
 }
 
 type deleteReq struct {
@@ -88,4 +95,16 @@ func (a *API) change(ctx context.Context, r changeReq) (meet.Meeting, error) {
 
 func (a *API) delete(ctx context.Context, r deleteReq) (httpx.None, error) {
 	return httpx.None{}, a.s.Delete(ctx, access.From(ctx), r.ID, r.Later)
+}
+
+func (a *API) coming(ctx context.Context, r oneReq) (meet.Coming, error) {
+	return a.s.Coming(ctx, access.From(ctx), r.ID)
+}
+
+func (a *API) come(ctx context.Context, r comeReq) (meet.Coming, error) {
+	v := access.From(ctx)
+	if err := a.s.Come(ctx, v, r.ID, r.Come); err != nil {
+		return meet.Coming{}, err
+	}
+	return a.s.Coming(ctx, v, r.ID)
 }

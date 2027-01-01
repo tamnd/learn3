@@ -16,7 +16,10 @@
 {{range .}}{{template "row" .}}
 {{end}}</ul></section>{{end}}
 
+{{define "come"}}{{if .Asks}}<form method="post" action="{{.URL}}"><input type="hidden" name="back" value="{{.Back}}"><button name="come" value="{{if .Me}}no{{else}}yes{{end}}" aria-pressed="{{.Me}}">{{if .Me}}{{icon "check"}}{{end}}{{t "i_come"}}</button></form> {{end}}{{end}}
+
 {{define "first"}}{{$m := .}}<section aria-labelledby="meeting"><h2 id="meeting">{{t "next_meeting"}}</h2>
 <p><a class="thing" href="{{$m.URL}}"><b>{{$m.Title}}</b><br>
 <span class="quiet">{{template "hours" $m}}</span></a></p>
-{{with $m.Link}}<p><a class="button" href="{{.}}" rel="noopener noreferrer nofollow">{{t "open_link"}}</a></p>{{end}}</section>{{end}}
+{{if $m.Coming.People}}<div class="actions"><span class="quiet">{{t "who_comes"}}</span> {{template "faces" $m.Coming.Faces}}</div>{{end}}
+{{if or $m.Coming.Asks $m.Link}}<div class="actions">{{template "come" $m.Coming}}{{with $m.Link}}<a class="button" href="{{.}}" rel="noopener noreferrer nofollow">{{t "open_link"}}</a>{{end}}</div>{{end}}</section>{{end}}
