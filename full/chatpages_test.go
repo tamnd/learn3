@@ -14,7 +14,7 @@ func TestChatPages(t *testing.T) {
 	each(t, func(t *testing.T, site *full.Site, url string) {
 		install(t, site)
 		kim, lan, visitor := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan"), uitest.NewBrowser(t, url)
-		kim.Open("/groups/new").Press("Make the group", "name", "Topology", "template", "community").Is(200).Sees("Channels", "Talk", "Off topic")
+		kim.Open("/groups/new").Press("Make the group", "name", "Topology", "template", "community").Is(200).Sees("Home Announcements Questions Talk Off topic").Misses("Channels")
 		group, _, _ := strings.Cut(kim.URL, "?")
 
 		// The first message without a topic goes to the topic of the day.

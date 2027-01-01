@@ -142,6 +142,19 @@ func (s *Service) Sentences(ctx context.Context, v access.Viewer, person, before
 	return s.of(ctx, v, person, func(tx *db.Tx) ([]row, error) { return kind(tx, v, sentences, person, before) })
 }
 
+// Understood returns the last sentences of some people that the viewer can read, at most n. The caller gives a few people only, as the ones of a small group.
+func (s *Service) Understood(ctx context.Context, v access.Viewer, people []id.ID, n int) (Page, error) {
+	hidden, err := s.hidden(ctx, v)
+	if err != nil {
+		return Page{}, err
+	}
+	filter, more := v.Where("p")
+	return s.page(ctx, v, hidden, func(tx *db.Tx) ([]row, error) {
+		return tx.All[row]("SELECT "+columns+" FROM post_post p WHERE p.author {{in ids}} AND NOT (p.author {{in ids}}) AND p.root = 0 AND p.channel = 0 AND p.deleted = 0 AND "+sentences+" AND "+filter+" ORDER BY p.id DESC LIMIT ?",
+			slices.Concat([]any{db.List(people), db.List(hidden)}, more, []any{min(n, pageSize)})...)
+	})
+}
+
 // Others returns the posts of one person without the ones that Sentences returns.
 func (s *Service) Others(ctx context.Context, v access.Viewer, person, before id.ID) (Page, error) {
 	return s.of(ctx, v, person, func(tx *db.Tx) ([]row, error) { return kind(tx, v, "p.kind <> 'understood'", person, before) })

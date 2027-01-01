@@ -1,6 +1,7 @@
 questions = "Questions"
 question = "Question"
 all = "Newest"
+open_here = "Questions without an answer"
 open = "Without an answer"
 near = "For you"
 yours = "Yours"

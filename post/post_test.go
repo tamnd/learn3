@@ -648,6 +648,18 @@ func TestSentences(t *testing.T) {
 		see(w.as(lan), "s2,s1", "p1", 2)
 		w.blocked[kim] = []id.ID{thu}
 		see(w.as(thu), "", "", 0)
+		// The page of a group has the sentences of its people in one list.
+		circle := func(v access.Viewer, n int, want string) {
+			w.t.Helper()
+			p, err := w.Understood(w.ctx, v, []id.ID{kim, minh}, n)
+			w.ok(err)
+			w.same(texts(p.Posts), want)
+		}
+		circle(w.as(minh), 3, "m1,s1")
+		circle(w.as(kim), 2, "m1,s2")
+		circle(w.as(lan), 3, "m1")
+		circle(w.as(thu), 3, "m1")
+
 		w.ok(w.Delete(w.ctx, w.as(kim), second.ID))
 		see(w.as(lan), "s1", "p1", 1)
 		for range pageSize {

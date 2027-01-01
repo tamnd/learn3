@@ -44,7 +44,7 @@
 <main id="main" tabindex="-1">
 {{.Notice}}
 {{with .Tabs}}<nav class="tabs parts" aria-label="{{t "tabs"}}"><ul>
-{{range .}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{.Text}}</a></li>
+{{range .}}<li><a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{.Text}}{{with .Count}} {{template "badge" .}}{{end}}</a></li>
 {{end}}</ul></nav>{{end}}
 <div class="body">
 {{template "main" .}}

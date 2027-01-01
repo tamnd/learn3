@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -123,6 +124,45 @@ func (s *Service) Topics(ctx context.Context, v access.Viewer, space, before id.
 	}
 	out.Topics, err = s.topics(ctx, v, p, rows)
 	return out, err
+}
+
+// Latest returns the topics with the newest messages in some spaces, at most n. A space that the viewer cannot see has none, and a topic is left out when the viewer cannot read its newest message.
+func (s *Service) Latest(ctx context.Context, v access.Viewer, n int, spaces ...id.ID) ([]Topic, error) {
+	places := map[id.ID]Place{}
+	var rows []topicRow
+	for _, x := range spaces {
+		p, err := s.place(ctx, v, x)
+		if errs.KindOf(err) == errs.NotFound {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		places[x] = p
+		if err := s.db.Read(ctx, func(tx *db.Tx) error {
+			list, err := tx.All[topicRow]("SELECT "+topicColumns+" FROM chat_topic t WHERE t.space = ? AND t.last > ? ORDER BY t.last DESC LIMIT ?", x, p.floor(), 2*n)
+			rows = append(rows, list...)
+			return err
+		}); err != nil {
+			return nil, err
+		}
+	}
+	slices.SortFunc(rows, func(a, b topicRow) int { return cmp.Compare(b.Last, a.Last) })
+	rows = rows[:min(len(rows), 2*n)]
+	out := []Topic{}
+	for x, p := range places {
+		list, err := s.topics(ctx, v, p, slices.DeleteFunc(slices.Clone(rows), func(t topicRow) bool { return t.Space != x }))
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range list {
+			if t.Last != nil && t.Last.Topic != 0 { // the viewer can read it
+				out = append(out, t)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b Topic) int { return cmp.Compare(b.Last.ID, a.Last.ID) })
+	return out[:min(len(out), n)], nil
 }
 
 // Of returns the topics of some messages of one space, by their ids. A page that shows messages of the whole space has the names from here.

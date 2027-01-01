@@ -447,6 +447,17 @@ func (a *Web) Others(r *http.Request, person id.ID) (template.HTML, error) {
 	})
 }
 
+// Understood returns the last sentences of some people as HTML, for the page of their group. It is empty without sentences.
+func (a *Web) Understood(r *http.Request, people []id.ID, n int) (template.HTML, error) {
+	list, err := a.part(r, func(ctx context.Context, v access.Viewer, _ id.ID) (post.Page, error) {
+		return a.s.Understood(ctx, v, people, n)
+	})
+	if err != nil || strings.TrimSpace(string(list)) == "" {
+		return "", err
+	}
+	return a.web.Part(r, "understood", list)
+}
+
 // By returns the posts of some people as HTML, for the page of a list. The address of the request can have the parameter "before", as for Of.
 func (a *Web) By(r *http.Request, people []id.ID) (template.HTML, error) {
 	return a.part(r, func(ctx context.Context, v access.Viewer, before id.ID) (post.Page, error) {

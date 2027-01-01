@@ -5,6 +5,8 @@
 .msg:hover, .msg:focus-within { background: var(--fill); }
 .msg:target { background: var(--fill-2); }
 .msg .head { position: static; }
+/* Links that stand one below the other are high enough for a finger. */
+.msg .head > a { min-height: 1.5rem; }
 .msg .avatar { position: absolute; left: .75rem; top: .4rem; }
 .msg p { margin: 0; }
 .msg .text > * { margin-bottom: .5em; }
@@ -13,7 +15,7 @@
 .joined .by { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .joined .head > a:not(.by) { position: absolute; left: 0; top: .4rem; width: 3.5rem; font-size: .6875rem; text-align: right; opacity: 0; }
 .joined:is(:hover, :focus-within) .head > a { opacity: 1; }
-.replied a { display: block; overflow: hidden; color: var(--ink-2); font-size: .8125rem; text-overflow: ellipsis; white-space: nowrap; }
+.replied a { display: block; overflow: hidden; color: var(--ink-2); font-size: .8125rem; line-height: 1.5rem; text-overflow: ellipsis; white-space: nowrap; }
 .replied .icon, .answering p .icon { width: 1rem; height: 1rem; vertical-align: -.15rem; }
 .reply { position: absolute; right: .35rem; top: .1rem; display: flex; padding: .35rem; border-radius: 50%; color: var(--ink-2); }
 .reply:hover { background: var(--fill-2); color: var(--ink); }

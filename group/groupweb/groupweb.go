@@ -4,6 +4,7 @@ package groupweb
 import (
 	"context"
 	"embed"
+	"html/template"
 	"net/http"
 	"net/url"
 	"slices"
@@ -40,7 +41,13 @@ type Options struct {
 
 	// Hooks returns the address of the page with the webhooks of a channel, or nothing for a kind of channel that has none. Only a person who can manage the channel sees the link.
 	Hooks func(c group.Channel) string
+
+	// News returns what is new in a group, for a member on its page. It gets the members only when the group has at most 50. Without this function the page has the members and the channels.
+	News func(r *http.Request, people []id.ID, channels []group.Channel) (News, error)
 }
+
+// News has parts of other features for the page of a group. Each part in the middle is an area, and each part at the side is a section.
+type News struct{ Main, Side template.HTML }
 
 // Place is the page of a channel.
 type Place struct {
@@ -218,8 +225,9 @@ type groupData struct {
 	Words  string // of a person who asks to join
 	Code   string // of the invite
 	By     access.Person
-	Parts  []part // the channels
+	Parts  []part // the channels, when the tabs do not have all of them
 	Makes  bool   // the viewer can make a channel
+	News   News
 }
 
 // part is a heading with its channels. The first one has no name.
@@ -274,21 +282,43 @@ func (a *Web) full(r *http.Request) (d groupData, err error) {
 		return d, err
 	}
 	d.Report = a.opt.Report && viewer(r).SignedIn() && !d.Mine
-	if d.Member {
-		if d.People, _, err = a.s.Members(r.Context(), viewer(r), d.ID, 0); err != nil {
+	d.Makes = a.makes(d)
+	list, err := a.channels(r, d.Group)
+	if err != nil {
+		return d, err
+	}
+	if len(list) >= maxTabs || slices.ContainsFunc(list, func(c channel) bool { return c.Heading != "" }) {
+		d.Parts = parts(list)
+	}
+	if !d.Member {
+		return d, nil
+	}
+	if d.People, _, err = a.s.Members(r.Context(), viewer(r), d.ID, 0); err != nil {
+		return d, err
+	}
+	if a.opt.News != nil {
+		var people []id.ID
+		if len(d.People) == d.Members {
+			for _, m := range d.People {
+				people = append(people, m.ID)
+			}
+		}
+		channels := make([]group.Channel, len(list))
+		for i, c := range list {
+			channels[i] = c.Channel
+		}
+		if d.News, err = a.opt.News(r, people, channels); err != nil {
 			return d, err
 		}
-		if d.More = d.Members > firstMembers; d.More {
-			d.People = d.People[:min(len(d.People), firstMembers)]
-		}
 	}
-	d.Makes = a.makes(d)
-	d.Parts, err = a.parts(r, d.Group)
-	return d, err
+	if d.More = d.Members > firstMembers; d.More {
+		d.People = d.People[:min(len(d.People), firstMembers)]
+	}
+	return d, nil
 }
 
-// parts returns the channels of a group that have a page.
-func (a *Web) parts(r *http.Request, g group.Group) (out []part, err error) {
+// channels returns the channels of a group that have a page.
+func (a *Web) channels(r *http.Request, g group.Group) (out []channel, err error) {
 	if a.opt.Places == nil || !g.Reads() {
 		return nil, nil
 	}
@@ -301,17 +331,56 @@ func (a *Web) parts(r *http.Request, g group.Group) (out []part, err error) {
 		return nil, err
 	}
 	for _, c := range list {
-		p, ok := places[c.ID]
-		if !ok {
-			continue
+		if p, ok := places[c.ID]; ok {
+			out = append(out, channel{c, p})
 		}
+	}
+	return out, nil
+}
+
+func parts(list []channel) (out []part) {
+	for _, c := range list {
 		if len(out) == 0 || out[len(out)-1].Name != c.Heading {
 			out = append(out, part{Name: c.Heading})
 		}
 		last := &out[len(out)-1]
-		last.Channels = append(last.Channels, channel{c, p})
+		last.Channels = append(last.Channels, c)
 	}
-	return out, nil
+	return out
+}
+
+// maxTabs is the most tabs above the pages of a group, with the one of the group. A person finds the other channels in the list on the page of the group.
+const maxTabs = 8
+
+// Tabs returns the page of a group and the pages of its channels as tabs, when the request is for one of them and the address is the one of the group. It fits in ui.Options.
+func (a *Web) Tabs(r *http.Request, address string) ([]ui.NavItem, error) {
+	name, ok := strings.CutPrefix(address, "/groups/")
+	x, _ := id.Parse(name) // zero for a name that is not an id
+	if !ok || x == 0 {
+		return nil, nil
+	}
+	g, err := a.s.Get(r.Context(), viewer(r), x)
+	if errs.KindOf(err) == errs.NotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	list, err := a.channels(r, g)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	tabs := []ui.NavItem{{URL: address, Text: a.web.Word(r, "front")}}
+	for _, c := range list[:min(len(list), maxTabs-1)] {
+		tabs = append(tabs, ui.NavItem{URL: c.URL, Text: c.Name, Count: c.News})
+	}
+	for i, t := range tabs {
+		if r.URL.Path == t.URL || r.URL.Path == t.URL+"/all" {
+			tabs[i].Here = true
+			return tabs, nil
+		}
+	}
+	return nil, nil
 }
 
 func (a *Web) join(w http.ResponseWriter, r *http.Request) error {

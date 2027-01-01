@@ -418,6 +418,24 @@ func (a *Web) Next(r *http.Request, channel id.ID) (template.HTML, error) {
 	}{list[:min(len(list), 3)], URL(channel)})
 }
 
+// First returns the next meeting in some channels, for the side of the page of a group. It is empty when no meeting is planned.
+func (a *Web) First(r *http.Request, channels ...id.ID) (template.HTML, error) {
+	var first *meet.Meeting
+	for _, c := range channels {
+		_, list, err := a.s.Next(r.Context(), viewer(r), c)
+		if err != nil {
+			return "", err
+		}
+		if len(list) > 0 && (first == nil || list[0].Starts.Before(first.Starts)) {
+			first = &list[0]
+		}
+	}
+	if first == nil {
+		return "", nil
+	}
+	return a.web.Part(r, "first", first)
+}
+
 // Today returns the meetings of the next 24 hours, and whether the person has any meeting.
 func (a *Web) Today(r *http.Request) (template.HTML, bool, error) {
 	list, err := a.s.Mine(r.Context(), viewer(r))
