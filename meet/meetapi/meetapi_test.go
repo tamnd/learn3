@@ -20,6 +20,7 @@ import (
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/meet"
 	"github.com/tamnd/learn3/meet/meetapi"
+	"github.com/tamnd/learn3/ref"
 )
 
 type item struct {
@@ -30,6 +31,8 @@ type item struct {
 	Version int       `json:"version"`
 	Edit    bool      `json:"edit"`
 	Items   []item    `json:"items"`
+	Me      bool      `json:"me"`
+	People  []item    `json:"people"`
 }
 
 func TestAPI(t *testing.T) {
@@ -47,7 +50,9 @@ func TestAPI(t *testing.T) {
 			if x != space {
 				return meet.Channel{}, nil
 			}
-			return meet.Channel{ID: x, Audience: access.In(circle), Rights: meet.Rights{Read: true, Edit: v.User == 1}}, nil
+			return meet.Channel{ID: x, Audience: access.In(circle), Rights: meet.Rights{Read: true, Edit: v.User == 1, Come: v.User != 0}}, nil
+		}, Members: func(_ context.Context, _ access.Viewer, _ ref.Ref, people []id.ID) ([]access.Person, error) {
+			return make([]access.Person, len(people)), nil
 		}})
 		if err != nil {
 			t.Fatal(err)
@@ -111,6 +116,17 @@ func TestAPI(t *testing.T) {
 		}
 		do(1, "PATCH "+one, `{"version":1,"title":"Newer"}`, 409)
 		if got := do(2, "GET ?past=true&channel="+space.String(), "", 200).Items; len(got) != 1 || got[0].Title != "New" {
+			t.Errorf("got %+v", got)
+		}
+		next := "/" + list[1].ID + "/people"
+		do(0, "PUT "+next, `{"come":true}`, 401)
+		if got := do(2, "PUT "+next, `{"come":true}`, 200); !got.Me || len(got.People) != 1 {
+			t.Errorf("got %+v", got)
+		}
+		if got := do(1, "GET "+next, "", 200); got.Me || len(got.People) != 1 {
+			t.Errorf("got %+v", got)
+		}
+		if got := do(2, "PUT "+next, `{"come":false}`, 200); got.Me || got.People == nil || len(got.People) != 0 {
 			t.Errorf("got %+v", got)
 		}
 		do(1, "DELETE /"+list[1].ID+"?later=true", "", 204)

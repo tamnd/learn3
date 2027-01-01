@@ -287,6 +287,9 @@ GET /meetings token meetings:read
 GET /meetings/{id} gives 200 meet_Meeting
 GET /meetings/{id} takes path id: string
 GET /meetings/{id} token meetings:read
+GET /meetings/{id}/people gives 200 meet_Coming
+GET /meetings/{id}/people takes path id: string
+GET /meetings/{id}/people token meetings:read
 GET /messages/{id} gives 200 chat_Message
 GET /messages/{id} takes path id: string
 GET /messages/{id} token chat:read
@@ -1089,6 +1092,10 @@ PUT /lists/{id}/people/{handle} gives 204 nothing
 PUT /lists/{id}/people/{handle} takes path handle: string
 PUT /lists/{id}/people/{handle} takes path id: string
 PUT /lists/{id}/people/{handle} token lists:write
+PUT /meetings/{id}/people gives 200 meet_Coming
+PUT /meetings/{id}/people takes body come: boolean
+PUT /meetings/{id}/people takes path id: string
+PUT /meetings/{id}/people token meetings:write
 PUT /notes/days/{day} gives 200 note_Note
 PUT /notes/days/{day} takes path day: string
 PUT /notes/days/{day} token notes:write
@@ -1571,6 +1578,8 @@ list_List.on: boolean
 list_List.owner: access_Person, always
 list_List.people: integer, always
 list_List.public: boolean, always
+meet_Coming.me: boolean, always
+meet_Coming.people: list of access_Person, always
 meet_Meeting.changed: date-time, always
 meet_Meeting.channel: string, always
 meet_Meeting.edit: boolean, always

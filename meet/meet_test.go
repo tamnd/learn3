@@ -98,7 +98,7 @@ func each(t *testing.T, fn func(w *world)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := &world{
 			t: t, d: d, now: time.Date(2027, 3, 1, 12, 0, 0, 0, time.UTC), aud: access.In(circle), asked: func() {},
-			rights: map[[2]id.ID]Rights{{kim, board}: {true, true}, {lan, board}: {true, false}, {kim, second}: {true, true}, {lan, second}: {true, false}},
+			rights: map[[2]id.ID]Rights{{kim, board}: {true, true, true}, {lan, board}: {true, false, true}, {kim, second}: {true, true, true}, {lan, second}: {true, false, true}},
 		}
 		ids, err := id.NewSource(1, nil)
 		w.ok(err)
@@ -112,6 +112,14 @@ func each(t *testing.T, fn func(w *world)) {
 					return access.Viewer{}, errs.New(errs.NotFound, "there is no such person")
 				}
 				return w.as(p), nil
+			},
+			Members: func(_ context.Context, _ access.Viewer, _ ref.Ref, people []id.ID) (out []access.Person, err error) {
+				for _, p := range people {
+					if w.rights[[2]id.ID{p, board}].Come {
+						out = append(out, access.Person{ID: p, Handle: map[id.ID]string{kim: "kim", lan: "lan"}[p]})
+					}
+				}
+				return out, nil
 			},
 			MayWrite: func(_ context.Context, v access.Viewer) error {
 				if v.User == w.stop {
@@ -193,6 +201,95 @@ func TestMeetings(t *testing.T) {
 		w.ok(err)
 		w.ok(w.Delete(ctx, w.as(kim), one.ID, true))
 		w.kind(w.Delete(ctx, w.as(kim), one.ID, false), errs.NotFound)
+	})
+}
+
+// The members of a group say that they come to a meeting.
+func TestCome(t *testing.T) {
+	each(t, func(w *world) {
+		ctx := w.t.Context()
+		list := w.make(kim, Draft{Channel: board, Title: "Circle", Starts: at(3, 19), Weeks: 2})
+		one, two := list[0].ID, list[1].ID
+		comes := func(p, meeting id.ID) string {
+			w.t.Helper()
+			c, err := w.Coming(ctx, w.as(p), meeting)
+			w.ok(err)
+			var out []string
+			for _, x := range c.People {
+				out = append(out, x.Handle)
+			}
+			if c.Me {
+				out = append(out, "me")
+			}
+			return strings.Join(out, " ")
+		}
+		w.ok(w.Come(ctx, w.as(lan), one, true))
+		w.ok(w.Come(ctx, w.as(lan), one, true))
+		w.ok(w.Come(ctx, w.as(lan), two, true))
+		w.ok(w.Come(ctx, w.as(kim), one, true))
+		if a, b := comes(kim, one), comes(lan, two); a != "kim lan me" || b != "lan me" {
+			w.t.Errorf("got %q and %q", a, b)
+		}
+		w.ok(w.Come(ctx, w.as(kim), one, false))
+		if got := comes(kim, one); got != "lan" {
+			w.t.Errorf("got %q", got)
+		}
+
+		// A person who can only read the channel sees no names and cannot come.
+		w.rights[[2]id.ID{minh, board}] = Rights{Read: true}
+		if got := comes(minh, one); got != "" {
+			w.t.Errorf("a person who is not a member sees %q", got)
+		}
+		w.kind(w.Come(ctx, w.as(minh), one, true), errs.Denied)
+		delete(w.rights, [2]id.ID{minh, board})
+		w.kind(w.Come(ctx, w.as(minh), one, true), errs.NotFound)
+
+		// Another title changes nothing. For another time each person has to say it again.
+		title, later := "First", at(3, 20)
+		_, err := w.Change(ctx, w.as(kim), one, Change{Version: 1, Title: &title})
+		w.ok(err)
+		if got := comes(kim, one); got != "lan" {
+			w.t.Errorf("got %q", got)
+		}
+		_, err = w.Change(ctx, w.as(kim), one, Change{Version: 2, Starts: &later})
+		w.ok(err)
+		if a, b := comes(kim, one), comes(kim, two); a != "" || b != "lan" {
+			w.t.Errorf("got %q and %q", a, b)
+		}
+
+		// A person who left the group is not in the list, and nobody comes to a meeting that is over.
+		w.rights[[2]id.ID{lan, board}] = Rights{Read: true}
+		if got := comes(kim, two); got != "" {
+			w.t.Errorf("got %q", got)
+		}
+		w.now = at(4, 0)
+		w.kind(w.Come(ctx, w.as(kim), one, true), errs.Conflict)
+
+		// Nothing stays of a meeting that is deleted, or of a person who is.
+		left := func() int {
+			w.t.Helper()
+			n := 0
+			w.ok(w.d.Read(ctx, func(tx *db.Tx) (err error) {
+				n, err = tx.One[int]("SELECT COUNT(*) FROM meet_come")
+				return err
+			}))
+			return n
+		}
+		w.ok(w.Come(ctx, w.as(kim), two, true))
+		w.ok(w.d.Write(ctx, func(tx *db.Tx) error { return w.Erase(tx, lan) }))
+		if n := left(); n != 1 {
+			w.t.Errorf("%d words stay", n)
+		}
+		w.ok(w.Delete(ctx, w.as(kim), two, false))
+		if n := left(); n != 0 {
+			w.t.Errorf("%d words stay", n)
+		}
+		three := w.make(kim, Draft{Channel: board, Title: "Last", Starts: at(5, 19)})[0].ID
+		w.ok(w.Come(ctx, w.as(kim), three, true))
+		w.ok(w.d.Write(ctx, func(tx *db.Tx) error { return w.Shift(tx, board, access.Audience{}) }))
+		if n := left(); n != 0 {
+			w.t.Errorf("%d words stay", n)
+		}
 	})
 }
 

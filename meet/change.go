@@ -196,7 +196,7 @@ func (s *Service) event(tx *db.Tx, kind string, a row, actor id.ID) error {
 	return event.Append(tx, event.Event{Kind: kind, Actor: actor, Object: ref.Of(ref.Meeting, a.ID), About: []ref.Ref{ref.Of(ref.Channel, a.Channel)}, Audience: a.Audience, At: s.now()}, nil)
 }
 
-// Change changes one meeting. The other meetings of its series stay as they are.
+// Change changes one meeting. The other meetings of its series stay as they are. When it begins at another time, each person must say again that they come.
 func (s *Service) Change(ctx context.Context, v access.Viewer, meeting id.ID, x Change) (Meeting, error) {
 	_, c, err := s.find(ctx, v, meeting)
 	if err != nil {
@@ -227,6 +227,11 @@ func (s *Service) Change(ctx context.Context, v access.Viewer, meeting id.ID, x 
 		}
 		if !a.Starts.Equal(before) {
 			if err := s.soon(a.Starts); err != nil {
+				return err
+			}
+		}
+		if !a.Starts.Equal(before) { // nobody said yet that they come at this time
+			if err := uncome(tx, a.ID); err != nil {
 				return err
 			}
 		}
@@ -266,18 +271,23 @@ func (s *Service) Delete(ctx context.Context, v access.Viewer, meeting id.ID, la
 		if len(list) == 0 {
 			return errGone
 		}
-		for _, a := range list {
+		gone := make([]id.ID, len(list))
+		for i, a := range list {
+			gone[i] = a.ID
 			if err := s.event(tx, "meeting.deleted", a, v.User); err != nil {
 				return err
 			}
 		}
-		return nil
+		return uncome(tx, gone...)
 	})
 }
 
 // Shift says who can read the meetings of a channel from now on. The feature that has the channels calls it in the transaction that opens, closes or deletes one. With the empty audience, the channel is deleted, and its meetings too.
 func (s *Service) Shift(tx *db.Tx, channel id.ID, to access.Audience) error {
 	if to == (access.Audience{}) {
+		if _, err := tx.Exec("DELETE FROM meet_come WHERE meeting IN (SELECT id FROM meet_meeting WHERE channel = ?)", channel); err != nil {
+			return err
+		}
 		_, err := tx.Exec("DELETE FROM meet_meeting WHERE channel = ?", channel)
 		return err
 	}

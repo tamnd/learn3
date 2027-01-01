@@ -186,6 +186,8 @@ func (s *things) more(box *mailtest.Box, host string) {
 	role := s.do("minh", "POST /groups/"+groups["Rights"]+"/roles", fields{"name": "Reader", "rights": []string{"pin"}})
 	room := s.do("minh", "POST /groups/"+groups["Rights"]+"/channels", fields{"name": "Room", "kind": "chat"})
 	s.do("minh", "PUT /groups/"+groups["Rights"]+"/goal", fields{"thing": section})
+	plan := s.do("minh", "POST /groups/"+groups["Rights"]+"/channels", fields{"name": "Our plan", "kind": "plan"})
+	meeting := s.do("minh", "POST /meetings", fields{"channel": id(plan), "title": "The first evening", "starts": time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)})["items"].([]any)[0].(fields)
 	for _, who := range []string{"kim", "lan"} {
 		handle := map[string]string{"kim": "kim", "lan": "lanh"}[who]
 		me := s.do(who, "GET /account", nil)
@@ -193,6 +195,7 @@ func (s *things) more(box *mailtest.Box, host string) {
 		s.do(who, "POST /groups/"+groups["Rights"]+"/join", fields{})
 		s.do(who, "POST /groups/"+groups["Away"]+"/join", fields{})
 		s.do(who, "PUT /groups/"+groups["Rights"]+"/place", fields{"show": true})
+		s.do(who, "PUT /meetings/"+id(meeting)+"/people", fields{"come": true})
 		s.do("minh", "DELETE /groups/"+groups["Away"]+"/members/"+handle, nil)
 		s.do("minh", "PUT /groups/"+groups["Rights"]+"/members/"+handle+"/roles/"+id(role), nil)
 		s.do("minh", "PUT /channels/"+id(room)+"/rules", fields{"rules": []fields{{"person": id(me), "allow": []string{"pin"}, "deny": []string{}}}})

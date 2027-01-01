@@ -448,6 +448,10 @@ func New(opt Options) (*Site, error) {
 			Channels: func(ctx context.Context, v access.Viewer, channel id.ID) (meet.Channel, error) {
 				return gathering(ctx, groups, v, channel)
 			},
+			Members: func(ctx context.Context, v access.Viewer, in ref.Ref, people []id.ID) ([]access.Person, error) {
+				x, _ := in.ID()
+				return groups.Among(ctx, v, x, people)
+			},
 			Viewer: accounts.ViewerOf, MayWrite: mayWrite, IDs: ids, Pace: speed,
 		})
 		if err != nil {

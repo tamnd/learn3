@@ -1,6 +1,7 @@
 package group
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"slices"
@@ -262,6 +263,37 @@ func (s *Service) Able(ctx context.Context, group id.ID, r Rights) (out []id.ID,
 		return err
 	})
 	return out, err
+}
+
+// Among returns the ones of some people who are members of a group, in the order of their names. Only a member can ask.
+func (s *Service) Among(ctx context.Context, v access.Viewer, group id.ID, people []id.ID) (out []access.Person, err error) {
+	var in []id.ID
+	if err = s.db.Read(ctx, func(tx *db.Tx) error {
+		if _, _, err := may(tx, v, group, 0); err != nil {
+			return err
+		}
+		in, err = tx.All[id.ID]("SELECT person FROM group_member WHERE grp = ? AND person {{in ids}}", group, db.List(people))
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	return s.byName(ctx, in)
+}
+
+// byName returns people in the order of their names.
+func (s *Service) byName(ctx context.Context, people []id.ID) ([]access.Person, error) {
+	all, err := s.opt.People.People(ctx, people)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]access.Person, len(people))
+	for i, p := range people {
+		out[i] = all[p]
+	}
+	slices.SortStableFunc(out, func(a, b access.Person) int {
+		return cmp.Or(cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.Handle, b.Handle))
+	})
+	return out, nil
 }
 
 // Together reports whether two people are members of one group.

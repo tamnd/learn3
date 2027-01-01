@@ -5,5 +5,9 @@
 <p>{{template "hours" $d}}</p>
 {{if $d.Place}}<p>{{template "place" $d}}</p>{{end}}
 {{with $d.Note}}<p class="said">{{.}}</p>{{end}}
-<div class="actions">{{with $d.Link}}<a class="button main" href="{{.}}" rel="noopener noreferrer nofollow">{{t "open_link"}}</a> {{end}}<a class="button" href="{{$d.URL}}/meeting.ics">{{t "add_to_calendar"}}</a>{{if $d.Edit}} <a class="button" href="{{$d.URL}}/edit">{{t "change"}}</a> <a class="button bad" href="{{$d.URL}}/delete">{{t "delete"}}</a>{{end}}</div>
+<div class="actions">{{template "come" $d.Coming}}{{with $d.Link}}<a class="button main" href="{{.}}" rel="noopener noreferrer nofollow">{{t "open_link"}}</a> {{end}}<a class="button" href="{{$d.URL}}/meeting.ics">{{t "add_to_calendar"}}</a>{{if $d.Edit}} <a class="button" href="{{$d.URL}}/edit">{{t "change"}}</a> <a class="button bad" href="{{$d.URL}}/delete">{{t "delete"}}</a>{{end}}</div>
+{{with $d.Coming.People}}<h2>{{t "who_comes"}}</h2>
+<ul class="rows">
+{{range .}}<li>{{template "person" .}}</li>
+{{end}}</ul>{{end}}
 {{end}}

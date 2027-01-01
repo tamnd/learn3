@@ -407,6 +407,8 @@ input.short:not([type="checkbox"]) { display: inline-block; width: 6rem; }
 .react .emoji { display: flex; }
 .react .menu .emoji button { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; font-size: 1.375rem; line-height: 1; }
 .react .menu .emoji button[aria-pressed="true"] { background: var(--fill-2); }
+.faces { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; font-size: .8125rem; }
+.faces .avatar { width: 1.75rem; height: 1.75rem; font-size: .75rem; }
 .count-of { display: flex; align-items: center; gap: .35rem; min-height: 1.875rem; padding: 0 .6rem; background: var(--fill); border-radius: 999px; color: var(--ink-2); font-size: .8125rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .count-of .icon { width: 1.125rem; height: 1.125rem; }
 button.count-of:hover { background: var(--fill-2); }

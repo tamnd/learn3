@@ -45,6 +45,15 @@ func TestMeetingPages(t *testing.T) {
 		lan.Open("/meetings").Is(200).Sees("Reading circle", "Topology", "In your calendar")
 		lan.Open(one).Is(200).Sees("Add to calendar").Misses("Change the meeting", "Delete")
 		lan.Open(one + "/edit").Is(200).Misses("Change the meeting")
+		// The members say that they come, and a visitor does not see it.
+		lan.Open(one).Misses("Who comes").Press("I will come").Is(200).Sees("Who comes LLan @lan")
+		kim.Open(group).Sees("Next meeting", "Who comes").Press("I will come").Is(200).Sees("Topology", "Who comes KKim LLan")
+		visitor.Open(one).Is(200).Misses("I will come", "Who comes", "Lan @lan")
+		minh.Open(one).Is(200).Misses("I will come", "Who comes")
+		if status := minh.Script(one+"/come", "come", "yes"); status != http.StatusForbidden {
+			t.Errorf("Minh is not a member and comes: %d", status)
+		}
+		lan.Press("I will come").Is(200).Sees("Who comes KKim @kim").Misses("KKim @kim LLan")
 		if status := lan.Script(one + "/delete"); status != http.StatusForbidden {
 			t.Errorf("Lan can delete the meeting: %d", status)
 		}

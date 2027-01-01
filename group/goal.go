@@ -1,10 +1,7 @@
 package group
 
 import (
-	"cmp"
 	"context"
-	"slices"
-	"strings"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/day"
@@ -56,18 +53,13 @@ func (s *Service) Goal(ctx context.Context, v access.Viewer, group id.ID) (g Goa
 	}); err != nil {
 		return g, err
 	}
-	people, err := s.opt.People.People(ctx, append(shown, v.User))
+	me, err := s.opt.People.People(ctx, []id.ID{v.User})
 	if err != nil {
 		return g, err
 	}
-	g.Me, g.People = people[v.User], []access.Person{}
-	for _, p := range shown {
-		g.People = append(g.People, people[p])
-	}
-	slices.SortStableFunc(g.People, func(a, b access.Person) int {
-		return cmp.Or(cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.Handle, b.Handle))
-	})
-	return g, nil
+	g.Me = me[v.User]
+	g.People, err = s.byName(ctx, shown)
+	return g, err
 }
 
 // Goals reports whether a group can have a goal.

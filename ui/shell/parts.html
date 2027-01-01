@@ -2,6 +2,8 @@
 
 {{define "avatar"}}{{if .Picture}}<img class="avatar" src="{{.Picture}}" alt="" loading="lazy" decoding="async">{{else}}<span class="avatar" {{face .ID}}aria-hidden="true">{{initial .Name}}</span>{{end}}{{end}}
 
+{{define "faces"}}{{if .People}}<span class="faces">{{range .People}}<span title="{{.Name}}">{{template "avatar" .}}<span class="hide">{{.Name}}</span></span> {{end}}{{if .More}}<span class="quiet">{{t "and_more" .More}}</span>{{end}}</span>{{end}}{{end}}
+
 {{define "person"}}<span class="person">{{if .Handle}}<a href="/@{{.Handle}}">{{template "avatar" .}}<span class="names"><b>{{.Name}}</b> <span class="quiet">@{{.Handle}}{{if .Bot}} <span class="mark">{{t "bot"}}</span>{{end}}</span></span></a>{{else}}<span class="quiet">{{t "nobody"}}</span>{{end}}</span>{{end}}
 
 {{define "older"}}{{if .}}<nav class="older"><a href="?before={{.}}">{{t "older"}}</a></nav>{{end}}{{end}}
