@@ -52,6 +52,9 @@ type Options struct {
 	// Search finds things for the list by a part of their names. Without it, a person finds them in the books.
 	Search func(ctx context.Context, words string, most int) ([]ref.Card, error)
 
+	// Friends returns the people to whom the viewer perhaps sends a thing, in the order of their names. It is necessary when the service can send.
+	Friends func(r *http.Request) ([]access.Person, error)
+
 	// Books is the address of the page with all books, as "/library".
 	Books string
 
@@ -88,8 +91,8 @@ type Web struct {
 
 // New reads the files of the pages.
 func New(s *want.Service, u *ui.UI, opt Options) (*Web, error) {
-	if opt.Cards == nil || opt.Covers == nil {
-		return nil, errs.New(errs.Internal, "wantweb: the options need Cards and Covers")
+	if opt.Cards == nil || opt.Covers == nil || s.Sends() && opt.Friends == nil {
+		return nil, errs.New(errs.Internal, "wantweb: the options need Cards and Covers, and Friends when people can send things")
 	}
 	web, err := u.Web("want", files, ui.Link{URL: page, Key: "g l", Word: "shelf", Icon: "learn", Order: 9, Group: "learn", Member: true})
 	if err != nil {
@@ -109,6 +112,10 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /learn/add", a.add, httpx.Member())
 	m.Page("POST /learn/add", a.write, httpx.Member())
 	m.Page("GET /learn/learned", a.learned, httpx.Member())
+	if a.s.Sends() {
+		m.Page("GET /learn/send", a.send, httpx.Member())
+		m.Page("POST /learn/send", a.sent, httpx.Member())
+	}
 }
 
 func viewer(r *http.Request) access.Viewer { return access.From(r.Context()) }
@@ -134,6 +141,8 @@ type shelfData struct {
 	Reads                 bool // the site knows what a person reads
 	List                  []row
 	All                   int // on the list
+	Offers                []gift
+	Sends                 bool
 	Learned               []learned
 	Books                 int // that the person learned
 	Library               string
@@ -169,6 +178,10 @@ func (a *Web) shelf(w http.ResponseWriter, r *http.Request) error {
 		list = list[:few]
 	}
 	if d.List, err = a.rows(r, list); err != nil {
+		return err
+	}
+	d.Sends = a.s.Sends()
+	if d.Offers, err = a.offers(r); err != nil {
 		return err
 	}
 	had, err := a.s.Learned(r.Context(), viewer(r))
@@ -316,6 +329,8 @@ func (a *Web) change(r *http.Request, do string) error {
 		return errs.Wrap(errs.NotFound, err, "this address leads to nothing")
 	}
 	switch action {
+	case "no":
+		return a.s.Refuse(ctx, v, thing)
 	case "add":
 		_, err := a.s.Add(ctx, v, want.Draft{Object: thing})
 		return err

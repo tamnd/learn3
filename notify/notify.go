@@ -77,6 +77,8 @@ const (
 	Wrote     What = "wrote"     // a message, in a conversation of the person
 	Requested What = "requested" // a conversation that somebody began with the person, who did not accept it until now. It has no object
 
+	Sent What = "sent" // a thing that a friend sent, for the list of what the person wants to learn
+
 	Acted What = "acted" // a moderator decided something about the person or a text of theirs
 )
 
@@ -86,7 +88,7 @@ type Topic string
 // The topics, in the order of the settings.
 const (
 	Replies    Topic = "replies"
-	Messages   Topic = "messages" // of the conversations between people
+	Messages   Topic = "messages" // of the conversations between people, and the things that friends send
 	Checks     Topic = "checks"
 	Thanks     Topic = "thanks"
 	Followers  Topic = "followers"
@@ -107,7 +109,7 @@ var topics = map[What]Topic{
 	Helped: Thanks, Solved: Thanks,
 	Followed: Followers, Asked: Followers, Accepted: Followers,
 	Applied: Groups, Admitted: Groups, Ranked: Groups, Owns: Groups, Removed: Groups,
-	Wrote: Messages, Requested: Messages,
+	Wrote: Messages, Requested: Messages, Sent: Messages,
 	Tagged:  Tags,
 	Offered: Questions,
 	Acted:   Moderation,

@@ -3,6 +3,7 @@ package full
 import (
 	"net/http"
 	"net/url"
+	"slices"
 
 	"github.com/tamnd/learn3/access"
 	"github.com/tamnd/learn3/chat/chatweb"
@@ -10,6 +11,7 @@ import (
 	"github.com/tamnd/learn3/group"
 	"github.com/tamnd/learn3/ref"
 	"github.com/tamnd/learn3/share/shareweb"
+	"github.com/tamnd/learn3/want/wantweb"
 )
 
 // company finds the places on the site where a person can share something: the chats of their groups and their last conversations.
@@ -57,6 +59,14 @@ func (n company) places(r *http.Request, thing ref.Card) (out []shareweb.Place, 
 		}
 	}
 	return out, nil
+}
+
+// send returns the page that puts a thing on the list of a friend, when a list takes the thing.
+func send(thing ref.Ref) string {
+	if slices.Contains(wantKinds, thing.Kind) {
+		return wantweb.Send(thing)
+	}
+	return ""
 }
 
 // tell returns the form for a new post about a thing. A post quotes another post, and it has a card for a thing of a book. For all other things the address is in the text.

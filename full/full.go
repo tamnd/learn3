@@ -390,6 +390,12 @@ func New(opt Options) (*Site, error) {
 		if exercises != nil {
 			o.Events = append(o.Events, "practice.done")
 		}
+		if !opt.Single {
+			// The groups come later, so the function asks for them when somebody sends a thing.
+			o.People, o.Friends = accounts, func(ctx context.Context, from, to id.ID) (bool, error) {
+				return mates{accounts, groups}.friends(ctx, from, to)
+			}
+		}
 		if wanted, err = want.New(opt.DB, o); err != nil {
 			return nil, err
 		}
@@ -655,7 +661,7 @@ func New(opt Options) (*Site, error) {
 		if groups == nil {
 			o.Without = append(o.Without, notify.Groups)
 		}
-		if letters == nil {
+		if letters == nil && (wanted == nil || !wanted.Sends()) {
 			o.Without = append(o.Without, notify.Messages)
 		}
 		if bell, err = notify.New(opt.DB, o); err != nil {
@@ -1115,7 +1121,8 @@ func New(opt Options) (*Site, error) {
 				Covers: func(r *http.Request, things []ref.Ref) (map[ref.Ref]ui.Cover, error) {
 					return contentWeb.Covers(r, things)
 				},
-				Next: func(r *http.Request) (template.HTML, error) { return contentWeb.Next(r) },
+				Next:    func(r *http.Request) (template.HTML, error) { return contentWeb.Next(r) },
+				Friends: mates{accounts, groups}.list,
 			}
 			if known != nil {
 				o.Learning = func(r *http.Request) (template.HTML, error) { return contentWeb.Learning(r) }
@@ -1249,6 +1256,9 @@ func New(opt Options) (*Site, error) {
 			}
 			features = append(features, shown, shareapi.New(shown))
 		}
+		if wantWeb != nil && wanted.Sends() {
+			o.Send = send
+		}
 		if shareWeb, err = shareweb.New(shell, o); err != nil {
 			return nil, err
 		}
@@ -1262,7 +1272,7 @@ func New(opt Options) (*Site, error) {
 		features = append(features, finder, searchapi.New(finder), searchWeb)
 	}
 	if bell != nil {
-		o := notifyweb.Options{Address: accounts.Address, AddMail: "/settings/mail", Followers: "/settings/people?list=followers", Waiting: "/settings/people?list=waiting", Decisions: "/moderation"}
+		o := notifyweb.Options{Address: accounts.Address, AddMail: "/settings/mail", Followers: "/settings/people?list=followers", Waiting: "/settings/people?list=waiting", Decisions: "/moderation", Sent: "/learn#offers"}
 		bellWeb, err := notifyweb.New(bell, shell, o)
 		if err != nil {
 			return nil, err

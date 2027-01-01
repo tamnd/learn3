@@ -25,6 +25,7 @@
 {{- else if eq .What "removed"}}Một người quản lý nhóm đã xóa tin nhắn của bạn
 {{- else if eq .What "wrote"}}{{template "who" .}} đã viết cho bạn
 {{- else if eq .What "requested"}}{{template "who" .}} muốn viết cho bạn
+{{- else if eq .What "sent"}}{{template "who" .}} gửi cho bạn một nội dung để học
 {{- else if eq .What "tagged"}}Có bài mới về
 {{- else if eq .What "offered"}}Có lẽ bạn trả lời được câu hỏi này
 {{- else if eq .What "acted"}}Người kiểm duyệt đã có quyết định về bạn hoặc một bài của bạn

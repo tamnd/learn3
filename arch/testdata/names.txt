@@ -158,6 +158,7 @@ account: func (s *Service) List(ctx context.Context, me id.ID, side Side, before
 account: func (s *Service) Migrations() fs.FS
 account: func (s *Service) Mode() SignUpMode
 account: func (s *Service) Mute(ctx context.Context, me, other id.ID) error
+account: func (s *Service) Mutual(ctx context.Context, person id.ID) (list []id.ID, err error)
 account: func (s *Service) Name() string
 account: func (s *Service) NewInvite(ctx context.Context, person id.ID, uses int) (l InviteLink, err error)
 account: func (s *Service) NewToken(ctx context.Context, person id.ID, name string, scopes []string, days int) (t Token, secret string, err error)
@@ -1716,6 +1717,7 @@ group: func (s *Service) Leave(ctx context.Context, v access.Viewer, group id.ID
 group: func (s *Service) Look(ctx context.Context, v access.Viewer, code string) (i Invitation, err error)
 group: func (s *Service) MakeChannel(ctx context.Context, v access.Viewer, group id.ID, d NewChannel) (Channel, error)
 group: func (s *Service) MakeRole(ctx context.Context, v access.Viewer, group id.ID, d NewRole) (r Role, err error)
+group: func (s *Service) Mates(ctx context.Context, person id.ID, size int) (out []id.ID, err error)
 group: func (s *Service) Member(ctx context.Context, v access.Viewer, group, person id.ID) (Member, error)
 group: func (s *Service) Members(ctx context.Context, v access.Viewer, group, after id.ID) (out []Member, next id.ID, err error)
 group: func (s *Service) Migrations() fs.FS
@@ -3136,6 +3138,7 @@ notify/notifyweb: type Options.AddMail string
 notify/notifyweb: type Options.Address (ctx context.Context, person id.ID) (string, error)
 notify/notifyweb: type Options.Decisions string
 notify/notifyweb: type Options.Followers string
+notify/notifyweb: type Options.Sent string
 notify/notifyweb: type Options.Waiting string
 notify/notifyweb: type Web struct
 notify: const Accepted What
@@ -3172,6 +3175,7 @@ notify: const Replies Topic
 notify: const Requested What
 notify: const Reviewed What
 notify: const Revised What
+notify: const Sent What
 notify: const SettingsPath
 notify: const Signal
 notify: const Solved What
@@ -4428,6 +4432,7 @@ share/shareweb: type Options.Networks []share.Network
 share/shareweb: type Options.Own *Cards
 share/shareweb: type Options.Post (thing ref.Ref) string
 share/shareweb: type Options.Poster poster.Source
+share/shareweb: type Options.Send (thing ref.Ref) string
 share/shareweb: type Options.Site string
 share/shareweb: type Options.URL string
 share/shareweb: type Place struct
@@ -4806,11 +4811,13 @@ want/wantweb: func (a *Web) Wants(r *http.Request, things []ui.Thing) (map[ref.R
 want/wantweb: func (d Ready) Is() bool
 want/wantweb: func (d Ready) Near() bool
 want/wantweb: func New(s *want.Service, u *ui.UI, opt Options) (*Web, error)
+want/wantweb: func Send(thing ref.Ref) string
 want/wantweb: type Options struct
 want/wantweb: type Options.Alone bool
 want/wantweb: type Options.Books string
 want/wantweb: type Options.Cards ref.Lookup
 want/wantweb: type Options.Covers (r *http.Request, things []ref.Ref) (map[ref.Ref]ui.Cover, error)
+want/wantweb: type Options.Friends (r *http.Request) ([]access.Person, error)
 want/wantweb: type Options.Learning (r *http.Request) (template.HTML, error)
 want/wantweb: type Options.Next (r *http.Request) (template.HTML, error)
 want/wantweb: type Options.Paths (r *http.Request) (template.HTML, error)
@@ -4840,8 +4847,14 @@ want: func (s *Service) Migrations() fs.FS
 want: func (s *Service) Move(ctx context.Context, v access.Viewer, item id.ID, first bool) error
 want: func (s *Service) Name() string
 want: func (s *Service) Of(ctx context.Context, v access.Viewer, thing ref.Ref) (out Standing, err error)
+want: func (s *Service) Offers(ctx context.Context, v access.Viewer) (out []Offer, err error)
 want: func (s *Service) Readers(ctx context.Context, v access.Viewer) (Readers, error)
+want: func (s *Service) Refuse(ctx context.Context, v access.Viewer, thing ref.Ref) error
 want: func (s *Service) Remove(ctx context.Context, v access.Viewer, item id.ID) error
+want: func (s *Service) Send(ctx context.Context, v access.Viewer, thing ref.Ref, to id.ID) error
+want: func (s *Service) SendTo(ctx context.Context, v access.Viewer, thing ref.Ref, handle string) error
+want: func (s *Service) Sends() bool
+want: func (s *Service) Sent(ctx context.Context, v access.Viewer, thing ref.Ref) (to []id.ID, err error)
 want: func (s *Service) Shelf(ctx context.Context, v access.Viewer, person id.ID) (list []Learned, open bool, err error)
 want: func (s *Service) Show(ctx context.Context, v access.Viewer, to Readers) error
 want: func (s *Service) Subscribe(b *event.Bus)
@@ -4860,15 +4873,21 @@ want: type Learned struct
 want: type Learned.Again bool
 want: type Learned.At time.Time
 want: type Learned.Object ref.Ref
+want: type Offer struct
+want: type Offer.At time.Time
+want: type Offer.From []access.Person
+want: type Offer.Object ref.Ref
 want: type Options struct
 want: type Options.Cards ref.Lookup
 want: type Options.Ends (ctx context.Context, e event.Event) ([]ref.Ref, error)
 want: type Options.Events []string
+want: type Options.Friends (ctx context.Context, from, to id.ID) (bool, error)
 want: type Options.IDs *id.Source
 want: type Options.Kinds []ref.Kind
 want: type Options.Names (ctx context.Context, things ...ref.Ref) (map[ref.Ref]ref.Ref, error)
 want: type Options.Now () time.Time
 want: type Options.Pace *pace.Limiter
+want: type Options.People access.People
 want: type Readers string
 want: type Service struct
 want: type Standing struct

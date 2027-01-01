@@ -43,6 +43,9 @@ type Options struct {
 	Post    func(thing ref.Ref) string
 	Message string
 
+	// Send returns the address of the page that puts a thing on the list of a friend, or nothing. Nil means that the site has none.
+	Send func(thing ref.Ref) string
+
 	// Site is the name of the site on the pictures of cards and invites.
 	Site string
 
@@ -77,7 +80,7 @@ func New(u *ui.UI, opt Options) (*Web, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := web.Need("from_book", "near_post", "near_message"); err != nil {
+	if err := web.Need("from_book", "near_post", "near_send", "near_message"); err != nil {
 		return nil, err
 	}
 	if len(opt.Networks) == 0 {
@@ -226,11 +229,16 @@ func (a *Web) fill(r *http.Request, d *data, card ref.Card) error {
 	return err
 }
 
-// near has the places on the site in their order: a post, the people and groups, and a message to somebody else.
+// near has the places on the site in their order: a post, the list of a friend, the people and groups, and a message to somebody else.
 func (a *Web) near(r *http.Request, thing ref.Card) (out []Place, err error) {
 	// A post is for everybody, and an invite is for the people who get it.
 	if a.opt.Post != nil && thing.Ref.Kind != ref.Group {
 		out = append(out, Place{Name: a.web.Word(r, "near_post"), Icon: "feed", Link: a.opt.Post(thing.Ref)})
+	}
+	if a.opt.Send != nil {
+		if link := a.opt.Send(thing.Ref); link != "" {
+			out = append(out, Place{Name: a.web.Word(r, "near_send"), Icon: "learn", Link: link})
+		}
 	}
 	if a.opt.Near != nil {
 		more, err := a.opt.Near(r, thing)

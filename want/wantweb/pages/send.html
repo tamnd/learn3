@@ -1,0 +1,18 @@
+{{define "head"}}{{template "sheet"}}{{end}}
+{{define "title"}}{{t "send_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<section class="area">
+<h1>{{t "send_title"}}</h1>
+<div class="gift">{{with $d.Cover}}<span class="tiny">{{template "cover" .}}</span>{{else}}<span class="tiny own">{{icon "learn"}}</span>{{end}}
+<a class="thing" href="{{$d.Card.URL}}"><b>{{$d.Card.Heading}}</b>{{with $d.Card.Subtitle}}<span class="quiet">{{.}}</span>{{end}}</a></div>
+{{if $d.Done}}<p class="done" role="status">{{t "send_done"}}</p>{{end}}
+{{template "problem" .}}
+{{if $d.People}}<form method="post" action="/learn/send"><input type="hidden" name="thing" value="{{$d.Card.Ref}}">
+<ul class="rows wants">
+{{range $d.People}}<li><span class="thing">{{template "person" .Person}}</span>{{if .Sent}}<span class="quiet since">{{icon "check"}} {{t "is_sent"}}</span>{{else}}<button name="person" value="{{.Handle}}" aria-label="{{t "send_to" .Name}}">{{t "send"}}</button>{{end}}</li>
+{{end}}</ul></form>
+{{else}}<p class="quiet">{{t "no_friends"}}</p>{{end}}
+<form class="line" method="post" action="/learn/send" autocomplete="off"><input type="hidden" name="thing" value="{{$d.Card.Ref}}"><input name="to" value="{{$d.To}}" aria-label="{{t "user_name"}}" placeholder="{{t "user_name"}}" maxlength="40" required {{wrong . "to"}}> <button>{{t "send"}}</button></form>
+<p class="hint">{{t "send_who"}}</p>
+</section>
+{{end}}

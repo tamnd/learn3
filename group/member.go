@@ -305,6 +305,15 @@ func (s *Service) Together(ctx context.Context, a, b id.ID) (yes bool, err error
 	return yes, err
 }
 
+// Mates returns the other members of the groups of a person that have at most some members, as the people whom the person perhaps knows.
+func (s *Service) Mates(ctx context.Context, person id.ID, size int) (out []id.ID, err error) {
+	err = s.db.Read(ctx, func(tx *db.Tx) error {
+		out, err = tx.All[id.ID]("SELECT DISTINCT y.person FROM group_member x JOIN group_member y ON y.grp = x.grp WHERE x.person = ? AND y.person <> ? AND (SELECT COUNT(*) FROM group_member n WHERE n.grp = x.grp) <= ?", person, person, size)
+		return err
+	})
+	return out, err
+}
+
 // Answer lets a person who waits into the group, or refuses them. The person can ask again. It needs the right Accept.
 func (s *Service) Answer(ctx context.Context, v access.Viewer, group, person id.ID, yes bool) error {
 	if err := s.begin(ctx, v, false); err != nil {

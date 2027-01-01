@@ -285,6 +285,7 @@ func (s *things) fill(box *mailtest.Box, me string) {
 	s.do("kim", "PUT /groups/"+group+"/goal", fields{"thing": "section:math/L1/01-lines"})
 	s.do("lan", "PUT /groups/"+group+"/place", fields{"show": true})
 	channel := map[string]string{}
+	s.do("lan", "POST /want/offers", fields{"object": "section:math/L1/01-lines", "to": "kim"})
 	for _, kind := range []string{"chat", "forum", "news", "plan", "shelf"} {
 		channel[kind] = id(s.do("kim", "POST /groups/"+group+"/channels", fields{"name": "My " + kind, "kind": kind}))
 	}
@@ -315,7 +316,7 @@ func (s *things) fill(box *mailtest.Box, me string) {
 		"/api/v1/reactions": "object=post:" + post, "/api/v1/reactions/people": "object=post:" + post, "/reactions": "object=post:" + post,
 		"/api/v1/notes/named": "name=Straight+things", "/api/v1/talk": "about=article:" + id(draft), "/talk": "about=article:" + id(draft),
 		"/questions/errors/new": "about=" + exercise, "/questions/proofs/new": "attempt=" + attempt["lan"],
-		"/shelf/put": "thing=note:" + id(note), "/report": "object=post:" + post, "/badge": "of=/notifications", "/share": "of=post:" + post,
+		"/shelf/put": "thing=note:" + id(note), "/report": "object=post:" + post, "/badge": "of=/notifications", "/share": "of=post:" + post, "/learn/send": "thing=volume:math/L1",
 		"/share/card": "kind=sentence&about=section:math/L1/01-lines", "/share/card/{picture}": "kind=sentence&about=section:math/L1/01-lines",
 		"/api/v1/paths/way": "goal=concept:math/determinant", "/search": "q=line", "/api/v1/search": "q=line",
 	}

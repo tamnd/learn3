@@ -81,6 +81,8 @@ The list "To learn" has your own order. You can put a book, a section, a concept
 
 A book leaves the list when you begin to read it. A section leaves when you read it, and the concepts that it defines leave with it. An exercise leaves after you worked on it. This is only so for work after you put the thing on the list.
 
+You can send a thing to a friend with "Send to a friend" in its menu on your list, or with "List of a friend" in the sheet that the button "Share" opens. Your friend sees it above their list, with your name and the buttons "Add" and "No". You can send to a person whom you follow and who follows you, and to a member of one of your groups. You do not hear if they took it. One person gets at most 20 things in a week from you, and the same thing only one time. You do not get things from a person whom you blocked.
+
 Only you can say that you learned a book. When you read all its sections and practised at least half of its concepts, its page shows the button "I learned this book". Before that, the same choice is in the menu of the page, for a book that you know from elsewhere. A learned book is no longer with the books that you read now. You can learn it again, and your progress stays as it is.
 
 ## The page Progress

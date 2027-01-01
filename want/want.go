@@ -51,6 +51,12 @@ type Options struct {
 	// Ends returns the things that leave the list after an event, as the section that a person read. It is necessary when there are Events.
 	Ends func(ctx context.Context, e event.Event) ([]ref.Ref, error)
 
+	// Friends reports whether a person can send a thing to another one for their list. Without it, nobody can send anything.
+	Friends func(ctx context.Context, from, to id.ID) (bool, error)
+
+	// People has the people who send things. It is necessary when there is Friends.
+	People access.People
+
 	// IDs makes the ids. All features of one app share it.
 	IDs *id.Source
 
@@ -68,8 +74,8 @@ type Service struct {
 
 // New returns the service.
 func New(d *db.DB, opt Options) (*Service, error) {
-	if len(opt.Kinds) == 0 || opt.Cards == nil || len(opt.Events) > 0 && opt.Ends == nil {
-		return nil, errs.New(errs.Internal, "want: the options need Kinds and Cards, and Ends for the Events")
+	if len(opt.Kinds) == 0 || opt.Cards == nil || len(opt.Events) > 0 && opt.Ends == nil || opt.Friends != nil && opt.People == nil {
+		return nil, errs.New(errs.Internal, "want: the options need Kinds and Cards, Ends for the Events, and People for the Friends")
 	}
 	if opt.Names == nil {
 		opt.Names = func(_ context.Context, things ...ref.Ref) (map[ref.Ref]ref.Ref, error) {
@@ -249,14 +255,20 @@ func (s *Service) Add(ctx context.Context, v access.Viewer, d Draft) (i Item, er
 	if d, err = s.read(ctx, d); err != nil {
 		return i, err
 	}
-	old := []ref.Ref{d.Object}
+	old, offered := []ref.Ref{d.Object}, []ref.Ref{d.Object}
 	if !d.Object.IsZero() {
 		if old, err = s.names(ctx, v.User, items, d.Object); err != nil {
+			return i, err
+		}
+		if offered, err = s.names(ctx, v.User, offers, d.Object); err != nil {
 			return i, err
 		}
 	}
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
 		if !d.Object.IsZero() {
+			if err := answer(tx, v.User, offered); err != nil {
+				return err
+			}
 			i, err = tx.One[Item]("SELECT "+columns+" FROM want_item WHERE person = ? AND object = ?", v.User, old[0])
 			if errs.KindOf(err) != errs.NotFound {
 				i.Object = d.Object
@@ -324,7 +336,14 @@ func (s *Service) Learn(ctx context.Context, v access.Viewer, book ref.Ref) erro
 	if err != nil {
 		return err
 	}
+	offered, err := s.names(ctx, v.User, offers, book)
+	if err != nil {
+		return err
+	}
 	return s.db.Write(ctx, func(tx *db.Tx) error {
+		if err := answer(tx, v.User, offered); err != nil {
+			return err
+		}
 		n, err := tx.One[int]("SELECT COUNT(*) FROM want_learned WHERE person = ? AND object <> ?", v.User, had[0])
 		if err != nil {
 			return err
@@ -460,10 +479,17 @@ func (s *Service) hear(ctx context.Context, e event.Event) error {
 	if err != nil || len(things) == 0 {
 		return err
 	}
+	offered, err := s.names(ctx, e.Author, offers, things...)
+	if err != nil {
+		return err
+	}
 	if things, err = s.names(ctx, e.Author, items, things...); err != nil {
 		return err
 	}
 	return s.db.Write(ctx, func(tx *db.Tx) error {
+		if _, err := tx.Exec("UPDATE want_offer SET open = 0 WHERE person = ? AND open = 1 AND at <= ? AND object {{in texts}}", e.Author, e.At, texts(offered)); err != nil {
+			return err
+		}
 		for _, x := range things {
 			if _, err := tx.Exec("DELETE FROM want_item WHERE person = ? AND object = ? AND at <= ?", e.Author, x, e.At); err != nil {
 				return err
@@ -479,6 +505,8 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		Want    []Item    `json:"want"`
 		Learned []Learned `json:"learned"`
 		Shelf   Readers   `json:"shelf"` // who can see the learned books
+		Offers  []gift    `json:"offers"`
+		Sent    []gift    `json:"sent"`
 	}
 	v := access.Viewer{User: person}
 	var err error
@@ -491,15 +519,19 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	if out.Shelf, err = s.Readers(ctx, v); err != nil {
 		return err
 	}
+	if out.Offers, out.Sent, err = s.gifts(ctx, person); err != nil {
+		return err
+	}
 	return f.JSON("want.json", out)
 }
 
 // Erase deletes everything about a person.
 func (s *Service) Erase(tx *db.Tx, person id.ID) error {
-	for _, table := range []string{items, learned, "want_shelf"} {
+	for _, table := range []string{items, learned, offers, "want_shelf"} {
 		if _, err := tx.Exec("DELETE FROM "+table+" WHERE person = ?", person); err != nil {
 			return err
 		}
 	}
-	return nil
+	_, err := tx.Exec("DELETE FROM want_offer WHERE sender = ?", person)
+	return err
 }

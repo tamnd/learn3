@@ -1,9 +1,9 @@
 /* The page Learn, and the button that puts a thing on the list. */
 .wants:last-child, form:last-child > .wants { margin-bottom: 0; }
-.wants > li { display: flex; align-items: center; gap: .875rem; padding: .5rem 0; }
+.wants > li, .gift { display: flex; align-items: center; gap: .875rem; padding: .5rem 0; }
 .what { flex: 1; min-width: 0; display: flex; align-items: center; gap: .875rem; }
-.wants .thing { flex: 1; min-width: 0; }
-.wants .thing .quiet { display: block; font-size: .875rem; }
+:is(.wants, .gift) .thing { flex: 1; min-width: 0; }
+:is(.wants, .gift) .thing .quiet { display: block; font-size: .875rem; }
 .wants > li > :is(button, .menu, .since), .what > .mark { flex: none; }
 .wants .menu > ul { margin-top: .25rem; }
 .tiny { flex: none; width: 2.25rem; }

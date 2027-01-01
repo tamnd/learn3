@@ -76,3 +76,45 @@ func TestReadyFor(t *testing.T) {
 		kim.Open("/learn").Is(200).Sees("Ready", "Determinant")
 	})
 }
+
+// A person sends a book to a friend from the sheet for sharing. The friend hears of it, adds it to their list, and the sender does not see the answer.
+func TestSend(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		kim, lan, minh := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan"), enter(t, site, url, "minh", "Minh")
+		kim.Open("/share?of=volume:math/L1").Is(200).Click("List of a friend").Is(200).Sees("Send to a friend", "Lines in the plane", "You have none yet").Misses("@lan")
+		kim.Press("Send", "to", "lan").Is(422).Sees("ou can send this only to a person who follows you")
+		kim.Press("Send", "to", "nobody").Is(422).Sees("here is no person with this user name")
+
+		// Two people who follow each other are friends, and so are the members of one group.
+		kim.Open("/@lan").Press("Follow").Is(200)
+		kim.Open("/learn/send?thing=volume:math/L1").Misses("@lan")
+		lan.Open("/@kim").Press("Follow").Is(200)
+		kim.Open("/groups/new").Press("Make the group", "name", "Topology", "template", "community").Is(200)
+		minh.Open(kim.URL).Press("Join").Is(200)
+		kim.Open("/learn/send?thing=volume:math/L1").Sees("Lan @lan", "Minh @minh").PressIn("@lan", "Send to Lan").Is(200).Sees("It is on its way", "Sent")
+		minh.Open("/learn/send?thing=volume:math/L1").Misses("@lan")
+		if status := minh.Script("/learn/send", "thing", "volume:math/L1", "to", "lan"); status != 422 {
+			t.Errorf("a person who is no friend gets %d", status)
+		}
+
+		hears(t, site)
+		lan.Open("/notifications").Sees("Kim sent you something to learn").ClickOn("Kim sent you something to learn").Is(200).Sees("Sent to you", "Kim sent it to you")
+		lan.Press("Add Lines in the plane").Is(200).Sees("Lines in the plane").Misses("Sent to you")
+
+		// A no looks the same to the sender.
+		kim.Open("/learn/send?thing=concept:math/determinant").PressIn("@lan", "Send to Lan").Is(200)
+		lan.Open("/learn").Press("No to Determinant").Is(200).Misses("Determinant", "Sent to you")
+		kim.Open("/learn/send?thing=concept:math/determinant").Sees("Sent")
+
+		// A person who blocked somebody gets nothing from them.
+		if status := lan.Script("/people/kim", "do", "block"); status >= 400 {
+			t.Fatalf("the block gives %d", status)
+		}
+		kim.Open("/learn/send?thing=section:math/L1/01-lines").Misses("@lan")
+		if status := kim.Script("/learn/send", "thing", "section:math/L1/01-lines", "to", "lan"); status != 422 {
+			t.Errorf("a blocked person gets %d", status)
+		}
+		kim.Open("/learn/send?thing=post:1").Is(404)
+	})
+}

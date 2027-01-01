@@ -44,6 +44,7 @@ var (
 		"moderate.acted",
 		"group.asked", "group.accepted", "group.role", "group.owner",
 		"message.created", "message.edited", "message.deleted",
+		"want.offered",
 	}
 	gone = []string{"post.deleted", "article.deleted", "thread.deleted", "comment.deleted", "note.deleted", "message.deleted", "group.deleted"}
 )
@@ -106,6 +107,8 @@ func (n news) of(ctx context.Context, e event.Event) ([]notify.News, error) {
 		err = n.group(ctx, l)
 	case "message.created", "message.edited", "message.deleted":
 		err = n.message(ctx, l)
+	case "want.offered":
+		l.add(e.Author, notify.Sent, ref.Ref{}, "", fmt.Sprintf("sent:%v:%v", e.Object, e.Actor))
 	case "moderate.acted":
 		var d moderate.Details
 		if d, err = e.Decode[moderate.Details](); err == nil {
