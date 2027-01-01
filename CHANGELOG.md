@@ -21,6 +21,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - A chat and the form for a new message take the text of a message from the address, with `?text=`.
 - You can share a card about your own learning with a link: what you understood in a section, a chapter or a book that you finished, or your week. You see the card first, and you can take your name or the numbers away. A person with the link sees the card and nothing else about your learning, also without an account. The page "Your links" in the settings has all cards and turns a link off. `share.Service`, `GET /api/v1/share/links`, `DELETE /api/v1/share/links/{id}`, the option `Own` of `shareweb`, and `poster.Shop` are new.
 - The members of a group can learn at the same time in a study room, with one clock for all. The clock goes with them to the pages where they read, go through cards, do exercises or write notes, and in the break they talk on the page of the room. The packages `room`, `room/roomweb` and `room/roomapi`, the feature `room`, the options `Bar` of `ui` and `Study` of `groupweb`, `groupweb.Web.Next`, `chatweb.Web.Corner`, and `Enter`, `Quit` and `Visits` of `live.Hub` are new. If your settings have a list of features, add `room`. Run `learn3 migrate` after the update.
+- "Invite people" in a group is one press. It gives a link for 10 people and 7 days, in the sheet with a picture, your own words and a QR code. A person who opens the link sees who invites them and what the group reads, can make an account there, and is then in the group. `group.Service.Own`, the options `Sheet` and `SignUp` of `groupweb`, `Invites` and `Site` of `shareweb`, `Arrive` of `accountweb`, and `shareweb.Web.Invite` are new. `group.Service.Look` returns a `group.Invitation`.
+- You can read a chapter with one friend. The page "Read with a friend" makes a study circle for a chapter and a link for one person. The end of a chapter offers it to a person who is in no group.
+
+### Fixed
+
+- "Sign in" on a page brings you back to this page. It led to Today before.
 
 ## 0.8.0 (2026-12-31)
 

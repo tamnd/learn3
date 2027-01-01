@@ -31,6 +31,15 @@ type Goal struct {
 	Me     access.Person   `json:"-"`      // the viewer, who always sees their own place
 }
 
+// aim returns what a group reads together, or nothing.
+func aim(tx *db.Tx, group id.ID) (a Aim, err error) {
+	list, err := tx.All[Aim]("SELECT thing, until FROM group_goal WHERE grp = ?", group)
+	if len(list) > 0 {
+		a = list[0]
+	}
+	return a, err
+}
+
 // Goal returns the goal of a group for a member.
 func (s *Service) Goal(ctx context.Context, v access.Viewer, group id.ID) (g Goal, err error) {
 	var shown []id.ID
@@ -38,12 +47,9 @@ func (s *Service) Goal(ctx context.Context, v access.Viewer, group id.ID) (g Goa
 		if _, _, err := may(tx, v, group, 0); err != nil {
 			return err
 		}
-		list, err := tx.All[Aim]("SELECT thing, until FROM group_goal WHERE grp = ?", group)
-		if err != nil {
+		var err error
+		if g.Aim, err = aim(tx, group); err != nil {
 			return err
-		}
-		if len(list) > 0 {
-			g.Aim = list[0]
 		}
 		if g.Shows, err = tx.One[bool]("SELECT shown FROM group_member WHERE grp = ? AND person = ?", group, v.User); err != nil {
 			return err

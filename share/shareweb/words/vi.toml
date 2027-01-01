@@ -54,6 +54,13 @@ card_finished = "Học xong ngày {0}"
 say_chapter = "Tôi đã học xong chương {0}, {1}, trong sách {2}."
 say_part = "Tôi đã học xong {0} trong sách {1}."
 say_book = "Tôi đã học xong cuốn sách {0}."
+to_group = "Mở nhóm"
+invite_to = "{0} mời bạn vào {1}"
+invite_chapter = "Hãy cùng chúng tôi đọc chương {0}, {1}, của sách {2}."
+invite_part = "Hãy cùng chúng tôi đọc {0} của sách {1}."
+invite_plain = "Hãy cùng học với chúng tôi trong nhóm {0}."
+chapter_of = "Chương {0} của sách {1}"
+invited_by = "{0} mời bạn"
 
 [errors]
 "this page does not exist" = "trang này không tồn tại"
@@ -77,3 +84,9 @@ other = "{0} bài tập"
 
 [say_week]
 other = "Tuần này tôi đã học {0} ngày."
+
+[who_invite]
+other = "Còn {0} người có thể tham gia bằng liên kết này, đến {1}."
+
+[people]
+other = "{0} thành viên"

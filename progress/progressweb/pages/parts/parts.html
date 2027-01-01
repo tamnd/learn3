@@ -9,7 +9,7 @@
 {{if .At.IsZero}}<button class="main">{{icon "check"}}{{t "mark"}}</button>{{else}}<span class="tick">{{icon "check"}}</span>
 <div><h2>{{if .Whole}}{{t "chapter_done" .Chapter}}{{else if .Number}}{{t "section_done" .Number}}{{else}}{{t "page_done"}}{{end}}</h2>
 <p class="quiet">{{if .Whole}}{{t "chapter_has" .All .New}}{{else if .Number}}{{t "in_chapter" .Read .All}}{{else}}{{short .At}}{{end}} <button name="undo" value="yes">{{t "undo"}}</button></p></div>
-{{tiles .Tiles}}{{if and .Whole .Tell}}<a class="button tell" href="{{.Tell}}">{{icon "share"}}{{t "tell"}}</a>{{end}}{{end}}
+{{tiles .Tiles}}{{if and .Whole .Tell}}<a class="button tell" href="{{.Tell}}">{{icon "share"}}{{t "tell"}}</a>{{end}}{{if and .Whole .Friend}}<a class="button tell" href="{{.Friend}}">{{icon "groups"}}{{t "friend"}}</a>{{end}}{{end}}
 </form>{{end}}
 
 {{define "explain"}}{{$d := .}}<div class="explain"><h3>{{t "can_explain"}}</h3>

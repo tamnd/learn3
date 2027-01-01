@@ -1,16 +1,23 @@
-{{define "title"}}{{.Data.Name}}{{end}}
-{{define "main"}}{{$g := .Data}}
+{{define "head"}}{{template "sheet"}}{{end}}
+{{define "title"}}{{.Data.Group.Name}}{{end}}
+{{define "main"}}{{$d := .Data}}{{$g := $d.Group}}
+<section class="area">
+<p class="inviter">{{template "avatar" $d.By}} <span>{{t "invites_you" $d.By.Name}}</span></p>
 <h1>{{$g.Name}}</h1>
+<p class="quiet facts"><span>{{t "people" $g.Members}}</span> <span>{{template "door" $g.Door}}</span></p>
 {{template "problem" .}}
-<p>{{t "invites_you" $g.By.Name}}</p>
-<p class="quiet">{{t "people" $g.Members}}</p>
 {{with $g.About}}<p>{{.}}</p>{{end}}
-{{template "rules" $g}}
-{{if $g.Member}}<p>{{t "in_already"}}</p>
-<p class="actions"><a class="button main" href="{{$g.URL}}">{{t "go"}}</a></p>
-{{else if .Viewer.SignedIn}}<form class="stack" method="post" action="/join/{{$g.Code}}">
+{{if $d.Reads}}{{with $d.Chapter}}<h2>{{t "reads_now"}}</h2>
+<p class="small-cover">{{template "cover" .Book.Cover}}<span><b>{{.Number}} {{.Name}}</b><br><a href="{{.Book.URL}}">{{.Book.Name}}</a><br><span class="quiet">{{t "goal_sections" (len .Steps)}}</span></span></p>{{end}}{{end}}
+{{if $g.Member}}<p class="quiet">{{t "in_already"}}</p>
+<p class="actions"><a class="button main" href="{{$d.URL}}">{{t "go"}}</a></p>
+{{else}}{{template "rules" $g}}
+{{if .Viewer.SignedIn}}<form class="stack" method="post" action="/join/{{$d.Link.Code}}">
 {{if $g.Rules}}<label class="check"><input type="checkbox" name="agree" required {{wrong . "agree"}}> <span>{{t "agree"}}</span></label>{{end}}
 <p class="actions"><button class="main">{{t "join"}}</button></p>
 </form>
-{{else}}<p class="actions"><a class="button main" href="{{.SignIn}}">{{t "sign_in_join"}}</a></p>{{end}}
+{{else if $d.SignUp}}<p class="actions"><a class="button main" href="{{$d.SignUp}}">{{t "sign_up_join"}}</a> <a class="button" href="{{.SignIn}}">{{t "have_account"}}</a></p>
+<p class="hint">{{t "account_why"}}</p>
+{{else}}<p class="actions"><a class="button main" href="{{.SignIn}}">{{t "sign_in_join"}}</a></p>{{end}}{{end}}
+</section>
 {{end}}

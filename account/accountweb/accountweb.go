@@ -2,6 +2,7 @@
 package accountweb
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"html/template"
@@ -67,6 +68,9 @@ type Options struct {
 
 	// Home is where a person goes after the sign-in, "/" when empty.
 	Home string
+
+	// Arrive returns where a new person goes, who came from the address next. It can let them into the group of an invite. Without it they go to next.
+	Arrive func(ctx context.Context, person access.Viewer, next string) (string, error)
 }
 
 // Web is the feature with the pages.
@@ -169,13 +173,14 @@ func form(r *http.Request) (url.Values, error) {
 
 type signInData struct {
 	Handle, Next string
+	Home         string
 	Closed       bool // a moderator closed the account, and the person can write to them
 	Keys         bool // the site has passkeys
 	Mail         bool // the site sends links by mail
 }
 
 func (a *Web) signInData(next string) signInData {
-	return signInData{Next: ui.Local(next, a.opt.Home), Keys: a.s.HasKeys(), Mail: a.s.HasMail()}
+	return signInData{Home: a.opt.Home, Next: ui.Local(next, a.opt.Home), Keys: a.s.HasKeys(), Mail: a.s.HasMail()}
 }
 
 func (a *Web) signInPage(w http.ResponseWriter, r *http.Request) error {
@@ -229,11 +234,15 @@ func (a *Web) signOut(w http.ResponseWriter, r *http.Request) error {
 type signUpData struct {
 	Mode               account.SignUpMode
 	Handle, Name, Year string
-	Invite             string
+	Invite, Next       string
 }
 
 func (a *Web) signUpPage(w http.ResponseWriter, r *http.Request) error {
-	return a.web.Show(w, r, "signup", signUpData{Mode: a.s.Mode(), Invite: r.PathValue("code")})
+	next := ui.Local(r.URL.Query().Get("next"), "")
+	if access.From(r.Context()).SignedIn() {
+		return done(w, r, cmp.Or(next, a.opt.Home), "")
+	}
+	return a.web.Show(w, r, "signup", signUpData{Mode: a.s.Mode(), Invite: r.PathValue("code"), Next: next})
 }
 
 func (a *Web) signUp(w http.ResponseWriter, r *http.Request) error {
@@ -241,16 +250,23 @@ func (a *Web) signUp(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d := signUpData{a.s.Mode(), f.Get("handle"), f.Get("name"), f.Get("year"), f.Get("invite")}
+	d := signUpData{a.s.Mode(), f.Get("handle"), f.Get("name"), f.Get("year"), f.Get("invite"), ui.Local(f.Get("next"), "")}
 	year, _ := strconv.Atoi(strings.TrimSpace(d.Year)) // zero is not a year of birth, so the service refuses it
-	_, token, err := a.s.SignUp(r.Context(), account.SignUpReq{
+	user, token, err := a.s.SignUp(r.Context(), account.SignUpReq{
 		Handle: strings.TrimPrefix(d.Handle, "@"), Name: d.Name, Password: f.Get("password"), Lang: a.u.Lang(r), Invite: d.Invite, Year: year,
 	}, device(r))
 	if err != nil {
 		return a.web.Fail(w, r, "signup", d, err)
 	}
 	a.api.SignedIn(w, token)
-	return done(w, r, a.opt.Home, "")
+	next := cmp.Or(d.Next, a.opt.Home)
+	if d.Next != "" && a.opt.Arrive != nil {
+		// The person has the account now, so an error must not hide it.
+		if at, err := a.opt.Arrive(r.Context(), access.Viewer{User: user.ID, Lang: a.u.Lang(r)}, next); err == nil {
+			next = at
+		}
+	}
+	return done(w, r, next, "")
 }
 
 type personData struct {

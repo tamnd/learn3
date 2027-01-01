@@ -16,3 +16,4 @@ a.stop:is(:hover, :focus-visible) { background: var(--fill-2); }
 .seven .tiles { flex: none; flex-wrap: nowrap; }
 .shelves .offer { margin-top: .5rem; }
 .shelves .covers { margin: 1rem 0 0; padding: .25rem 0; }
+.inviter { display: flex; align-items: center; gap: .625rem; }

@@ -63,6 +63,7 @@ peer_gap = "người khác thấy chứng minh của bạn đúng, còn thiếu 
 peer_check = "bạn đã kiểm tra một chứng minh, và người khác đồng ý với bạn"
 remove = "Bỏ đi"
 rules = "Hai bài tập giải được vào hai ngày khác nhau cho thấy bạn dùng được khái niệm này. Thêm một bài sau ba tuần cho thấy bạn vẫn nhớ."
+friend = "Đọc chương sau cùng một người bạn"
 
 [and_others]
 other = "và {0} khái niệm khác"

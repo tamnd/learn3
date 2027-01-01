@@ -7,6 +7,7 @@
 <p class="quiet facts"><span>{{t "people" $g.Members}}</span> <span>{{template "door" $g.Door}}</span></p></div>
 {{if $g.Member}}<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
 <li><a href="{{$g.URL}}/members">{{icon "person"}}{{t "members"}}</a></li>
+{{if and $g.MayInvite $g.Sends}}<li><a href="{{$g.URL}}/invites">{{icon "link"}}{{t "open_invites"}}</a></li>{{end}}
 {{if $g.Makes}}<li><a href="{{$g.URL}}/channels/new">{{icon "new"}}{{t "new_channel"}}</a></li>{{end}}
 {{if $g.MayRoles}}<li><a href="{{$g.URL}}/roles">{{icon "tags"}}{{t "roles"}}</a></li>
 <li><a href="{{$g.URL}}/record">{{icon "history"}}{{t "record"}}</a></li>{{end}}
@@ -15,7 +16,7 @@
 {{if $g.Mine}}<li><a class="bad" href="{{$g.URL}}/delete">{{icon "delete"}}{{t "delete"}}</a></li>{{else}}{{if $g.Report}}<li><a class="bad" href="/report?object=group:{{$g.ID}}&amp;back={{$g.URL}}">{{icon "report"}}{{t "report"}}</a></li>{{end}}
 <li><a class="bad" href="{{$g.URL}}/leave">{{icon "leave"}}{{t "leave"}}</a></li>{{end}}
 </ul></details>
-{{if $g.MayInvite}}<a class="button{{if not $g.Goes}} main{{end}}" href="{{$g.URL}}/invites">{{t "invite"}}</a>{{end}}{{end}}
+{{if $g.MayInvite}}{{if $g.Sends}}<form method="post" action="{{$g.URL}}/invites/share"><button{{if not $g.Goes}} class="main"{{end}}>{{t "invite"}}</button></form>{{else}}<a class="button{{if not $g.Goes}} main{{end}}" href="{{$g.URL}}/invites">{{t "invite"}}</a>{{end}}{{end}}{{end}}
 </header>
 {{template "problem" .}}
 {{if $g.Shut}}<p class="problem">{{t "shut"}}</p>{{end}}

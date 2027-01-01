@@ -44,7 +44,7 @@ func (x together) Shelves(r *http.Request) (now []groupweb.Book, all []groupweb.
 }
 
 func lessons(c libraryweb.Contents) groupweb.Chapter {
-	out := groupweb.Chapter{Thing: c.First, Number: c.Number, Name: c.Name.HTML, Book: front(c.Book)}
+	out := groupweb.Chapter{Thing: c.First, Number: c.Number, Name: c.Name.HTML, Plain: c.Name.Plain, Book: front(c.Book)}
 	for _, s := range c.Steps {
 		out.Steps = append(out.Steps, groupweb.Step{Ref: s.Ref(), URL: s.URL, Number: s.Number, Title: s.Name.Plain})
 	}

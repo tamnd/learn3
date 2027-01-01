@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"net/url"
 	"path"
 	"strings"
 	"testing"
@@ -448,6 +449,31 @@ func TestShare(t *testing.T) {
 
 	visitor := s.visitor(t)
 	visitor.open("/share?of=section:math/L1/01-lines/02-two-lines").sees("Share", "QR code").check()
+}
+
+// A person invites somebody with one press, and the sheet opens above the page of the group.
+func TestInvite(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	kim := s.enter(t, "kim", "Kim", account.Owner)
+	kim.open("/groups/friend").sees("Read with a friend").check()
+	kim.open("/groups/friend?chapter=section:math/L1/01-lines").sees("1 Lines").check().press("Make the link").sees("1 more person can join with this link").check()
+	kim.follow("Open the group").check()
+	group := kim.address()
+	kim.touch("Invite people").sees("10 more people can join with this link", "Copy link").check()
+	if at := kim.address(); at != group {
+		t.Errorf("the sheet left the page for %s", at)
+	}
+	kim.do(chromedp.Click(kim.find("link", "Square")))
+	kim.do(chromedp.WaitVisible(chromedp.CSS(`.share-sheet .shot[src$="/square.png"]`)))
+	invite, err := url.Parse(kim.link("t.me/"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	visitor := s.visitor(t)
+	visitor.open(invite.Query().Get("url")).sees("Kim invites you to this group", "The group reads now", "1 Lines").check()
+	kim.touch("Close").check()
+	kim.open(group + "/invites").sees("For 10 more people.").check()
 }
 
 // A person makes a card above the page, without their name, and somebody without an account opens the link.

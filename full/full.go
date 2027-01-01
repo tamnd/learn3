@@ -684,6 +684,11 @@ func New(opt Options) (*Site, error) {
 		features = append(features, sharing)
 	}
 	var groupWeb *groupweb.Web
+	var shareWeb *shareweb.Web
+	var joining string // the page where a visitor makes an account, when everybody can
+	if accounts.Mode() == account.Open {
+		joining = "/signup"
+	}
 	if has("group") {
 		look.Around = func(r *http.Request, address string) ([]ui.NavItem, error) { return groupWeb.Tabs(r, address) }
 	}
@@ -943,6 +948,9 @@ func New(opt Options) (*Site, error) {
 		accountOptions.Message = "/direct/new?to="
 	}
 	whose := &persona{web: pages, posts: posts, articles: articles, paths: paths, wanted: wanted, known: known, content: content, postWeb: postWeb, blogWeb: blogWeb}
+	if has("group") {
+		accountOptions.Arrive = guests{groups: groups}.arrive
+	}
 	accountOptions.Person = whose.page
 	around := &circle{posts: postWeb, questions: discussWeb}
 	accountWeb, err := accountweb.New(accounts, accountAPI, shell, accountOptions)
@@ -1092,6 +1100,11 @@ func New(opt Options) (*Site, error) {
 			case posts != nil:
 				finish.books, finish.tell = content, func(first ref.Ref) string { return postweb.Write(post.Finished, first, "") }
 			}
+			if has("group") && groups.Goals() {
+				finish.friend = func(r *http.Request, section ref.Ref) (string, error) {
+					return guests{groups, contentWeb}.friend(r, section)
+				}
+			}
 			on.Finish, on.Finished, on.State = finish.finish, progressWeb.Finished, progressWeb.State
 			on.Tiles, on.Learner = tiles(known), learner(known)
 			features = append(features, known, progressapi.New(known), progressWeb)
@@ -1125,7 +1138,10 @@ func New(opt Options) (*Site, error) {
 		features = append(features, day)
 	}
 	if has("group") {
-		o := groupweb.Options{Find: accounts.Find, URL: opt.URL, Report: report}
+		o := groupweb.Options{Find: accounts.Find, URL: opt.URL, Report: report, SignUp: joining}
+		if look.Share != "" {
+			o.Sheet = func(r *http.Request, code string) (string, *ui.Preview, error) { return shareWeb.Invite(r, code) }
+		}
 		if has("chat") {
 			o.Places, o.Settings = doors(talk), map[string]string{talks.Name: chatweb.SettingsPage}
 			o.Hooks = hooks
@@ -1209,7 +1225,14 @@ func New(opt Options) (*Site, error) {
 		features = append(features, studies, roomapi.New(studies), roomWeb)
 	}
 	if look.Share != "" {
-		o := shareweb.Options{Cards: cards, Poster: sharing.card, URL: opt.URL, Networks: networks}
+		o := shareweb.Options{Cards: cards, Poster: sharing.card, URL: opt.URL, Site: sharing.site, Networks: networks}
+		if has("group") {
+			come := guests{groups: groups}
+			if groups.Goals() {
+				come.books = contentWeb
+			}
+			o.Invites = come.invite
+		}
 		if posts != nil {
 			o.Post = tell
 		}
@@ -1220,17 +1243,13 @@ func New(opt Options) (*Site, error) {
 			o.Message = directweb.Page + "/new" + said
 		}
 		if shown != nil {
-			o.Own = &shareweb.Cards{Links: shown, Learned: lesson.learned, Site: sharing.site, Follows: accounts.Following, Report: report}
-			if accounts.Mode() == account.Open {
-				o.Own.SignUp = "/signup"
-			}
+			o.Own = &shareweb.Cards{Links: shown, Learned: lesson.learned, SignUp: joining, Follows: accounts.Following, Report: report}
 			if wantWeb != nil {
 				o.Own.Want = wantWeb.Wants
 			}
 			features = append(features, shown, shareapi.New(shown))
 		}
-		shareWeb, err := shareweb.New(shell, o)
-		if err != nil {
+		if shareWeb, err = shareweb.New(shell, o); err != nil {
 			return nil, err
 		}
 		features = append(features, shareWeb)

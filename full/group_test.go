@@ -28,7 +28,7 @@ func TestCircle(t *testing.T) {
 		}
 		kim.Open(page).Click("Change the group").Press("Save", "rules", "Be kind.\r\nNo solutions in the first week.").Is(200).Sees("Be kind.")
 
-		kim.Click("Invite people").Is(200).Sees("There is no open invite")
+		kim.Click("Open invites").Is(200).Sees("There is no open invite")
 		kim.Press("Make an invite", "uses", "0").Is(422).Sees("An invite is for 1 to 1000 people")
 		kim.Press("Make an invite", "uses", "2").Is(200).Sees("The invite is ready", "For 2 more people.")
 		_, code, _ := strings.Cut(kim.Text, "/join/")
@@ -72,7 +72,7 @@ func TestCircle(t *testing.T) {
 		lan.Open(page + "/members").Is(404)
 
 		// The owner takes a person out, and an old invite does not bring them back.
-		kim.Open(page).Click("Invite people").Press("Make an invite", "uses", "5").Is(200)
+		kim.Open(page).Click("Open invites").Press("Make an invite", "uses", "5").Is(200)
 		_, code, _ = strings.Cut(kim.Text, "/join/")
 		code, _, _ = strings.Cut(code, " ")
 		kim.Open(page + "/members/minh").Is(200).Press("Remove").Is(200).Misses("Minh")
@@ -119,7 +119,7 @@ func TestClass(t *testing.T) {
 		// A role that a person makes in another language has its name in that language.
 		minh.Press("Use", "lang", "vi")
 		minh.Open("/groups/new").Is(200).Press("Tạo nhóm", "name", "Đại số", "template", "class").Is(200).Sees("Cần xin vào")
-		minh.Click("Mời vào nhóm").Is(200).Sees("Giáo viên")
+		minh.Click("Lời mời đang mở").Is(200).Sees("Giáo viên")
 
 		minh.Press("Dùng", "lang", "en")
 		minh.Open(page).Click("Report this group").Is(200).Sees("Topology 101").Press("Send", "reason", "spam").Is(200)

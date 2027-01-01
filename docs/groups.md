@@ -28,6 +28,10 @@ Only members see the list of members. Each person who finds the group sees its n
 
 An invite is an address with a code that nobody can guess. It works for 1 to 1000 people and for 1 to 90 days. Without other values it is for one person and 7 days. It can give a role to the people who use it, but only a role that you could give them yourself.
 
+The button "Invite people" on the page of the group makes an invite for 10 people and 7 days, and opens the sheet for sharing with it. The sheet has a picture, a text that you can change, the link and a QR code. When you press the button again, you get the same invite, until it is for one person only or ends in less than a day. "Open invites" in the menu of the group has all your invites, and there you can make one with other values or with a role. A site without the feature `share` has only this page.
+
+A person who opens an invite sees your name, the name of the group, the number of members and the chapter that the group reads. They do not see who the other members are. When everybody can make an account on the site, the page also leads to the sign-up, and after it the new person is in the group. A group with rules shows them first.
+
 You see your own invites and can end them before their date. A member who may give roles sees and ends all invites of the group. The invites of a person end when this person leaves the group. Their invites that give a role also end when their own roles change, or when somebody changes one of these roles.
 
 An invite to a group does not make an account. On a site where accounts need an invite too, a new person needs both.
@@ -71,6 +75,10 @@ For a member, the page of the group shows what is new in all its channels, with 
 A person who can change the plan of the group chooses a chapter of a book, and a last day if the group wants one. In a study circle this is each member. The page of the group then begins with this goal, with one field for each section of the chapter. The button below the fields leads to your next section. When the time is over, the goal stays until somebody ends it or chooses another chapter.
 
 You see your own place in the chapter, and nobody else sees it. When you press "Show my place", the other members see the last section that you read in this chapter, and the days of this week on which you worked. They do not see which day had how much work, your answers or your cards. "Hide my place" stops this at once, and it also stops when you leave the group. People are in the order of their names, and there is no ranking. The line "2 of 6 sections" counts only the people who show their place.
+
+### With one friend
+
+To read a chapter with one person, press "Choose a chapter" on the page `/groups`. At the end of a chapter, a person who is in no group also finds "Read the next chapter with a friend". You choose a chapter and a name, and then get a link for one person. This makes a study circle with the chapter as its goal, so nobody else can find it.
 
 ## A study room
 

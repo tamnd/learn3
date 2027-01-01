@@ -317,9 +317,9 @@ func TestInvites(t *testing.T) {
 
 		l, err := w.Invite(w.ctx, as(kim), g, Pass{Days: 1, Role: w.role(g, "Assistant")})
 		w.ok(err)
-		x, by, err := w.Look(w.ctx, access.Viewer{}, strings.ToUpper(l.Code)+" ")
-		if err != nil || x.ID != g || by.Handle != "kim" {
-			t.Errorf("the invite is for %+v by %+v, %v", x, by, err)
+		i, err := w.Look(w.ctx, access.Viewer{}, strings.ToUpper(l.Code)+" ")
+		if err != nil || i.Group.ID != g || i.By.Handle != "kim" || i.Link != l {
+			t.Errorf("the invite is %+v, %v", i, err)
 		}
 		other := w.make(Circle)
 		_, err = w.Join(w.ctx, as(minh), other, Entry{Code: l.Code}) // an invite of another group
@@ -341,13 +341,47 @@ func TestInvites(t *testing.T) {
 		}
 		w.kind(errs.NotFound, w.EndInvite(w.ctx, as(minh), g, l.Code))
 		w.now = w.now.AddDate(0, 0, 2)
-		_, _, err = w.Look(w.ctx, as(thu), l.Code)
+		_, err = w.Look(w.ctx, as(thu), l.Code)
 		w.kind(errs.NotFound, err)
 		if l, err = w.Invite(w.ctx, as(kim), g, Pass{}); err != nil {
 			t.Fatal(err)
 		}
 		w.ok(w.EndInvite(w.ctx, as(kim), g, l.Code))
-		_, _, err = w.Look(w.ctx, as(thu), l.Code)
+		_, err = w.Look(w.ctx, as(thu), l.Code)
+		w.kind(errs.NotFound, err)
+	})
+}
+
+// TestOwn checks that the button for an invite does not make a new one each time.
+func TestOwn(t *testing.T) {
+	each(t, func(w *world) {
+		g, p := w.make(Circle, lan), Pass{Uses: 3, Days: 7}
+		own := func(who id.ID) Link {
+			t.Helper()
+			l, err := w.Own(w.ctx, as(who), g, p)
+			w.ok(err)
+			return l
+		}
+		first := own(kim)
+		if first.Uses != 3 || own(kim) != first {
+			t.Errorf("the second invite is not the first one: %+v", first)
+		}
+		if l := own(lan); l.Code == first.Code || l.Author != lan {
+			t.Errorf("lan has the invite of kim: %+v", l)
+		}
+		for _, who := range []id.ID{minh, thu} {
+			_, err := w.Join(w.ctx, as(who), g, Entry{Code: first.Code})
+			w.ok(err)
+		}
+		second := own(kim) // the first one is for one more person only
+		if second.Code == first.Code {
+			t.Error("kim still has the first invite")
+		}
+		w.now = w.now.AddDate(0, 0, 6).Add(time.Hour)
+		if l := own(kim); l.Code == second.Code {
+			t.Error("kim has an invite that ends in less than a day")
+		}
+		_, err := w.Own(w.ctx, as(crowd), g, p)
 		w.kind(errs.NotFound, err)
 	})
 }
@@ -391,7 +425,7 @@ func TestPlaces(t *testing.T) {
 		l, err := w.Invite(w.ctx, as(lan), g, Pass{Role: assistant})
 		w.ok(err)
 		w.ok(give(kim, lan, teacher, false))
-		_, _, err = w.Look(w.ctx, as(crowd), l.Code)
+		_, err = w.Look(w.ctx, as(crowd), l.Code)
 		w.kind(errs.NotFound, err)
 		w.ok(give(kim, lan, teacher, true))
 
@@ -517,7 +551,7 @@ func TestModerate(t *testing.T) {
 		w.ok(w.d.Write(w.ctx, func(tx *db.Tx) error { return w.Hide(tx, o, true) }))
 		_, err = w.Get(w.ctx, as(minh), g)
 		w.kind(errs.NotFound, err)
-		_, _, err = w.Look(w.ctx, as(minh), l.Code)
+		_, err = w.Look(w.ctx, as(minh), l.Code)
 		w.kind(errs.NotFound, err)
 		_, err = w.Join(w.ctx, as(minh), g, Entry{Code: l.Code})
 		w.kind(errs.NotFound, err)
@@ -704,13 +738,13 @@ func TestMakeRoles(t *testing.T) {
 		w.ok(err)
 		_, err = w.ChangeRole(w.ctx, as(lan), g, helper.ID, RoleChange{Rights: &none})
 		w.ok(err)
-		_, _, err = w.Look(w.ctx, as(crowd), l.Code)
+		_, err = w.Look(w.ctx, as(crowd), l.Code)
 		w.ok(err)
 		_, err = w.ChangeRole(w.ctx, as(kim), g, host.ID, RoleChange{Move: Down})
 		w.ok(err)
-		_, _, err = w.Look(w.ctx, as(crowd), l.Code)
+		_, err = w.Look(w.ctx, as(crowd), l.Code)
 		w.kind(errs.NotFound, err)
-		_, _, err = w.Look(w.ctx, as(crowd), plain.Code)
+		_, err = w.Look(w.ctx, as(crowd), plain.Code)
 		w.ok(err)
 
 		// The rights of all members.

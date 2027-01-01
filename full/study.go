@@ -193,6 +193,9 @@ type ends struct {
 	// tell returns the address where a person tells that they finished a chapter, from its first page. books is there with it.
 	tell  func(first ref.Ref) string
 	books *library.Service
+
+	// friend returns the address where a person reads the next chapter with a friend, or nothing. It is nil on a site without it.
+	friend func(r *http.Request, section ref.Ref) (string, error)
 }
 
 // finish joins the end of a section: the person says that they read it, writes what they understood, says which concepts they can explain, and can make cards.
@@ -212,6 +215,11 @@ func (x ends) finish(r *http.Request, e libraryweb.End) (top, html template.HTML
 				return "", "", err
 			}
 			at.Tell = x.tell(first)
+		}
+		if x.friend != nil && access.From(r.Context()).SignedIn() {
+			if at.Friend, err = x.friend(r, e.Section); err != nil {
+				return "", "", err
+			}
 		}
 	}
 	html, read, err := x.known.Finish(r, at)
