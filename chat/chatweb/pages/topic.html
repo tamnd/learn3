@@ -1,11 +1,12 @@
 {{define "head"}}{{template "files"}}{{end}}
 {{define "title"}}{{template "heading" .Data.Topic}}{{end}}
 {{define "main"}}{{$d := .Data}}
-{{template "said" .}}<header class="who"><div class="names"><h1>{{with $d.Topic.Card}}<a href="{{.URL}}">{{.Heading}}</a>{{else}}{{template "heading" $d.Topic}}{{end}}</h1>
+{{template "said" .}}<header class="who"><div class="names"><h1>{{with $d.Topic.Card}}<a href="{{.URL}}">{{template "heading" $d.Topic}}</a>{{else}}{{template "heading" $d.Topic}}{{end}}</h1>
 <p class="quiet facts">{{if not $d.Place.Direct}}<a href="{{$d.URL}}">{{$d.Place.Name}}</a> {{end}}<a href="{{$d.Above.URL}}">{{$d.Above.Title}}</a>{{if not $d.Topic.Resolved.IsZero}} <span class="mark">{{t "resolved"}}</span>{{end}}{{template "near" $d}}</p></div>
 {{if $d.May.Any}}<details class="menu round"><summary aria-label="{{t "menu"}}">{{icon "more"}}</summary><ul>
 {{if $d.May.Name}}<li><a href="{{$d.Topic.URL}}/name">{{icon "edit"}} {{t "rename"}}</a></li>
 {{end}}{{if $d.May.Done}}<li><form method="post" action="{{$d.Topic.URL}}/done">{{if $d.Topic.Resolved.IsZero}}<button name="done" value="yes">{{icon "check"}} {{t "resolve"}}</button>{{else}}<button>{{icon "history"}} {{t "reopen"}}</button>{{end}}</form></li>
+{{end}}{{if $d.May.Cover}}<li><form method="post" action="{{$d.URL}}/cover"><input type="hidden" name="back" value="{{$d.Topic.URL}}#new">{{if $d.Covers}}<button>{{icon "library"}} {{t "cover_off"}}</button>{{else}}<button name="cover" value="yes">{{icon "library"}} {{t "cover_on"}}</button>{{end}}</form></li>
 {{end}}</ul></details>{{end}}
 {{if $d.Place.Direct}}{{with $d.About}}<a class="button round" href="{{.}}" aria-label="{{t "about_talk"}}" title="{{t "about_talk"}}">{{icon "settings"}}</a>{{end}}{{end}}</header>
 {{if $d.Older}}<nav class="older"><a href="?before={{$d.Older}}">{{t "older_messages"}}</a></nav>{{end}}

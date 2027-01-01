@@ -243,6 +243,7 @@ goal_ready = "Tất cả những người cho xem chỗ của mình đã đọc 
 goal_next = "Chọn chương tiếp theo"
 goal_start = "Bắt đầu"
 goal_go = "Học tiếp {0}"
+goal_talk = "Nói về chương này"
 goal_offer = "Cùng đọc một chương"
 goal_offer_text = "Chọn một chương và một ngày, rồi xem mỗi người đang ở đâu."
 goal_choose = "Chọn chương"

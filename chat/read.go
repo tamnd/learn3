@@ -40,6 +40,9 @@ type Short struct {
 	Removed bool          `json:"removed,omitzero"` // somebody deleted the message
 	Hidden  bool          `json:"hidden,omitzero"`  // the viewer does not see this person, or not the messages of that time
 	Held    bool          `json:"held,omitzero"`    // a moderator of the site hid the message. Only its author gets the text
+	Section ref.Ref       `json:"section,omitzero"` // what the message is about
+	Card    *ref.Card     `json:"card,omitzero"`    // of Section, when the viewer can see it
+	Covered bool          `json:"covered,omitzero"` // the viewer did not read the section. There is no text
 }
 
 // Message is a message as one viewer sees it.
@@ -57,6 +60,9 @@ type Message struct {
 	Removed bool          `json:"removed,omitzero"` // only the place is left, because somebody answered it
 	Hidden  bool          `json:"hidden,omitzero"`  // the viewer blocked or muted the author, or the author blocked the viewer. There is no text and no name
 	Held    bool          `json:"held,omitzero"`    // a moderator of the site hid the message. Only its author gets the text
+	Section ref.Ref       `json:"section,omitzero"` // what the message is about
+	Card    *ref.Card     `json:"card,omitzero"`    // of Section, when the viewer can see it
+	Covered bool          `json:"covered,omitzero"` // the viewer did not read the section. The text is there, and a page shows it only when the viewer asks for it
 }
 
 // There reports whether the viewer can read the message, and does not only see its place.
@@ -267,7 +273,7 @@ func (s *Service) topics(ctx context.Context, v access.Viewer, p Place, rows []t
 			return nil, err
 		}
 	}
-	shorts, err := s.shorts(ctx, v.User, last, fewWords, 0, hidden)
+	shorts, err := s.shorts(ctx, v, last, fewWords, 0, hidden)
 	if err != nil {
 		return nil, err
 	}
@@ -290,7 +296,7 @@ func (s *Service) Shorts(ctx context.Context, v access.Viewer, n int, ids ...id.
 	if err != nil {
 		return nil, err
 	}
-	list, err := s.shorts(ctx, v.User, ids, n, 0, hidden)
+	list, err := s.shorts(ctx, v, ids, n, 0, hidden)
 	if err != nil {
 		return nil, err
 	}
@@ -304,43 +310,53 @@ func (s *Service) Shorts(ctx context.Context, v access.Viewer, n int, ids ...id.
 }
 
 // shorts returns the beginnings of messages, with at most n characters. The ones up to floor stay hidden.
-func (s *Service) shorts(ctx context.Context, viewer id.ID, ids []id.ID, n int, floor id.ID, hidden []id.ID) (map[id.ID]*Short, error) {
+func (s *Service) shorts(ctx context.Context, v access.Viewer, ids []id.ID, n int, floor id.ID, hidden []id.ID) (map[id.ID]*Short, error) {
 	out := map[id.ID]*Short{}
 	if len(ids) == 0 {
 		return out, nil
 	}
 	type few struct {
-		ID, Topic, Author id.ID
-		Body              string
-		Deleted, Held     time.Time
+		ID, Space, Topic, Author id.ID
+		Body                     string
+		Deleted, Held            time.Time
+		Section                  ref.Ref
 	}
 	var rows []few
 	if err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		rows, err = tx.All[few]("SELECT id, topic, author, body, deleted, held FROM chat_message WHERE id {{in ids}} AND id > ?", db.List(ids), floor)
+		rows, err = tx.All[few]("SELECT id, space, topic, author, body, deleted, held, section FROM chat_message WHERE id {{in ids}} AND id > ?", db.List(ids), floor)
 		return err
 	}); err != nil {
 		return nil, err
 	}
 	var authors []id.ID
+	var parts []part
 	for _, r := range rows {
-		authors = append(authors, r.Author)
+		authors, parts = append(authors, r.Author), append(parts, part{r.Space, r.Author, r.Section})
 	}
 	persons, err := s.authors(ctx, authors)
+	if err != nil {
+		return nil, err
+	}
+	cover, err := s.veil(ctx, v, parts)
 	if err != nil {
 		return nil, err
 	}
 	for _, i := range ids {
 		out[i] = &Short{ID: i, At: i.Time(), Hidden: true}
 	}
-	for _, r := range rows {
+	for i, r := range rows {
 		if person, ok := persons[r.Author]; !ok || !r.Deleted.IsZero() {
 			*out[r.ID] = Short{ID: r.ID, At: r.ID.Time(), Removed: true}
 		} else if slices.Contains(hidden, r.Author) {
 			continue
-		} else if !r.Held.IsZero() && r.Author != viewer {
+		} else if !r.Held.IsZero() && r.Author != v.User {
 			*out[r.ID] = Short{ID: r.ID, At: r.ID.Time(), Held: true}
 		} else {
-			*out[r.ID] = Short{ID: r.ID, At: r.ID.Time(), Topic: r.Topic, Author: person, Text: s.words(r.Body, n), Held: !r.Held.IsZero()}
+			o := Short{ID: r.ID, At: r.ID.Time(), Topic: r.Topic, Author: person, Held: !r.Held.IsZero(), Section: r.Section}
+			if o.Card, o.Covered = cover.over(parts[i]); !o.Covered {
+				o.Text = s.words(r.Body, n)
+			}
+			*out[r.ID] = o
 		}
 	}
 	return out, nil
@@ -445,8 +461,9 @@ func (s *Service) messages(ctx context.Context, v access.Viewer, p Place, rows [
 		return nil, err
 	}
 	var authors, replies []id.ID
+	var parts []part
 	for _, m := range rows {
-		authors = append(authors, m.Author)
+		authors, parts = append(authors, m.Author), append(parts, m.part())
 		if m.Reply != 0 {
 			replies = append(replies, m.Reply)
 		}
@@ -456,7 +473,11 @@ func (s *Service) messages(ctx context.Context, v access.Viewer, p Place, rows [
 	if err != nil {
 		return nil, err
 	}
-	shorts, err := s.shorts(ctx, v.User, replies, fewWords, p.floor(), hidden)
+	shorts, err := s.shorts(ctx, v, replies, fewWords, p.floor(), hidden)
+	if err != nil {
+		return nil, err
+	}
+	cover, err := s.veil(ctx, v, parts)
 	if err != nil {
 		return nil, err
 	}
@@ -472,6 +493,8 @@ func (s *Service) messages(ctx context.Context, v access.Viewer, p Place, rows [
 		case o.Held && m.Author != v.User:
 		default:
 			o.Author, o.Text, o.HTML, o.Version, o.Edited, o.Reply = person, m.Body, s.fresh(m.Body, m.HTML, m.HTMLVersion), m.Version, m.Edited, shorts[m.Reply]
+			o.Section = m.Section
+			o.Card, o.Covered = cover.over(parts[i])
 		}
 		out[i] = o
 	}

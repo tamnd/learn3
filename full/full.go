@@ -530,6 +530,9 @@ func New(opt Options) (*Site, error) {
 	}
 	if has("chat") {
 		o := chat.Options{People: accounts, Place: room(groups, letters), Cards: cards, Subject: subject, Math: math, MayWrite: mayWrite, IDs: ids, Pace: speed}
+		if known != nil {
+			o.Known = met(known)
+		}
 		o.Read = func(tx *db.Tx, person id.ID, marks []chat.Mark) error {
 			if letters != nil {
 				for _, m := range marks {
@@ -1085,6 +1088,9 @@ func New(opt Options) (*Site, error) {
 		o.News = around.news
 		if groups.Goals() {
 			o.Reading = together{contentWeb, known, days}
+			if has("chat") {
+				o.Room = door
+			}
 		}
 		if groupWeb, err = groupweb.New(groups, shell, o); err != nil {
 			return nil, err
@@ -1112,7 +1118,14 @@ func New(opt Options) (*Site, error) {
 		features = append(features, letters, directapi.New(letters, accounts.Find), letterWeb)
 	}
 	if has("chat") {
-		chatWeb, err := chatweb.New(talk, shell, chatweb.Options{Above: above(groups), About: aside, URL: opt.URL, Opened: opened, Report: report})
+		o := chatweb.Options{Above: above(groups), About: aside, URL: opt.URL, Opened: opened, Report: report}
+		if contentWeb != nil {
+			o.Chapter = chapters(contentWeb)
+		}
+		if groups != nil && groups.Goals() {
+			o.Room = reads(groups)
+		}
+		chatWeb, err := chatweb.New(talk, shell, o)
 		if err != nil {
 			return nil, err
 		}

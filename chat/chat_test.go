@@ -45,6 +45,12 @@ var all = Rights{Read: true, History: true, Write: true, Start: true}
 
 var exercise = ref.Ref{Kind: ref.Exercise, Key: "math/exr:rank"}
 
+// Two sections of a book.
+var (
+	lines1 = ref.Ref{Kind: ref.Section, Key: "math/1.1"}
+	lines2 = ref.Ref{Kind: ref.Section, Key: "math/1.2"}
+)
+
 // world has a program around the service: people, and what each of them may do in a space.
 type world struct {
 	*Service
@@ -59,6 +65,7 @@ type world struct {
 	gone   map[id.ID]bool
 	places map[[2]id.ID]Place // by space and person
 	stop   id.ID
+	read   map[id.ID][]ref.Ref // the sections that a person read
 }
 
 func (w *world) People(_ context.Context, ids []id.ID) (map[id.ID]access.Person, error) {
@@ -98,9 +105,20 @@ func (w *world) place(_ context.Context, v access.Viewer, space id.ID) (Place, e
 func (w *world) cards(_ context.Context, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
 	out := map[ref.Ref]ref.Card{}
 	for _, r := range refs {
-		if r == exercise {
+		switch r {
+		case exercise:
 			out[r] = ref.Card{Ref: r, Title: "The rank", URL: "/rank"}
+		case lines1, lines2:
+			out[r] = ref.Card{Ref: r, Title: strings.TrimPrefix(r.Key, "math/"), URL: "/" + r.Key}
 		}
+	}
+	return out, nil
+}
+
+func (w *world) known(_ context.Context, v access.Viewer, sections []ref.Ref) (map[ref.Ref]bool, error) {
+	out := map[ref.Ref]bool{}
+	for _, r := range sections {
+		out[r] = slices.Contains(w.read[v.User], r)
 	}
 	return out, nil
 }
@@ -119,11 +137,12 @@ func each(t *testing.T, fn func(w *world)) {
 var sets = []db.Set{event.Migrations, access.Migrations, {Feature: "chat", FS: (*Service)(nil).Migrations()}}
 
 func start(t *testing.T, d *db.DB) *world {
-	w := &world{t: t, d: d, ctx: t.Context(), now: time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC), hides: map[id.ID][]id.ID{}, gone: map[id.ID]bool{}, places: map[[2]id.ID]Place{}}
+	w := &world{t: t, d: d, ctx: t.Context(), now: time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC), hides: map[id.ID][]id.ID{}, gone: map[id.ID]bool{}, places: map[[2]id.ID]Place{}, read: map[id.ID][]ref.Ref{}}
 	s, err := New(d, Options{
 		People: w,
 		Place:  w.place,
 		Cards:  w.cards,
+		Known:  w.known,
 		MayWrite: func(_ context.Context, v access.Viewer) error {
 			if v.User == w.stop {
 				return errs.New(errs.Denied, "you are stopped")

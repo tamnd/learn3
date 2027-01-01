@@ -47,6 +47,9 @@ type Options struct {
 
 	// Reading has the books for the goal of a group. Without it a group has no goal.
 	Reading Reading
+
+	// Room returns the address where the members talk about the chapter of the goal. It gets the channels that the viewer sees, and returns nothing when none of them is for it.
+	Room func(channels []group.Channel) string
 }
 
 // News has parts of other features for the page of a group. Each part in the middle is an area, and each part at the side is a section.
@@ -308,6 +311,10 @@ func (a *Web) full(r *http.Request) (d groupData, err error) {
 	if d.People, _, err = a.s.Members(r.Context(), viewer(r), d.ID, 0); err != nil {
 		return d, err
 	}
+	channels := make([]group.Channel, len(list))
+	for i, c := range list {
+		channels[i] = c.Channel
+	}
 	if a.opt.News != nil {
 		var people []id.ID
 		if len(d.People) == d.Members {
@@ -315,15 +322,11 @@ func (a *Web) full(r *http.Request) (d groupData, err error) {
 				people = append(people, m.ID)
 			}
 		}
-		channels := make([]group.Channel, len(list))
-		for i, c := range list {
-			channels[i] = c.Channel
-		}
 		if d.News, err = a.opt.News(r, people, channels); err != nil {
 			return d, err
 		}
 	}
-	if d.Goal, err = a.goal(r, d); err != nil {
+	if d.Goal, err = a.goal(r, d, channels); err != nil {
 		return d, err
 	}
 	if d.More = d.Members > firstMembers; d.More {

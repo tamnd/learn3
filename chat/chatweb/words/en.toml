@@ -96,6 +96,16 @@ unhook_text = "The address of {0} stops at once. The messages that it wrote stay
 done_unhook = "The webhook is deleted."
 copy = "Copy"
 copied = "Copied"
+chapter = "Chapter {0}: {1}"
+part = "What the message is about"
+part_all = "About the whole chapter"
+on_part = "About {0}"
+show_part = "Show"
+room_now = "Read now"
+room_first = "Write the first message about this chapter"
+room_empty = "Nobody wrote about this chapter yet. When your message is about one section, choose it. People who did not read this section see only its name, and they open the message when they want to."
+cover_off = "Show messages about later sections"
+cover_on = "Cover messages about later sections"
 
 [here_more]
 one = "Here now: {1} and {0} more"

@@ -39,6 +39,8 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[pageReq, Page]("GET /api/v1/chat/{id}/messages", a.all, read, httpx.Summary("The newest messages of a channel from all topics, the oldest one of them first. With before or after, the messages before or after one of them. With at, the messages around it"))
 	m.JSON[sendReq, chat.Message]("POST /api/v1/chat/{id}/messages", a.send, write, httpx.Status(http.StatusCreated), httpx.Summary("Write a message. It goes to the topic with an id, with a name, or about a thing of the library, as exercise:math/exr:rank. Without them, it goes to the topic of the day. When you send the same nonce again, you get the message that is already there"))
 	m.JSON[spaceReq, httpx.None]("POST /api/v1/chat/{id}/read", a.readAll, write, httpx.Summary("Say that you read all messages of a channel"))
+	m.JSON[spaceReq, Cover]("GET /api/v1/chat/{id}/cover", a.cover, read, httpx.Summary("Whether the site covers the messages of a channel about sections that you did not read"))
+	m.JSON[coverReq, Cover]("PUT /api/v1/chat/{id}/cover", a.setCover, write, httpx.Summary("Switch this cover on or off for you"))
 	m.JSON[spaceReq, chat.Topic]("GET /api/v1/topics/{id}", a.topic, read, httpx.Summary("One topic, without its messages"))
 	m.JSON[pageReq, Page]("GET /api/v1/topics/{id}/messages", a.messages, read, httpx.Summary("The messages of one topic, as the ones of a channel"))
 	m.JSON[readReq, httpx.None]("POST /api/v1/topics/{id}/read", a.read, write, httpx.Summary("Say that you read a topic up to a message. It never goes back"))
@@ -53,6 +55,28 @@ func (a *API) Routes(m *httpx.Mux) {
 	m.JSON[hookReq, Hook]("POST /api/v1/chat/{id}/hooks", a.newHook, write, httpx.Status(http.StatusCreated), httpx.Summary("Make a webhook. The answer has the path of its secret address, which you cannot see again"))
 	m.JSON[spaceReq, httpx.None]("DELETE /api/v1/hooks/{id}", a.deleteHook, write, httpx.Summary("Delete a webhook. Its address stops at once, and its messages stay"))
 	m.JSON[postReq, chat.Posted]("POST "+HookPath+"{secret}", a.post, httpx.Open(), httpx.Status(http.StatusCreated), httpx.Summary("Write a message to a channel with the secret address of a webhook. It needs no account and no token. The topic is a name, and without it the message goes to the topic of the day"))
+}
+
+// Cover says how a channel shows messages about sections that the viewer did not read. Their text is in the answers of the other routes in both cases, and the field covered is for the program that shows it.
+type Cover struct {
+	Cover bool `json:"cover"`
+}
+
+type coverReq struct {
+	spaceReq
+	Cover bool `json:"cover"`
+}
+
+func (a *API) cover(ctx context.Context, r spaceReq) (c Cover, err error) {
+	c.Cover, err = a.s.Covers(ctx, access.From(ctx), r.ID)
+	return c, err
+}
+
+func (a *API) setCover(ctx context.Context, r coverReq) (Cover, error) {
+	if err := a.s.Cover(ctx, access.From(ctx), r.ID, r.Cover); err != nil {
+		return Cover{}, err
+	}
+	return a.cover(ctx, r.spaceReq)
 }
 
 // HookPath is the beginning of the address of a webhook. The secret comes after it.

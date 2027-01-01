@@ -114,6 +114,9 @@ type Options struct {
 	// Cards gives the title and the address of a reference. Without it, a reference shows its own words.
 	Cards ref.Lookup
 
+	// Known says which sections of the library a person read. A message about another section is covered for this person until a click opens it. Without it, no message is covered. It needs Cards.
+	Known func(ctx context.Context, v access.Viewer, sections []ref.Ref) (map[ref.Ref]bool, error)
+
 	// Subject is the subject of a label in a text that does not name one, as "math".
 	Subject string
 
@@ -239,9 +242,12 @@ type messageRow struct {
 	Edited      time.Time
 	Deleted     time.Time
 	Held        time.Time // a moderator of the site hid it
+	Section     ref.Ref   // what it is about
 }
 
-const messageColumns = "m.id, m.space, m.topic, m.author, m.reply, m.body, m.html, m.html_v, m.version, m.edited, m.deleted, m.held"
+func (m messageRow) part() part { return part{m.Space, m.Author, m.Section} }
+
+const messageColumns = "m.id, m.space, m.topic, m.author, m.reply, m.body, m.html, m.html_v, m.version, m.edited, m.deleted, m.held, m.section"
 
 // clean checks a text and makes its HTML.
 func (s *Service) clean(text string) (string, string, *doc.Doc, error) {

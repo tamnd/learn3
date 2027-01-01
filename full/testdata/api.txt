@@ -175,6 +175,9 @@ GET /channels/{id}/rules token groups:read
 GET /chat/unread gives 200 List_chatapi_Unread
 GET /chat/unread takes query channel: list of string
 GET /chat/unread token chat:read
+GET /chat/{id}/cover gives 200 chatapi_Cover
+GET /chat/{id}/cover takes path id: string
+GET /chat/{id}/cover token chat:read
 GET /chat/{id}/hooks gives 200 List_chat_Hook
 GET /chat/{id}/hooks takes path id: string
 GET /chat/{id}/hooks token chat:read
@@ -743,6 +746,7 @@ POST /chat/{id}/messages takes body about: string
 POST /chat/{id}/messages takes body name: string
 POST /chat/{id}/messages takes body nonce: string
 POST /chat/{id}/messages takes body reply: string
+POST /chat/{id}/messages takes body section: string
 POST /chat/{id}/messages takes body text: string
 POST /chat/{id}/messages takes body topic: string
 POST /chat/{id}/messages takes path id: string
@@ -1049,6 +1053,10 @@ PUT /channels/{id}/rules takes body rules.role: string
 PUT /channels/{id}/rules takes body rules: list of object
 PUT /channels/{id}/rules takes path id: string
 PUT /channels/{id}/rules token groups:write
+PUT /chat/{id}/cover gives 200 chatapi_Cover
+PUT /chat/{id}/cover takes body cover: boolean
+PUT /chat/{id}/cover takes path id: string
+PUT /chat/{id}/cover token chat:write
 PUT /direct/settings gives 200 directapi_settings
 PUT /direct/settings takes body who: string
 PUT /direct/settings token direct:write
@@ -1317,7 +1325,9 @@ chat_Hook.name: string, always
 chat_Hook.used: date-time
 chat_Message.at: date-time, always
 chat_Message.author: access_Person
+chat_Message.card: ref_Card
 chat_Message.channel: string, always
+chat_Message.covered: boolean
 chat_Message.edited: date-time
 chat_Message.held: boolean
 chat_Message.hidden: boolean
@@ -1325,6 +1335,7 @@ chat_Message.html: string, always
 chat_Message.id: string, always
 chat_Message.removed: boolean
 chat_Message.reply: chat_Short
+chat_Message.section: string
 chat_Message.text: string, always
 chat_Message.topic: string, always
 chat_Message.version: integer
@@ -1332,10 +1343,13 @@ chat_Posted.message: string, always
 chat_Posted.topic: string, always
 chat_Short.at: date-time, always
 chat_Short.author: access_Person
+chat_Short.card: ref_Card
+chat_Short.covered: boolean
 chat_Short.held: boolean
 chat_Short.hidden: boolean
 chat_Short.id: string, always
 chat_Short.removed: boolean
+chat_Short.section: string
 chat_Short.text: string
 chat_Short.topic: string
 chat_Topic.about: string
@@ -1353,6 +1367,7 @@ chat_Version.at: date-time, always
 chat_Version.html: string, always
 chat_Version.n: integer, always
 chat_Version.text: string, always
+chatapi_Cover.cover: boolean, always
 chatapi_Hook.by: access_Person
 chatapi_Hook.id: string, always
 chatapi_Hook.made: date-time, always

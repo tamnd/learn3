@@ -57,6 +57,7 @@ func (s *Service) clear(ctx context.Context, e event.Event) error {
 			for _, q := range []string{
 				"DELETE FROM chat_read WHERE topic IN (SELECT id FROM chat_topic WHERE space = ?)",
 				"DELETE FROM chat_topic WHERE space = ?",
+				"DELETE FROM chat_open WHERE space = ?",
 			} {
 				if _, err := tx.Exec(q, space); err != nil {
 					return err
@@ -81,7 +82,7 @@ func TopicURL(x id.ID) string { return "/topics/" + x.String() }
 // MessageURL is the address that leads to a message in its topic.
 func MessageURL(x id.ID) string { return "/messages/" + x.String() }
 
-// Resolve returns the cards of topics and messages. A message has its first words as the title, and a topic whose messages all moved has the card of the one where they are now.
+// Resolve returns the cards of topics and messages. A message has its first words as the title, or the section that it is about when the viewer sees it covered, and a topic whose messages all moved has the card of the one where they are now.
 func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) (map[ref.Ref]ref.Card, error) {
 	ids := map[ref.Kind][]id.ID{}
 	for _, r := range refs {
@@ -170,14 +171,17 @@ func (s *Service) Resolve(ctx context.Context, v access.Viewer, refs []ref.Ref) 
 	if err != nil {
 		return nil, err
 	}
-	shorts, err := s.shorts(ctx, v.User, list, fewWords, 0, hidden)
+	shorts, err := s.shorts(ctx, v, list, fewWords, 0, hidden)
 	if err != nil {
 		return nil, err
 	}
 	for _, m := range said {
 		if x := shorts[m.ID]; !x.Hidden && !x.Removed && x.Author.ID != 0 {
-			r := ref.Of(ref.Message, m.ID)
-			out[r] = ref.Card{Ref: r, Title: cmp.Or(x.Text, x.Author.Name), Subtitle: called(x.Author), URL: MessageURL(m.ID), Author: m.Author}
+			r, title := ref.Of(ref.Message, m.ID), x.Text
+			if x.Covered {
+				title = x.Card.Heading()
+			}
+			out[r] = ref.Card{Ref: r, Title: cmp.Or(title, x.Author.Name), Subtitle: called(x.Author), URL: MessageURL(m.ID), Author: m.Author}
 		}
 	}
 	return out, nil
@@ -213,6 +217,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 		About   ref.Ref   `json:"about,omitzero"`
 		Day     string    `json:"day,omitzero"`
 		Reply   id.ID     `json:"reply,omitzero"`
+		Section ref.Ref   `json:"section,omitzero"`
 		Text    string    `json:"text" db:"body"`
 		Edited  time.Time `json:"edited,omitzero"`
 		Before  []old     `json:"before,omitzero" db:"-"`
@@ -226,7 +231,7 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 			}
 			texts[o.Message] = append(texts[o.Message], o)
 		}
-		for m, err := range tx.Rows[said]("SELECT m.id, m.space, m.topic, t.name, t.about, t.day, m.reply, m.body, m.edited FROM chat_message m JOIN chat_topic t ON t.id = m.topic WHERE m.author = ? AND m.deleted = 0 ORDER BY m.id", person) {
+		for m, err := range tx.Rows[said]("SELECT m.id, m.space, m.topic, t.name, t.about, t.day, m.reply, m.section, m.body, m.edited FROM chat_message m JOIN chat_topic t ON t.id = m.topic WHERE m.author = ? AND m.deleted = 0 ORDER BY m.id", person) {
 			if err != nil {
 				return err
 			}
@@ -243,15 +248,26 @@ func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) e
 	if err := s.exportHooks(ctx, person, f); err != nil {
 		return err
 	}
-	shown, err := s.Shown(ctx, access.Viewer{User: person})
-	if err != nil || shown {
+	settings := struct {
+		Shown     bool    `json:"shown"`
+		Uncovered []id.ID `json:"uncovered,omitzero"` // the channels where the person switched the cover off
+	}{}
+	if err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		settings.Uncovered, err = tx.All[id.ID]("SELECT space FROM chat_open WHERE person = ? ORDER BY space", person)
+		return err
+	}); err != nil {
 		return err
 	}
-	return f.JSON("chat-settings.json", map[string]bool{"shown": false})
+	shown, err := s.Shown(ctx, access.Viewer{User: person})
+	if err != nil || shown && len(settings.Uncovered) == 0 {
+		return err
+	}
+	settings.Shown = shown
+	return f.JSON("chat-settings.json", settings)
 }
 
 // empty takes everything of its author out of a message and leaves its place. The nonce becomes the id, because the messages without an author share this author.
-const empty = "UPDATE chat_message SET author = 0, reply = 0, body = '', html = '', edited = 0, nonce = CAST(id AS TEXT), deleted = ?"
+const empty = "UPDATE chat_message SET author = 0, reply = 0, body = '', html = '', section = '', edited = 0, nonce = CAST(id AS TEXT), deleted = ?"
 
 // ended finds the topics that a person started with a name and that have no message any more. The name is a text of the person too.
 const ended = "SELECT id FROM chat_topic WHERE author = ? AND name <> '' AND last = 0 AND moved = 0"
@@ -271,6 +287,7 @@ func (s *Service) Erase(tx *db.Tx, person id.ID) error {
 		{empty + " WHERE author = ?", []any{s.now(), person}},
 		{"DELETE FROM chat_read WHERE person = ?", []any{person}},
 		{"DELETE FROM chat_away WHERE person = ?", []any{person}},
+		{"DELETE FROM chat_open WHERE person = ?", []any{person}},
 		{"UPDATE chat_hook SET maker = 0 WHERE maker = ?", []any{person}},
 		{recount, []any{db.List(topics)}},
 		{"DELETE FROM chat_message WHERE topic IN (" + ended + ")", []any{person}},

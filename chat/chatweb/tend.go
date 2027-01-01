@@ -28,10 +28,10 @@ func (a *Web) may(v access.Viewer, p chat.Place, m chat.Message) acts {
 }
 
 // turns says what the viewer can do with a topic.
-type turns struct{ Name, Done bool }
+type turns struct{ Name, Done, Cover bool }
 
 // Any reports whether the topic has a menu.
-func (t turns) Any() bool { return t.Name || t.Done }
+func (t turns) Any() bool { return t.Name || t.Done || t.Cover }
 
 func turn(p chat.Place, t chat.Topic) turns {
 	if p.Direct() {
@@ -90,6 +90,9 @@ func (a *Web) one(r *http.Request) (d tend, err error) {
 		return d, err
 	}
 	d.Topic = called(d.Place, t)
+	if err := a.shelf(r).topic(&d.Topic); err != nil {
+		return d, err
+	}
 	list, err := a.items(r, d.Place, []chat.Message{m}, 0, false)
 	if err != nil {
 		return d, err
@@ -217,9 +220,14 @@ func (a *Web) moves(r *http.Request) (tend, error) {
 		return d, err
 	}
 	d.Move = &move{To: "/messages/" + d.Message.ID.String() + "/move", What: chat.One}
+	books := a.shelf(r)
 	for _, t := range page.Topics {
+		x := topic{Topic: t}
+		if err := books.topic(&x); err != nil {
+			return d, err
+		}
 		if t.ID != d.Topic.ID {
-			d.Move.Topics = append(d.Move.Topics, topic{Topic: t})
+			d.Move.Topics = append(d.Move.Topics, x)
 		}
 	}
 	return d, nil

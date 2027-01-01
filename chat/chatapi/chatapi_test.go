@@ -19,6 +19,7 @@ import (
 	"github.com/tamnd/learn3/event"
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
+	"github.com/tamnd/learn3/ref"
 )
 
 // crowd has the people p1, p2 and so on.
@@ -36,6 +37,11 @@ func (crowd) People(_ context.Context, ids []id.ID) (map[id.ID]access.Person, er
 func (crowd) Handles(context.Context, []string) (map[string]id.ID, error) { return nil, nil }
 func (crowd) Hidden(context.Context, id.ID) ([]id.ID, error)              { return nil, nil }
 func (crowd) Blocks(context.Context, id.ID, id.ID) (bool, error)          { return false, nil }
+
+// cards and known are for a library without sections.
+func cards(context.Context, []ref.Ref) (map[ref.Ref]ref.Card, error) { return nil, nil }
+
+func known(context.Context, access.Viewer, []ref.Ref) (map[ref.Ref]bool, error) { return nil, nil }
 
 type item struct {
 	ID       string `json:"id"`
@@ -55,12 +61,13 @@ type item struct {
 		Bot  bool   `json:"bot"`
 	} `json:"author"`
 	Items []item `json:"items"`
+	Cover bool   `json:"cover"`
 }
 
 // TestAPI lets p1 and p2 talk in the channel 7. p3 is not in it.
 func TestAPI(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
-		s, err := chat.New(d, chat.Options{People: crowd{}, Place: func(_ context.Context, v access.Viewer, space id.ID) (chat.Place, error) {
+		s, err := chat.New(d, chat.Options{People: crowd{}, Cards: cards, Known: known, Place: func(_ context.Context, v access.Viewer, space id.ID) (chat.Place, error) {
 			if space != 7 || v.User == 0 || v.User > 2 {
 				return chat.Place{}, nil
 			}
@@ -107,6 +114,16 @@ func TestAPI(t *testing.T) {
 		}
 
 		space := "/chat/" + id.ID(7).String()
+		for i, x := range []struct {
+			person      int
+			route, body string
+			want        bool
+		}{{2, "GET ", "", true}, {2, "PUT ", `{"cover":false}`, false}, {2, "GET ", "", false}, {1, "GET ", "", true}, {2, "PUT ", `{"cover":true}`, true}} {
+			if do(x.person, x.route+space+"/cover", x.body, 200).Cover != x.want {
+				t.Errorf("step %d: the switch of the cover has no effect, or it has one for another person", i)
+			}
+		}
+		do(3, "PUT "+space+"/cover", `{"cover":false}`, 404)
 		a := do(1, "POST "+space+"/messages", `{"name":"Rank","text":"Hello","nonce":"a"}`, 201)
 		if b := do(1, "POST "+space+"/messages", `{"name":"Rank","text":"Hello","nonce":"a"}`, 201); b.ID != a.ID || a.ID == "" {
 			t.Errorf("the message %q is %q the second time", a.ID, b.ID)

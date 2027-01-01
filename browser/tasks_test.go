@@ -218,6 +218,34 @@ func TestGoal(t *testing.T) {
 	kim.open(group).sees("This week", "of 2 sections").check()
 }
 
+// The chapter of a group has a room. A message about a section that the reader did not reach is covered.
+func TestRoom(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	kim, lan := s.enter(t, "kim", "Kim", account.Owner), s.enter(t, "lan", "Lan", account.Member)
+	kim.open("/groups/new").fill("Name", "Topology").press("Make the group")
+	group := kim.address()
+	kim.open(group + "/invites").press("Make an invite")
+	lan.open("/join/" + path.Base(kim.link("/join/"))).press("Join")
+	kim.open(group + "/goal?book=volume:math/L1")
+	kim.do(chromedp.Click(kim.find("field", "1 Lines")))
+	kim.press("Save").follow("Talk about this chapter").sees("Nobody wrote about this chapter yet.").check()
+	kim.fill("Write a message", "Who is free on Friday?").press("Send").sees("Chapter 1: Lines", "Who is free on Friday?")
+	room, _, _ := strings.Cut(kim.address(), "#")
+
+	// Both have the room open. The choice of the section stays for the next message.
+	lan.open(room).sees("Who is free on Friday?").check()
+	kim.do(chromedp.SetValue(kim.find("field", "What the message is about"), "section:math/L1/01-lines/02-two-lines"))
+	kim.fill("Write a message", "They meet in one point.").touch("Send").sees("They meet in one point.")
+	lan.sees("About 1.2 Two lines").check()
+	if text := lan.text(); strings.Contains(text, "They meet in one point.") {
+		t.Error("the message is not covered")
+	}
+	lan.do(chromedp.Click(chromedp.CSS(".veil > summary")))
+	lan.sees("They meet in one point.").check()
+	lan.follow("Talk").sees("Read now").check()
+}
+
 func TestChat(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
