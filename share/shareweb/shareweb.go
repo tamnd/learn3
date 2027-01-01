@@ -52,6 +52,9 @@ type Options struct {
 	// Invites returns an invite of a group by its code. Nil means that the site has none.
 	Invites func(r *http.Request, code string) (Invite, error)
 
+	// Find returns the thing of an address on the site, as /math/L1, for a program that asks how to show a link in a frame. Nil means that the site has none.
+	Find func(r *http.Request, path string) (thing ref.Ref, ok bool, err error)
+
 	// Own has the cards about the learning of a person, each with a secret link. Nil means that the site has none.
 	Own *Cards
 
@@ -72,6 +75,8 @@ type Web struct {
 	opt  Options
 	web  *ui.Web
 	shop *poster.Shop
+
+	langs []string // of the site
 }
 
 // New reads the files of the sheet.
@@ -86,7 +91,7 @@ func New(u *ui.UI, opt Options) (*Web, error) {
 	if len(opt.Networks) == 0 {
 		opt.Networks = share.Networks()
 	}
-	return &Web{opt, web, poster.NewShop()}, nil
+	return &Web{opt, web, poster.NewShop(), u.Langs()}, nil
 }
 
 // Name returns "share.web".
@@ -95,6 +100,7 @@ func (a *Web) Name() string { return "share.web" }
 // Routes adds the page.
 func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET "+Page, a.sheet)
+	a.embedRoutes(m)
 	if a.opt.Own != nil {
 		a.cardRoutes(m)
 	}
@@ -120,6 +126,7 @@ type data struct {
 
 	Near     []place
 	Networks []place
+	Code     string // the text that shows the thing on another site, or empty
 	Bare     string // the networks that take only the address
 	Square   square
 }
@@ -181,6 +188,9 @@ func (a *Web) data(r *http.Request) (d data, err error) {
 	}
 	if d.Public = public; public {
 		d.Text = picture.Title
+		if slices.Contains(framed, d.Thing.Kind) {
+			d.Code = frame{Title: card.Heading(), src: source(d.Thing)}.html(httpx.Site(r, a.opt.URL), "100%")
+		}
 		if inBook := []ref.Kind{ref.Section, ref.Concept, ref.Statement, ref.Exercise}; picture.Above != "" && slices.Contains(inBook, d.Thing.Kind) {
 			d.Text = strings.NewReplacer("[thing]", picture.Title, "[book]", picture.Above).Replace(a.web.Word(r, "from_book"))
 		}

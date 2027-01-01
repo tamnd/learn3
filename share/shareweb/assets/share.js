@@ -13,6 +13,8 @@ const live = (root) => {
   text.addEventListener("input", fill);
   fill();
 
+  root.querySelector(".frame-code")?.addEventListener("focus", (e) => e.target.select());
+
   const take = root.querySelector(".take"), says = take.lastElementChild, old = says.textContent;
   take.hidden = !navigator.clipboard;
   take.onclick = async () => {

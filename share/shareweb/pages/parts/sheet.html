@@ -15,6 +15,7 @@
 {{end}}</ul>
 {{with .Bare}}<p class="hint">{{t "only_link" .}}</p>{{end}}
 <details class="told"><summary>{{t "code"}}</summary><svg class="qr" viewBox="0 0 {{.Square.Size}} {{.Square.Size}}" role="img" aria-label="{{t "code_text"}}"><path d="{{.Square.Path}}"/></svg></details>{{end}}
+{{with .Code}}<details class="told"><summary>{{t "frame_code"}}</summary><p class="hint">{{t "frame_hint"}}</p><textarea class="frame-code" rows="4" readonly aria-label="{{t "frame_code"}}">{{.}}</textarea></details>{{end}}
 <p class="quiet facts">{{if .Invite}}{{t "who_invite" .Invite.Uses (day .Invite.Ends)}}{{if .Invite.Member}} <a class="home" href="{{.Invite.Group.URL}}">{{t "to_group"}}</a>{{end}}{{else if .Thing.IsZero}}{{t "who_card"}}{{if .Mine}} <a href="/share/links">{{t "links_title"}}</a>{{end}}{{else if .Public}}{{t "who_all"}}{{else}}{{t "who_some"}}{{end}}</p>
 </section>{{end}}
 

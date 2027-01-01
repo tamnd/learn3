@@ -312,6 +312,7 @@ func (a *Web) shared(r *http.Request, c share.Shared, as, text string) (d data, 
 		d.Text = text
 	}
 	d.Text = cut(d.Text)
+	d.Code = frame{Title: c.Card.Title, src: EmbedPage + "s/" + c.Secret}.html(httpx.Site(r, a.opt.URL), "100%")
 	d.pictures(page, as)
 	thing := ref.Ref{Kind: share.SecretKind, Key: c.Secret}
 	return d, a.fill(r, &d, ref.Card{Ref: thing, Title: c.Card.Title, URL: page})
@@ -408,7 +409,7 @@ func (a *Web) card(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	site := httpx.Site(r, a.opt.URL)
-	d.preview = &ui.Preview{Title: c.Card.Title, Text: cmp.Or(c.Card.Under, c.Card.Above), URL: site + page, Picture: site + page + "/" + string(poster.Wide) + ".png"}
+	d.preview = &ui.Preview{Title: c.Card.Title, Text: cmp.Or(c.Card.Under, c.Card.Above), URL: site + page, Picture: site + page + "/" + string(poster.Wide) + ".png", Embed: OEmbed(site, page, share.SecretKind)}
 	d.preview.Width, d.preview.Height = poster.Wide.Size()
 	return a.web.Show(w, r, "card", d)
 }

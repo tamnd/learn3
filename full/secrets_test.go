@@ -256,11 +256,18 @@ func (s *secrets) hide(box *mailtest.Box) {
 			}
 		}
 	}
+	var pictures, kinds, keys []string
+	for _, r := range s.refs {
+		kind, key, _ := strings.Cut(r, ":")
+		pictures, kinds, keys = append(pictures, r+".png"), append(kinds, kind), append(keys, key)
+	}
+	slices.Sort(kinds)
 	s.known = map[string][]string{
 		"{handle}": {"@kim", "@lan", "@minh", "kim", "lan", "minh"}, "{who}": {"@kim", "@lan", "@minh"}, "{$}": {""}, "{list}": {"followers", "following"},
 		"{slug}": {"on-knots", "draft"}, "{n}": {"1", "2"}, "{step}": {"1"}, "{role}": {role}, "{hook}": {hook}, "{day}": {time.Now().UTC().Format(time.DateOnly)},
 		"{tag}": {"math"}, "{subject}": {"math"}, "{ref}": append([]string{"concept:math%2Fline"}, s.refs...), "{path}": {"L1"}, "{label}": {"thm:one-point", "exr:meet"},
-		"{name}": {"5fcdd66e53837497.svg"}, "{more...}": {"line"}, "{file}": {"learn3.css"},
+		"{name}": {"5fcdd66e53837497.svg"}, "{more...}": {"line"}, "{file}": {"learn3.css"}, "{thing...}": pictures, "{kind}": slices.Compact(kinds), "{key...}": keys,
+		"{hash}": {"0000000000000000"}, "{format}": {"wide"}, "{picture}": {"wide.png"}, "{version}": {"1"}, "{figure}": {"knot"}, "{seed}": {"1.svg"},
 	}
 }
 
@@ -285,6 +292,7 @@ func (s *secrets) queries() (list []string) {
 		for _, name := range []string{"channel", "quote", "reply", "from", "at", "person", "card", "note", "attempt", "to"} {
 			q.Set(name, thing)
 		}
+		q.Set("url", "https://example.com/paths/"+thing)
 		list = append(list, q.Encode())
 	}
 	for _, who := range []string{"kim", "lan", "minh"} {

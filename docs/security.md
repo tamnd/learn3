@@ -64,6 +64,8 @@ Some addresses have a secret in them: an invite, the link to a shared note, the 
 
 A text is Markdown. The package `doc` makes the HTML and lets no HTML of the person through. `TestHostileTexts` has the attacks that we know, and `FuzzDoc` looks for others. A page has a content security policy that allows only scripts and styles from files of the site. So a fault in `doc` alone does not run a script.
 
+Another site cannot show a page of learn3 in a frame, because a person could then press a button that they do not see. Only the pages below `/embed/` can be in a frame. The server writes them for a visitor and does not look who asks. They have no script and no form, and they set no cookie.
+
 A picture is decoded and written again as a new file, after a check of its size. A file from a person or from a pack goes out with a policy of its own that has `sandbox`, and the browser must not guess its type.
 
 There are more fuzz tests for the notes that a person imports, for references, for packs, for formulas, for search words, for pictures and for the rights in a group. `grep -rn "^func Fuzz"` finds all of them.

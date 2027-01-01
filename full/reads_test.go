@@ -344,7 +344,7 @@ func (s *things) fill(box *mailtest.Box, me string) {
 		"{handle}": {"@kim", "kim", "lan"}, "{who}": {"@lan"}, "{$}": {""}, "{list}": {"followers"}, "{slug}": {"on-lines"},
 		"{n}": {"1"}, "{step}": {step}, "{day}": {time.Now().UTC().Format(time.DateOnly)}, "{tag}": {"math"}, "{subject}": {"math", "algebra"},
 		"{version}": {"1"}, "{figure}": {"knot"}, "{seed}": {"1.svg"},
-		"{hash}": {"0000000000000000"}, "{format}": {"wide"}, "{thing...}": {"volume:math/L1.png"}, "{picture}": {"wide.png"},
+		"{hash}": {"0000000000000000"}, "{format}": {"wide"}, "{thing...}": {"volume:math/L1.png"}, "{kind}": {"volume"}, "{key...}": {"math/L1"}, "{picture}": {"wide.png"},
 		"{ref}": {"concept:math%2Fline", "concept:math"}, "{path}": {"L1"}, "{label}": {"thm:one-point"}, "{name}": {"5fcdd66e53837497.svg"},
 		"{more...}": {"line", "01-lines/02-two-lines"},
 		"{file}":    {regexp.MustCompile(`/assets/([^"]+)`).FindStringSubmatch(s.request("", "GET", "/", "").Body.String())[1]},
@@ -356,6 +356,7 @@ func (s *things) fill(box *mailtest.Box, me string) {
 		"/shelf/put": "thing=note:" + id(note), "/report": "object=post:" + post, "/badge": "of=/notifications", "/share": "of=post:" + post, "/learn/send": "thing=volume:math/L1",
 		"/share/card": "kind=sentence&about=section:math/L1/01-lines", "/share/card/{picture}": "kind=sentence&about=section:math/L1/01-lines",
 		"/settings/networks/mastodon/back": "error=access_denied",
+		"/oembed":                          "url=https://learn.example/math/L1",
 		"/api/v1/paths/way":                "goal=concept:math/determinant", "/search": "q=line", "/api/v1/search": "q=line",
 	}
 }

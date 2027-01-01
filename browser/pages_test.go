@@ -81,7 +81,8 @@ var (
 func (p *page) walk(t *testing.T) {
 	const windows = 4
 	known := map[string]bool{"/": true}
-	for step, now := 0, []string{"/"}; len(now) > 0; step++ {
+	start := []string{"/", "/embed/section/math/L1/01-lines/01-equations"} // no page has a link to a frame
+	for step, now := 0, start; len(now) > 0; step++ {
 		links := make([][]string, len(now))
 		t.Run(fmt.Sprint(step), func(t *testing.T) {
 			for i := range min(windows, len(now)) {
