@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - "Invite people" in a group is one press. It gives a link for 10 people and 7 days, in the sheet with a picture, your own words and a QR code. A person who opens the link sees who invites them and what the group reads, can make an account there, and is then in the group. `group.Service.Own`, the options `Sheet` and `SignUp` of `groupweb`, `Invites` and `Site` of `shareweb`, `Arrive` of `accountweb`, and `shareweb.Web.Invite` are new. `group.Service.Look` returns a `group.Invitation`.
 - You can read a chapter with one friend. The page "Read with a friend" makes a study circle for a chapter and a link for one person. The end of a chapter offers it to a person who is in no group.
 - You can send a book, a section or another thing to a friend. They see it above their list "To learn", with your name, and add it or say no. It is possible between two people who follow each other, and between members of one group. `GET`, `POST` and `DELETE /api/v1/want/offers`, `want.Service.Send`, `Offers` and `Refuse`, the options `Friends` and `People` of `want`, `account.Service.Mutual` and `group.Service.Mates` are new.
+- A chat has a line above the first message of each day, with "Today", "Yesterday" or the day. The topic of a message is a small button before the field, and a person who wants to write to you has their picture in the list.
 
 ### Fixed
 

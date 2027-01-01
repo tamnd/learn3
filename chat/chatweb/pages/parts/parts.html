@@ -38,7 +38,8 @@
 <span class="says"><b class="title">{{template "heading" .}}{{with .In}} · {{.}}{{end}}</b> {{if not .Resolved.IsZero}}<span class="mark">{{t "resolved"}}</span> {{end}}{{if .Now}}{{if not .Last}}<span class="quiet title">{{t "room_first"}}</span>{{end}}{{end}}{{with .Last}}<span class="quiet title">{{if or .Removed .Hidden (and .Held (not .Text))}}{{template "absent" .}}{{else}}{{template "author" .Author}}: {{template "short" .}}{{end}}</span>{{end}}</span>
 <span class="aside quiet">{{if .Now}}<span class="mark">{{t "room_now"}}</span>{{end}}{{with .Last}}{{short .At}}{{end}}{{template "badge" .Unread}}</span></a></li>{{end}}
 
-{{define "messages"}}{{range .}}{{if .New}}<li class="seen" id="new">{{t "new_messages"}}</li>
+{{define "messages"}}{{range .}}{{if not .Day.IsZero}}<li class="day">{{day .Day}}</li>
+{{end}}{{if .New}}<li class="seen" id="new">{{t "new_messages"}}</li>
 {{end}}{{with .Under}}<li class="under"><h2><a href="{{.URL}}#new">{{template "heading" .}}</a></h2></li>
 {{end}}{{template "message" .}}
 {{end}}{{end}}
@@ -66,7 +67,7 @@
 {{if .Topic}}<div class="answering"{{if not .Reply}} hidden{{end}}><input type="hidden" name="reply" value="{{with .Reply}}{{.ID}}{{end}}">
 <p>{{icon "reply"}} <span class="hide">{{t "answers"}}</span> <b>{{with .Reply}}{{.Author.Name}}{{end}}</b> <span class="quiet">{{with .Reply}}{{template "short" .}}{{end}}</span></p>
 <a class="button round" href="{{.To}}#text" aria-label="{{t "no_reply"}}" title="{{t "no_reply"}}">{{icon "close"}}</a></div>{{end}}
-{{if .Start}}<input class="topic" name="name" value="{{.Name}}" maxlength="80" placeholder="{{t "topic_name"}}" aria-label="{{t "topic_name"}}" {{wrong $ "name"}}>{{end}}
+{{if .Start}}<details class="headed"{{if .Name}} open{{end}}><summary><span>{{t "topic"}}</span><span>{{icon "close"}}<span class="hide">{{t "no_topic"}}</span></span></summary><input name="name" value="{{.Name}}" maxlength="80" placeholder="{{t "topic_name"}}" aria-label="{{t "topic_name"}}" {{wrong $ "name"}}></details>{{end}}
 {{if not .About.IsZero}}<input type="hidden" name="about" value="{{.About}}">{{end}}
 {{if .Steps}}{{$step := .Step}}<div class="piece"><select name="section" aria-label="{{t "part"}}" {{wrong $ "section"}}><option value="">{{t "part_all"}}</option>
 {{range .Steps}}<option value="{{.Section}}"{{if eq .Section $step}} selected{{end}}>{{.Name}}</option>
