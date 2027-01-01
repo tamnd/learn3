@@ -14,6 +14,7 @@ import (
 	"github.com/tamnd/learn3/httpx"
 	"github.com/tamnd/learn3/id"
 	"github.com/tamnd/learn3/list"
+	"github.com/tamnd/learn3/ref"
 	"github.com/tamnd/learn3/ui"
 )
 
@@ -110,6 +111,9 @@ type listData struct {
 	Posts  template.HTML
 	Before bool
 }
+
+// Shows returns the list for the preview of a link to the page.
+func (d listData) Shows() ref.Ref { return ref.Of(ref.List, d.ID) }
 
 func (a *Web) list(w http.ResponseWriter, r *http.Request) error {
 	x, err := number(r)

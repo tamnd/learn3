@@ -195,6 +195,7 @@ func (a *Web) subject(w http.ResponseWriter, r *http.Request, b *book) error {
 func (p reader) new() bool { return len(p.Read) == 0 && len(p.Knows) == 0 }
 
 type volumeData struct {
+	me         ref.Ref
 	Subject    Link
 	Code       string
 	Cover      ui.Cover
@@ -209,6 +210,9 @@ type volumeData struct {
 	contents
 	Rights Rights
 }
+
+// Shows returns the book for the preview of a link to the page.
+func (d volumeData) Shows() ref.Ref { return d.me }
 
 // part is a chapter on the page of its book.
 type part struct {
@@ -242,6 +246,7 @@ func (a *Web) volume(w http.ResponseWriter, r *http.Request, b *book, v *pack.Vo
 	me := b.ref(ref.Volume, v.Code)
 	read, begun := p.begun[me]
 	d := volumeData{
+		me:      me,
 		Subject: Link{URL: "/" + b.Info.Subject, Name: b.name(b.Info.Title)}, Code: v.Code, Cover: b.cover(v, read), Name: b.name(v.Title), Level: v.Level, Year: v.Year,
 		Path: a.forms(r, me).Path, Rights: b.rights(),
 	}

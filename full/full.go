@@ -4,6 +4,7 @@
 package full
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"errors"
@@ -641,8 +642,11 @@ func New(opt Options) (*Site, error) {
 			return accounts.Edit(ctx, person, account.Edit{Zone: &zone})
 		},
 	}
+	var contentWeb *libraryweb.Web // the posts, the notes and the previews have the covers of the books
+	sharing := previews{site: cmp.Or(opt.Name, "learn3"), url: opt.URL, cards: cards, books: func() *libraryweb.Web { return contentWeb }}
 	if !opt.Single {
-		look.Live = learn3.Stream
+		look.Live, look.Preview = learn3.Stream, sharing.Preview
+		features = append(features, sharing)
 	}
 	var groupWeb *groupweb.Web
 	if has("group") {
@@ -738,8 +742,7 @@ func New(opt Options) (*Site, error) {
 	about := func(thing ref.Ref) post.Find { return uses(thing, ref.Post) }
 	var postsAbout func(r *http.Request, thing ref.Ref) (template.HTML, error)
 	var postWeb *postweb.Web
-	var contentWeb *libraryweb.Web // the posts and the notes have the covers of the books
-	var wantWeb *wantweb.Web       // the posts have its small buttons
+	var wantWeb *wantweb.Web // the posts have its small buttons
 	if has("post") {
 		o := postweb.Options{React: reactor, Starts: starts, Begin: begin, Opened: opened, Near: nearby, Report: report}
 		if has("group") {

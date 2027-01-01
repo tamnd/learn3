@@ -81,6 +81,9 @@ type Options struct {
 	// Around returns the tabs of a thing that has more pages, as a group with its channels. The address is the one of the thing, and the request is for the thing or for a page that belongs to it. A page that has no tab gets nothing.
 	Around func(r *http.Request, address string) ([]NavItem, error)
 
+	// Preview returns what another network shows next to a link to a thing, or nil for a thing that a visitor cannot read. Without it, a network shows only the address.
+	Preview func(r *http.Request, thing ref.Ref) (*Preview, error)
+
 	// Concepts is the address of the JSON route that finds the concepts of the books by their names, as tagapi has it. Then a field for a text offers the concept while a person writes its name after "[[" or "#". Without it, there is no offer.
 	Concepts string
 
@@ -536,7 +539,15 @@ type View struct {
 	Langs   []Choice
 	Done    string   // the value of "done" in the address: what the last form did
 	Problem *Problem // what is wrong with the form
+	Preview *Preview // what another network shows next to a link to this page
 	Data    any
+}
+
+// Preview is the card that another network makes from a link. The addresses have the name of the site.
+type Preview struct {
+	Title, Text, URL string
+	Picture          string // empty for none
+	Width, Height    int    // of the picture
 }
 
 // Thing is something that people react to.
@@ -738,6 +749,12 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 			return err
 		}
 	}
+	// The programs of the networks read a page as visitors.
+	if d, ok := data.(Shower); ok && u.opt.Preview != nil && !v.Viewer.SignedIn() && status == http.StatusOK {
+		if v.Preview, err = u.opt.Preview(r, d.Shows()); err != nil {
+			return err
+		}
+	}
 	if u.opt.Notice != nil {
 		if v.Notice, err = u.opt.Notice(r); err != nil {
 			return err
@@ -782,6 +799,9 @@ const phoneBar = 5
 type Part interface {
 	PartOf() string // the address of the other page
 }
+
+// Shower is the data of a page about one thing. A link to the page then has a preview on other networks.
+type Shower interface{ Shows() ref.Ref }
 
 // here says whether a page belongs to an entry of the main bar.
 func here(path, link string) bool {

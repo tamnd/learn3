@@ -16,75 +16,117 @@ const (
 
 // SVG returns the picture, at most 6 KB. It is nil for a subject or a figure that does not exist.
 func (l Look) SVG() []byte {
-	back, f := Colours[l.Subject], draw[l.Figure]
-	if back == "" || f == nil || l.Seed < 0 || l.Seed > 999 {
+	var b svg
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 200"><path fill="%s" d="M0 0h150v200H0z"/><g fill="none" stroke="%s" stroke-linecap="round" stroke-linejoin="round" color="%[2]s">`, Colours[l.Subject], l.Ink())
+	if !l.draw(&b) {
 		return nil
 	}
-	ink := "#ffffff"
+	b.WriteString("</g></svg>")
+	return b.Bytes()
+}
+
+// Ink is the colour of the lines and the letters on the cover.
+func (l Look) Ink() string {
 	if l.Dark() {
-		ink = "#121416"
+		return "#121416"
 	}
-	p := &pen{Rand: rand.New(rand.NewPCG(uint64(l.Seed), 3))} //nolint:gosec // a cover has no secret
-	fmt.Fprintf(p, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 200"><path fill="%s" d="M0 0h150v200H0z"/><g fill="none" stroke="%s" stroke-linecap="round" stroke-linejoin="round" color="%s">`, back, ink, ink)
-	f(p)
-	p.WriteString("</g></svg>")
-	return p.Bytes()
+	return "#ffffff"
+}
+
+// draw sends the figure to a canvas. It is false for a look that does not exist.
+func (l Look) draw(on canvas) bool {
+	f := draw[l.Figure]
+	if Colours[l.Subject] == "" || f == nil || l.Seed < 0 || l.Seed > 999 {
+		return false
+	}
+	f(&pen{on, rand.New(rand.NewPCG(uint64(l.Seed), 3))}) //nolint:gosec // a cover has no secret
+	return true
 }
 
 type point struct{ x, y float64 }
 
-// pen writes the parts of a figure.
+// pen draws a figure. Its numbers come from the seed of the look.
 type pen struct {
-	bytes.Buffer
+	canvas
 	*rand.Rand
 }
 
 // between returns a number from a to b.
 func (p *pen) between(a, b float64) float64 { return a + (b-a)*p.Float64() }
 
-func (p *pen) path(points []point) {
+// line draws a line through points. Several lines with one look are smaller as one path, which strokes does.
+func (p *pen) line(seen, thick float64, points ...point) { p.strokes(seen, thick, points) }
+
+// canvas takes the parts of a figure. The number seen is the opacity of a part.
+type canvas interface {
+	strokes(seen, thick float64, lines ...[]point)
+
+	// shape fills the area inside points.
+	shape(seen float64, points ...point)
+
+	// dots draws points of one size.
+	dots(seen, r float64, points ...point)
+
+	// circle has one opacity inside and one for its line.
+	circle(fill, line, x, y, r float64)
+
+	// box is a filled rectangle with round corners.
+	box(seen, x, y, w, h, round float64)
+
+	// tiles draws squares of 9.6 with round corners around their middle points.
+	tiles(seen float64, middles []point)
+}
+
+// svg writes a figure as text.
+type svg struct{ bytes.Buffer }
+
+func (b *svg) path(points []point) {
 	for i, q := range points {
 		c := " "
 		if i == 0 {
 			c = "M"
 		}
-		fmt.Fprintf(p, "%s%.4g %.4g", c, q.x, q.y)
+		fmt.Fprintf(b, "%s%.4g %.4g", c, q.x, q.y)
 	}
 }
 
-// line draws a line through points. Several lines with one look are smaller as one path, which strokes does.
-func (p *pen) line(seen, thick float64, points ...point) { p.strokes(seen, thick, points) }
-
-func (p *pen) strokes(seen, thick float64, lines ...[]point) {
-	fmt.Fprintf(p, `<path stroke-opacity="%.2g" stroke-width="%.2g" d="`, seen, thick)
+func (b *svg) strokes(seen, thick float64, lines ...[]point) {
+	fmt.Fprintf(b, `<path stroke-opacity="%.2g" stroke-width="%.2g" d="`, seen, thick)
 	for _, l := range lines {
-		p.path(l)
+		b.path(l)
 	}
-	p.WriteString(`"/>`)
+	b.WriteString(`"/>`)
 }
 
-// shape fills the area inside points.
-func (p *pen) shape(seen float64, points ...point) {
-	fmt.Fprintf(p, `<path fill="currentColor" stroke="none" fill-opacity="%.2g" d="`, seen)
-	p.path(points)
-	p.WriteString(`z"/>`)
+func (b *svg) shape(seen float64, points ...point) {
+	fmt.Fprintf(b, `<path fill="currentColor" stroke="none" fill-opacity="%.2g" d="`, seen)
+	b.path(points)
+	b.WriteString(`z"/>`)
 }
 
-// dots draws points of one size. A line without a length and with round ends is a point.
-func (p *pen) dots(seen, r float64, points ...point) {
-	fmt.Fprintf(p, `<path stroke-opacity="%.2g" stroke-width="%.3g" d="`, seen, 2*r)
+// dots writes a line without a length for each point. With round ends, that is a point.
+func (b *svg) dots(seen, r float64, points ...point) {
+	fmt.Fprintf(b, `<path stroke-opacity="%.2g" stroke-width="%.3g" d="`, seen, 2*r)
 	for _, q := range points {
-		fmt.Fprintf(p, "M%.4g %.4gh0", q.x, q.y)
+		fmt.Fprintf(b, "M%.4g %.4gh0", q.x, q.y)
 	}
-	p.WriteString(`"/>`)
+	b.WriteString(`"/>`)
 }
 
-func (p *pen) circle(fill, line, x, y, r float64) {
-	fmt.Fprintf(p, `<circle cx="%.4g" cy="%.4g" r="%.4g" fill="currentColor" fill-opacity="%.2g" stroke-opacity="%.2g" stroke-width="2.2"/>`, x, y, r, fill, line)
+func (b *svg) circle(fill, line, x, y, r float64) {
+	fmt.Fprintf(b, `<circle cx="%.4g" cy="%.4g" r="%.4g" fill="currentColor" fill-opacity="%.2g" stroke-opacity="%.2g" stroke-width="2.2"/>`, x, y, r, fill, line)
 }
 
-func (p *pen) box(seen, x, y, w, h, round float64) {
-	fmt.Fprintf(p, `<rect x="%.4g" y="%.4g" width="%.4g" height="%.4g" rx="%.3g" fill="currentColor" fill-opacity="%.2g" stroke="none"/>`, x, y, w, h, round, seen)
+func (b *svg) box(seen, x, y, w, h, round float64) {
+	fmt.Fprintf(b, `<rect x="%.4g" y="%.4g" width="%.4g" height="%.4g" rx="%.3g" fill="currentColor" fill-opacity="%.2g" stroke="none"/>`, x, y, w, h, round, seen)
+}
+
+func (b *svg) tiles(seen float64, middles []point) {
+	fmt.Fprintf(b, `<path opacity="%.2g" fill="currentColor" stroke-width="3" d="`, seen)
+	for _, q := range middles {
+		fmt.Fprintf(b, "M%.4g %.4gh6.6v6.6h-6.6z", q.x-3.3, q.y-3.3)
+	}
+	b.WriteString(`"/>`)
 }
 
 // curve calculates n points for t from 0 to 1.
@@ -443,11 +485,11 @@ var draw = map[string]func(*pen){
 			seen     float64
 			from, to int
 		}{{.9, 0, n}, {.22, n, 100}} {
-			fmt.Fprintf(p, `<path opacity="%.2g" fill="currentColor" stroke-width="3" d="`, part.seen)
+			var squares []point
 			for i := part.from; i < part.to; i++ {
-				fmt.Fprintf(p, "M%.4g %.4gh6.6v6.6h-6.6z", 20.5+11.4*float64(i%10), 75.5+11.4*float64(i/10))
+				squares = append(squares, point{23.8 + 11.4*float64(i%10), 78.8 + 11.4*float64(i/10)})
 			}
-			p.WriteString(`"/>`)
+			p.tiles(part.seen, squares)
 		}
 	},
 	// A spiral that becomes smaller by the same part in each turn, with rays from its middle.

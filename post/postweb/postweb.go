@@ -541,6 +541,9 @@ type talk struct {
 	Form    draft
 }
 
+// Shows returns the post for the preview of a link to the page.
+func (d talk) Shows() ref.Ref { return ref.Of(ref.Post, d.Post.ID) }
+
 func (a *Web) talk(w http.ResponseWriter, r *http.Request) error {
 	x, err := number(r.PathValue("id"))
 	if err != nil {

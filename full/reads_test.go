@@ -303,6 +303,7 @@ func (s *things) fill(box *mailtest.Box, me string) {
 		"{handle}": {"@kim", "kim", "lan"}, "{who}": {"@lan"}, "{$}": {""}, "{list}": {"followers"}, "{slug}": {"on-lines"},
 		"{n}": {"1"}, "{step}": {step}, "{day}": {time.Now().UTC().Format(time.DateOnly)}, "{tag}": {"math"}, "{subject}": {"math", "algebra"},
 		"{version}": {"1"}, "{figure}": {"knot"}, "{seed}": {"1.svg"},
+		"{hash}": {"0000000000000000"}, "{format}": {"wide"}, "{thing...}": {"volume:math/L1.png"},
 		"{ref}": {"concept:math%2Fline", "concept:math"}, "{path}": {"L1"}, "{label}": {"thm:one-point"}, "{name}": {"5fcdd66e53837497.svg"},
 		"{more...}": {"line", "01-lines/02-two-lines"},
 		"{file}":    {regexp.MustCompile(`/assets/([^"]+)`).FindStringSubmatch(s.request("", "GET", "/", "").Body.String())[1]},

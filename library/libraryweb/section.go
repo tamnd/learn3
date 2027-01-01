@@ -58,6 +58,7 @@ func (b *book) chapter(c *pack.Chapter, here string) chapter {
 }
 
 type sectionData struct {
+	me      ref.Ref
 	Volume  Link
 	Chapter chapter
 	Minutes int
@@ -82,6 +83,9 @@ type sectionData struct {
 	Rights Rights
 }
 
+// Shows returns the section for the preview of a link to the page.
+func (d sectionData) Shows() ref.Ref { return d.me }
+
 func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library.Place) error {
 	text, in, err := a.s.Section(r.Context(), b.Edition, p.Section.Path, b.lang)
 	if err != nil {
@@ -103,6 +107,7 @@ func (a *Web) section(w http.ResponseWriter, r *http.Request, b *book, p library
 		}
 	}
 	d := sectionData{
+		me:     page,
 		Volume: b.volume(p.Volume), Chapter: b.chapter(p.Chapter, p.Section.Path),
 		Number: p.Section.Number, Name: b.name(p.Section.Title),
 		Text: template.HTML(text), //nolint:gosec // library makes this HTML from the tokens that a pack can have

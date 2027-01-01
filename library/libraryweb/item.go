@@ -82,6 +82,7 @@ func labels(items []library.Item) []string {
 }
 
 type itemData struct {
+	me      ref.Ref
 	Volume  Link
 	Section Link
 	Name    string
@@ -98,6 +99,9 @@ type itemData struct {
 	Errors  template.HTML // the link to report an error
 	Rights  Rights
 }
+
+// Shows returns the statement or the exercise for the preview of a link to the page.
+func (d itemData) Shows() ref.Ref { return d.me }
 
 type answer struct {
 	Kind string
@@ -125,6 +129,7 @@ func (a *Web) item(w http.ResponseWriter, r *http.Request, b *book) error {
 	}
 	none := func(string) string { return "" }
 	d := itemData{
+		me:     me,
 		Volume: b.volume(p.Volume), Section: b.section(p.Section, ""),
 		Text: b.alone(library.Block(text, label), i.Section, none), In: in, Write: a.forms(r, me), Rights: b.rights(),
 	}

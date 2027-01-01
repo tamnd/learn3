@@ -10,7 +10,7 @@ features       account  post  tag  moderate  library  note  blog  path  practice
                direct  shelf  meet
 learn3         App and the contract of a feature
 kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx
-               day  cover  ui  mail  webpush
+               day  cover  poster  ui  mail  webpush
 ```
 
 An import goes down. It never goes up, and it never goes from one feature to another feature. The test in `arch` reads the import graph and fails on a wrong import. This is why there is no `internal/` folder. The border is a rule that a test checks, and you can still import each part.
@@ -53,6 +53,8 @@ The server writes HTML, and each page works without a script. The package `ui` h
 A package says where its pages are with a `ui.Link`. The main bar has the areas of the site, as Today, Learn, Notes, People and Progress. Links with the same `Group` make one entry in the bar, and the page of each of them has all of them at the top as tabs. A link with `Top` is an icon at the top right. A link with `New` is in the menu of the button "New". A program that does not use a feature does not have its links, so the bar is always right.
 
 The package `cover` draws the front of a book as an SVG from its subject and its name, and it keeps no data. The same name always gives the same picture, and the address of the picture has all that it needs, so a browser keeps it. `ui.Cover` with the template `cover` puts the title on it, and the template function `tiles` draws one small square for each section.
+
+The package `poster` draws the picture that another network shows next to a link: the colour and the figure of the cover with the title in large words. The type of the data of a page has the method `Shows` when the page is about one thing, and the shell then writes the tags for the preview through the option `Preview` of `ui`. They are only on the pages of a visitor, because the programs of the networks read a page as visitors. The picture is also made for a visitor at each request, so a thing that is private or deleted has none. The letters come from Inter and Noto Sans Math, which are free fonts with their licences in `poster/fonts`. A title in letters that they do not have, as Arabic, is not in the picture.
 
 The variables at the start of `ui/assets/learn3.css` are the whole theme: the colours, the fonts and the widths. A page is grey, and what a person reads or uses is in white areas on it (the class `area`). A page that has no area is one white sheet. No thing has a line around it, only a thing that floats has a shadow, and green always means that a person learned something. Tests in the package `arch` check these rules, the contrast of the colours in the light and in the dark theme, and the size of the style sheets.
 

@@ -260,6 +260,9 @@ type personData struct {
 	Message string // the address of the form for a message to the person, or empty
 }
 
+// Shows returns the person for the preview of a link to the page.
+func (d personData) Shows() ref.Ref { return ref.Of(ref.User, d.ID) }
+
 // person shows the page of a person at /@kim.
 func (a *Web) person(w http.ResponseWriter, r *http.Request) error {
 	handle, ok := strings.CutPrefix(r.PathValue("handle"), "@")
