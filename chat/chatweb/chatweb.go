@@ -362,6 +362,7 @@ func (a *Web) all(w http.ResponseWriter, r *http.Request) error {
 	if d.Items, err = a.items(r, d.Place, talk.Messages, 0, false); err != nil {
 		return err
 	}
+	days(r, d.Items)
 	var last id.ID
 	books := a.shelf(r)
 	for i := range d.Items {
@@ -396,10 +397,11 @@ func (a *Web) readAll(w http.ResponseWriter, r *http.Request) error {
 // item is a message in a list.
 type item struct {
 	chat.Message
-	Joined bool   // it stands under the message before it without the name of the author
-	New    bool   // the first one that the viewer did not read
-	Under  *topic // the topic, in the list of all messages, when it is another one than before
-	Answer bool   // the viewer can answer it
+	Joined bool      // it stands under the message before it without the name of the author
+	Day    time.Time // when it came, for the first message of a day in a list that says the days
+	New    bool      // the first one that the viewer did not read
+	Under  *topic    // the topic, in the list of all messages, when it is another one than before
+	Answer bool      // the viewer can answer it
 	May    acts
 }
 
@@ -439,6 +441,18 @@ func (a *Web) items(r *http.Request, p chat.Place, list []chat.Message, first id
 		}
 	}
 	return out, nil
+}
+
+// days puts the day above the first message of each day, on the clock of the viewer. The script does it again on the clock of the browser.
+func days(r *http.Request, list []item) {
+	zone, last := viewer(r).Location(), ""
+	for i := range list {
+		m := &list[i]
+		at := m.At.In(zone)
+		if day := at.Format(time.DateOnly); day != last {
+			m.Day, m.Joined, last = at, false, day
+		}
+	}
 }
 
 func (a *Web) view(r *http.Request) doc.View {
@@ -506,6 +520,7 @@ func (a *Web) topicData(r *http.Request) (d topicData, err error) {
 	}
 	d.Older, d.Newer = talk.Older, talk.Newer
 	d.Items, err = a.items(r, d.Place, talk.Messages, first, d.Form != nil)
+	days(r, d.Items)
 	for _, m := range d.Items {
 		d.New = d.New || m.New
 	}

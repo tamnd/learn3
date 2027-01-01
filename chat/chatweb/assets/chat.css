@@ -39,7 +39,10 @@
   .msg { padding-right: 2.5rem; }
   .menu ~ .reply { display: none; }
 }
-.messages .seen { margin-top: .75rem; color: var(--accent); font-weight: 600; scroll-margin-top: 5rem; }
+.messages > :is(.day, .seen) { margin: 1.5rem .75rem .25rem; color: var(--ink-2); font-size: .8125rem; font-weight: 600; text-align: center; }
+.messages > .day:first-child { margin-top: .5rem; }
+.messages > .seen { color: var(--accent); scroll-margin-top: 5rem; }
+.messages > .day + .seen { margin-top: .25rem; }
 .under h2 { margin: 1.5rem .75rem 0; }
 .under a { color: inherit; }
 /* The end of the messages. A link to it shows the messages above it. */
@@ -51,10 +54,17 @@
 /* The form is one row, and below the messages it stays in the window. */
 .chat .paper { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 .5rem; }
 .chat .editor { flex: 1; min-width: 0; }
-.chat .paper > :is(.problem, .answering, .topic, .piece) { flex: 0 0 100%; }
-.chat .topic { min-height: 2.25rem; padding: .4rem .5rem; background: none; font-weight: 600; outline: none; }
-.chat .topic::placeholder { font-weight: 400; }
-.chat .paper:has(.topic:focus-visible) { outline: 2px solid var(--accent); }
+.chat .paper > :is(.problem, .answering, .piece, .headed[open]) { flex: 0 0 100%; }
+/* The button for a topic stands before the field. With a click it makes place for the name above the field. */
+.headed { position: relative; flex: none; }
+.headed > summary { padding: .45rem .75rem; border-radius: 999px; color: var(--ink-2); font-size: .875rem; font-weight: 600; line-height: 1.35rem; list-style: none; cursor: pointer; }
+.headed > summary:hover { background: var(--fill-2); color: var(--ink); }
+.headed > summary::-webkit-details-marker, .headed:not([open]) > summary > :last-child, .headed[open] > summary > :first-child { display: none; }
+.headed[open] > summary { position: absolute; right: 0; top: 0; padding: .55rem; line-height: 0; }
+.headed .icon { width: 1.125rem; height: 1.125rem; }
+.chat .headed input { min-height: 2.25rem; padding: .4rem 2.5rem .4rem .5rem; background: none; font-weight: 600; outline: none; }
+.chat .headed input::placeholder { font-weight: 400; }
+.chat .paper:has(.headed input:focus-visible) { outline: 2px solid var(--accent); }
 .chat .send { flex: none; margin: 0; padding: 0; }
 .chat textarea { max-height: 40vh; }
 .chat .preview { max-height: 25vh; }

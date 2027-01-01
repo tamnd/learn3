@@ -7,7 +7,7 @@ a.stop:is(:hover, :focus-visible) { background: var(--fill-2); }
 .seven .avatar { width: 1.75rem; height: 1.75rem; font-size: .75rem; }
 .area > .who > .names > h2 { margin: 0; }
 .mine, .mine > form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
-.mine > form { flex: 1; justify-content: flex-end; }
+.mine > form { flex: 1 1 18rem; justify-content: space-between; }
 .mine .hint { margin: 0; }
 .offered { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
 .offered > p { flex: 1; min-width: 14rem; margin: 0; }

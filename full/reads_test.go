@@ -44,13 +44,18 @@ type ears struct{ mux *httpx.Mux }
 func (*ears) Name() string          { return "ears" }
 func (e *ears) Routes(m *httpx.Mux) { e.mux = m }
 
-// TestReadsChangeNothing opens each GET route of the site as three people and as a visitor, and compares the database before and after. It finds the addresses by itself: it puts the ids of the things on the site in the pattern of a route until somebody gets a page. So a new route needs a line here only when nothing on the site fits.
+// maxScripts is the limit for the scripts of one page in bytes, before compression.
+const maxScripts = 60 << 10
+
+var script = regexp.MustCompile(`<script[^>]* src="([^"]+)"`)
+
+// TestReadsChangeNothing opens each GET route of the site as three people and as a visitor, and compares the database before and after. It also adds the sizes of the scripts of each page. It finds the addresses by itself: it puts the ids of the things on the site in the pattern of a route until somebody gets a page. So a new route needs a line here only when nothing on the site fits.
 func TestReadsChangeNothing(t *testing.T) {
 	box := new(mailtest.Box)
 	e := new(ears)
 	withDB(t, full.Options{NoLimits: true, URL: "https://learn.example", Mail: box, Push: new(pushtest.Box), More: []learn3.Feature{e}}, func(t *testing.T, d *db.DB, site *full.Site, _ string) {
 		install(t, site)
-		s := &things{pageTimes: enterAll(t, site), wrote: map[string][]string{}}
+		s := &things{pageTimes: enterAll(t, site), wrote: map[string][]string{}, scripts: map[string]int{}}
 		s.fill(box, path.Base(t.Name())+"@example.org")
 		hears(t, site)
 		for _, m := range regexp.MustCompile(`/moderation/cases/(\w+)`).FindAllStringSubmatch(s.request("kim", "GET", "/moderation/queue", "").Body.String(), -1) {
@@ -89,6 +94,7 @@ func TestReadsChangeNothing(t *testing.T) {
 			}
 			before = after
 		}
+		t.Logf("the page with the most scripts has %d bytes of them", s.most)
 	})
 }
 
@@ -99,6 +105,9 @@ type things struct {
 	known map[string][]string // what fits in a part of a pattern that has no id
 	asked map[string]string   // the parameters of the routes that need one
 	wrote map[string][]string // the texts that each person sent
+
+	scripts map[string]int // the size of each script in bytes, or nil when the test does not measure
+	most    int            // the scripts of the page that has the most
 }
 
 // people has the ones who open each page. The last one is a visitor.
@@ -133,7 +142,33 @@ func (s *things) open(who, page string) int {
 	if w.Code >= 500 {
 		s.t.Errorf("%s gives %d", page, w.Code)
 	}
+	if s.scripts != nil && strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") {
+		if size := s.weigh(w.Body.String()); size > maxScripts {
+			s.t.Errorf("%s has %d bytes of scripts, and the limit is %d", page, size, maxScripts)
+		}
+	}
 	return w.Code
+}
+
+// weigh adds the sizes of the scripts that a page names.
+func (s *things) weigh(page string) (sum int) {
+	seen := map[string]bool{}
+	for _, m := range script.FindAllStringSubmatch(page, -1) {
+		if seen[m[1]] {
+			continue
+		}
+		seen[m[1]] = true
+		if s.scripts[m[1]] == 0 {
+			w := s.request("", http.MethodGet, m[1], "")
+			if w.Code != http.StatusOK || w.Body.Len() == 0 {
+				s.t.Errorf("the script %s gives %d", m[1], w.Code)
+			}
+			s.scripts[m[1]] = max(w.Body.Len(), 1)
+		}
+		sum += s.scripts[m[1]]
+	}
+	s.most = max(s.most, sum)
+	return sum
 }
 
 var hole = regexp.MustCompile(`\{[^}]*\}`)

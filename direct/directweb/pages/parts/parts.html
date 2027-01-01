@@ -5,7 +5,7 @@
 {{if not $d.List}}{{if and $d.First (not $d.Asked)}}<div class="blank">{{icon "messages"}}<p>{{t "no_messages"}}</p></div>{{else}}<p class="empty">{{if $d.First}}{{t "no_requests"}}{{else}}{{t "no_more"}}{{end}}</p>{{end}}
 {{else if $d.Asked}}<p class="quiet">{{t "requests_why"}}</p>
 <ul class="rows">
-{{range $d.List}}<li id="r{{.ID}}">{{with .Face}}{{if .Handle}}<b>{{.Name}}</b> <a href="/@{{.Handle}}">@{{.Handle}}</a>{{else}}{{t "nobody"}}{{end}}{{end}}{{with .Last}} <span class="quiet">{{short .At}}</span>{{end}}
+{{range $d.List}}<li id="r{{.ID}}"><div class="row">{{template "person" .Face}}{{with .Last}} <span class="quiet">{{short .At}}</span>{{end}}</div>
 {{with .With}}<div class="quiet">{{t "with" .}}</div>{{end}}
 {{with .Last}}<p class="said">{{.Text}}</p>{{else}}<p class="quiet">{{t "unseen"}}</p>{{end}}
 <div class="actions tight"><form method="post" action="/direct/{{.ID}}/accept"><button class="main">{{t "accept"}}</button></form> <form method="post" action="/direct/{{.ID}}/refuse"><button>{{t "refuse"}}</button></form>{{if and $d.Report .Last}} <a class="button" href="/report?object=message:{{.Message}}&amp;back=/direct/requests">{{t "report"}}</a>{{end}}</div></li>

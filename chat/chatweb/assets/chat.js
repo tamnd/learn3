@@ -2,26 +2,51 @@
 
 const { lang } = document.documentElement;
 const clock = new Intl.DateTimeFormat(lang, { timeStyle: "short" });
-const dated = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
+const recent = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
 const exact = new Intl.DateTimeFormat(lang, { dateStyle: "long", timeStyle: "short" });
 const together = 5 * 60_000; // the server has the same number
 
-// A message says at which hour it came, on the clock of the reader. A message without its own head stands under one with the day.
+// A message says at which hour it came, on the clock of the reader.
 const dress = (row) => {
   const time = row.querySelector(".head time");
   if (!time) return;
   const at = new Date(time.dateTime);
-  const near = row.classList.contains("joined") || at.toDateString() === new Date().toDateString();
-  time.textContent = (near ? clock : dated).format(at);
+  time.textContent = clock.format(at);
   time.title = exact.format(at);
 };
 // Some messages of one author that come soon one after the other have one head.
 const join = (row) => {
   const { by, at, of } = row.dataset, before = row.previousElementSibling?.dataset;
-  row.classList.toggle("joined", Boolean(by) && before?.by === by && before.of === of && at - before.at < together && !row.querySelector(".replied"));
+  row.classList.toggle("joined", Boolean(by) && before?.by === by && before.of === of && at - before.at < together && new Date(+at).toDateString() === new Date(+before.at).toDateString() && !row.querySelector(".replied"));
   dress(row);
 };
 for (const row of document.querySelectorAll(".msg")) dress(row);
+
+// The line above the first message of a day says "Today", "Yesterday", or the day.
+const called = (at) => {
+  const now = new Date(), past = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5);
+  const year = at.getFullYear() === now.getFullYear() ? undefined : "numeric";
+  const name = past === 0 || past === 1 ? recent.format(-past, "day") : new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long", year }).format(at);
+  return name[0].toLocaleUpperCase(lang) + name.slice(1);
+};
+const days = () => {
+  const old = new Map([...document.querySelectorAll(".messages > .day")].map((line) => [line.textContent, line]));
+  let before;
+  for (const row of document.querySelectorAll(".messages > .msg")) {
+    const name = called(new Date(+row.dataset.at));
+    if (name === before) continue;
+    before = name;
+    const line = old.get(name) ?? document.createElement("li"), { previousElementSibling: mark } = row;
+    if (!old.delete(name)) {
+      line.className = "day";
+      line.textContent = name;
+    }
+    const next = mark?.matches(".seen") ? mark : row;
+    if (next.previousElementSibling !== line) next.before(line);
+  }
+  for (const line of old.values()) line.remove();
+};
+days();
 
 // The menu of a message near the end of the window opens above its button.
 document.querySelector(".messages")?.addEventListener("toggle", ({ target }) => {
@@ -34,6 +59,13 @@ document.querySelector(".messages")?.addEventListener("toggle", ({ target }) => 
 // Enter sends the message on a device with a keyboard. In an open formula or an open block of code it makes a new line.
 const form = document.querySelector("form.chat");
 const field = form?.elements.text;
+const named = form?.querySelector(".headed");
+// The button for a topic opens the field for its name. When it closes, the message has no topic.
+named?.addEventListener("toggle", () => {
+  const { name } = form.elements;
+  if (!named.open) name.value = "";
+  else if (!name.value) name.focus();
+});
 const inside = (text) => [/^\s*```/gm, /^\s*:::/gm, /\$\$/g].some((mark) => (text.match(mark)?.length ?? 0) % 2);
 if (form && matchMedia("(hover: hover) and (pointer: fine)").matches) {
   form.addEventListener("keydown", (e) => {
@@ -48,28 +80,37 @@ if (form && matchMedia("(hover: hover) and (pointer: fine)").matches) {
   });
 }
 
-// The list of the topics of a channel. The page asks for it again after each new message.
-const topics = document.querySelector("#topics[data-from]");
-if (topics) {
+// Work that runs once at a time. A call during the work makes it run once more. Without a network the page stays as it is, and the stream says when it is back.
+const serial = (work) => {
   let busy = false, again = false;
-  const look = async () => {
+  const run = async () => {
     again = busy;
     if (busy) return;
     busy = true;
-    try {
-      const answer = await fetch(topics.dataset.from);
-      if (answer.ok && !answer.redirected) {
-        const html = await answer.text(); // the server made it, as it makes the list of a page
-        const here = topics.contains(document.activeElement) && document.activeElement.getAttribute("href");
-        topics.innerHTML = html;
-        if (here) topics.querySelector(`a[href="${CSS.escape(here)}"]`)?.focus();
-      }
-    } catch {
-      // Without a network the old list stays.
-    }
+    await work().catch(() => {});
     busy = false;
-    if (again) look();
+    if (again) run();
   };
+  return run;
+};
+// The server made the HTML, as it makes the messages of a page.
+const rows = (html) => {
+  const made = document.createElement("template");
+  made.innerHTML = html;
+  return made.content.querySelectorAll(".msg");
+};
+
+// The list of the topics of a channel. The page asks for it again after each new message.
+const topics = document.querySelector("#topics[data-from]");
+if (topics) {
+  const look = serial(async () => {
+    const answer = await fetch(topics.dataset.from);
+    if (!answer.ok || answer.redirected) return;
+    const html = await answer.text(); // the server made it, as it makes the list of a page
+    const here = topics.contains(document.activeElement) && document.activeElement.getAttribute("href");
+    topics.innerHTML = html;
+    if (here) topics.querySelector(`a[href="${CSS.escape(here)}"]`)?.focus();
+  });
   document.addEventListener("live", ({ detail: { kind, data } }) => {
     if (kind === "ready" || kind === "chat.read" || ((kind === "chat" || kind === "chat.change") && data.channel === topics.dataset.channel)) look();
   });
@@ -169,10 +210,8 @@ if (list) {
 
   // Two messages that come at the same moment can arrive in the other order, so each one finds its place by its id.
   const add = (html) => {
-    const made = document.createElement("template");
-    made.innerHTML = html; // the server made it, as it makes the messages of a page
     let news = false;
-    for (const row of [...made.content.querySelectorAll(".msg")]) {
+    for (const row of rows(html)) {
       if (document.getElementById(row.id)) continue;
       let before = list.lastElementChild;
       while (before && !(before.id < row.id && before.matches(".msg"))) before = before.previousElementSibling;
@@ -183,51 +222,40 @@ if (list) {
       if (row.nextElementSibling?.matches(".msg")) join(row.nextElementSibling);
       news = true;
     }
-    if (news) document.querySelector("main > .empty")?.remove();
+    if (news) {
+      days();
+      document.querySelector("main > .empty")?.remove();
+    }
     return news;
   };
 
-  let busy = false, again = false;
-  const look = async () => {
-    again = busy;
-    if (busy || !ended) return;
-    busy = true;
-    try {
-      for (let round = 0, more = true; more; round++) {
-        if (round === 5) {
-          // The reader was away for a long time. The link then loads the page again.
-          ended = false;
-          jump.hidden = false;
-          break;
-        }
-        const stay = atEnd();
-        const ask = new URLSearchParams({ after: list.querySelector(".msg:last-child")?.id.slice(1) ?? "" });
-        if (form) ask.set("answer", "1");
-        if (stay) ask.set("seen", "1");
-        const answer = await fetch(`/topics/${topic}/since?${ask}`);
-        if (!answer.ok || answer.redirected) break;
-        const news = add(await answer.text());
-        if (news && stay) toEnd();
-        else if (news) jump.hidden = false;
-        more = answer.headers.has("X-More");
-      }
-    } catch {
-      // Without a network the page stays as it is. The stream says when it is back.
-    }
-    busy = false;
-    if (again) look();
+  const ask = (what) => {
+    if (form) what.answer = "1";
+    return fetch(`/topics/${topic}/since?${new URLSearchParams(what)}`);
   };
+  const look = serial(async () => {
+    for (let round = 0, more = ended; more; round++) {
+      if (round === 5) {
+        // The reader was away for a long time. The link then loads the page again.
+        ended = jump.hidden = false;
+        return;
+      }
+      const stay = atEnd(), after = list.querySelector(".msg:last-child")?.id.slice(1) ?? "";
+      const answer = await ask(stay ? { after, seen: "1" } : { after });
+      if (!answer.ok || answer.redirected) return;
+      const news = add(await answer.text());
+      if (news && stay) toEnd();
+      else if (news) jump.hidden = false;
+      more = answer.headers.has("X-More");
+    }
+  });
 
   // A message that changed comes again, or goes away when it is not there any more. The ones that answer it show its beginning, so they come again too.
   const renew = async (id) => {
     for (const old of document.querySelectorAll(`#m${id}, .msg[data-reply="${id}"]`)) {
-      const ask = new URLSearchParams({ only: old.id.slice(1) });
-      if (form) ask.set("answer", "1");
-      const answer = await fetch(`/topics/${topic}/since?${ask}`);
+      const answer = await ask({ only: old.id.slice(1) });
       if (!answer.ok || answer.redirected || !old.isConnected) continue;
-      const made = document.createElement("template");
-      made.innerHTML = await answer.text();
-      const row = made.content.querySelector(".msg"), after = old.nextElementSibling;
+      const [row] = rows(await answer.text()), after = old.nextElementSibling;
       if (row) {
         old.replaceWith(row);
         join(row);
@@ -235,6 +263,7 @@ if (list) {
         old.remove();
       }
       if (after?.matches(".msg")) join(after);
+      days();
     }
   };
 
@@ -244,9 +273,9 @@ if (list) {
     return [all.slice(0, log), all.slice(log + 1, all.findIndex((x) => x.matches(".bottom")))];
   };
   const reload = async () => {
-    const ask = new URLSearchParams(location.search);
-    ask.delete("done");
-    const answer = await fetch(`/topics/${topic}?${ask}`, { headers: { "X-Part": "1" } });
+    const query = new URLSearchParams(location.search);
+    query.delete("done");
+    const answer = await fetch(`/topics/${topic}?${query}`, { headers: { "X-Part": "1" } });
     const page = new DOMParser().parseFromString(await answer.text(), "text/html");
     const fresh = page.querySelector(".messages[data-topic]");
     if (!fresh) {
@@ -262,6 +291,7 @@ if (list) {
     log.after(...down);
     list.replaceChildren(...fresh.childNodes);
     for (const row of list.querySelectorAll(".msg")) dress(row);
+    days();
     bottom.id = page.querySelector(".bottom").id;
     document.title = page.title;
     ended = "end" in fresh.dataset;

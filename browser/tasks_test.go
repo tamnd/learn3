@@ -5,6 +5,7 @@ import (
 	"path"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
@@ -309,6 +310,31 @@ func TestChat(t *testing.T) {
 	kim.sees("Yes, since Monday.").fill("Write a message", "Then we talk tomorrow.").touch("Send")
 	lan.sees("Then we talk tomorrow.").check()
 	kim.check()
+	day := func() {
+		t.Helper()
+		if name := run[string](kim, `[...document.querySelectorAll(".messages .day")].map(x => x.textContent).join()`); name != "Today" {
+			t.Errorf("the messages stand under the days %q", name)
+		}
+	}
+	day()
+
+	// In a channel the name of a topic has a button, and the field for it opens above the text.
+	kim.open("/groups/new").fill("Name", "Topology").press("Make the group").follow("Talk").check()
+	talk := kim.address()
+	kim.touch("Topic").fill("Name of the topic", "Week 1").check()
+	kim.fill("Write a message", "Who did number 3?").press("Send").sees("Week 1", "Who did number 3?").check()
+	day()
+	kim.open(talk).touch("Topic").fill("Name of the topic", "Week 2").touch("Without a topic")
+	// The browser tells the script a moment later that the field is closed.
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		name := run[string](kim, `document.querySelector("form.chat").elements.name.value`)
+		if name == "" {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("the closed field keeps the name %q", name)
+		}
+	}
 }
 
 // A person writes a post with the keyboard only.
