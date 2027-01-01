@@ -1,0 +1,35 @@
+{{define "title"}}{{t "networks_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<h1>{{t "networks_title"}}</h1>
+{{template "problem" .}}
+{{if eq .Done "added"}}<p class="done" role="status">{{t "added"}}</p>{{else if eq .Done "removed"}}<p class="done" role="status">{{t "removed"}}</p>{{else if eq .Done "no"}}<p class="done" role="status">{{t "not_allowed"}}</p>{{end}}
+<p>{{t "networks_why"}}</p>
+<p class="quiet">{{t "networks_what"}}</p>
+{{with $d.Accounts}}<ul class="area rows">{{range .}}
+<li class="row"><div><b>{{.Network.Title}}</b> <a href="{{.URL}}" rel="noopener">{{.Name}}</a>{{if .Problem}}<p>{{t "key_refused" .Network.Title}}</p>{{else}}<p class="quiet">{{t "since" (date .Made)}}</p>{{end}}</div>
+<form method="post" action="/settings/networks/{{.Network}}/delete"><button aria-label="{{t "remove_key" .Network.Title}}">{{t "remove"}}</button></form></li>{{end}}
+</ul>{{end}}
+{{if not $d.Bluesky}}<section class="area"><h2>Bluesky</h2>
+<form class="stack" method="post" action="/settings/networks/bluesky">
+<label for="name">{{t "bluesky_name"}}</label>
+<input id="name" name="name" value="{{$d.Name}}" placeholder="kim.bsky.social" autocapitalize="none" autocomplete="off" spellcheck="false" required maxlength="200" {{wrong . "name"}}>
+<label for="password">{{t "app_password"}}</label>
+<input id="password" name="password" type="password" placeholder="abcd-efgh-ijkl-mnop" autocomplete="off" required maxlength="40" aria-describedby="password_hint" {{wrong . "password"}}>
+<p class="hint" id="password_hint">{{t "app_password_hint"}} <a href="https://bsky.app/settings/app-passwords" rel="noopener">{{t "app_password_make"}}</a></p>
+<details{{if and (eq $d.At "bluesky") $d.Server}} open{{end}}><summary>{{t "other_server"}}</summary>
+<label for="bluesky_server">{{t "server"}}</label>
+<input id="bluesky_server" name="server"{{if eq $d.At "bluesky"}} value="{{$d.Server}}"{{end}} placeholder="bsky.social" autocapitalize="none" spellcheck="false" maxlength="200" {{if eq $d.At "bluesky"}}{{wrong . "server"}}{{end}}></details>
+<p class="actions"><button class="main">{{t "connect" "Bluesky"}}</button></p>
+</form></section>{{end}}
+{{if not $d.Mastodon}}<section class="area"><h2>Mastodon</h2>
+<form class="stack" method="post" action="/settings/networks/mastodon">
+<label for="server">{{t "your_server"}}</label>
+<input id="server" name="server"{{if ne $d.At "bluesky"}} value="{{$d.Server}}"{{end}} placeholder="example.social" autocapitalize="none" spellcheck="false" required maxlength="200" aria-describedby="server_hint" {{if eq $d.At "mastodon"}}{{wrong . "server"}}{{end}}>
+<p class="hint" id="server_hint">{{t "your_server_hint"}}</p>
+<p class="actions"><button class="main">{{t "connect" "Mastodon"}}</button></p>
+</form></section>{{end}}
+{{with $d.Sent}}<section class="area"><h2>{{t "sent_title"}}</h2><ul class="rows">{{range .}}
+<li class="row"><div>{{if .Card.URL}}<a href="{{.Card.URL}}">{{.Card.Heading}}</a>{{else}}{{t "sent_gone"}}{{end}}
+<p class="quiet facts"><span>{{.Network.Title}}</span> <span>{{ago .Made}}</span> <span>{{if .URL}}<a href="{{.URL}}" rel="noopener">{{t "see_there"}}</a>{{else if eq .Problem "key"}}{{t "failed_key"}}{{else if eq .Problem "refused"}}{{t "failed_refused"}}{{else if .Problem}}{{t "failed_down"}}{{else}}{{t "waits"}}{{end}}</span></p></div></li>{{end}}
+</ul></section>{{end}}
+{{end}}

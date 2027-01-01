@@ -30,8 +30,19 @@ The people who run the server can read all data. Messages are not encrypted from
 | --- | --- | --- |
 | Push messages | The known push services | `webpush/client.go` |
 | The proof of a link | The pages on other sites that a person shows on their page here | `account/place.go` |
+| A post that also goes to another network | Bluesky, or the server of Mastodon or Bluesky that the person names | `crosspost/send.go` |
 
 All these requests use the client of the package `outside`. It opens only `https` addresses, and it looks at the IP address when it connects, after the name server answered, so a name that leads to a private address does not work. A redirect to another host is not followed. An address with a port, a password or an IP number is refused in the form. The server reads at most 2 MB of a page and waits at most 10 seconds.
+
+The address of a push service comes from the browser of a person, so `webpush/client.go` accepts only known services. A webhook only receives messages. learn3 does not call other sites for a link in a text.
+
+## Keys for accounts on other networks
+
+A person can connect an account on Bluesky or Mastodon, so that a post goes there too. For Bluesky they give an app password, and a password that does not have the form of one is refused. On Mastodon they allow it on their own server, with OAuth and PKCE, and learn3 asks only for the right to read the name of the account and to write posts.
+
+The database has each key encrypted with AES-256-GCM. The key for this is in the file `secret.key` in the data folder, and not in the database or in a backup, so a stolen backup does not open these accounts. An encrypted key belongs to one person, one network and one server, and it does not work in another row. No page shows a key again. To remove the account deletes the key and the posts that wait, and on Mastodon the key also ends there.
+
+Only what a visitor can read goes out. The server reads the post as a visitor at the time when it sends it, and it leaves hidden parts out, as the solution of an exercise.
 
 ## Requests
 
@@ -56,10 +67,6 @@ A text is Markdown. The package `doc` makes the HTML and lets no HTML of the per
 A picture is decoded and written again as a new file, after a check of its size. A file from a person or from a pack goes out with a policy of its own that has `sandbox`, and the browser must not guess its type.
 
 There are more fuzz tests for the notes that a person imports, for references, for packs, for formulas, for search words, for pictures and for the rights in a group. `grep -rn "^func Fuzz"` finds all of them.
-
-## Requests of the server
-
-The address of a push service comes from the browser of a person. `webpush/client.go` accepts only known services, does not connect to a private address, and does not follow a redirect. A webhook only receives messages, and learn3 does not call other sites for a link in a text.
 
 ## When a person leaves
 

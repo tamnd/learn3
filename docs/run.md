@@ -87,6 +87,8 @@ A proxy can also keep an answer and give it to other people. An answer for one p
 
 A person can show up to four pages on other sites in their profile. With `url`, the server opens these pages and looks for a link back, and then the link has a tick. It opens a page some minutes after a person added it, and each 7 days after that. The requests go only to public addresses with `https`, and [Security](security.md#requests-from-the-server) has the details. A server without a way to the internet works too, and then no link has a tick.
 
+With `url`, a person can also connect an account on Bluesky or Mastodon and send a new post there too. The server encrypts the keys of these accounts with a key of its own. It makes this key at the first start, in the file `secret.key` in the data folder, and only the user of the server can read it. The file is not in the backups. Keep a copy of it at another place than the backups, and put it into the new data folder after a restore or a move. Two servers with one database need the same file. Without the right file everything else works, and the people connect these accounts again. To switch this off, leave the feature `crosspost` out.
+
 ## Passkeys
 
 With a passkey a person signs in with a finger, a face or the PIN of a device, and without a password. Set `url` to the address of the site, and each person can add passkeys in the settings, on the page for the sign-in.
@@ -163,6 +165,7 @@ learn3 serve
 | `chat` | Messages in the channels of a group and in conversations | `group` or `direct` |
 | `direct` | [Conversations](messages.md) between two or more people, and requests | `chat` |
 | `share` | The sheet for sharing: a picture, a text, and links to the groups and friends of a person and to other networks. Also [cards with a link](study.md#a-card-with-a-link) about the learning of a person | `account` |
+| `crosspost` | [A new post goes to Bluesky and Mastodon too](study.md#post-there-too), when the person wants it. It needs the setting `url` | `post` |
 | `search` | One box for the books, the notes and all other texts | One of `library`, `note`, `post`, `blog` and `discuss` |
 | `notify` | [Notifications](notifications.md) on the page, by mail and as push notifications | `account` |
 | `moderate` | Reports and the work of the moderators | `account` |
@@ -245,6 +248,8 @@ Do this one time before you need it. `learn3 backup --verify` does the same chec
 `learn3 restore` also copies `erased.txt`, when the file is next to the backup, into the new data folder. Use the newest `erased.txt` that you have, because the old one does not have the people who left later. A person who asked to delete the account after the backup, and whose 14 days are not over, must ask again.
 
 With Postgres, a backup has the settings and the pictures, but not the database. Use `pg_dump` for the database, and start it before the backup of the pictures. After `pg_restore`, the server deletes the people in `erased.txt` again when it starts, as with SQLite.
+
+The file `secret.key` is not in a backup, see [Requests to other sites](#requests-to-other-sites).
 
 ## Content
 

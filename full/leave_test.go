@@ -58,7 +58,7 @@ func TestEraseOwner(t *testing.T) { erase(t, "kim", "lan", "minh") }
 // erase deletes people, one after the other, and looks for each of them in all columns of all tables. A new table needs a line in fill or more, so that this test says something about it.
 func erase(t *testing.T, order ...string) {
 	box := new(mailtest.Box)
-	withDB(t, full.Options{NoLimits: true, URL: "https://learn.example", Mail: box, Push: new(pushtest.Box)}, func(t *testing.T, d *db.DB, site *full.Site, _ string) {
+	withDB(t, new(networks).connected(full.Options{NoLimits: true, Mail: box, Push: new(pushtest.Box)}), func(t *testing.T, d *db.DB, site *full.Site, _ string) {
 		install(t, site)
 		s := &things{pageTimes: enterAll(t, site), wrote: map[string][]string{}}
 		host := strings.ToLower(path.Base(t.Name())) + ".example"
@@ -145,6 +145,9 @@ func (s *things) more(box *mailtest.Box, host string) {
 		thread := s.do(who, "POST /threads", fields{"title": "A question of " + who, "text": "The first question of " + who, "about": line, "lang": "en"})
 		s.do(who, "PATCH /threads/"+id(thread), fields{"title": "A question of " + who, "text": "The next question of " + who, "version": thread["version"]})
 		s.do(who, "POST /tags/following", fields{"ref": "tag:knots"})
+		s.form(who, "/settings/networks/bluesky", "name", who+".bsky.social", "password", appPassword)
+		s.form(who, "/settings/networks/mastodon", "server", "example.social")
+		s.form(who, "/posts", "text", "For Bluesky too, says "+who, "also", "bluesky")
 		s.do(who, "PUT /review/settings", fields{"minutes": 7, "zone": "Asia/Tokyo"})
 		s.do(who, "POST /review/cards", fields{"sources": []string{line}})
 		card := s.do(who, "GET /review", nil)["items"].([]any)[0].(fields)

@@ -31,6 +31,8 @@ import (
 	"github.com/tamnd/learn3/chat"
 	"github.com/tamnd/learn3/chat/chatapi"
 	"github.com/tamnd/learn3/chat/chatweb"
+	"github.com/tamnd/learn3/crosspost"
+	"github.com/tamnd/learn3/crosspost/crosspostweb"
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/direct"
 	"github.com/tamnd/learn3/direct/directapi"
@@ -73,6 +75,7 @@ import (
 	"github.com/tamnd/learn3/post"
 	"github.com/tamnd/learn3/post/postapi"
 	"github.com/tamnd/learn3/post/postweb"
+	"github.com/tamnd/learn3/poster"
 	"github.com/tamnd/learn3/practice"
 	"github.com/tamnd/learn3/practice/practiceapi"
 	"github.com/tamnd/learn3/practice/practiceweb"
@@ -132,6 +135,9 @@ type Options struct {
 	// Outside asks other sites. Without it the server makes no request to a site that a person names. With it and URL, the server looks if a page that a person names as theirs links back, and then the link has a tick.
 	Outside *outside.Client
 
+	// Key has 32 bytes that encrypt the keys of the accounts that people have on other networks. Keep it out of the database and out of its backups. With it, Outside and URL, a new post can also go to Bluesky and Mastodon.
+	Key []byte
+
 	// Files keeps the pictures. Without it, posts and people have no pictures.
 	Files blob.Store
 
@@ -167,9 +173,10 @@ type Options struct {
 type Site struct {
 	App       *learn3.App
 	Accounts  *account.Service
-	Library   *library.Service // nil when the site has no library
-	Questions *discuss.Service // nil when the site has no questions
-	Search    *search.Service  // nil when the site has no search
+	Library   *library.Service   // nil when the site has no library
+	Questions *discuss.Service   // nil when the site has no questions
+	Search    *search.Service    // nil when the site has no search
+	Crosspost *crosspost.Service // nil in a site without this feature. It is off without Options.Key, URL or Outside
 }
 
 //go:embed pages words assets
@@ -177,11 +184,11 @@ var files embed.FS
 
 // Parts returns the names of all features for Options.Features.
 func Parts() []string {
-	return []string{"account", "post", "react", "list", "tag", "library", "want", "practice", "progress", "rhythm", "review", "path", "note", "blog", "discuss", "group", "meet", "room", "shelf", "direct", "chat", "share", "search", "notify", "moderate"}
+	return []string{"account", "post", "react", "list", "tag", "library", "want", "practice", "progress", "rhythm", "review", "path", "note", "blog", "discuss", "group", "meet", "room", "shelf", "direct", "chat", "share", "crosspost", "search", "notify", "moderate"}
 }
 
 // needs has the features that can do nothing alone. Each of them needs one of the others in its list. All features need the account.
-var needs = map[string][]string{"chat": {"group", "direct"}, "direct": {"chat"}, "shelf": {"group"}, "room": {"group"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "want": {"library"}, "practice": {"library"}, "progress": {"library"}, "rhythm": {"progress"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
+var needs = map[string][]string{"chat": {"group", "direct"}, "direct": {"chat"}, "shelf": {"group"}, "room": {"group"}, "react": {"post", "blog", "discuss"}, "tag": {"post", "blog", "discuss"}, "list": {"post"}, "crosspost": {"post"}, "want": {"library"}, "practice": {"library"}, "progress": {"library"}, "rhythm": {"progress"}, "review": {"library", "note"}, "path": {"library"}, "search": {"library", "note", "post", "blog", "discuss"}}
 
 // CheckParts looks for mistakes in the names of features, and says which name to add. An empty list has none.
 func CheckParts(names []string) error {
@@ -701,7 +708,8 @@ func New(opt Options) (*Site, error) {
 	}
 	var groupWeb *groupweb.Web
 	var shareWeb *shareweb.Web
-	var joining string // the page where a visitor makes an account, when everybody can
+	var networksPage string // with the accounts of a person on other networks
+	var joining string      // the page where a visitor makes an account, when everybody can
 	if accounts.Mode() == account.Open {
 		joining = "/signup"
 	}
@@ -804,8 +812,34 @@ func New(opt Options) (*Site, error) {
 	var postsAbout func(r *http.Request, thing ref.Ref) (template.HTML, error)
 	var postWeb *postweb.Web
 	var wantWeb *wantweb.Web // the posts have its small buttons
+	var sender *crosspost.Service
 	if has("post") {
-		o := postweb.Options{React: reactor, Starts: starts, Begin: begin, Opened: opened, Near: nearby, Report: report}
+		var elsewhere postweb.Elsewhere
+		if has("crosspost") && !opt.Single {
+			// The feature is there also without an address, because "learn3 migrate" does not know the address.
+			out := outward{posts, sharing, poster.NewShop()}
+			sender, err = crosspost.New(opt.DB, crosspost.Options{Key: opt.Key, Site: sharing.site, URL: opt.URL, Back: crosspostweb.Back, Client: opt.Outside, Text: out.text, IDs: ids, Pace: speed})
+			if err != nil {
+				return nil, err
+			}
+			features = append(features, sender)
+		}
+		if sender != nil && sender.On() {
+			crossWeb, err := crosspostweb.New(sender, shell, crosspostweb.Options{Cards: cards, Mastodon: accounts.Mastodon})
+			if err != nil {
+				return nil, err
+			}
+			elsewhere = postweb.Elsewhere{Choices: crossWeb.Choices, Send: func(r *http.Request, post id.ID, chosen []string) error {
+				err := crossWeb.Send(r, post, chosen)
+				if err != nil {
+					opt.Log.ErrorContext(r.Context(), "full: a post does not go to other networks", "post", post, "err", err)
+				}
+				return err
+			}}
+			networksPage = crosspostweb.Page
+			features = append(features, crossWeb)
+		}
+		o := postweb.Options{Elsewhere: elsewhere, React: reactor, Starts: starts, Begin: begin, Opened: opened, Near: nearby, Report: report}
 		if has("group") {
 			o.Aside = groupweb.AboutChannel
 		}
@@ -960,6 +994,7 @@ func New(opt Options) (*Site, error) {
 	if shown != nil {
 		accountOptions.Links = shareweb.LinksPage
 	}
+	accountOptions.Networks = networksPage
 	if letters != nil {
 		accountOptions.Message = "/direct/new?to="
 	}
@@ -1309,7 +1344,7 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Site{app, accounts, content, questions, finder}, nil
+	return &Site{app, accounts, content, questions, finder, sender}, nil
 }
 
 // tab is a list of the texts of a person, or of the texts with a tag.

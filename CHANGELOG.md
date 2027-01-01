@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 ### Added
 
 - Your page shows up to four of your pages on other sites. A link has a tick when the other page links back with `rel="me"`, as profiles on Mastodon and GitHub do. With your name on Mastodon, a link to a public text of yours shows this name there. The package `outside`, the options `Outside` of `full` and `Page` of `account`, the fields `links` and `mastodon` of `PATCH /api/v1/account`, `account.Place`, `account.Service.Prove`, `Mastodon` and `Here`, and `ui.Preview.Creator` are new. Run `learn3 migrate` after the update.
+- A new post can also go to your account on Bluesky and Mastodon. You connect the account once in the settings, and each post has a switch that is off at first. The text goes out without the parts that are hidden here. The package `crosspost` and its page `crosspost/crosspostweb`, `outside.Client.Ask`, the options `Key` of `full`, `Elsewhere` of `postweb` and `Networks` of `accountweb`, and the field `Crosspost` of `full.Site` are new. The server makes the file `secret.key` in its data folder at the next start. It is not in the backups, so keep a copy of it. If your settings have a list of features, add `crosspost`.
 
 ## 0.9.0 (2027-01-01)
 

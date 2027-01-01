@@ -507,7 +507,7 @@ func TestDoctor(t *testing.T) {
 	has(t, look("--insecure", "--listen", "0.0.0.0:1"), "passwords go over the network", "problem  server")
 	has(t, look(), "because the setting url is empty")
 	has(t, look("--url", "http://learn.example"), "is not HTTPS with a name")
-	has(t, look("--url", "https://learn.example"), "they belong to https://learn.example")
+	has(t, look("--url", "https://learn.example"), "they belong to https://learn.example", "ok       database") // learn3 migrate does not know the address, and it made all tables
 	has(t, look("--backups", ""), "there is no folder for backups")
 	has(t, look(), "because the setting smtp is empty")
 	has(t, look("--url", "https://learn.example", "--smtp", "smtp://post:covert@127.0.0.1:1"), "problem  mail", "the mail server 127.0.0.1:1")

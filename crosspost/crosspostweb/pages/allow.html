@@ -1,0 +1,7 @@
+{{define "title"}}{{t "allow_title" .Data.Server}}{{end}}
+{{define "main"}}
+<h1>{{t "allow_title" .Data.Server}}</h1>
+<div class="area"><p>{{t "allow_what" .Data.Site .Data.Server}}</p>
+<p class="quiet">{{t "allow_end"}}</p>
+<p class="actions"><a class="button main" href="{{.Data.Address}}">{{t "allow_go" .Data.Server}}</a> <a href="/settings/networks">{{t "allow_not"}}</a></p></div>
+{{end}}

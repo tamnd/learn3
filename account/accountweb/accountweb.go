@@ -48,6 +48,9 @@ type Options struct {
 	// Links is the page with the links that the person shared, as "/share/links". Without it, the settings do not lead there.
 	Links string
 
+	// Networks is the page with the accounts of the person on other networks, as "/settings/networks". Without it, the settings do not lead there.
+	Networks string
+
 	// Lists says that the site has the page /people/{handle}/lists, as listweb does.
 	Lists bool
 
@@ -347,6 +350,7 @@ type profileData struct {
 	Person                  access.Person
 	Pictures                bool   // the site takes pictures
 	Links                   string // the page with the shared links, or empty
+	Networks                string // the page with the accounts on other networks, or empty
 	Places                  []account.Place
 	Mastodon                string
 	Here                    string // what a page on another site links to for its proof, or empty
@@ -366,7 +370,7 @@ func (d profileData) Host() string {
 
 func (a *Web) profileData(r *http.Request) (profileData, error) {
 	p, err := a.s.ProfileOf(r.Context(), me(r), me(r))
-	return profileData{p.Handle, p.Name, p.Bio, access.From(r.Context()).Zone, p.Approves, p.Person, a.s.Pictures(), a.opt.Links, p.Links, p.Mastodon, a.s.Here(p.Handle)}, err
+	return profileData{p.Handle, p.Name, p.Bio, access.From(r.Context()).Zone, p.Approves, p.Person, a.s.Pictures(), a.opt.Links, a.opt.Networks, p.Links, p.Mastodon, a.s.Here(p.Handle)}, err
 }
 
 func (a *Web) profilePage(w http.ResponseWriter, r *http.Request) error {

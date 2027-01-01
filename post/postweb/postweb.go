@@ -63,8 +63,17 @@ type Options struct {
 	// Meet shows people whom the viewer can follow, when nobody but the viewer wrote something in Following. It is empty when there are none.
 	Meet func(r *http.Request) (template.HTML, error)
 
+	// Elsewhere sends new posts to the accounts of the viewer on other networks, as crosspostweb does.
+	Elsewhere Elsewhere
+
 	// Report says that the site has the page /report, as moderateweb does.
 	Report bool
+}
+
+// Elsewhere has both functions or none. Choices returns the switches for the form of a new post, as HTML with fields of the name "also". Send gets the values of the switches that are on. It is called after the post is there, so it must write its errors to the log. The person then reads that the post went nowhere else.
+type Elsewhere struct {
+	Choices func(r *http.Request, chosen []string) (template.HTML, error)
+	Send    func(r *http.Request, post id.ID, chosen []string) error
 }
 
 // Others gives the things of other features for the timelines, the newest first. Next is the time of the last one when there are more of them, and zero at the end.
@@ -371,8 +380,13 @@ func merge(posts []item, next id.ID, more []Thing, last id.ID) ([]item, id.ID) {
 	return posts, next
 }
 
-// offer adds the sections of today to the form on the first page.
+// offer adds the sections of today and the other networks to the form on the first page.
 func (a *Web) offer(r *http.Request, d *feed) (err error) {
+	if !d.Before {
+		if err := a.switches(r, &d.Form); err != nil {
+			return err
+		}
+	}
 	if a.opt.Today != nil && !d.Before && viewer(r).SignedIn() {
 		d.Form.Daily = true
 		d.Today, err = a.opt.Today(r.Context(), viewer(r))
@@ -606,7 +620,9 @@ type draft struct {
 	Facts    *post.Facts // of a finished chapter
 	Daily    bool        // the form asks what the person understood today
 	Preview  string
-	In       *place // the channel for a new post, or nil
+	In       *place   // the channel for a new post, or nil
+	Also     []string // the other networks that the person chose
+	Switches template.HTML
 
 	Attach   bool // posts can have pictures here
 	Pictures []attached
@@ -618,6 +634,14 @@ type draft struct {
 	Edit    *item // the post that the form changes
 	Version int
 	Changed bool // somebody, perhaps the same person in another window, changed the post before
+}
+
+// switches puts the switches for other networks into the form of a new post. An answer and a post in a channel stay here.
+func (a *Web) switches(r *http.Request, d *draft) (err error) {
+	if d.Edit == nil && d.Reply == nil && d.In == nil && a.opt.Elsewhere.Choices != nil {
+		d.Switches, err = a.opt.Elsewhere.Choices(r, d.Also)
+	}
+	return err
 }
 
 // blank is a form with no text.
@@ -687,8 +711,9 @@ func (a *Web) draft(r *http.Request, f url.Values) (d draft, err error) {
 	}
 	d.Text = strings.ReplaceAll(f.Get("text"), "\r\n", "\n") // a browser sends each new line as two characters
 	d.Audience = post.Audience(f.Get("audience"))
+	d.Also = f["also"]
 	d.ask(f)
-	return d, nil
+	return d, a.switches(r, &d)
 }
 
 func (a *Web) newPage(w http.ResponseWriter, r *http.Request) error {
@@ -740,6 +765,10 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 	if d.In != nil {
 		n.Channel = d.In.ID
 	}
+	also := d.Switches != "" && len(d.Also) > 0
+	if also && d.Audience == post.Followers {
+		return a.web.Fail(w, r, "write", write{d}, errs.Field("also", "only a post to everybody can go to other networks"))
+	}
 	for _, p := range d.Pictures {
 		n.Pictures = append(n.Pictures, post.Attach{ID: p.ID, Alt: p.Alt})
 	}
@@ -751,6 +780,11 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 		return to(w, r, address(p.ID)+"?done=reply#p"+p.ID.String())
 	case d.In != nil:
 		return to(w, r, d.In.URL()+"?done=post")
+	}
+	if also {
+		if err := a.opt.Elsewhere.Send(r, p.ID, d.Also); err != nil {
+			return to(w, r, "/feed?done=alone") // the post is there, so this is not an error of the form
+		}
 	}
 	return to(w, r, "/feed?done=post")
 }

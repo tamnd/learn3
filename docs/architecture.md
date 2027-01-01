@@ -7,7 +7,7 @@ cmd/learn3     the binary
 full           all features joined
 features       account  post  tag  moderate  library  note  blog  path  practice
                want  progress  rhythm  review  discuss  search  notify  group  chat
-               direct  shelf  meet  share  room
+               direct  shelf  meet  share  room  crosspost
 learn3         App and the contract of a feature
 kernel         id  ref  errs  access  db  event  job  pace  once  live  blob  doc  archive  httpx
                day  cover  poster  ui  mail  outside  webpush
@@ -59,6 +59,8 @@ The package `poster` draws the picture that another network shows next to a link
 A page whose data has the method `Shows` also has the button for the sheet for sharing, when the option `Share` of `ui` has its address. The sheet is the page `/share?of=post:03n659arw0000` of `share/shareweb`, and its script opens it above the page. The package `share` has the other networks as plain data: a name and an address with `{text}` and `{url}`. So a new network is one line there and one drawing in `share/shareweb/assets/networks.svg`. The drawings of the networks come from Simple Icons, which are free under CC0.
 
 A card about the learning of one person is different, because its words come from private things. `share.Service` keeps the card as a copy in the table `share_link`, with the hash of the secret that is in the address `/s/...`. The form sends only which card the person wants and what it must show. `shareweb.Cards.Learned` makes the words each time from the study of this person, so nobody can make a card about a chapter that they did not read. The name and the face come from the account when somebody opens the card. A report about a card gives the moderators its text and its id, and not the secret.
+
+`crosspost` sends posts to Bluesky and Mastodon. The form of a new post writes only a line into the table `crosspost_post`, and a job sends the lines each minute, so a slow server does not hold up the person. The package knows nothing about posts: `full` gives it a function that reads a thing as a visitor and returns its text and its picture. The id of the line is the key of the post on Bluesky and the `Idempotency-Key` on Mastodon, so a second try after a lost answer does not make a second post.
 
 The variables at the start of `ui/assets/learn3.css` are the whole theme: the colours, the fonts and the widths. A page is grey, and what a person reads or uses is in white areas on it (the class `area`). A page that has no area is one white sheet. No thing has a line around it, only a thing that floats has a shadow, and green always means that a person learned something. Tests in the package `arch` check these rules, the contrast of the colours in the light and in the dark theme, and the size of the style sheets.
 

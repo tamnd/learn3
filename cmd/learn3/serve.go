@@ -82,8 +82,15 @@ func open(ctx context.Context, s settings, log *slog.Logger) (_ *site, err error
 		out.push = webpush.NewQueue(webpush.New(s.url), log)
 		pushes = out.push
 	}
+	var key []byte
+	if s.url != "" && !s.single {
+		if key, err = secretKey(s.in(keyFile)); err != nil {
+			out.Close()
+			return nil, err
+		}
+	}
 	out.Site, err = full.New(full.Options{
-		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url, Mail: letters, Push: pushes, Outside: &outside.Client{Agent: "learn3 (+" + cmp.Or(s.url, "https://github.com/tamnd/learn3") + ")"},
+		DB: d, Files: files, Log: log, Version: versionText(), Name: s.name, URL: s.url, Mail: letters, Push: pushes, Key: key, Outside: &outside.Client{Agent: "learn3 (+" + cmp.Or(s.url, "https://github.com/tamnd/learn3") + ")"},
 		SignUp: account.SignUpMode(s.signUp), Insecure: s.insecure, Proxies: s.nets, Features: s.parts, Networks: parts(s.networks), Single: s.single, NoLimits: noLimits,
 		More: []learn3.Feature{nightly{s, files, log}},
 	})

@@ -104,7 +104,7 @@
 {{if $d.Added}}<p class="hint" role="status">{{t "describe_now"}}</p>{{end}}
 {{if $d.Card}}{{template "about" $d.Above}}{{end}}
 {{with $d.Quoted}}{{template "quoted" .}}{{end}}
-<div class="send">
+{{$d.Switches}}<div class="send">
 <span class="choices">{{if $d.Attach}}<label class="attach" title="{{t "add_pictures"}}" data-max="{{$d.Most}}" data-full="{{t "too_many_pictures" $d.Most}}" data-failed="{{t "upload_failed"}}">{{icon "picture"}}<input type="file" name="files" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="{{t "add_pictures"}}"></label>{{end}}
 {{if $d.MayAsk}}<button class="tool" name="do" value="poll" aria-label="{{t "add_poll"}}" title="{{t "add_poll"}}"{{if $d.Asks}} hidden{{end}}>{{icon "poll"}}</button>{{end}}
 {{if $d.Edit}}<span class="quiet">{{t "edit_hint"}}</span>
@@ -120,4 +120,4 @@
 
 {{define "join"}}<p class="quiet"><a href="{{.Above.URL}}">{{t "join_first" .Above.Title}}</a></p>{{end}}
 
-{{define "said"}}{{if eq .Done "post"}}<p class="hide" role="status">{{t "done_post"}}</p>{{else if eq .Done "reply"}}<p class="hide" role="status">{{t "done_reply"}}</p>{{else if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "delete"}}<p class="done" role="status">{{t "done_delete"}}</p>{{end}}{{end}}
+{{define "said"}}{{if eq .Done "post"}}<p class="hide" role="status">{{t "done_post"}}</p>{{else if eq .Done "alone"}}<p class="done" role="status">{{t "done_alone"}}</p>{{else if eq .Done "reply"}}<p class="hide" role="status">{{t "done_reply"}}</p>{{else if eq .Done "edit"}}<p class="hide" role="status">{{t "done_edit"}}</p>{{else if eq .Done "delete"}}<p class="done" role="status">{{t "done_delete"}}</p>{{end}}{{end}}
