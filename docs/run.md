@@ -157,7 +157,7 @@ learn3 serve
 | `meet` | Meetings beside the plan of a group, and the calendar files | `group` and `path` |
 | `chat` | Messages in the channels of a group and in conversations | `group` or `direct` |
 | `direct` | [Conversations](messages.md) between two or more people, and requests | `chat` |
-| `share` | The sheet for sharing: a picture, a text, and links to the groups and friends of a person and to other networks | `account` |
+| `share` | The sheet for sharing: a picture, a text, and links to the groups and friends of a person and to other networks. Also [cards with a link](study.md#a-card-with-a-link) about the learning of a person | `account` |
 | `search` | One box for the books, the notes and all other texts | One of `library`, `note`, `post`, `blog` and `discuss` |
 | `notify` | [Notifications](notifications.md) on the page, by mail and as push notifications | `account` |
 | `moderate` | Reports and the work of the moderators | `account` |

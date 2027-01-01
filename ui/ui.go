@@ -765,7 +765,9 @@ func (web *Web) show(w http.ResponseWriter, r *http.Request, status int, page st
 	if a := u.assets["share.js"]; a != nil && u.opt.Share != "" {
 		v.Sheet = a.url
 	}
-	if d, ok := data.(Shower); ok && status == http.StatusOK && !d.Shows().IsZero() {
+	if d, ok := data.(Sharer); ok && status == http.StatusOK {
+		v.Share, v.Preview = d.Sharing()
+	} else if d, ok := data.(Shower); ok && status == http.StatusOK && !d.Shows().IsZero() {
 		v.Share = u.Share(d.Shows())
 		// The programs of the networks read a page as visitors.
 		if u.opt.Preview != nil && !v.Viewer.SignedIn() {
@@ -821,6 +823,11 @@ type Part interface {
 
 // Shower is the data of a page about one thing. A link to the page then has a preview on other networks. The zero reference stands for nothing.
 type Shower interface{ Shows() ref.Ref }
+
+// Sharer is the data of a page that has a sheet for sharing and a preview of its own. Both can be empty.
+type Sharer interface {
+	Sharing() (sheet string, p *Preview)
+}
 
 // here says whether a page belongs to an entry of the main bar.
 func here(path, link string) bool {

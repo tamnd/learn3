@@ -35,4 +35,5 @@
 <p class="hint">{{t "approves_hint"}}</p>{{end}}
 <p class="actions"><button class="main">{{t "save"}}</button></p>
 </form>
+{{with .Data.Links}}<p class="quiet">{{t "shared_links"}} <a href="{{.}}">{{t "see_links"}}</a></p>{{end}}
 {{end}}

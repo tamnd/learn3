@@ -135,8 +135,8 @@ The page People has the posts of the people whom you follow. The field at the to
 
 Two kinds of posts tell what you learned:
 
-- **Understood.** One sentence about a section, at most 500 characters. The button for a section on the page People begins such a post, and so does the button to share at your sentence at the end of the section. The post begins with the sentence that you wrote there, and you can change it.
-- **Finished.** A chapter or a book that you read to the end. The end of its last section has the button "Tell your followers". The post shows one square for each section, and says how many sections you read, how many exercises you tried, how many concepts are in it, and in how many days you did it. These numbers stay as they were on that day.
+- **Understood.** One sentence about a section, at most 500 characters. The button for a section on the page People begins such a post, and so does the button "New post" on the card of your sentence, see [a card with a link](#a-card-with-a-link). The post begins with the sentence that you wrote there, and you can change it.
+- **Finished.** A chapter or a book that you read to the end. The end of its last section has the button "Share it", and "New post" on the card begins such a post. The post shows one square for each section, and says how many sections you read, how many exercises you tried, how many concepts are in it, and in how many days you did it. These numbers stay as they were on that day.
 
 learn3 never sends such a post by itself. It does not show wrong answers, or which concepts you know.
 
@@ -149,6 +149,21 @@ If nobody whom you follow wrote something, the tab "Following" shows at most fiv
 The heart below a post says "Well done". It is one touch, and the smile next to it has the other reactions. The number says how many people did it.
 
 Your page, with the address `/@` and your name, has what you understood, your books, posts, articles and public paths. Each of them has a tab, which is there only when it has something. The books are there only for the people whom you choose on the page "My shelf". When you read the same book as another person and may see their books, their page says how far each of you is.
+
+### A card with a link
+
+A card shows one piece of your learning to people who do not have an account here. There are four kinds:
+
+| Card | Where it begins |
+|---|---|
+| What you understood in a section | "Share" at your sentence at the end of the section |
+| A chapter that you finished | "Share it" at the end of its last section |
+| A book that you finished | "Share that you read it" on the page of the book |
+| Your week, with one of your sentences if you want | "Share this week" on the page Progress |
+
+First you see the card, and nobody else sees it. You can take your name or the numbers away. The button "Make the link" then gives the address, and the same sheet as for other pages has your groups, your friends and the other networks. Everybody with the link sees the card and nothing else about your learning. A search engine does not list it.
+
+The words on a card are a copy, so a later change of your sentence does not change them. The page "Your links" in the settings has all your cards, and "Turn off" ends a link at once. The site stores no address of a link, so copy it before you close the sheet. You can have 200 links.
 
 ## Near your study
 

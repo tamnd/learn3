@@ -41,6 +41,9 @@ type Options struct {
 	// Post and Article are the addresses of the forms for a new post and a new article, as "/posts/new". Then a note has buttons that begin one with its text: the form gets the id of the note in "from".
 	Post, Article string
 
+	// Share returns the address where a person shares what they understood in a section. Without it, the button leads to the form for a post.
+	Share func(section ref.Ref) string
+
 	// Opened says which exercises the viewer finished. A hidden text with the solution of such an exercise is open.
 	Opened func(ctx context.Context, exercises []ref.Ref) (map[ref.Ref]bool, error)
 

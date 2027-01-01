@@ -27,15 +27,22 @@ const home = "/progress#days"
 type Web struct {
 	s   *rhythm.Service
 	web *ui.Web
+	opt Options
+}
+
+// Options has what the program can give.
+type Options struct {
+	// Share is the address where a person shares their last seven days. Without it, there is no link.
+	Share string
 }
 
 // New reads the files of the part.
-func New(s *rhythm.Service, u *ui.UI) (*Web, error) {
+func New(s *rhythm.Service, u *ui.UI, opt Options) (*Web, error) {
 	web, err := u.Web("rhythm", files)
 	if err != nil {
 		return nil, err
 	}
-	return &Web{s, web}, nil
+	return &Web{s, web, opt}, nil
 }
 
 // Name returns "rhythm.web".
@@ -55,7 +62,8 @@ type part struct {
 	Goals   []int
 	Begins  time.Time // the Monday of this week, for a new pause
 	Longest int
-	Worked  int // the days with work in the squares
+	Worked  int    // the days with work in the squares
+	Share   string // the address to share the last seven days, or empty
 }
 
 // month is a name above the squares.
@@ -73,6 +81,9 @@ func (a *Web) Part(r *http.Request) (template.HTML, error) {
 	d := part{State: s, Worked: len(s.Days), Longest: rhythm.MostPause, Begins: s.Today.Monday().Time()}
 	for n := rhythm.LeastGoal; n <= rhythm.MostGoal; n++ {
 		d.Goals = append(d.Goals, n)
+	}
+	if n := len(s.Days); n > 0 && slices.Max(s.Days) > s.Today-7 {
+		d.Share = a.opt.Share
 	}
 	weeks := 0
 	for week := s.Today.Monday() - 7*(rhythm.Weeks-1); week <= s.Today; week += 7 {

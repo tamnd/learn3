@@ -1,6 +1,7 @@
 package poster
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"slices"
@@ -23,7 +24,7 @@ func (c Card) URL(f Format, thing ref.Ref) string {
 
 // Routes adds the pictures to a program. Each picture is for a visitor, whoever asks for it. So a thing that is deleted or private has none, also at an address that somebody kept.
 func Routes(m *httpx.Mux, cards Source) {
-	s := &shop{busy: make(chan struct{}, 2), kept: map[string][]byte{}}
+	s := NewShop()
 	m.Page("GET /posters/{hash}/{format}/{thing...}", func(w http.ResponseWriter, r *http.Request) error {
 		name, ok := strings.CutSuffix(r.PathValue("thing"), ".png")
 		f := Format(r.PathValue("format"))
@@ -40,7 +41,7 @@ func Routes(m *httpx.Mux, cards Source) {
 			return errs.ErrNotFound
 		}
 		hash := c.Hash()
-		b, err := s.picture(r, c, f, hash)
+		b, err := s.PNG(ctx, c, f)
 		if err != nil {
 			return err
 		}
@@ -58,8 +59,8 @@ func Routes(m *httpx.Mux, cards Source) {
 	}, httpx.Open())
 }
 
-// shop draws the pictures, two at a time at most, and keeps the last ones. A link that many people see at the same moment is drawn once or twice.
-type shop struct {
+// Shop draws the pictures, two at a time at most, and keeps the last ones. A link that many people see at the same moment is drawn once or twice.
+type Shop struct {
 	busy chan struct{}
 
 	mu    sync.Mutex
@@ -67,25 +68,29 @@ type shop struct {
 	order []string // the names of the kept pictures, the oldest first
 }
 
+// NewShop returns a shop without pictures.
+func NewShop() *Shop { return &Shop{busy: make(chan struct{}, 2), kept: map[string][]byte{}} }
+
 // most is the number of pictures that the program keeps. They need about 6 MB.
 const most = 64
 
-func (s *shop) find(name string) []byte {
+func (s *Shop) find(name string) []byte {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.kept[name]
 }
 
-func (s *shop) picture(r *http.Request, c Card, f Format, hash string) ([]byte, error) {
-	name := hash + string(f)
+// PNG returns the picture of a card.
+func (s *Shop) PNG(ctx context.Context, c Card, f Format) ([]byte, error) {
+	name := c.Hash() + string(f)
 	if b := s.find(name); b != nil {
 		return b, nil
 	}
 	select {
 	case s.busy <- struct{}{}:
 		defer func() { <-s.busy }()
-	case <-r.Context().Done():
-		return nil, r.Context().Err()
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 	if b := s.find(name); b != nil { // another request drew it in the meantime
 		return b, nil

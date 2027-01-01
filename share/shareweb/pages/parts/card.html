@@ -1,0 +1,25 @@
+{{define "card_above"}}{{if eq .Kind "week"}}{{t "card_week" (day .Learned.To)}}{{else if eq .Kind "book"}}{{t "card_book"}}{{else}}{{.Learned.Book}}{{end}}{{end}}
+
+{{define "card_title"}}{{if .Learned.Sentence}}{{.Learned.Sentence}}{{else if ne .Kind "week"}}{{.Learned.Name}}{{else if .Numbers}}{{t "card_days" .Learned.Days}}{{else}}{{t "card_week_title"}}{{end}}{{end}}
+
+{{define "card_under"}}{{if eq .Kind "sentence"}}{{.Learned.Number}} {{.Learned.Name}}{{else if eq .Kind "week"}}{{if and .With .Numbers}}{{t "card_days" .Learned.Days}}{{end}}{{else if .Learned.Number}}{{t "card_chapter" .Learned.Number (day .Learned.To)}}{{else}}{{t "card_finished" (day .Learned.To)}}{{end}}{{end}}
+
+{{define "card_facts"}}{{if .Numbers}}{{with .Learned}}{{if .Sections}}{{t "card_sections" .Sections}}{{end}}{{if .Concepts}}{{if .Sections}} · {{end}}{{t "card_concepts" .Concepts}}{{end}}{{if .Exercises}}{{if or .Sections .Concepts}} · {{end}}{{t "card_exercises" .Exercises}}{{end}}{{end}}{{end}}{{end}}
+
+{{define "card_says"}}{{if eq .Kind "sentence"}}{{.Learned.Sentence}}{{else if eq .Kind "chapter"}}{{if .Learned.Number}}{{t "say_chapter" .Learned.Number .Learned.Name .Learned.Book}}{{else}}{{t "say_part" .Learned.Name .Learned.Book}}{{end}}{{else if eq .Kind "book"}}{{t "say_book" .Learned.Name}}{{else if .Learned.Sentence}}{{.Learned.Sentence}}{{else if .Numbers}}{{t "say_week" .Learned.Days}}{{else}}{{t "card_week_title"}}{{end}}{{end}}
+
+{{define "draft_sheet"}}<link rel="stylesheet" href="{{asset "share.css"}}">
+<section class="area sharing">
+<div class="row title"><h1 id="sharing">{{t "draft_title"}}</h1><form method="dialog" hidden><button class="round" aria-label="{{t "close"}}">{{icon "close"}}</button></form></div>
+<img class="shot" src="{{.Picture}}" alt="{{t "picture_of" .Card.Title}}" width="{{.Width}}" height="{{.Height}}">
+<nav class="tabs small" aria-label="{{t "shape"}}"><ul>{{range .Formats}}<li>{{template "shape_link" .}}</li>{{end}}</ul></nav>
+<form class="choose" method="post" action="/share/card"><input type="hidden" name="set" value="1"><input type="hidden" name="kind" value="{{.Kind}}">{{if not .About.IsZero}}<input type="hidden" name="about" value="{{.About}}">{{end}}<input type="hidden" name="as" value="{{.As}}">
+<p class="switches"><label class="check"><input type="checkbox" name="name" value="1"{{if .Card.Named}} checked{{end}}> {{t "my_name"}}</label>
+<label class="check"><input type="checkbox" name="numbers" value="1"{{if .Numbers}} checked{{end}}> {{t "my_numbers"}}</label></p>
+{{with .Choices}}<label class="with">{{t "my_sentence"}} <select name="with"><option value="0">{{t "no_sentence"}}</option>{{range .}}<option value="{{.Number}}"{{if .On}} selected{{end}}>{{.Text}}</option>{{end}}</select></label>{{end}}
+<noscript><p><button formmethod="get">{{t "show_card"}}</button></p></noscript>
+<p class="actions"><button class="main">{{icon "link"}}{{t "make_link"}}</button>{{with .Learned.Post}}<a class="button" href="{{.}}">{{icon "feed"}}{{t "near_post"}}</a>{{end}}</p></form>
+<p class="quiet facts">{{t "who_draft"}} <a href="/share/links">{{t "links_title"}}</a></p>
+</section>{{end}}
+
+{{define "shape_link"}}<a href="{{.URL}}"{{if .Here}} aria-current="page"{{end}}>{{if eq .Name "wide"}}{{t "shape_wide"}}{{else if eq .Name "square"}}{{t "shape_square"}}{{else}}{{t "shape_tall"}}{{end}}</a>{{end}}

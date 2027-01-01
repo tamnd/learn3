@@ -73,6 +73,9 @@ type Options struct {
 	// Follow returns the button to follow a concept, as HTML for its page. It is empty for a visitor. Without it, nobody can follow a concept there.
 	Follow func(r *http.Request, concept ref.Ref) (template.HTML, error)
 
+	// Tell returns the address where a viewer who read all of a book shares that. Without it, there is no button.
+	Tell func(book ref.Ref) string
+
 	// Articles returns a section with the articles that explain a concept as HTML, empty when there are none. Without it, the page of a concept has no articles.
 	Articles func(r *http.Request, concept ref.Ref) (template.HTML, error)
 

@@ -21,6 +21,59 @@ who_all = "Ai có liên kết cũng mở được trang này, kể cả khi khô
 who_some = "Trang này không công khai. Chỉ người đọc được nó ở đây mới mở được liên kết."
 near_post = "Bài mới"
 near_message = "Tin nhắn mới"
+draft_title = "Chia sẻ điều bạn đã học"
+my_name = "Tên của tôi"
+my_numbers = "Các con số"
+my_sentence = "Câu trên tấm thẻ"
+no_sentence = "Không có"
+show_card = "Xem tấm thẻ"
+make_link = "Tạo liên kết"
+who_draft = "Chưa ai khác thấy tấm thẻ này cho đến khi bạn tạo liên kết."
+who_card = "Ai có liên kết cũng thấy tấm thẻ này, và không thấy gì khác về việc học của bạn."
+links_title = "Liên kết của bạn"
+links_hint = "Mỗi liên kết mở một tấm thẻ. Trang này không giữ bản sao của địa chỉ, nên bạn chỉ thấy nó một lần. Liên kết đã tắt thì không dùng lại được."
+link_off = "Liên kết đã tắt."
+link_closed = "Người điều hành đã đóng liên kết này."
+no_links = "Bạn chưa có liên kết nào."
+turn_off = "Tắt"
+no_name = "Một người đã chia sẻ"
+more_of = "Thêm"
+report_card = "Báo cáo"
+read_section = "Đọc mục này"
+read_chapter = "Đọc chương này"
+read_whole = "Đọc sách này"
+follow_person = "Theo dõi {0}"
+join_title = "Học trên {0}"
+join_text = "Đọc sách, viết điều bạn hiểu, và trò chuyện với những người cùng học."
+join = "Tạo tài khoản"
+card_week = "Tuần đến {0}"
+card_week_title = "Một tuần học"
+card_book = "Cả cuốn sách"
+card_chapter = "Chương {0}, học xong ngày {1}"
+card_finished = "Học xong ngày {0}"
+say_chapter = "Tôi đã học xong chương {0}, {1}, trong sách {2}."
+say_part = "Tôi đã học xong {0} trong sách {1}."
+say_book = "Tôi đã học xong cuốn sách {0}."
 
 [errors]
 "this page does not exist" = "trang này không tồn tại"
+"this link does not work any more. Ask the person who gave it to you for a new one" = "liên kết này không còn dùng được. Hãy xin người đã gửi cho bạn một liên kết mới"
+"a card needs some words, and at most %d characters" = "tấm thẻ cần có chữ, và nhiều nhất %d ký tự"
+"there is no such card" = "không có loại thẻ này"
+"you have %d links. Delete one of them first" = "bạn có %d liên kết. Hãy xoá bớt một liên kết trước"
+"this link does not exist" = "liên kết này không tồn tại"
+
+[card_days]
+other = "{0} ngày học"
+
+[card_sections]
+other = "{0} mục"
+
+[card_concepts]
+other = "{0} khái niệm"
+
+[card_exercises]
+other = "{0} bài tập"
+
+[say_week]
+other = "Tuần này tôi đã học {0} ngày."

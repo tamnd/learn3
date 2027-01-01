@@ -1,0 +1,11 @@
+{{define "head"}}<link rel="stylesheet" href="{{asset "share.css"}}">{{end}}
+{{define "title"}}{{t "links_title"}}{{end}}
+{{define "main"}}
+<h1>{{t "links_title"}}</h1>
+{{if eq .Done "off"}}<p class="done" role="status">{{t "link_off"}}</p>{{end}}
+<p class="quiet">{{t "links_hint"}}</p>
+{{with .Data}}<ul class="area rows">{{range .}}
+<li class="row"><div><b>{{.Card.Title}}</b><p class="quiet facts">{{with .Card.Under}}<span>{{.}}</span> {{end}}<span>{{date .Made}}</span>{{if .Closed}} <span>{{t "link_closed"}}</span>{{end}}</p></div>
+<form method="post" action="/share/links/{{.ID}}/delete"><button>{{t "turn_off"}}</button></form></li>{{end}}
+</ul>{{else}}<p class="area">{{t "no_links"}}</p>{{end}}
+{{end}}

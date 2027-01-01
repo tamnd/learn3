@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/tamnd/learn3/access"
@@ -36,16 +37,24 @@ type reached struct {
 	cards     ref.Lookup
 }
 
-// finished gives the numbers of a chapter or a book that a person read to its end, and nil when they did not. A section stands for its chapter.
-func (x reached) finished(ctx context.Context, v access.Viewer, thing ref.Ref) (*post.Facts, error) {
+// extent is a chapter or a book.
+type extent struct {
+	edition *library.Edition
+	steps   []progress.Section // the numbered sections
+	pages   []string           // the names of all pages
+}
+
+// extent returns the chapter of a section, or a book.
+func (x reached) extent(ctx context.Context, thing ref.Ref) (out extent, err error) {
 	none := errs.New(errs.NotFound, "this page does not exist")
 	if thing.Kind != ref.Section && thing.Kind != ref.Volume {
-		return nil, none
+		return out, none
 	}
 	f, e, err := present(ctx, x.content, thing, none)
 	if err != nil {
-		return nil, err
+		return out, err
 	}
+	out.edition = e
 	var chapters []*pack.Chapter
 	if thing.Kind == ref.Volume {
 		book := e.Volume(f.Name)
@@ -55,33 +64,52 @@ func (x reached) finished(ctx context.Context, v access.Viewer, thing ref.Ref) (
 	} else if p, ok := e.Section(f.Name); ok {
 		chapters = append(chapters, p.Chapter)
 	}
-	var steps []progress.Section
-	var sections, concepts []ref.Ref
-	var pages []string
 	for _, c := range chapters {
 		for i := range c.Sections {
-			pages = append(pages, c.Sections[i].Path)
+			out.pages = append(out.pages, c.Sections[i].Path)
 		}
 		for _, s := range library.Steps(c) {
 			one := progress.Section{Ref: of(ref.Section, e.Info.Subject, s.Path)}
 			for _, name := range e.Defines(s.Path) {
 				one.Concepts = append(one.Concepts, of(ref.Concept, e.Info.Subject, name))
 			}
-			steps, sections, concepts = append(steps, one), append(sections, one.Ref), append(concepts, one.Concepts...)
+			out.steps = append(out.steps, one)
 		}
+	}
+	return out, nil
+}
+
+// tiles says how far a person is with the sections of a chapter or a book.
+func (x reached) tiles(ctx context.Context, v access.Viewer, steps []progress.Section) (string, error) {
+	found, err := x.known.Tiles(ctx, v, steps...)
+	var out strings.Builder
+	for _, s := range steps {
+		out.WriteByte(byte('0' + found[s.Ref]))
+	}
+	return out.String(), err
+}
+
+// finished gives the numbers of a chapter or a book that a person read to its end, and the day of the last section. The numbers are nil when they did not. A section stands for its chapter.
+func (x reached) finished(ctx context.Context, v access.Viewer, thing ref.Ref) (out *post.Facts, last time.Time, err error) {
+	in, err := x.extent(ctx, thing)
+	if err != nil {
+		return nil, last, err
+	}
+	steps := in.steps
+	var sections, concepts []ref.Ref
+	for _, s := range steps {
+		sections, concepts = append(sections, s.Ref), append(concepts, s.Concepts...)
 	}
 	read, err := x.known.WhenRead(ctx, v, sections...)
 	if err != nil || len(steps) == 0 || len(read) < len(steps) {
-		return nil, err
+		return nil, last, err
 	}
-	out := &post.Facts{Sections: len(steps), Concepts: len(concepts)}
-	tiles, err := x.known.Tiles(ctx, v, steps...)
-	if err != nil {
-		return nil, err
+	out = &post.Facts{Sections: len(steps), Concepts: len(concepts)}
+	if out.Tiles, err = x.tiles(ctx, v, steps); err != nil {
+		return nil, last, err
 	}
-	var first, last time.Time
+	var first time.Time
 	for _, s := range steps {
-		out.Tiles += string(rune('0' + tiles[s.Ref]))
 		at := read[s.Ref]
 		if first.IsZero() || at.Before(first) {
 			first = at
@@ -93,19 +121,19 @@ func (x reached) finished(ctx context.Context, v access.Viewer, thing ref.Ref) (
 	zone := v.Location()
 	out.Days = 1 + int(day.Of(last.In(zone))-day.Of(first.In(zone)))
 	if x.exercises == nil {
-		return out, nil
+		return out, last, nil
 	}
-	labels, err := x.content.Exercises(ctx, e, mostExercises, pages...)
+	labels, err := x.content.Exercises(ctx, in.edition, mostExercises, in.pages...)
 	if err != nil {
-		return nil, err
+		return nil, last, err
 	}
 	all := make([]ref.Ref, len(labels))
 	for i, l := range labels {
-		all[i] = of(ref.Exercise, e.Info.Subject, l)
+		all[i] = of(ref.Exercise, in.edition.Info.Subject, l)
 	}
 	states, err := x.exercises.States(ctx, v, all...)
 	out.Exercises = len(states)
-	return out, err
+	return out, last, err
 }
 
 // opening returns the first page of the chapter of a section. It stands for the chapter.

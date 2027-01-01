@@ -28,10 +28,7 @@ func TestSectionEnd(t *testing.T) {
 		}
 		kim.Press("Save", "text", "The determinant says it.").Is(200).Sees("The determinant says it.", "you wrote:").Misses("Two lines meet when the determinant")
 		kim.Press("Save", "text", strings.Repeat("a", 501)).Is(422).Sees("Write at most 500 characters about what you understood, and this has 501")
-		kim.Open(second).Click("Share").Is(200)
-		if got := kim.Value("text"); got != "The determinant says it." {
-			t.Errorf("the post begins with %q", got)
-		}
+		kim.Open(second).Click("Share").Is(200).Sees("Share what you learned")
 
 		// The concepts of the section.
 		kim.Open(second).PressIn("determinant", "Not yet").Is(200).Sees("Can you explain these?", "Not yet")

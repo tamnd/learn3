@@ -312,7 +312,9 @@ func TestTell(t *testing.T) {
 	kim, lan := s.enter(t, "kim", "Kim", account.Owner), s.enter(t, "lan", "Lan", account.Member)
 	kim.open("/math/L1/01-lines/01-equations").touch("Mark as read").sees("What did you understand?")
 	kim.open("/feed").sees("You read today:").check().follow("1.1").check().fill("What did you understand", "A line is an equation.").press("Post").sees("A line is an equation.")
-	kim.open("/math/L1/01-lines/02-two-lines").touch("Mark as read").sees("Chapter 1 is finished").follow("Tell your followers").sees("Chapter 1, Lines").check().press("Post")
+	kim.open("/math/L1/01-lines/02-two-lines").touch("Mark as read").sees("Chapter 1 is finished")
+	kim.do(chromedp.Click(kim.find("link", "Share it")))
+	kim.sees("Nobody else sees this card").follow("New post").sees("Chapter 1, Lines").check().press("Post")
 	lan.open("/feed/all").sees("A line is an equation.", "finished a chapter").check().touch("Well done")
 	kim.open("/feed").check()
 
@@ -400,4 +402,26 @@ func TestShare(t *testing.T) {
 
 	visitor := s.visitor(t)
 	visitor.open("/share?of=section:math/L1/01-lines/02-two-lines").sees("Share", "QR code").check()
+}
+
+// A person makes a card above the page, without their name, and somebody without an account opens the link.
+func TestCard(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	kim := s.enter(t, "kim", "Kim", account.Owner)
+	kim.open("/math/L1/01-lines/01-equations").touch("Mark as read").fill("What did you understand?", "A line is an equation.").touch("Save").sees("A line is an equation.")
+	kim.do(chromedp.Click(kim.find("link", "Share")))
+	kim.sees("Nobody else sees this card").check()
+	kim.do(chromedp.Click(kim.find("field", "My name")))
+	kim.do(chromedp.WaitVisible(chromedp.CSS(`.share-sheet .shot:not([src*="name=1"])`)))
+	if got := run[string](kim, `document.activeElement.name`); got != "name" {
+		t.Errorf("after a choice the cursor is in %q", got)
+	}
+	kim.touch("Make the link").sees("Everybody with the link sees this card", "Other networks").check()
+	link := run[string](kim, `new URL(document.querySelector(".share-sheet [data-url]").dataset.url).pathname`)
+
+	visitor := s.visitor(t)
+	visitor.open(link).sees("Somebody shared this", "A line is an equation.", "Read this section").check()
+	visitor.open(link + "/share").sees("Other networks").check()
+	kim.open("/share/links").sees("A line is an equation.").check().press("Turn off").sees("The link is off.", "You have no links.")
 }

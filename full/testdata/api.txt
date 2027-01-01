@@ -123,6 +123,9 @@ DELETE /review/cards/{id} token study:write
 DELETE /rhythm/pauses/{day} gives 200 rhythm_State
 DELETE /rhythm/pauses/{day} takes path day: string
 DELETE /rhythm/pauses/{day} token study:write
+DELETE /share/links/{id} gives 204 nothing
+DELETE /share/links/{id} takes path id: string
+DELETE /share/links/{id} token study:write
 DELETE /shelved/{id} gives 204 nothing
 DELETE /shelved/{id} takes path id: string
 DELETE /shelved/{id} token shelf:write
@@ -420,6 +423,8 @@ GET /series token articles:read
 GET /series/{id} gives 200 blog_Series
 GET /series/{id} takes path id: string
 GET /series/{id} token articles:read
+GET /share/links gives 200 List_shareapi_link
+GET /share/links token study:read
 GET /shared/{secret} gives 200 note_Shared
 GET /shared/{secret} no token
 GET /shared/{secret} takes path secret: string
@@ -568,6 +573,8 @@ List_review_Card.items: list of review_Card, always
 List_review_Card.next: string
 List_reviewapi_card.items: list of reviewapi_card, always
 List_reviewapi_card.next: string
+List_shareapi_link.items: list of shareapi_link, always
+List_shareapi_link.next: string
 List_shelf_Entry.items: list of shelf_Entry, always
 List_shelf_Entry.next: string
 List_shelf_Shelf.items: list of shelf_Shelf, always
@@ -1905,6 +1912,16 @@ search_Hit.url: string, always
 search_Part.in: string, always
 search_Part.items: list of search_Hit, always
 search_Part.more: boolean
+shareapi_link.about: string
+shareapi_link.above: string
+shareapi_link.closed: boolean
+shareapi_link.facts: string
+shareapi_link.id: string, always
+shareapi_link.kind: string, always
+shareapi_link.made: date-time, always
+shareapi_link.named: boolean, always
+shareapi_link.title: string, always
+shareapi_link.under: string
 shelf_Entry.at: date-time, always
 shelf_Entry.by: access_Person, always
 shelf_Entry.id: string, always
