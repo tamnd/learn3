@@ -19,6 +19,6 @@
 <p class="actions"><button>{{t "key_sign_in"}}</button></p>
 </form>{{end}}
 {{if .Data.Mail}}<p><a href="/signin/mail">{{t "mail_link"}}</a></p>{{end}}
-<p>{{t "no_account"}} <a href="/signup">{{t "sign_up"}}</a></p>
+<p>{{t "no_account"}} <a href="/signup{{if ne .Data.Next .Data.Home}}?next={{.Data.Next}}{{end}}">{{t "sign_up"}}</a></p>
 </div>
 {{end}}

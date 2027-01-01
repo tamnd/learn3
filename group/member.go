@@ -782,8 +782,16 @@ func (s *Service) EndInvite(ctx context.Context, v access.Viewer, group id.ID, c
 	})
 }
 
-// Look returns the group of an invite and the person who made the invite, also for a visitor. A group that is hidden from everybody else is there too, because the invite shows it.
-func (s *Service) Look(ctx context.Context, v access.Viewer, code string) (g Group, by access.Person, err error) {
+// Invitation is what a person sees who has the address of an invite.
+type Invitation struct {
+	Link  Link
+	Group Group
+	Aim   Aim           // what the group reads together, or nothing
+	By    access.Person // who made the invite
+}
+
+// Look returns what an invite shows, also to a visitor. A group that is hidden from everybody else is there too, because the invite shows it.
+func (s *Service) Look(ctx context.Context, v access.Viewer, code string) (i Invitation, err error) {
 	var l Link
 	var all []Group
 	err = s.db.Read(ctx, func(tx *db.Tx) error {
@@ -794,15 +802,34 @@ func (s *Service) Look(ctx context.Context, v access.Viewer, code string) (g Gro
 		if err != nil || r.Shut {
 			return errLink
 		}
-		all, err = show(tx, v, []row{r})
+		if all, err = show(tx, v, []row{r}); err != nil {
+			return err
+		}
+		i.Aim, err = aim(tx, l.Group)
 		return err
 	})
 	if err == nil {
 		err = s.people(ctx, all)
 	}
 	if err != nil {
-		return g, by, err
+		return Invitation{}, err
 	}
 	people, err := s.opt.People.People(ctx, []id.ID{l.Author})
-	return all[0], people[l.Author], err
+	i.Link, i.Group, i.By = l, all[0], people[l.Author]
+	return i, err
+}
+
+// Own returns an invite of the viewer that gives no role and still works for more than one person and for more than a day. When there is none, it makes one with the pass.
+func (s *Service) Own(ctx context.Context, v access.Viewer, group id.ID, p Pass) (Link, error) {
+	list, err := s.Invites(ctx, v, group)
+	if err != nil {
+		return Link{}, err
+	}
+	later := s.now().AddDate(0, 0, 1)
+	for _, l := range list {
+		if l.Author == v.User && l.Role == 0 && l.Uses > 1 && l.Ends.After(later) {
+			return l, nil
+		}
+	}
+	return s.Invite(ctx, v, group, p)
 }

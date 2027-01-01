@@ -175,7 +175,7 @@ func want(t *testing.T, body string, parts ...string) {
 func TestPage(t *testing.T) {
 	srv := site(t, 0)
 	r, body := ask(t, "GET", srv.URL+"/notes", "")
-	want(t, body, `<html lang="en" data-theme="light">`, "<title>Notes | learn3</title>", "1,234 notes", "Hello &lt;Kim&gt;, read &lt;this&gt;", "3 hours ago", "2 January 2027", ">3h</time>", `data-profile="note" data-max="9"`, `aria-label="Your text"`, "\n\na &lt; b</textarea>", `<a href="/notes" aria-current="page"><span>Notes</span></a>`, `href="/signin"`)
+	want(t, body, `<html lang="en" data-theme="light">`, "<title>Notes | learn3</title>", "1,234 notes", "Hello &lt;Kim&gt;, read &lt;this&gt;", "3 hours ago", "2 January 2027", ">3h</time>", `data-profile="note" data-max="9"`, `aria-label="Your text"`, "\n\na &lt; b</textarea>", `<a href="/notes" aria-current="page"><span>Notes</span></a>`, `href="/signin?next=%2Fnotes"`)
 	if csp := r.Header.Get("Content-Security-Policy"); strings.Contains(csp, "unsafe") || !strings.Contains(csp, "script-src 'self'") {
 		t.Errorf("the policy is %s", csp)
 	}

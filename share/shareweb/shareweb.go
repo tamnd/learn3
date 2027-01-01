@@ -43,6 +43,12 @@ type Options struct {
 	Post    func(thing ref.Ref) string
 	Message string
 
+	// Site is the name of the site on the pictures of cards and invites.
+	Site string
+
+	// Invites returns an invite of a group by its code. Nil means that the site has none.
+	Invites func(r *http.Request, code string) (Invite, error)
+
 	// Own has the cards about the learning of a person, each with a secret link. Nil means that the site has none.
 	Own *Cards
 
@@ -89,12 +95,16 @@ func (a *Web) Routes(m *httpx.Mux) {
 	if a.opt.Own != nil {
 		a.cardRoutes(m)
 	}
+	if a.opt.Invites != nil {
+		a.inviteRoutes(m)
+	}
 }
 
 type data struct {
 	Form   string  // the address of the sheet itself
 	Thing  ref.Ref // empty for a card with a secret link
 	Mine   bool    // the card of the viewer
+	Invite *Invite // when the address is an invite
 	URL    string  // the address that the person shares
 	Text   string
 	Public bool // a visitor can open the address
@@ -109,6 +119,21 @@ type data struct {
 	Networks []place
 	Bare     string // the networks that take only the address
 	Square   square
+}
+
+// pictures fills in the shapes of a card that has its own page, with the one that the person chose.
+func (d *data) pictures(page, as string) {
+	shape := poster.Wide
+	for _, f := range poster.Formats() {
+		if string(f) == as {
+			shape = f
+		}
+	}
+	d.As, d.Picture = string(shape), page+"/"+string(shape)+".png"
+	d.Width, d.Height = shape.Size()
+	for _, f := range poster.Formats() {
+		d.Formats = append(d.Formats, format{string(f), page + "/share?as=" + string(f), f == shape})
+	}
 }
 
 type format struct {
@@ -203,7 +228,8 @@ func (a *Web) fill(r *http.Request, d *data, card ref.Card) error {
 
 // near has the places on the site in their order: a post, the people and groups, and a message to somebody else.
 func (a *Web) near(r *http.Request, thing ref.Card) (out []Place, err error) {
-	if a.opt.Post != nil {
+	// A post is for everybody, and an invite is for the people who get it.
+	if a.opt.Post != nil && thing.Ref.Kind != ref.Group {
 		out = append(out, Place{Name: a.web.Word(r, "near_post"), Icon: "feed", Link: a.opt.Post(thing.Ref)})
 	}
 	if a.opt.Near != nil {

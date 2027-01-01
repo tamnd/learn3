@@ -53,6 +53,12 @@ type Options struct {
 
 	// Study returns an area for a member with what the group can do together now, as roomweb.Web.Line does. Without it there is none.
 	Study func(r *http.Request, group id.ID) (template.HTML, error)
+
+	// Sheet returns the address of the sheet with which a person sends an invite to others, and the preview of the invite on other networks, as shareweb.Web.Invite does. Without it the page of the invites has only their addresses.
+	Sheet func(r *http.Request, code string) (string, *ui.Preview, error)
+
+	// SignUp is the page where a visitor makes an account, or empty when not everybody can. It gets the address of the invite in "next".
+	SignUp string
 }
 
 // News has parts of other features for the page of a group. Each part in the middle is an area, and each part at the side is a section.
@@ -113,6 +119,8 @@ func (a *Web) Routes(m *httpx.Mux) {
 		m.Page("GET /groups/{id}/goal", a.goalPage, httpx.Member())
 		m.Page("POST /groups/{id}/goal", a.setGoal)
 		m.Page("POST /groups/{id}/place", a.setPlace)
+		m.Page("GET /groups/friend", a.friendPage, httpx.Member())
+		m.Page("POST /groups/friend", a.friend)
 	}
 	m.Page("GET /groups/{id}/members", a.members, httpx.Member())
 	m.Page("POST /groups/{id}/members", a.act)
@@ -138,6 +146,7 @@ func (a *Web) Routes(m *httpx.Mux) {
 	m.Page("GET /groups/{id}/record", a.record, httpx.Member())
 	m.Page("GET /groups/{id}/invites", a.invites, httpx.Member())
 	m.Page("POST /groups/{id}/invites", a.invite)
+	m.Page("POST /groups/{id}/invites/share", a.send)
 	m.Page("GET /groups/{id}/leave", a.sure("leave"), httpx.Member())
 	m.Page("POST /groups/{id}/leave", a.leave)
 	m.Page("GET /groups/{id}/delete", a.sure("delete"), httpx.Member())
@@ -168,12 +177,13 @@ type groupsData struct {
 	Mine, Asked, Public []group.Group
 	Next                id.ID
 	Later               bool // not the first page of the public groups
+	Books               bool // a person can read a chapter with a friend
 }
 
 func (a *Web) groups(w http.ResponseWriter, r *http.Request) (err error) {
 	v, d := viewer(r), groupsData{}
 	before, _ := id.Parse(r.URL.Query().Get("before"))
-	d.Later = before != 0
+	d.Later, d.Books = before != 0, a.opt.Reading != nil && v.SignedIn()
 	if v.SignedIn() && !d.Later {
 		if d.Mine, d.Asked, err = a.s.Mine(r.Context(), v); err != nil {
 			return err
@@ -217,18 +227,20 @@ func (a *Web) create(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	d := read(f)
-	g, err := a.s.Create(r.Context(), viewer(r), group.Draft{
-		Name: d.Name, About: d.About, Template: d.Template,
-		Names: map[string]string{
-			"Teacher": a.web.Word(r, "role_teacher"), "Assistant": a.web.Word(r, "role_assistant"), "Moderator": a.web.Word(r, "role_moderator"),
-			"Plan": a.web.Word(r, "first_plan"), "Talk": a.web.Word(r, "first_talk"), "Notes": a.web.Word(r, "first_notes"),
-			"Announcements": a.web.Word(r, "first_announcements"), "Questions": a.web.Word(r, "first_questions"), "Off topic": a.web.Word(r, "first_off_topic"),
-		},
-	})
+	g, err := a.s.Create(r.Context(), viewer(r), group.Draft{Name: d.Name, About: d.About, Template: d.Template, Names: a.firstNames(r)})
 	if err != nil {
 		return a.web.Fail(w, r, "form", d, err)
 	}
 	return to(w, r, group.URL(g.ID))
+}
+
+// firstNames has the names of the first channels and roles in the language of the viewer.
+func (a *Web) firstNames(r *http.Request) map[string]string {
+	return map[string]string{
+		"Teacher": a.web.Word(r, "role_teacher"), "Assistant": a.web.Word(r, "role_assistant"), "Moderator": a.web.Word(r, "role_moderator"),
+		"Plan": a.web.Word(r, "first_plan"), "Talk": a.web.Word(r, "first_talk"), "Notes": a.web.Word(r, "first_notes"),
+		"Announcements": a.web.Word(r, "first_announcements"), "Questions": a.web.Word(r, "first_questions"), "Off topic": a.web.Word(r, "first_off_topic"),
+	}
 }
 
 type groupData struct {
@@ -237,13 +249,12 @@ type groupData struct {
 	More   bool           // there are more members
 	Report bool
 	Words  string // of a person who asks to join
-	Code   string // of the invite
-	By     access.Person
 	Parts  []part // the channels, when the tabs do not have all of them
 	Makes  bool   // the viewer can make a channel
 	News   News
 	Goal   *goal
 	Study  template.HTML
+	Sends  bool // the site has a sheet for an invite
 }
 
 // part is a heading with its channels. The first one has no name.
@@ -282,6 +293,7 @@ func (a *Web) one(r *http.Request) (d groupData, err error) {
 	if err != nil {
 		return d, err
 	}
+	d.Sends = a.opt.Sheet != nil
 	d.Group, err = a.s.Get(r.Context(), viewer(r), x)
 	return d, err
 }
@@ -754,34 +766,4 @@ func (a *Web) delete(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return to(w, r, "/groups")
-}
-
-func (a *Web) look(r *http.Request) (d groupData, err error) {
-	d.Code = r.PathValue("code")
-	d.Group, d.By, err = a.s.Look(r.Context(), viewer(r), d.Code)
-	return d, err
-}
-
-func (a *Web) lookPage(w http.ResponseWriter, r *http.Request) error {
-	d, err := a.look(r)
-	if err != nil {
-		return err
-	}
-	return a.web.Show(w, r, "invited", d)
-}
-
-// use lets the viewer into the group of an invite.
-func (a *Web) use(w http.ResponseWriter, r *http.Request) error {
-	d, err := a.look(r)
-	if err != nil {
-		return err
-	}
-	f, err := httpx.Form(r)
-	if err != nil {
-		return err
-	}
-	if _, err := a.s.Join(r.Context(), viewer(r), d.ID, group.Entry{Code: d.Code, Agree: f.Has("agree")}); err != nil {
-		return a.web.Fail(w, r, "invited", d, err)
-	}
-	return to(w, r, group.URL(d.ID))
 }

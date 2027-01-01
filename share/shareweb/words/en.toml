@@ -54,6 +54,13 @@ card_finished = "Finished on {0}"
 say_chapter = "I finished chapter {0}, {1}, of the book {2}."
 say_part = "I finished {0} in the book {1}."
 say_book = "I finished the book {0}."
+to_group = "Open the group"
+invite_to = "{0} invites you to {1}"
+invite_chapter = "Read chapter {0}, {1}, of {2} with us."
+invite_part = "Read {0} of {1} with us."
+invite_plain = "Learn with us in the group {0}."
+chapter_of = "Chapter {0} of {1}"
+invited_by = "{0} invites you"
 
 [card_days]
 one = "{0} day of learning"
@@ -74,3 +81,11 @@ other = "{0} exercises"
 [say_week]
 one = "I learned on {0} day this week."
 other = "I learned on {0} days this week."
+
+[who_invite]
+one = "{0} more person can join with this link, until {1}."
+other = "{0} more people can join with this link, until {1}."
+
+[people]
+one = "{0} member"
+other = "{0} members"

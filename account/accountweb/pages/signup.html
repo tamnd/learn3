@@ -6,6 +6,7 @@
 {{if eq .Data.Mode "closed"}}<p>{{t "sign_up_closed"}}</p>{{else}}
 <p>{{t "sign_up_why"}}</p>
 <form class="stack" method="post" action="/signup">
+{{with .Data.Next}}<input type="hidden" name="next" value="{{.}}">{{end}}
 {{if eq .Data.Mode "invite"}}<label for="invite">{{t "invite"}}</label>
 <input id="invite" name="invite" value="{{.Data.Invite}}" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="invite_hint" {{wrong . "invite"}}>
 <p class="hint" id="invite_hint">{{t "invite_hint"}}</p>{{end}}
@@ -20,6 +21,6 @@
 <p class="hint" id="year_hint">{{t "year_hint"}}</p>
 <p class="actions"><button class="main">{{t "sign_up"}}</button></p>
 </form>{{end}}
-<p>{{t "have_account"}} <a href="/signin">{{t "sign_in"}}</a></p>
+<p>{{t "have_account"}} <a href="/signin{{with .Data.Next}}?next={{.}}{{end}}">{{t "sign_in"}}</a></p>
 </div>
 {{end}}

@@ -57,6 +57,7 @@ type Chapter struct {
 	Thing  ref.Ref // its first page
 	Number string
 	Name   template.HTML
+	Plain  string // the name without formulas
 	Book   Book
 	Steps  []Step // the sections with a number
 }

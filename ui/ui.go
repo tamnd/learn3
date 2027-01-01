@@ -539,7 +539,7 @@ type View struct {
 	Lang    string
 	Theme   string // light, dark or auto
 	Path    string // the address of this page, with its query
-	SignIn  string
+	SignIn  string // the page to sign in, which leads back to this page
 	SignOut string
 	Single  bool   // the site has one person and no sign-in
 	Live    string // the address of the live stream
@@ -640,10 +640,22 @@ func (web *Web) Form(r *http.Request, name string, data any) (template.HTML, err
 	return web.Part(r, name, v)
 }
 
+// signIn returns the address of the page to sign in. The person then comes back to this page, or goes where this page itself leads, as the page to make an account.
+func (u *UI) signIn(r *http.Request) string {
+	next := Local(r.URL.Query().Get("next"), "")
+	if next == "" && r.Method == http.MethodGet && r.URL.Path != "/" && !strings.HasPrefix(r.URL.Path, u.opt.SignIn) {
+		next = r.URL.RequestURI()
+	}
+	if next == "" {
+		return u.opt.SignIn
+	}
+	return u.opt.SignIn + "?next=" + url.QueryEscape(next)
+}
+
 // view returns what the dot of a page and the dot of a part have in common.
 func (u *UI) view(r *http.Request, data any) (*View, error) {
 	v := &View{
-		Site: u.opt.Name, Viewer: access.From(r.Context()), Lang: u.Lang(r), Theme: theme(r), Path: r.URL.RequestURI(), SignIn: u.opt.SignIn, SignOut: u.opt.SignOut, Single: u.opt.Single,
+		Site: u.opt.Name, Viewer: access.From(r.Context()), Lang: u.Lang(r), Theme: theme(r), Path: r.URL.RequestURI(), SignIn: u.signIn(r), SignOut: u.opt.SignOut, Single: u.opt.Single,
 		Done: r.URL.Query().Get("done"), Data: data,
 	}
 	if v.Viewer.SignedIn() {

@@ -1,0 +1,27 @@
+{{define "head"}}{{template "sheet"}}{{end}}
+{{define "title"}}{{t "friend_title"}}{{end}}
+{{define "main"}}{{$d := .Data}}
+<section class="area">
+<h1>{{t "friend_title"}}</h1>
+<p class="quiet">{{if $d.Chosen}}{{t "friend_text"}}{{else}}{{t "goal_text"}}{{end}}</p>
+{{template "problem" .}}
+{{if $d.Chosen}}<form class="stack" method="post" action="/groups/friend">
+{{with $d.One}}<input type="hidden" name="thing" value="{{.Thing}}"><input type="hidden" name="chapter" value="{{.Thing}}">
+<p class="small-cover">{{template "cover" .Book.Cover}}<span><b>{{.Number}} {{.Name}}</b><br>{{.Book.Name}}<br><span class="quiet">{{t "goal_sections" (len .Steps)}}</span> <a class="quiet" href="/groups/friend">{{t "goal_other"}}</a></span></p>
+{{else}}<input type="hidden" name="book" value="{{$d.Chosen.Ref}}">
+<p class="small-cover">{{template "cover" $d.Chosen.Cover}}<span><b>{{$d.Chosen.Name}}</b> <a class="quiet" href="/groups/friend">{{t "goal_other"}}</a></span></p>
+<fieldset><legend>{{t "goal_chapter"}}</legend>
+{{range $d.Chapters}}<label class="check"><input type="radio" name="thing" value="{{.Thing}}" required{{if eq .Thing $d.Thing}} checked{{end}} {{wrong $ "thing"}}> <span><b>{{.Number}}</b> {{.Name}} <span class="quiet">{{t "goal_sections" (len .Steps)}}</span></span></label>
+{{end}}</fieldset>{{end}}
+<label for="name">{{t "friend_name"}}</label>
+<input id="name" name="name" value="{{$d.Title}}" required maxlength="60" {{wrong . "name"}}>
+<label class="check"><input type="checkbox" name="show"{{if $d.Show}} checked{{end}}> <span>{{t "place_show"}}<br><span class="quiet">{{t "place_text"}}</span></span></label>
+<p class="actions"><button class="main">{{t "friend_make"}}</button></p>
+</form>
+{{else}}{{with $d.Now}}<h2>{{t "goal_mine"}}</h2>
+{{template "fronts" .}}{{end}}{{end}}</section>
+{{if not $d.Chosen}}{{if $d.All}}<section class="area shelves"><h2>{{t "goal_all"}}</h2>
+{{range $d.All}}<details class="offer"><summary>{{.Name}}{{icon "down"}}</summary>
+{{template "fronts" .Books}}</details>
+{{end}}</section>{{end}}{{end}}
+{{end}}

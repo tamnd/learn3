@@ -1,9 +1,11 @@
+{{define "head"}}{{template "sheet"}}{{end}}
 {{define "title"}}{{t "groups"}}{{end}}
 {{define "main"}}{{$d := .Data}}
 <div class="row title"><h1>{{t "groups"}}</h1>{{if .Viewer.SignedIn}} <a class="button" href="/groups/new">{{t "new_group"}}</a>{{end}}</div>
 {{if not $d.Later}}{{with $d.Mine}}<ul class="rows">
 {{range .}}<li>{{template "group_row" .}}</li>
 {{end}}</ul>{{else}}<p class="quiet">{{t "why"}}</p>{{end}}
+{{if $d.Books}}<div class="offered"><p><b>{{t "friend_title"}}</b><br><span class="quiet">{{t "friend_offer"}}</span></p> <a class="button" href="/groups/friend">{{t "goal_choose"}}</a></div>{{end}}
 {{with $d.Asked}}<h2>{{t "asked"}}</h2>
 <ul class="rows">
 {{range .}}<li>{{template "group_row" .}}</li>

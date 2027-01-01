@@ -63,6 +63,7 @@ peer_gap = "other people found your proof right, with a small gap"
 peer_check = "you checked a proof, and others agree with you"
 remove = "Remove"
 rules = "Two exercises that you solve on two different days show that you can use it. One more after three weeks shows that you still know it."
+friend = "Read the next chapter with a friend"
 
 [and_others]
 one = "and {0} more"

@@ -24,7 +24,7 @@ const few = 6
 // said is the message that a place opens with.
 const said = "?text={text}%0A{url}"
 
-func (n company) places(r *http.Request, _ ref.Card) (out []shareweb.Place, err error) {
+func (n company) places(r *http.Request, thing ref.Card) (out []shareweb.Place, err error) {
 	ctx, v := r.Context(), access.From(r.Context())
 	if n.letters != nil {
 		p, err := n.letters.List(ctx, v, 0)
@@ -45,6 +45,9 @@ func (n company) places(r *http.Request, _ ref.Card) (out []shareweb.Place, err 
 		return nil, err
 	}
 	for _, g := range in[:min(few, len(in))] {
+		if thing.Ref == ref.Of(ref.Group, g.ID) {
+			continue // its members need no invite
+		}
 		list, err := n.groups.Channels(ctx, v, g.ID)
 		if err != nil {
 			return nil, err

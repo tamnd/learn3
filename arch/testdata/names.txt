@@ -82,6 +82,7 @@ account/accountweb: func (a *Web) Name() string
 account/accountweb: func (a *Web) Routes(m *httpx.Mux)
 account/accountweb: func New(s *account.Service, api *accountapi.API, u *ui.UI, opt Options) (*Web, error)
 account/accountweb: type Options struct
+account/accountweb: type Options.Arrive (ctx context.Context, person access.Viewer, next string) (string, error)
 account/accountweb: type Options.Cards ref.Lookup
 account/accountweb: type Options.Export bool
 account/accountweb: type Options.Feed bool
@@ -1563,6 +1564,7 @@ group/groupweb: func (a *Web) Next(r *http.Request, x id.ID) (string, error)
 group/groupweb: func (a *Web) Routes(m *httpx.Mux)
 group/groupweb: func (a *Web) Tabs(r *http.Request, address string) ([]ui.NavItem, error)
 group/groupweb: func AboutChannel(channel id.ID) string
+group/groupweb: func Friend(chapter ref.Ref) string
 group/groupweb: func New(s *group.Service, u *ui.UI, opt Options) (*Web, error)
 group/groupweb: type Book struct
 group/groupweb: type Book.Cover ui.Cover
@@ -1573,6 +1575,7 @@ group/groupweb: type Chapter struct
 group/groupweb: type Chapter.Book Book
 group/groupweb: type Chapter.Name template.HTML
 group/groupweb: type Chapter.Number string
+group/groupweb: type Chapter.Plain string
 group/groupweb: type Chapter.Steps []Step
 group/groupweb: type Chapter.Thing ref.Ref
 group/groupweb: type Mark struct
@@ -1590,6 +1593,8 @@ group/groupweb: type Options.Reading Reading
 group/groupweb: type Options.Report bool
 group/groupweb: type Options.Room (channels []group.Channel) string
 group/groupweb: type Options.Settings map[string]string
+group/groupweb: type Options.Sheet (r *http.Request, code string) (string, *ui.Preview, error)
+group/groupweb: type Options.SignUp string
 group/groupweb: type Options.Study (r *http.Request, group id.ID) (template.HTML, error)
 group/groupweb: type Options.URL string
 group/groupweb: type Place struct
@@ -1708,7 +1713,7 @@ group: func (s *Service) Jobs() []job.Job
 group: func (s *Service) Join(ctx context.Context, v access.Viewer, group id.ID, e Entry) (in bool, err error)
 group: func (s *Service) Kinds() []ref.Kind
 group: func (s *Service) Leave(ctx context.Context, v access.Viewer, group id.ID) error
-group: func (s *Service) Look(ctx context.Context, v access.Viewer, code string) (g Group, by access.Person, err error)
+group: func (s *Service) Look(ctx context.Context, v access.Viewer, code string) (i Invitation, err error)
 group: func (s *Service) MakeChannel(ctx context.Context, v access.Viewer, group id.ID, d NewChannel) (Channel, error)
 group: func (s *Service) MakeRole(ctx context.Context, v access.Viewer, group id.ID, d NewRole) (r Role, err error)
 group: func (s *Service) Member(ctx context.Context, v access.Viewer, group, person id.ID) (Member, error)
@@ -1718,6 +1723,7 @@ group: func (s *Service) Mine(ctx context.Context, v access.Viewer) (in, asked [
 group: func (s *Service) Name() string
 group: func (s *Service) Offers() []Kind
 group: func (s *Service) Outs(ctx context.Context, v access.Viewer, group, before id.ID) (out []Out, next id.ID, err error)
+group: func (s *Service) Own(ctx context.Context, v access.Viewer, group id.ID, p Pass) (Link, error)
 group: func (s *Service) Public(ctx context.Context, v access.Viewer, before id.ID) (p Page, err error)
 group: func (s *Service) Record(ctx context.Context, v access.Viewer, group, before id.ID) (out []Act, next id.ID, err error)
 group: func (s *Service) Remove(ctx context.Context, v access.Viewer, group, person id.ID) error
@@ -1809,6 +1815,11 @@ group: type Group.Runs bool
 group: type Group.Shut bool
 group: type Group.Template Template
 group: type Group.Waiting int
+group: type Invitation struct
+group: type Invitation.Aim Aim
+group: type Invitation.By access.Person
+group: type Invitation.Group Group
+group: type Invitation.Link Link
 group: type Kind struct
 group: type Kind.Name string
 group: type Kind.Rights Rights
@@ -3826,6 +3837,7 @@ progress/progressweb: func New(s *progress.Service, u *ui.UI, opt Options) (*Web
 progress/progressweb: type Ended struct
 progress/progressweb: type Ended.All int
 progress/progressweb: type Ended.Chapter string
+progress/progressweb: type Ended.Friend string
 progress/progressweb: type Ended.Minutes int
 progress/progressweb: type Ended.New int
 progress/progressweb: type Ended.Number string
@@ -4369,6 +4381,7 @@ share/shareweb: const CardPage
 share/shareweb: const LinksPage
 share/shareweb: const MaxText
 share/shareweb: const Page
+share/shareweb: func (a *Web) Invite(r *http.Request, code string) (string, *ui.Preview, error)
 share/shareweb: func (a *Web) Name() string
 share/shareweb: func (a *Web) Routes(m *httpx.Mux)
 share/shareweb: func Card(kind share.Kind, about ref.Ref) string
@@ -4379,8 +4392,19 @@ share/shareweb: type Cards.Learned (r *http.Request, kind share.Kind, about ref.
 share/shareweb: type Cards.Links *share.Service
 share/shareweb: type Cards.Report bool
 share/shareweb: type Cards.SignUp string
-share/shareweb: type Cards.Site string
 share/shareweb: type Cards.Want (r *http.Request, things []ui.Thing) (map[ref.Ref]template.HTML, error)
+share/shareweb: type Invite struct
+share/shareweb: type Invite.Book string
+share/shareweb: type Invite.By access.Person
+share/shareweb: type Invite.Chapter string
+share/shareweb: type Invite.Code string
+share/shareweb: type Invite.Ends time.Time
+share/shareweb: type Invite.Group ref.Card
+share/shareweb: type Invite.Look cover.Look
+share/shareweb: type Invite.Member bool
+share/shareweb: type Invite.Number string
+share/shareweb: type Invite.People int
+share/shareweb: type Invite.Uses int
 share/shareweb: type Learned struct
 share/shareweb: type Learned.Book string
 share/shareweb: type Learned.Concepts int
@@ -4397,12 +4421,14 @@ share/shareweb: type Learned.Tiles string
 share/shareweb: type Learned.To time.Time
 share/shareweb: type Options struct
 share/shareweb: type Options.Cards ref.Lookup
+share/shareweb: type Options.Invites (r *http.Request, code string) (Invite, error)
 share/shareweb: type Options.Message string
 share/shareweb: type Options.Near (r *http.Request, thing ref.Card) ([]Place, error)
 share/shareweb: type Options.Networks []share.Network
 share/shareweb: type Options.Own *Cards
 share/shareweb: type Options.Post (thing ref.Ref) string
 share/shareweb: type Options.Poster poster.Source
+share/shareweb: type Options.Site string
 share/shareweb: type Options.URL string
 share/shareweb: type Place struct
 share/shareweb: type Place.Icon string

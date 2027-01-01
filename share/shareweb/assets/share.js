@@ -86,8 +86,16 @@ const page = document.querySelector("main .sharing");
 if (page) live(page);
 
 addEventListener("click", async (e) => {
-  const a = e.target.closest?.('a[href^="/share?"], a[href^="/share/card?"], a[href^="/s/"][href*="/share"]');
+  const a = e.target.closest?.('a[href^="/share?"], a[href^="/share/card?"], a[href^="/s/"][href*="/share"], a[href^="/join/"][href*="/share"]');
   if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   if (!await put(a.href, a, a.closest(".sharing .tabs") ? ".tabs [aria-current]" : ".main:not([hidden])")) location.assign(a.href);
+});
+
+// The button of a group that makes an invite shows its sheet at once.
+addEventListener("submit", async (e) => {
+  const form = e.target;
+  if (e.defaultPrevented || !form.action.endsWith("/invites/share")) return;
+  e.preventDefault();
+  if (!await put(form.action, form, ".main:not([hidden])", { method: "POST" })) form.submit();
 });

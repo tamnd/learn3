@@ -64,7 +64,6 @@ type Cards struct {
 	// Learned returns what the viewer learned. The error has the kind errs.Invalid or errs.NotFound when there is nothing to say.
 	Learned func(r *http.Request, kind share.Kind, about ref.Ref) (Learned, error)
 
-	Site    string                                                                      // the name on the pictures
 	Want    func(r *http.Request, things []ui.Thing) (map[ref.Ref]template.HTML, error) // the button that puts a thing on the list of the viewer
 	Follows func(ctx context.Context, person id.ID) (list []id.ID, err error)           // the people whom a person follows
 	SignUp  string                                                                      // the page where a visitor can make an account, or empty
@@ -197,27 +196,15 @@ func (a *Web) words(r *http.Request, d draft) (c share.Card, err error) {
 
 // picture is the card as a picture. The name comes from the account, so it is the one of today.
 func (a *Web) picture(c share.Card, name string) poster.Card {
-	p := poster.Card{Look: c.Look, Above: c.Above, Title: c.Title, Under: c.Under, Site: a.opt.Own.Site}
+	p := poster.Card{Look: c.Look, Above: c.Above, Title: c.Title, Under: c.Under, Site: a.opt.Site}
 	for _, t := range c.Tiles {
 		p.Tiles = append(p.Tiles, int(t-'0'))
 	}
 	if !c.Named {
 		name = ""
 	}
-	parts := slices.DeleteFunc([]string{name, c.Facts}, func(s string) bool { return s == "" || !poster.Can(s) })
-	p.Facts = strings.Join(parts, " · ")
-	for _, s := range []*string{&p.Above, &p.Title, &p.Under, &p.Site} {
-		if !poster.Can(*s) {
-			*s = ""
-		}
-	}
 	// The page shows a sentence with an emoji, but the font of the pictures has none. Then the section stands in the large words.
-	for _, s := range []*string{&p.Under, &p.Above, &p.Site} {
-		if p.Title == "" {
-			p.Title, *s = *s, ""
-		}
-	}
-	return p
+	return drawn(p, name, c.Facts)
 }
 
 func (a *Web) draftPage(w http.ResponseWriter, r *http.Request) error {
@@ -325,17 +312,7 @@ func (a *Web) shared(r *http.Request, c share.Shared, as, text string) (d data, 
 		d.Text = text
 	}
 	d.Text = cut(d.Text)
-	shape := poster.Wide
-	for _, f := range poster.Formats() {
-		if string(f) == as {
-			shape = f
-		}
-	}
-	d.As, d.Picture = string(shape), page+"/"+string(shape)+".png"
-	d.Width, d.Height = shape.Size()
-	for _, f := range poster.Formats() {
-		d.Formats = append(d.Formats, format{string(f), page + "/share?as=" + string(f), f == shape})
-	}
+	d.pictures(page, as)
 	thing := ref.Ref{Kind: share.SecretKind, Key: c.Secret}
 	return d, a.fill(r, &d, ref.Card{Ref: thing, Title: c.Card.Title, URL: page})
 }
