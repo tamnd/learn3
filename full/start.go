@@ -21,6 +21,7 @@ import (
 type firstBooks struct {
 	Books  []libraryweb.Book
 	School []libraryweb.Group
+	Friend bool // the site can make a group of two
 }
 
 // startData is what the page of one book shows to a person who begins it.
@@ -46,7 +47,7 @@ func (t today) choose(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	d, err := startWith(reader)
+	d, err := t.first(reader)
 	if err != nil {
 		return err
 	}
@@ -55,6 +56,13 @@ func (t today) choose(w http.ResponseWriter, r *http.Request) error {
 
 func startWith(reader libraryweb.Reader) (d firstBooks, err error) {
 	d.Books, d.School, err = reader.First()
+	return d, err
+}
+
+// first returns the books to start with, for a person with an account.
+func (t today) first(reader libraryweb.Reader) (firstBooks, error) {
+	d, err := startWith(reader)
+	d.Friend = t.groups != nil
 	return d, err
 }
 

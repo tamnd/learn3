@@ -1,18 +1,16 @@
 {{define "head"}}{{template "sheet"}}{{end}}
 {{define "title"}}{{t "groups"}}{{end}}
 {{define "main"}}{{$d := .Data}}
-<div class="row title"><h1>{{t "groups"}}</h1>{{if .Viewer.SignedIn}} <a class="button" href="/groups/new">{{t "new_group"}}</a>{{end}}</div>
-{{if not $d.Later}}{{with $d.Mine}}<ul class="rows">
-{{range .}}<li>{{template "group_row" .}}</li>
-{{end}}</ul>{{else}}<p class="quiet">{{t "why"}}</p>{{end}}
-{{if $d.Books}}<div class="offered"><p><b>{{t "friend_title"}}</b><br><span class="quiet">{{t "friend_offer"}}</span></p> <a class="button" href="/groups/friend">{{t "goal_choose"}}</a></div>{{end}}
-{{with $d.Asked}}<h2>{{t "asked"}}</h2>
+<header class="row title"><h1>{{t "groups"}}</h1>{{if .Viewer.SignedIn}} <a class="button" href="/groups/new">{{t "new_group"}}</a>{{end}}</header>
+{{if not $d.Later}}<div class="area">{{with $d.Mine}}{{template "mine" .}}{{else}}<p class="quiet">{{t "why"}}</p>{{end}}</div>
+{{if $d.Books}}<div class="area offered"><p><b>{{t "friend_title"}}</b><br><span class="quiet">{{t "friend_offer"}}</span></p> <a class="button" href="/groups/friend">{{t "goal_choose"}}</a></div>
+{{end}}{{with $d.Asked}}<section class="area"><h2>{{t "asked"}}</h2>
 <ul class="rows">
 {{range .}}<li>{{template "group_row" .}}</li>
-{{end}}</ul>{{end}}{{end}}
-{{with $d.Public}}<h2>{{t "find"}}</h2>
+{{end}}</ul></section>
+{{end}}{{end}}{{if or $d.Public $d.Next $d.Later}}<section class="area"><h2>{{t "find"}}</h2>
 <ul class="rows">
-{{range .}}<li class="row"><div>{{template "group_row" .}}{{with .About}}<p class="said">{{.}}</p>{{end}}</div></li>
-{{end}}</ul>{{end}}
-{{template "older" $d.Next}}
+{{range $d.Public}}<li class="row"><div>{{template "group_row" .}}{{with .About}}<p class="said">{{.}}</p>{{end}}</div></li>
+{{end}}</ul>
+{{template "older" $d.Next}}</section>{{end}}
 {{end}}

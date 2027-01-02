@@ -389,6 +389,16 @@ func (a *Web) Bar(r *http.Request) (template.HTML, error) {
 	return a.web.Part(r, "bar", data{Group: y.Group, Room: &y, Clock: a.clock(r, y)})
 }
 
+// Now returns a line with the people who learn in a group at this moment, or nothing. It is for a list of groups.
+func (a *Web) Now(r *http.Request, group id.ID) (template.HTML, error) {
+	x, open, err := a.s.Open(r.Context(), viewer(r), group)
+	if err != nil || !open || len(x.People) == 0 {
+		return "", err
+	}
+	mine, _ := kept(r)
+	return a.web.Part(r, "now", data{Group: x.Group, Room: &x, Clock: a.clock(r, x), In: mine == x.ID})
+}
+
 // Line returns the line for the page of a group: who learns there now, or a button that opens a room.
 func (a *Web) Line(r *http.Request, group id.ID) (template.HTML, error) {
 	x, open, err := a.s.Open(r.Context(), viewer(r), group)

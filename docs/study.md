@@ -124,12 +124,14 @@ The page Today says what to do now. It takes the first of these that fits, and "
 
 1. A section that you marked or wrote about today, and did not read to the end.
 2. The next step of a path, or of the plan of one of your groups. The one with the nearest day is first.
-3. The next section of a book that you read. The last one that you read is first.
-4. A thing on your list "To learn", when you know what it needs. If you have nothing else to do, the needs do not count.
+3. The next section of the chapter that one of your groups reads, when you take part. You take part when you show your place in the group, or when you read a section of the chapter. The goal with the nearest day is first.
+4. The next section of a book that you read. The last one that you read is first.
+5. A thing on your list "To learn", when you know what it needs. If you have nothing else to do, the needs do not count.
+6. The next section of the chapter of a group where you do not take part yet.
 
 Under it is the plan for the day: the cards that wait, one section, and at most two exercises. The exercises are first the ones that you began, then the ones that were wrong, then new ones for the sections of the last 7 days. A step of a path in your own words is also there, and you tick it on this page. An exercise counts as 5 minutes. The day begins at 4 in the morning.
 
-When all is done, the page says "Done for today" and does not ask for more. There are no points. The page also shows the days with work in this week, the concepts that are new to you in the last 7 days, the concepts whose last answer was wrong, the [meetings](groups.md#meetings) of the next 24 hours, and one sentence that you wrote before.
+When all is done, the page says "Done for today" and does not ask for more. There are no points. An area with at most three of your groups comes after the plan: what each one reads, a dot when something is new, and who learns there now, with a button to join. The page also shows the days with work in this week, the concepts that are new to you in the last 7 days, the concepts whose last answer was wrong, the [meetings](groups.md#meetings) of the next 24 hours, and one sentence that you wrote before.
 
 ## Tell others
 

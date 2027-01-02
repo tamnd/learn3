@@ -1653,6 +1653,7 @@ group/groupweb: func (a *Web) Name() string
 group/groupweb: func (a *Web) Next(r *http.Request, x id.ID) (string, error)
 group/groupweb: func (a *Web) Routes(m *httpx.Mux)
 group/groupweb: func (a *Web) Tabs(r *http.Request, address string) ([]ui.NavItem, error)
+group/groupweb: func (a *Web) Today(r *http.Request) (template.HTML, error)
 group/groupweb: func AboutChannel(channel id.ID) string
 group/groupweb: func Friend(chapter ref.Ref) string
 group/groupweb: func New(s *group.Service, u *ui.UI, opt Options) (*Web, error)
@@ -1678,6 +1679,7 @@ group/groupweb: type Options struct
 group/groupweb: type Options.Find (ctx context.Context, handle string) (id.ID, error)
 group/groupweb: type Options.Hooks (c group.Channel) string
 group/groupweb: type Options.News (r *http.Request, people []id.ID, channels []group.Channel) (News, error)
+group/groupweb: type Options.Now (r *http.Request, group id.ID) (template.HTML, error)
 group/groupweb: type Options.Places (ctx context.Context, v access.Viewer, channels []group.Channel) (map[id.ID]Place, error)
 group/groupweb: type Options.Reading Reading
 group/groupweb: type Options.Report bool
@@ -1790,6 +1792,7 @@ group: func (s *Service) Erase(tx *db.Tx, person id.ID) error
 group: func (s *Service) Explain(ctx context.Context, v access.Viewer, group, person id.ID) (out []Reason, err error)
 group: func (s *Service) ExplainIn(ctx context.Context, v access.Viewer, ch, person id.ID) (out []Reason, err error)
 group: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
+group: func (s *Service) Faces(ctx context.Context, v access.Viewer, groups []id.ID) (map[id.ID][]access.Person, error)
 group: func (s *Service) Get(ctx context.Context, v access.Viewer, group id.ID) (g Group, err error)
 group: func (s *Service) Give(ctx context.Context, v access.Viewer, group, person, role id.ID, has bool) error
 group: func (s *Service) Goal(ctx context.Context, v access.Viewer, group id.ID) (g Goal, err error)
@@ -1827,6 +1830,7 @@ group: func (s *Service) SetGoal(ctx context.Context, v access.Viewer, group id.
 group: func (s *Service) SetRights(ctx context.Context, v access.Viewer, group id.ID, r Rights) error
 group: func (s *Service) SetRules(ctx context.Context, v access.Viewer, ch id.ID, rules []Rule) error
 group: func (s *Service) ShowPlace(ctx context.Context, v access.Viewer, group id.ID, show bool) error
+group: func (s *Service) Sights(ctx context.Context, v access.Viewer) (out []Sight, err error)
 group: func (s *Service) Spaces(ctx context.Context, person id.ID) (out []id.ID, err error)
 group: func (s *Service) Together(ctx context.Context, a, b id.ID) (yes bool, err error)
 group: func (s *Service) Used() Rights
@@ -1986,6 +1990,11 @@ group: type Ruled struct
 group: type Ruled.Member bool
 group: type Ruled.Rule Rule
 group: type Service struct
+group: type Sight has Aim
+group: type Sight struct
+group: type Sight.Group id.ID
+group: type Sight.Name string
+group: type Sight.Shows bool
 group: type Source string
 group: type Template string
 httpx: func (m *Mux) Handle(pattern string, h http.Handler, opts ...Option)
@@ -4395,6 +4404,7 @@ room/roomapi: type API struct
 room/roomweb: func (a *Web) Bar(r *http.Request) (template.HTML, error)
 room/roomweb: func (a *Web) Line(r *http.Request, group id.ID) (template.HTML, error)
 room/roomweb: func (a *Web) Name() string
+room/roomweb: func (a *Web) Now(r *http.Request, group id.ID) (template.HTML, error)
 room/roomweb: func (a *Web) Routes(m *httpx.Mux)
 room/roomweb: func New(s *room.Service, u *ui.UI, opt Options) (*Web, error)
 room/roomweb: func URL(group id.ID) string

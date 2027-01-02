@@ -51,3 +51,58 @@ func TestGroupGoal(t *testing.T) {
 		kim.Open(group).Misses("of 2 sections", "This week").Press("End the goal").Is(200).Sees("Read a chapter together").Misses("Chapter 1")
 	})
 }
+
+// The list of groups says what each group reads and where something is new.
+func TestGroupList(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
+		kim.Open("/groups").Is(200).Misses("New messages")
+		kim.Open("/groups/new").Press("Make the group", "name", "Topology", "template", "community").Is(200)
+		group, _, _ := strings.Cut(kim.URL, "?")
+		lan.Open(group).Press("Join").Is(200)
+		kim.Open("/groups").Is(200).Sees("Topology", "2 members").Misses("Chapter 1", "New messages")
+
+		now := day.Of(time.Now().UTC())
+		kim.Open(group+"/goal?book=volume:math/L1").Press("Save", "thing", "section:math/L1/01-lines", "until", (now + 2).String()).Is(200)
+		lan.Open(group).Click("Talk").Is(200).Press("Send", "text", "Who did number 3?").Is(200)
+		kim.Open("/groups").Is(200).Sees("Topology Chapter 1 by "+(now+2).Time().Weekday().String()+" · Lines", "2 members", "New messages")
+		lan.Open("/groups").Sees("Chapter 1 by").Misses("New messages")
+
+		// What a person read is not new.
+		kim.ClickOn("Topology").Is(200).ClickOn("Who did number 3?").Is(200)
+		kim.Open("/groups").Is(200).Sees("Chapter 1 by").Misses("New messages")
+	})
+}
+
+// The chapter of a group is a next step on the page of the day, and the page shows the groups where something happens.
+func TestGroupToday(t *testing.T) {
+	each(t, func(t *testing.T, site *full.Site, url string) {
+		install(t, site)
+		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
+		kim.Open("/today").Is(200).Sees("Do you learn with somebody?").Misses("Your groups").Click("Read with a friend").Is(200)
+		kim.Open("/groups/new").Press("Make the group", "name", "Topology", "template", "community").Is(200)
+		group, _, _ := strings.Cut(kim.URL, "?")
+		lan.Open(group).Press("Join").Is(200)
+		lan.Open("/today").Is(200).Misses("Your groups", "Topology")
+
+		// A person who did not begin gets the chapter of the group as the first step.
+		now := day.Of(time.Now().UTC())
+		kim.Open(group+"/goal?book=volume:math/L1").Press("Save", "thing", "section:math/L1/01-lines", "until", (now + 2).String()).Is(200)
+		lan.Open("/today").Is(200).Sees("Your group Topology reads this chapter", "The equation ax+by=c", "Your groups", "Topology Chapter 1 by").Misses("Do you learn with somebody?", "New messages")
+
+		// What a person wanted to learn comes before the chapter of a group where they do not take part.
+		lan.Open("/math/L1").Press("To learn").Is(200)
+		lan.Open("/today").Sees("Your groups", "On your list, and you are ready for it 0 of 2").Misses("Your group Topology reads this chapter 0 of 2")
+		lan.Open(group).Press("Show my place").Is(200)
+		lan.Open("/today").Sees("Your group Topology reads this chapter 0 of 2").Misses("On your list, and you are ready for it 0 of 2")
+
+		// The area says what is new.
+		kim.Open(group).Click("Talk").Is(200).Press("Send", "text", "Who did number 3?").Is(200)
+		lan.Open("/today").Sees("New messages")
+
+		// When the group has no goal, the step goes away.
+		kim.Open(group).Press("End the goal").Is(200)
+		lan.Open("/today").Misses("Your group Topology reads this chapter", "Chapter 1 by")
+	})
+}
