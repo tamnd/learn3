@@ -190,6 +190,9 @@ type settingsData struct {
 	Key     string // of the site for push messages, or empty when there are none
 	Devices []notify.Device
 	Here    bool // this browser gets push messages
+
+	HasWeek bool     // the site sends the letter of the week
+	Times   []string // for the reminder to learn, or none on a site without it
 }
 
 type topicRow struct {
@@ -219,7 +222,10 @@ func (a *Web) data(r *http.Request) (d settingsData, err error) {
 			return d, err
 		}
 	}
-	d.HasMail, d.AddMail = a.s.HasMail(), a.opt.AddMail
+	d.HasMail, d.AddMail, d.HasWeek = a.s.HasMail(), a.opt.AddMail, a.s.HasWeek()
+	if a.s.HasReminder() {
+		d.Times = times(d.Reminder)
+	}
 	if !d.HasMail && d.Key == "" {
 		return d, nil
 	}
@@ -230,6 +236,18 @@ func (a *Web) data(r *http.Request) (d settingsData, err error) {
 		d.Address, err = a.opt.Address(r.Context(), viewer(r).User)
 	}
 	return d, err
+}
+
+// times returns each half hour of a day from 5 in the morning, and the time that the person chose with a program.
+func times(chosen string) (list []string) {
+	for n := 10; n < 48; n++ {
+		list = append(list, fmt.Sprintf("%02d:%02d", n/2, n%2*30))
+	}
+	if chosen != "" && !slices.Contains(list, chosen) {
+		list = append(list, chosen)
+		slices.Sort(list)
+	}
+	return list
 }
 
 func (a *Web) settings(w http.ResponseWriter, r *http.Request) error {
@@ -278,6 +296,14 @@ func (a *Web) set(w http.ResponseWriter, r *http.Request) error {
 			}
 			*x.to = &n
 		}
+	}
+	if f.Has("reminder") {
+		d.Reminder = f.Get("reminder")
+		c.Reminder = new(d.Reminder)
+	}
+	if d.HasWeek && f.Has("learning") {
+		d.Week = f.Has("week")
+		c.Week = new(d.Week)
 	}
 	if f.Has("zone") {
 		c.Zone = new(f.Get("zone"))
@@ -349,15 +375,19 @@ func (a *Web) worker(w http.ResponseWriter, _ *http.Request) error {
 	return nil
 }
 
-type stopData struct{ Stopped bool }
+type stopData struct {
+	Of      string // the kind of the letters, as notify.StopWeek
+	Stopped bool
+}
 
 func (a *Web) stopPage(w http.ResponseWriter, r *http.Request) error {
-	return a.web.Show(w, r, "stop", stopData{})
+	return a.web.Show(w, r, "stop", stopData{Of: r.URL.Query().Get("of")})
 }
 
 func (a *Web) stop(w http.ResponseWriter, r *http.Request) error {
-	if err := a.s.Stop(r.Context(), r.PathValue("code")); err != nil {
+	of := r.URL.Query().Get("of")
+	if err := a.s.Stop(r.Context(), r.PathValue("code"), of); err != nil {
 		return err
 	}
-	return a.web.Show(w, r, "stop", stopData{true})
+	return a.web.Show(w, r, "stop", stopData{of, true})
 }

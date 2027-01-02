@@ -1,6 +1,6 @@
 # Notifications
 
-The page `/notifications` tells you what other people did that has to do with you. The bell shows the number of new things. learn3 itself has nothing to tell you, so it never says that you were not here for three days.
+The page `/notifications` tells you what other people did that has to do with you. The bell shows the number of new things. learn3 itself sends you only what you asked for: a [reminder to learn](#a-reminder-to-learn) and a [letter about your week](#a-letter-about-your-week) come only when you switch them on, and nothing says that you were not here for three days.
 
 ## What you hear of
 
@@ -40,16 +40,33 @@ The list keeps the lines of the last 90 days, and at most 1000 of them.
 
 The page of a tag and the page of a concept have the button "Follow". Then you get one line for each day with new texts about it: posts, questions and articles that everybody can read. You can follow a concept with any of its words, in each language of the books. A person can follow 200 tags and concepts. Nobody else sees which ones you follow.
 
+## A reminder to learn
+
+Choose a time at `/notifications/settings`, and learn3 reminds you once a day. The reminder says what is next for you and how long it takes, as "1.2 Two lines, 12 minutes", and it opens this page. It is the first line of the page Today.
+
+- It comes as a push notification to your devices. When you have no device with push notifications, it comes by mail.
+- On a day when you learned something already, it does not come. It also does not come when nothing is next for you.
+- The quiet hours do not stop it, because you chose the time.
+- After three reminders without a visit to the site, it turns itself off. The third one says so.
+
+It is off until you choose a time.
+
+## A letter about your week
+
+Turn it on at `/notifications/settings`. The letter comes on Sunday at 17:00 in your time zone, or when your quiet hours end. It has the number of days on which you learned, the sections that you read, the exercises that you tried, the sentences about what you understood, and what is next. When your groups read a chapter together, it says how far they are, for the members who show their place, and it names nobody. There is no letter for a week without work, and no comparison with other people or other weeks.
+
+The letter has the number of your sentences and not their text, because it goes through the computers of others.
+
 ## Mail
 
-You get mail when the site has a mail server and your account has an address. There are two kinds of letters:
+You get mail when the site has a mail server and your account has an address. There are two kinds of letters about notifications:
 
 - The digest comes when your quiet hours end, each morning or each Monday. It has only what you did not see on the site, and there is no letter when nothing is new.
 - For a topic with "At once", the letter comes some minutes after the thing happened. In your quiet hours it waits until they end.
 
 The quiet hours are from 22:00 to 07:00 until you change them. The browser tells learn3 your time zone when you open the list or the settings.
 
-A letter goes through the computers of others. So it has the names of people as `@kim`, and the title of a question or an exercise, but no text of a post, a message, an answer or a comment. Each letter has a link that stops all these letters. It works without a sign-in, and most mail programs show it as a button.
+A letter goes through the computers of others. So it has the names of people as `@kim`, and the title of a question or an exercise, but no text of a post, a message, an answer or a comment. Each letter has a link that stops all letters about notifications. The reminder and the letter about your week have their own links, and each link stops only its own kind. They work without a sign-in, and most mail programs show them as a button.
 
 ## Push notifications
 
@@ -69,7 +86,7 @@ The company that made the browser carries the message to the device. The message
 
 ## For a program
 
-`GET /api/v1/notifications` gives the list and the number of new things. It does not mark them as seen, `POST /api/v1/notifications/seen` does. `GET` and `PUT /api/v1/notifications/settings` read and change the settings. `GET /api/v1/notifications/devices` has the browsers that get push notifications, and `DELETE` with the id of a device stops them there. An API token needs the scopes `notify:read` and `notify:write`.
+`GET /api/v1/notifications` gives the list and the number of new things. It does not mark them as seen, `POST /api/v1/notifications/seen` does. `GET` and `PUT /api/v1/notifications/settings` read and change the settings. There, `reminder` is the time of the reminder as `19:00` or an empty text, and `week` switches the letter about your week. `GET /api/v1/notifications/devices` has the browsers that get push notifications, and `DELETE` with the id of a device stops them there. An API token needs the scopes `notify:read` and `notify:write`.
 
 `GET /api/v1/tags/following` gives the tags and concepts that you follow. `POST` and `DELETE` change them, with the scope `tags:write`.
 
@@ -79,6 +96,6 @@ Push notifications need no account at another company and no key from you. The s
 
 The letters use the same mail server as the sign-in by mail. [Mail](run.md#mail) shows how to set it. The site needs `url` too, because a letter has links.
 
-A job looks each two minutes for letters that are due. When the mail server does not take a letter, the server tries it again for some minutes. A letter that still waits when the server stops is lost, but its lines are on the page. The same is true for a push notification.
+A job looks each two minutes for letters that are due, and another one looks each five minutes for reminders and letters about a week. When the server was off at the time of a reminder, the reminder still goes out up to two hours later, and the letter about a week up to one day later. When the mail server does not take a letter, the server tries it again for some minutes. A letter that still waits when the server stops is lost, but its lines are on the page. The same is true for a push notification.
 
 After an update from a version without notifications, the server fills the lists from the events that it still has. Lines that are older than three days are already seen, and they are in no letter and no push notification.

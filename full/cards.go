@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -119,9 +120,33 @@ const mostChoices = 12
 
 // week returns the last seven days. The number of concepts is not in it, because it is only for the person.
 func (x taught) week(ctx context.Context, v access.Viewer, word func(string) string) (out shareweb.Learned, err error) {
-	state, err := x.days.Get(ctx, v)
+	out, said, err := x.worked(ctx, v)
 	if err != nil {
 		return out, err
+	}
+	if out.Days == 0 {
+		return out, errs.Field("kind", "you have no day with work in this week")
+	}
+	for i := range said {
+		if len(out.Sentences) == mostChoices {
+			break
+		}
+		s, err := x.line(ctx, v, word, &said[i])
+		if err != nil {
+			return out, err
+		}
+		if s != "" {
+			out.Sentences = append(out.Sentences, s)
+		}
+	}
+	return out, nil
+}
+
+// worked counts the work of the last seven days, and returns the sentences that the person wrote in them. There is nothing in it when there is no day with work.
+func (x taught) worked(ctx context.Context, v access.Viewer) (out shareweb.Learned, said []note.Note, err error) {
+	state, err := x.days.Get(ctx, v)
+	if err != nil {
+		return out, nil, err
 	}
 	first, zone := state.Today-6, v.Location()
 	tiles := []byte("0000000")
@@ -132,7 +157,7 @@ func (x taught) week(ctx context.Context, v access.Viewer, word func(string) str
 		}
 	}
 	if out.Days == 0 {
-		return out, errs.Field("kind", "you have no day with work in this week")
+		return out, nil, nil
 	}
 	// The time is at noon, so that it has the same date in each part of the program.
 	out.Tiles, out.To = string(tiles), state.Today.Start(zone).Add(12*time.Hour)
@@ -141,7 +166,7 @@ func (x taught) week(ctx context.Context, v access.Viewer, word func(string) str
 	if x.known != nil {
 		read, err := x.known.Sections(ctx, v)
 		if err != nil {
-			return out, err
+			return out, nil, err
 		}
 		for _, s := range read {
 			if within(s.At) {
@@ -152,7 +177,7 @@ func (x taught) week(ctx context.Context, v access.Viewer, word func(string) str
 	if x.exercises != nil {
 		tries, err := x.exercises.Between(ctx, v, from, to)
 		if err != nil {
-			return out, err
+			return out, nil, err
 		}
 		done := map[ref.Ref]bool{}
 		for _, t := range tries {
@@ -161,28 +186,13 @@ func (x taught) week(ctx context.Context, v access.Viewer, word func(string) str
 		out.Exercises = len(done)
 	}
 	if x.notes == nil {
-		return out, nil
+		return out, nil, nil
 	}
 	list, err := x.notes.Sentences(ctx, v)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
-	for i := range list {
-		if len(out.Sentences) == mostChoices {
-			break
-		}
-		if !within(list[i].At) {
-			continue
-		}
-		s, err := x.line(ctx, v, word, &list[i])
-		if err != nil {
-			return out, err
-		}
-		if s != "" {
-			out.Sentences = append(out.Sentences, s)
-		}
-	}
-	return out, nil
+	return out, slices.DeleteFunc(list, func(n note.Note) bool { return !within(n.At) }), nil
 }
 
 // line returns the text of a sentence without marks, and its formulas as plain text.

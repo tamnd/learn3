@@ -177,6 +177,8 @@ type Site struct {
 	Questions *discuss.Service   // nil when the site has no questions
 	Search    *search.Service    // nil when the site has no search
 	Crosspost *crosspost.Service // nil in a site without this feature. It is off without Options.Key, URL or Outside
+
+	habits habit // what the reminder and the letter of the week say
 }
 
 //go:embed pages words assets
@@ -603,6 +605,7 @@ func New(opt Options) (*Site, error) {
 	}
 	// The cards that a person shares with a link. Somebody who works alone has no other people to show them to.
 	var shown *share.Service
+	study := has("library") && (has("path") || has("progress") || has("review") || has("practice"))
 	lesson := taught{reached: far, days: days, posts: posts != nil}
 	if has("share") && content != nil && !opt.Single {
 		if shown, err = share.New(opt.DB, share.Options{People: accounts, MayWrite: mayWrite, IDs: ids, Pace: speed}); err != nil {
@@ -658,6 +661,7 @@ func New(opt Options) (*Site, error) {
 		}
 	}
 
+	var habits habit // the pages that it needs come later
 	if has("notify") {
 		o := notify.Options{
 			Kinds: told, News: news{questions, tags, content, groups, talk, letters}.of, Gone: gone, Cards: cards, People: accounts, Viewer: accounts.ViewerOf,
@@ -674,6 +678,12 @@ func New(opt Options) (*Site, error) {
 		}
 		if questions != nil && content != nil && known != nil {
 			o.Offer = offer(questions)
+		}
+		if study {
+			o.Next = func(ctx context.Context, v access.Viewer) (notify.Lesson, error) { return habits.next(ctx, v) }
+			if lesson.has(share.Week) {
+				o.Week = func(ctx context.Context, v access.Viewer) (notify.Work, error) { return habits.week(ctx, v) }
+			}
 		}
 		if groups == nil {
 			o.Without = append(o.Without, notify.Groups)
@@ -731,7 +741,6 @@ func New(opt Options) (*Site, error) {
 		return nil, err
 	}
 	lesson.books, lesson.word = func() *libraryweb.Web { return contentWeb }, shell.Word
-	study := has("library") && (has("path") || has("progress") || has("review") || has("practice"))
 	var links []ui.Link
 	if study {
 		links = []ui.Link{{URL: "/today", Key: "g t", Word: "today", Icon: "today", Order: 5, Member: true}}
@@ -1187,6 +1196,7 @@ func New(opt Options) (*Site, error) {
 	}
 	if study {
 		day.books = contentWeb
+		habits = habit{day, lesson, accounts, groups}
 		features = append(features, day)
 	}
 	if has("group") {
@@ -1344,7 +1354,7 @@ func New(opt Options) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Site{app, accounts, content, questions, finder, sender}, nil
+	return &Site{app, accounts, content, questions, finder, sender, habits}, nil
 }
 
 // tab is a list of the texts of a person, or of the texts with a tag.

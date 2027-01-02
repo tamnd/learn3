@@ -59,6 +59,9 @@ func (s *Service) Jobs() []job.Job {
 	if s.HasPush() {
 		list = append(list, job.Job{Name: "notify.push", When: job.Every(2 * time.Minute), Run: s.pushAll})
 	}
+	if s.HasReminder() || s.HasWeek() {
+		list = append(list, job.Job{Name: "notify.habits", When: job.Every(5 * time.Minute), Run: s.habits})
+	}
 	if s.HasMail() {
 		list = append(list, job.Job{Name: "notify.mail", When: job.Every(2 * time.Minute), Run: s.post})
 	}
@@ -197,18 +200,16 @@ func (s *Service) letter(ctx context.Context, r personRow, rows []row) error {
 	if err != nil {
 		return err
 	}
-	if r.Stop == "" {
-		r.Stop = strings.ToLower(rand.Text())
-		if err := s.db.Write(ctx, func(tx *db.Tx) error { return save(tx, r) }); err != nil {
-			return err
-		}
+	code, err := s.code(ctx, r.Person)
+	if err != nil {
+		return err
 	}
 	data := struct {
 		Site, Handle        string
 		Lines               []line
 		More                bool // than the lines
 		List, Settings, End string
-	}{Site: s.opt.Site, Handle: people[r.Person].Handle, List: s.opt.URL + URL, Settings: s.opt.URL + SettingsPath, End: s.opt.URL + StopPath + r.Stop}
+	}{Site: s.opt.Site, Handle: people[r.Person].Handle, List: s.opt.URL + URL, Settings: s.opt.URL + SettingsPath, End: s.opt.URL + StopPath + code}
 	if len(items) > mostLines {
 		items, data.More = items[:mostLines], true
 	}
@@ -225,6 +226,47 @@ func (s *Service) letter(ctx context.Context, r personRow, rows []row) error {
 	}
 	subject, text, _ := strings.Cut(all, "\n")
 	return s.opt.Mail.Send(ctx, mail.Message{To: to, Subject: subject, Text: text, Stop: data.End})
+}
+
+// code returns the secret for the links that stop the letters of a person. They are the same in all letters.
+func (s *Service) code(ctx context.Context, person id.ID) (code string, err error) {
+	err = s.db.Write(ctx, func(tx *db.Tx) error {
+		_, r, err := settings(tx, person)
+		if err != nil {
+			return err
+		}
+		if code = r.Stop; code != "" {
+			return nil
+		}
+		code = strings.ToLower(rand.Text())
+		r.Stop = code
+		return save(tx, r)
+	})
+	return code, err
+}
+
+// all does some work for each person that a query finds. The problem of one person does not stop the work for the others, but many of them do.
+func (s *Service) all(ctx context.Context, work func(ctx context.Context, person id.ID) error, query string, args ...any) error {
+	var people []id.ID
+	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
+		people, err = tx.All[id.ID](query, args...)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	var problems []error
+	for _, p := range people {
+		if err := work(ctx, p); err != nil {
+			if ctx.Err() != nil {
+				return err
+			}
+			if problems = append(problems, err); len(problems) == mostErrors {
+				break
+			}
+		}
+	}
+	return errors.Join(problems...)
 }
 
 // title returns the name of the thing that a line is about. A post and a message have no title, and their cards have the first words of the text. The title of a conversation has the names of its people. None of this is in a letter, because a letter goes through the computers of others.

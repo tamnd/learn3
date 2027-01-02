@@ -27,7 +27,7 @@ type Letters string
 
 // The digests.
 const (
-	Never   Letters = "off" // no letters at all, also none for a topic with Soon
+	Never   Letters = "off" // no letters about notifications, also none for a topic with Soon
 	EachDay Letters = "day"
 	Weekly  Letters = "week" // on Monday
 )
@@ -46,6 +46,9 @@ type Settings struct {
 	QuietFrom int               `json:"quiet_from"` // the hour from which no letter and no push message goes out, in the time of the person
 	QuietTo   int               `json:"quiet_to"`   // the hour at which the digest goes out. When it is the same as QuietFrom, no hour is quiet
 	Zone      string            `json:"zone,omitzero"`
+
+	Week     bool   `json:"week"`     // a letter on Sunday about what the person learned
+	Reminder string `json:"reminder"` // the time of the day for the reminder to learn, as "19:00", or empty for none
 }
 
 // Change has the settings to change. A nil field, or a topic that is absent, stays as it is.
@@ -55,6 +58,8 @@ type Change struct {
 	QuietFrom *int              `json:"quiet_from,omitempty"`
 	QuietTo   *int              `json:"quiet_to,omitempty"`
 	Zone      *string           `json:"zone,omitempty"`
+	Week      *bool             `json:"week,omitempty"`
+	Reminder  *string           `json:"reminder,omitempty"`
 	Lang      *string           `json:"lang,omitempty"` // the language of the letters for a person who chose none for the site
 }
 
@@ -83,19 +88,25 @@ type personRow struct {
 	Zone      string
 	Lang      string
 	Stop      string
+	Remind    int // the minute of the day, or -1
+	Reminded  time.Time
+	Missed    int // the reminders after the last visit
+	Week      bool
+	WeekSent  time.Time
 }
 
 // settings returns the settings of a person, and the row with the parts that the person does not see.
 func settings(tx *db.Tx, person id.ID) (x Settings, r personRow, err error) {
 	x = usual()
-	r = personRow{Person: person, Letters: x.Letters, QuietFrom: x.QuietFrom, QuietTo: x.QuietTo}
-	list, err := tx.All[personRow]("SELECT person, letters, quiet_from, quiet_to, zone, lang, stop FROM notify_person WHERE person = ?", person)
+	r = personRow{Person: person, Letters: x.Letters, QuietFrom: x.QuietFrom, QuietTo: x.QuietTo, Remind: noReminder}
+	list, err := tx.All[personRow]("SELECT person, letters, quiet_from, quiet_to, zone, lang, stop, remind, reminded, missed, week, week_sent FROM notify_person WHERE person = ?", person)
 	if err != nil {
 		return x, r, err
 	}
 	if len(list) > 0 {
 		r = list[0]
 		x.Letters, x.QuietFrom, x.QuietTo, x.Zone = r.Letters, r.QuietFrom, r.QuietTo, r.Zone
+		x.Week, x.Reminder = r.Week, clock(r.Remind)
 	}
 	type channel struct {
 		Topic Topic
@@ -115,8 +126,8 @@ func settings(tx *db.Tx, person id.ID) (x Settings, r personRow, err error) {
 }
 
 func save(tx *db.Tx, r personRow) error {
-	_, err := tx.Exec("INSERT INTO notify_person (person, letters, quiet_from, quiet_to, zone, lang, stop) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person) DO UPDATE SET letters = excluded.letters, quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to, zone = excluded.zone, lang = excluded.lang, stop = excluded.stop",
-		r.Person, string(r.Letters), r.QuietFrom, r.QuietTo, r.Zone, r.Lang, r.Stop)
+	_, err := tx.Exec("INSERT INTO notify_person (person, letters, quiet_from, quiet_to, zone, lang, stop, remind, reminded, missed, week, week_sent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person) DO UPDATE SET letters = excluded.letters, quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to, zone = excluded.zone, lang = excluded.lang, stop = excluded.stop, remind = excluded.remind, reminded = excluded.reminded, missed = excluded.missed, week = excluded.week, week_sent = excluded.week_sent",
+		r.Person, string(r.Letters), r.QuietFrom, r.QuietTo, r.Zone, r.Lang, r.Stop, r.Remind, r.Reminded, r.Missed, r.Week, r.WeekSent)
 	return err
 }
 
@@ -139,7 +150,8 @@ func (s *Service) trim(x Settings) {
 	maps.DeleteFunc(x.Topics, func(t Topic, _ Channel) bool { return !slices.Contains(has, t) })
 }
 
-func (c Change) check(all []Topic) error {
+func (c Change) check(s *Service) error {
+	all := s.Topics()
 	for t, x := range c.Topics {
 		if !slices.Contains(all, t) {
 			return errs.Field("topics", "there is no topic %q", t)
@@ -170,6 +182,16 @@ func (c Change) check(all []Topic) error {
 	if c.Lang != nil && len(*c.Lang) > 200 {
 		return errs.Field("lang", "this is not a language")
 	}
+	if c.Week != nil && *c.Week && !s.HasWeek() {
+		return errs.Field("week", "this site sends no letter for the week")
+	}
+	if c.Reminder != nil {
+		if n, err := minute(*c.Reminder); err != nil {
+			return err
+		} else if n >= 0 && !s.HasReminder() {
+			return errs.Field("reminder", "this site sends no reminders")
+		}
+	}
 	return nil
 }
 
@@ -178,7 +200,7 @@ func (s *Service) Set(ctx context.Context, v access.Viewer, c Change) (x Setting
 	if !v.SignedIn() {
 		return x, errSignIn
 	}
-	if err := c.check(s.Topics()); err != nil {
+	if err := c.check(s); err != nil {
 		return x, err
 	}
 	err = s.db.Write(ctx, func(tx *db.Tx) error {
@@ -222,6 +244,16 @@ func (s *Service) Set(ctx context.Context, v access.Viewer, c Change) (x Setting
 		if c.Lang != nil {
 			r.Lang = *c.Lang
 		}
+		// What was due before the change does not go out after it.
+		if c.Week != nil && *c.Week != x.Week {
+			x.Week, r.Week, r.WeekSent = *c.Week, *c.Week, s.now()
+		}
+		if c.Reminder != nil && *c.Reminder != x.Reminder {
+			if r.Remind, err = minute(*c.Reminder); err != nil {
+				return err
+			}
+			x.Reminder, r.Reminded, r.Missed = *c.Reminder, s.now(), 0
+		}
 		r.Letters, r.QuietFrom, r.QuietTo, r.Zone = x.Letters, x.QuietFrom, x.QuietTo, x.Zone
 		if x.Letters == Never {
 			if err := noLetters(tx, v.User); err != nil {
@@ -239,15 +271,27 @@ func noLetters(tx *db.Tx, person id.ID) error {
 	return err
 }
 
-// Stop ends all letters to the person whose letter had this code. The person does not sign in for it.
-func (s *Service) Stop(ctx context.Context, code string) error {
+// Stop ends the letters of one kind to the person whose letter had this code: StopNews, StopWeek or StopReminder. The person does not sign in for it.
+func (s *Service) Stop(ctx context.Context, code, of string) error {
+	wrong := errs.New(errs.NotFound, "this link is not from a letter of this site")
+	if !slices.Contains([]string{StopNews, StopWeek, StopReminder}, of) {
+		return wrong
+	}
 	return s.db.Write(ctx, func(tx *db.Tx) error {
 		list, err := tx.All[id.ID]("SELECT person FROM notify_person WHERE stop = ? AND stop <> ''", code)
 		if err != nil {
 			return err
 		}
 		if len(list) == 0 {
-			return errs.New(errs.NotFound, "this link is not from a letter of this site")
+			return wrong
+		}
+		switch of {
+		case StopWeek:
+			_, err = tx.Exec("UPDATE notify_person SET week = 0 WHERE person = ?", list[0])
+			return err
+		case StopReminder:
+			_, err = tx.Exec("UPDATE notify_person SET remind = ? WHERE person = ?", noReminder, list[0])
+			return err
 		}
 		if _, err := tx.Exec("UPDATE notify_person SET letters = ? WHERE person = ?", string(Never), list[0]); err != nil {
 			return err

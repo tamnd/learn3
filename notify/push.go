@@ -320,26 +320,7 @@ func (i Item) Thing() ref.Card {
 
 // pushAll sends what had to wait, as in the quiet hours.
 func (s *Service) pushAll(ctx context.Context) error {
-	var people []id.ID
-	err := s.db.Read(ctx, func(tx *db.Tx) (err error) {
-		people, err = tx.All[id.ID]("SELECT DISTINCT person FROM notify_item WHERE push = 1 ORDER BY person")
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	var problems []error
-	for _, p := range people {
-		if err := s.push(ctx, p); err != nil {
-			if ctx.Err() != nil {
-				return err
-			}
-			if problems = append(problems, err); len(problems) == mostErrors {
-				break
-			}
-		}
-	}
-	return errors.Join(problems...)
+	return s.all(ctx, s.push, "SELECT DISTINCT person FROM notify_item WHERE push = 1 ORDER BY person")
 }
 
 // forget deletes the old devices of sessions that are over. A device stays for some time after its session, because the person can sign in again in the same browser.

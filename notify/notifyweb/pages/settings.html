@@ -17,9 +17,14 @@
 {{with $d.Devices}}<ul class="rows">
 {{range .}}<li class="row"><span><b>{{or .Name (t "device_unknown")}}</b>{{if .Here}} <span class="mark">{{t "here"}}</span>{{end}}<br><span class="quiet">{{t "device_since" (day .At)}}</span></span>
 <form method="post" action="/notifications/devices/{{.ID}}/remove"><button>{{t "push_off"}}</button></form></li>
-{{end}}</ul>{{end}}
-<h2>{{t "what"}}</h2>{{end}}
+{{end}}</ul>{{end}}{{end}}
 <form method="post" action="/notifications/settings"><input type="hidden" name="topics" value="1">
+{{if or $d.Times $d.HasWeek}}<h2>{{t "learning"}}</h2>
+<ul class="rows wishes">
+{{if $d.Times}}<li class="row"><span><b id="remind">{{t "reminder"}}</b><br><span class="quiet">{{t "reminder_hint"}} {{if not $d.Key}}{{t "reminder_mail"}}{{else if $d.HasMail}}{{t "reminder_both"}}{{else}}{{t "reminder_devices"}}{{end}}</span></span> <select name="reminder" aria-labelledby="remind"><option value="">{{t "reminder_off"}}</option>{{range $d.Times}}<option value="{{.}}"{{if eq . $d.Reminder}} selected{{end}}>{{.}}</option>{{end}}</select></li>{{end}}
+{{if $d.HasWeek}}<li class="row"><span><b id="week">{{t "week"}}</b><br><span class="quiet">{{t "week_hint"}}</span></span> <label class="check"><input type="hidden" name="learning" value="1"><input type="checkbox" name="week" aria-describedby="week"{{if $d.Week}} checked{{end}}> <span>{{t "by_mail"}}</span></label></li>{{end}}
+</ul>{{end}}
+{{if or $d.Key $d.Times $d.HasWeek}}<h2>{{t "what"}}</h2>{{end}}
 <ul class="rows wishes">
 {{range $d.Rows}}<li class="row"><span><b>{{template "topic" .Topic}}</b><br><span class="quiet">{{template "hint" .Topic}}</span></span>
 <span class="wish" role="group" aria-label="{{template "topic" .Topic}}"><label class="check"><input type="checkbox" name="page" value="{{.Topic}}"{{if .Page}} checked{{end}}> <span>{{t "on_page"}}</span></label>

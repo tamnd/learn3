@@ -12,7 +12,6 @@ import (
 
 	"github.com/tamnd/learn3/db"
 	"github.com/tamnd/learn3/full"
-	"github.com/tamnd/learn3/mail"
 	"github.com/tamnd/learn3/mail/mailtest"
 	"github.com/tamnd/learn3/ui/uitest"
 	"github.com/tamnd/learn3/webpush"
@@ -179,23 +178,7 @@ func TestNotificationByMail(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		ctx, stop := context.WithTimeout(t.Context(), time.Minute)
-		defer stop()
-		ended := make(chan error, 1)
-		go func() { ended <- site.App.Jobs().Run(ctx) }()
-		var letter mail.Message
-		for letter.To == "" && ctx.Err() == nil {
-			for _, m := range box.List() {
-				if m.To == me {
-					letter = m
-				}
-			}
-			time.Sleep(20 * time.Millisecond)
-		}
-		stop()
-		if err := <-ended; !errors.Is(err, context.Canceled) {
-			t.Error(err)
-		}
+		letter := arrives(t, site, box, me)
 		if letter.Subject != "@lan mentioned you" || !strings.Contains(letter.Text, address+"/notifications\n") || strings.Contains(letter.Text, "secret") {
 			t.Errorf("the letter is %+v", letter)
 		}

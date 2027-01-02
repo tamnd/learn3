@@ -3270,7 +3270,10 @@ notify: const Signal
 notify: const Solved What
 notify: const Soon Mail
 notify: const Sorted What
+notify: const StopNews
 notify: const StopPath
+notify: const StopReminder
+notify: const StopWeek
 notify: const Tagged What
 notify: const Tags Topic
 notify: const Thanks Topic
@@ -3285,6 +3288,8 @@ notify: func (s *Service) Erase(tx *db.Tx, person id.ID) error
 notify: func (s *Service) Export(ctx context.Context, person id.ID, f *archive.Folder) error
 notify: func (s *Service) HasMail() bool
 notify: func (s *Service) HasPush() bool
+notify: func (s *Service) HasReminder() bool
+notify: func (s *Service) HasWeek() bool
 notify: func (s *Service) Jobs() []job.Job
 notify: func (s *Service) KeepDevice(ctx context.Context, v access.Viewer, endpoint string) error
 notify: func (s *Service) List(ctx context.Context, v access.Viewer, before id.ID) (p Page, err error)
@@ -3296,7 +3301,7 @@ notify: func (s *Service) RemoveDevice(ctx context.Context, v access.Viewer, dev
 notify: func (s *Service) Seen(ctx context.Context, v access.Viewer, until id.ID) error
 notify: func (s *Service) Set(ctx context.Context, v access.Viewer, c Change) (x Settings, err error)
 notify: func (s *Service) Settings(ctx context.Context, v access.Viewer) (x Settings, err error)
-notify: func (s *Service) Stop(ctx context.Context, code string) error
+notify: func (s *Service) Stop(ctx context.Context, code, of string) error
 notify: func (s *Service) Subscribe(b *event.Bus)
 notify: func (s *Service) Topics() []Topic
 notify: func (s *Service) Visit(ctx context.Context, v access.Viewer, keys ...string) (n int, err error)
@@ -3307,7 +3312,9 @@ notify: type Change.Lang *string
 notify: type Change.Letters *Letters
 notify: type Change.QuietFrom *int
 notify: type Change.QuietTo *int
+notify: type Change.Reminder *string
 notify: type Change.Topics map[Topic]Channel
+notify: type Change.Week *bool
 notify: type Change.Zone *string
 notify: type Channel struct
 notify: type Channel.Mail Mail
@@ -3318,6 +3325,12 @@ notify: type Device.At time.Time
 notify: type Device.Here bool
 notify: type Device.ID id.ID
 notify: type Device.Name string
+notify: type Goal struct
+notify: type Goal.All int
+notify: type Goal.Group string
+notify: type Goal.People int
+notify: type Goal.Read int
+notify: type Goal.Title string
 notify: type Item struct
 notify: type Item.About ref.Card
 notify: type Item.At time.Time
@@ -3329,6 +3342,13 @@ notify: type Item.Object ref.Card
 notify: type Item.Others int
 notify: type Item.People []access.Person
 notify: type Item.What What
+notify: type Lesson struct
+notify: type Lesson.Did bool
+notify: type Lesson.Minutes int
+notify: type Lesson.Number string
+notify: type Lesson.Seen time.Time
+notify: type Lesson.Title string
+notify: type Lesson.URL string
 notify: type Letters string
 notify: type Mail string
 notify: type News struct
@@ -3349,6 +3369,7 @@ notify: type Options.IDs *id.Source
 notify: type Options.Kinds []string
 notify: type Options.Mail mail.Sender
 notify: type Options.News (ctx context.Context, e event.Event) ([]News, error)
+notify: type Options.Next (ctx context.Context, v access.Viewer) (Lesson, error)
 notify: type Options.Now () time.Time
 notify: type Options.Offer (ctx context.Context, v access.Viewer, had []ref.Ref) (News, error)
 notify: type Options.People access.People
@@ -3357,6 +3378,7 @@ notify: type Options.Sessions (ctx context.Context, person id.ID) (map[id.ID]str
 notify: type Options.Site string
 notify: type Options.URL string
 notify: type Options.Viewer (ctx context.Context, person id.ID) (access.Viewer, error)
+notify: type Options.Week (ctx context.Context, v access.Viewer) (Work, error)
 notify: type Options.Without []Topic
 notify: type Page struct
 notify: type Page.Items []Item
@@ -3367,10 +3389,19 @@ notify: type Settings struct
 notify: type Settings.Letters Letters
 notify: type Settings.QuietFrom int
 notify: type Settings.QuietTo int
+notify: type Settings.Reminder string
 notify: type Settings.Topics map[Topic]Channel
+notify: type Settings.Week bool
 notify: type Settings.Zone string
 notify: type Topic string
 notify: type What string
+notify: type Work struct
+notify: type Work.Days int
+notify: type Work.Exercises int
+notify: type Work.Goals []Goal
+notify: type Work.Next Lesson
+notify: type Work.Sections int
+notify: type Work.Sentences int
 once: const Keep
 once: func (a Answers) Clean() job.Job
 once: func (a Answers) Finish(ctx context.Context, person id.ID, name string, answer []byte) error
