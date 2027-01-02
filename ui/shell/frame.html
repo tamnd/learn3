@@ -1,0 +1,14 @@
+{{define "frame"}}<!doctype html>
+<html lang="{{.Lang}}" data-theme="{{.Theme}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{template "title" .}} | {{.Site}}</title>
+<link rel="icon" href="{{asset "icon.svg"}}" type="image/svg+xml">
+<link rel="stylesheet" href="{{asset "learn3.css"}}">
+{{template "head" .}}
+</head>
+<body class="framed">
+<main>{{template "main" .}}</main>
+</body>
+</html>{{end}}

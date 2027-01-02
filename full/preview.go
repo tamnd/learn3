@@ -12,6 +12,7 @@ import (
 	"github.com/tamnd/learn3/library/libraryweb"
 	"github.com/tamnd/learn3/poster"
 	"github.com/tamnd/learn3/ref"
+	"github.com/tamnd/learn3/share/shareweb"
 	"github.com/tamnd/learn3/ui"
 )
 
@@ -21,6 +22,7 @@ type previews struct {
 	cards     ref.Lookup
 	creator   func(ctx context.Context, person id.ID) (string, error) // the name on Mastodon
 	books     func() *libraryweb.Web                                  // returns nil on a site without books
+	frames    bool                                                    // another site can show the things in a frame
 }
 
 func (previews) Name() string { return "poster" }
@@ -104,6 +106,9 @@ func (p previews) Preview(r *http.Request, thing ref.Ref) (*ui.Preview, error) {
 	site := httpx.Site(r, p.url)
 	out := &ui.Preview{Title: x.Heading(), Text: x.Subtitle, URL: site + x.URL, Picture: site + x.picture.URL(poster.Wide, thing)}
 	out.Width, out.Height = poster.Wide.Size()
+	if p.frames {
+		out.Embed = shareweb.OEmbed(site, x.URL, thing.Kind)
+	}
 	if x.Author != 0 {
 		out.Creator, err = p.creator(r.Context(), x.Author)
 	}

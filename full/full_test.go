@@ -37,30 +37,35 @@ func with(t *testing.T, opt full.Options, fn func(t *testing.T, site *full.Site,
 
 func withDB(t *testing.T, opt full.Options, fn func(t *testing.T, d *db.DB, site *full.Site, url string)) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
-		files, err := blob.NewFolder(t.TempDir())
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { files.Close() })
-		opt := opt
-		opt.DB, opt.Files, opt.Log, opt.Name, opt.Insecure = d, files, slog.New(slog.DiscardHandler), "Test site", true
-		site, err := full.New(opt)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := site.App.Migrate(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := site.Accounts.Add(t.Context(), "kim", "Kim", secret, account.Owner); err != nil {
-			t.Fatal(err)
-		}
-		srv := httptest.NewServer(site.App.Handler())
-		t.Cleanup(func() {
-			srv.Close()
-			srv = nil // The package testing keeps this function until all tests end, and a site has many templates in memory.
-		})
-		fn(t, d, site, srv.URL)
+		site, url := serve(t, d, opt)
+		fn(t, d, site, url)
 	})
+}
+
+// serve starts a site on a database, with the account of Kim.
+func serve(t *testing.T, d *db.DB, opt full.Options) (site *full.Site, url string) {
+	files, err := blob.NewFolder(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { files.Close() })
+	opt.DB, opt.Files, opt.Log, opt.Name, opt.Insecure = d, files, slog.New(slog.DiscardHandler), "Test site", true
+	site, err = full.New(opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := site.App.Migrate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := site.Accounts.Add(t.Context(), "kim", "Kim", secret, account.Owner); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(site.App.Handler())
+	t.Cleanup(func() {
+		srv.Close()
+		srv = nil // The package testing keeps this function until all tests end, and a site has many templates in memory.
+	})
+	return site, srv.URL
 }
 
 func TestWords(t *testing.T) { uitest.Words(t, "pages") }

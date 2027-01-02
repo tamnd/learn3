@@ -367,6 +367,9 @@ func (p *page) check() *page {
 	}
 
 	links := run[[]string](p, `[...new Set([...document.querySelectorAll('a[href], link[href], img[src], script[src]')].map(e => new URL(e.getAttribute('href') ?? e.getAttribute('src'), location).href.split('#')[0]).filter(a => a.startsWith(location.origin)))]`)
+	if strings.HasPrefix(at, "/embed/") {
+		p.open("/") // a frame cannot ask the server for anything, so another page tries its links
+	}
 	for _, l := range links {
 		p.s.mu.Lock()
 		done := p.s.links[l]

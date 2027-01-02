@@ -181,6 +181,14 @@ First you see the card, and nobody else sees it. You can take your name or the n
 
 The words on a card are a copy, so a later change of your sentence does not change them. The page "Your links" in the settings has all your cards, and "Turn off" ends a link at once. The site stores no address of a link, so copy it before you close the sheet. You can have 200 links.
 
+### On your own page
+
+A blog or a page of yours can show a book, a section, a concept, a theorem, an exercise, a public path or a card in a frame. Open the sheet for sharing, press "Show it on your own page", and put the text that you see there into the HTML of your page. The frame has the cover, the name and a link to this site. Put `?lang=vi` after the address of the frame for another language, and `?theme=dark` for dark colours, or `?theme=auto` for the colours of the reader.
+
+Many programs for blogs make such a frame from the plain link, because each of these pages has the address of its description in the format [oEmbed](https://oembed.com). Some of them ask you first if you trust the site.
+
+Each reader of your page sees the same frame, also when they have an account here. It has no script, no form and no cookie. Posts, notes, groups and people have no frame. The frame of a card has the link of the card in it, so each reader can open the card. When you turn the link off, or make a path private, the frame says that it is not here any more.
+
 ## Near your study
 
 This part of the feed has the public posts, questions and articles about what you study now. The rule is short, and nothing else decides:

@@ -373,11 +373,14 @@ var (
 
 func (u *UI) web(name string, files fs.FS, all map[string]*words) (*Web, error) {
 	web := &Web{u: u, name: name, words: all, pages: map[string]map[string]*template.Template{}, parts: map[string]*template.Template{}}
-	shared, err := fs.ReadFile(own, "shell/parts.html")
-	if err != nil {
-		return nil, err
+	texts := []string{u.opt.Shell}
+	for _, shared := range []string{"shell/parts.html", "shell/frame.html"} {
+		b, err := fs.ReadFile(own, shared)
+		if err != nil {
+			return nil, err
+		}
+		texts = append(texts, string(b))
 	}
-	texts := []string{u.opt.Shell, string(shared)}
 	parts, err := fs.Glob(files, "pages/parts/*.html")
 	if err != nil {
 		return nil, err
@@ -565,6 +568,7 @@ type Preview struct {
 	Title, Text, URL string
 	Picture          string // empty for none
 	Width, Height    int    // of the picture
+	Embed            string // the address that describes the page for a frame on another site, as oEmbed says it, or empty
 	Creator          string // the name of the writer on Mastodon, as @kim@example.social, or empty
 }
 
@@ -621,6 +625,34 @@ func (web *Web) Show(w http.ResponseWriter, r *http.Request, page string, data a
 // ShowAs writes a page with another status than 200, as 410 for a thing that is gone.
 func (web *Web) ShowAs(w http.ResponseWriter, r *http.Request, status int, page string, data any) error {
 	return web.show(w, r, status, page, data, nil)
+}
+
+// Frame writes a page that another site can show in a frame. It is for a visitor, whoever opens it: it has no bars, no form and no script, and it does not use a cookie, so the other site learns nothing about the person and cannot make them press a button that changes something. The language of the viewer in the request is the one of the page. The value "theme" in the address can be light, dark or auto.
+func (web *Web) Frame(w http.ResponseWriter, r *http.Request, status int, page string, data any) error {
+	lang := web.u.Lang(r)
+	t := web.pages[lang][page]
+	if t == nil {
+		return fmt.Errorf("ui: %s has no page %s", web.name, page)
+	}
+	v := &View{Site: web.u.opt.Name, Lang: lang, Theme: "light", Path: r.URL.RequestURI(), Data: data}
+	if asked := r.URL.Query().Get("theme"); asked == "dark" || asked == "auto" {
+		v.Theme = asked
+	}
+	var b bytes.Buffer
+	if err := t.ExecuteTemplate(&b, "frame", v); err != nil {
+		return err
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Language", lang)
+	h.Set("Content-Security-Policy", framePolicy)
+	h.Set("Referrer-Policy", "same-origin")
+	h.Set("X-Robots-Tag", "noindex")
+	h.Set("Cache-Control", "public, max-age=300")
+	h.Add("Vary", "Cookie, Accept-Language") // for the language
+	w.WriteHeader(status)
+	_, _ = w.Write(b.Bytes()) // an error here means that the client left
+	return nil
 }
 
 // Part returns one template of "pages/parts" as HTML, so that another package can put it in its own page. The dot of the template is the data.
@@ -858,6 +890,9 @@ func here(path, link string) bool {
 
 // policy lets a page load only files of this site, and no script or style that is inside the page. So a hole in a text of a person cannot run a script.
 const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+
+// framePolicy is for a page in a frame on another site. Each site can show it, and it can do nothing.
+const framePolicy = "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors *"
 
 // Lang returns the language for a request: the one of the person, then of the cookie, then of the browser.
 func (u *UI) Lang(r *http.Request) string {

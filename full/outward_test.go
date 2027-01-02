@@ -13,6 +13,7 @@ import (
 
 	"github.com/tamnd/learn3/crosspost"
 	"github.com/tamnd/learn3/db"
+	"github.com/tamnd/learn3/db/dbtest"
 	"github.com/tamnd/learn3/full"
 	"github.com/tamnd/learn3/outside"
 )
@@ -76,9 +77,10 @@ func (n *networks) connected(opt full.Options) full.Options {
 
 // A person connects an account on two other networks, and chooses for each post if it goes there too.
 func TestOtherNetworks(t *testing.T) {
-	far := new(networks)
-	withDB(t, far.connected(full.Options{NoLimits: true}), func(t *testing.T, d *db.DB, site *full.Site, url string) {
-		far.posts = nil
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		// The runs for the databases are parallel, so each has its own networks.
+		far := new(networks)
+		site, url := serve(t, d, far.connected(full.Options{NoLimits: true}))
 		install(t, site)
 		kim, lan := enter(t, site, url, "kim", "Kim"), enter(t, site, url, "lan", "Lan")
 		kim.Open("/posts/new").Misses("Post there too")

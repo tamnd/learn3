@@ -15,7 +15,8 @@
 <meta property="og:type" content="article">
 <meta property="og:title" content="{{.Title}}">
 <meta property="og:url" content="{{.URL}}">
-{{with .Creator}}<meta name="fediverse:creator" content="{{.}}">
+{{with .Embed}}<link rel="alternate" type="application/json+oembed" href="{{.}}" title="{{$.Preview.Title}}">
+{{end}}{{with .Creator}}<meta name="fediverse:creator" content="{{.}}">
 {{end}}{{with .Text}}<meta property="og:description" content="{{.}}">
 <meta name="description" content="{{.}}">
 {{end}}{{if .Picture}}<meta property="og:image" content="{{.Picture}}">

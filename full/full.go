@@ -698,7 +698,7 @@ func New(opt Options) (*Site, error) {
 		},
 	}
 	var contentWeb *libraryweb.Web // the posts, the notes and the previews have the covers of the books
-	sharing := previews{site: cmp.Or(opt.Name, "learn3"), url: opt.URL, cards: cards, creator: accounts.Mastodon, books: func() *libraryweb.Web { return contentWeb }}
+	sharing := previews{site: cmp.Or(opt.Name, "learn3"), url: opt.URL, cards: cards, creator: accounts.Mastodon, books: func() *libraryweb.Web { return contentWeb }, frames: has("share")}
 	if !opt.Single {
 		look.Live, look.Preview = learn3.Stream, sharing.Preview
 		if has("share") {
@@ -1277,7 +1277,7 @@ func New(opt Options) (*Site, error) {
 		features = append(features, studies, roomapi.New(studies), roomWeb)
 	}
 	if look.Share != "" {
-		o := shareweb.Options{Cards: cards, Poster: sharing.card, URL: opt.URL, Site: sharing.site, Networks: networks}
+		o := shareweb.Options{Cards: cards, Poster: sharing.card, URL: opt.URL, Site: sharing.site, Networks: networks, Find: located(cards)}
 		if has("group") {
 			come := guests{groups: groups}
 			if groups.Goals() {

@@ -1,0 +1,12 @@
+{{define "head"}}<link rel="stylesheet" href="{{asset "share.css"}}">{{end}}
+{{define "title"}}{{with .Data.Title}}{{.}}{{else}}{{t "frame_gone"}}{{end}}{{end}}
+{{define "main"}}{{$d := .Data}}<article class="shown">{{if $d.Gone}}
+<h1>{{t "frame_gone"}}</h1>{{else}}<div class="told-in">{{with $d.Cover}}{{template "cover" .}}{{end}}<div>
+{{with $d.By}}<p class="quiet">{{.}}</p>{{end}}{{with $d.Above}}<p class="quiet">{{.}}</p>{{end}}
+<h1>{{$d.Title}}</h1>
+{{with $d.Under}}<p>{{.}}</p>{{end}}
+{{with $d.Tiles}}<p>{{tiles .}}</p>{{end}}
+{{with $d.Facts}}<p class="quiet">{{.}}</p>{{end}}
+</div></div>{{end}}
+<p class="goes-to"><a href="{{$d.URL}}" target="_blank" rel="noopener">{{t "frame_open" .Site}}</a></p></article>
+{{end}}
